@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d4145a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#8e0e44" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Votre catalogue de karaoké : filtrez, tirez une chanson au sort, chantez.">
+<meta name="description" content="Karandomizer : votre catalogue de karaoké. Filtrez, tirez une chanson au sort, chantez.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Je chante">
+<meta name="apple-mobile-web-app-title" content="Karandomizer">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Ce soir, je chante</title>
+<title>Karandomizer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -36,7 +36,10 @@ svg{flex:none}
 header.top{background:var(--band);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(4vw,16px) 10px;position:sticky;top:0;z-index:6}
 .topbar{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:10px}
 .brand{flex:1;display:grid;gap:0}
-h1{font:400 clamp(20px,5.6vw,32px)/1.1 Bungee,Impact,sans-serif;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1{font:400 clamp(21px,6vw,32px)/1.1 Bungee,Impact,sans-serif;margin:0;display:flex;align-items:center;gap:8px;letter-spacing:.01em}
+h1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h1 .logo{width:auto;height:1.45em;margin:-4px 0 -4px -2px;filter:drop-shadow(0 2px 3px rgba(35,8,29,.45))}
+.status{margin-left:2px}
 .status{justify-self:start;display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0;margin:0;border:0;background:none;color:#fff;font:500 13px Inter,sans-serif;opacity:.92;cursor:pointer}
 .status .dot{width:9px;height:9px;border-radius:50%;background:#d9c9d2;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
 .status[data-state=ok] .dot{background:#3ddc84}.status[data-state=warn] .dot{background:#ffb02e}.status[data-state=busy] .dot{background:var(--accent);animation:pulse 1.2s infinite}
@@ -214,7 +217,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 <header class="top">
   <div class="topbar">
     <div class="brand">
-      <h1>Ce soir, je chante</h1>
+      <h1><svg class="logo" viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg><span>Karandomizer</span></h1>
       <button class="status" id="status" type="button" data-state="local"><i class="dot" aria-hidden="true"></i><span id="status-t">Sur cet appareil</span></button>
     </div>
     <button class="iconbtn" id="t-reglages" type="button" aria-label="Réglages" title="Réglages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -869,7 +872,7 @@ function restoreJSON(data){
 }
 function importText(text){
   const tt=String(text||'').replace(/^\uFEFF/,'').trim();
-  if(tt[0]==='{'||tt[0]==='['){let data=null;try{data=JSON.parse(tt)}catch(e){}if(data!==null){const n=restoreJSON(data);if(n<0)$('#imp-msg').textContent='Ce fichier n\'est pas une sauvegarde de « Ce soir, je chante ».';return Math.max(n,0)}}
+  if(tt[0]==='{'||tt[0]==='['){let data=null;try{data=JSON.parse(tt)}catch(e){}if(data!==null){const n=restoreJSON(data);if(n<0)$('#imp-msg').textContent='Ce fichier n\'est pas une sauvegarde de Karandomizer.';return Math.max(n,0)}}
   const msg=$('#imp-msg'),useIt=$('#imp-it').checked,rows=parseImport(text);
   const have=new Set(all().map(s=>(norm(s.title)+'|'+norm(s.artist))));let n=0,dup=0;
   for(const r of rows){

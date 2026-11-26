@@ -1,5 +1,5 @@
 {
-  "name": "ce-soir-je-chante",
+  "name": "karandomizer",
   "private": true,
   "description": "Le catalogue en ligne de l'appli karaoké (fonction Netlify).",
   "scripts": {
