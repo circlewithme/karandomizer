@@ -22,7 +22,7 @@
    PICTURE: un gros bouton-projecteur et l'écran karaoké qui affiche la chanson tirée
    COLOUR and TYPE: rideau magenta, projecteur jaune, écran prune ; Bungee (enseigne) + Inter
    LAYOUT: bandeau fin en haut, onglets en bas sous le pouce (téléphone) ; tirage d'abord */
-:root{color-scheme:light dark;--bg:light-dark(#fff7fa,#140a12);--ink:light-dark(#1d0f1a,#f7eaf2);--muted:light-dark(#6d5a66,#bca8b4);--line:light-dark(#eddde5,#3a2433);--card:light-dark(#ffffff,#1f1019);--soft:light-dark(#fbeef4,#26131f);--band:light-dark(#d4145a,#8e0e44);--bandink:light-dark(#b0104a,#ff8fbf);--accent:#ffd23f;--screen:#23081d;--nav:light-dark(rgba(255,255,255,.94),rgba(26,11,22,.94));--festif:#f2b400;--energie:#ff6a2b;--doux:#3b97ff;--triste:#9b6dff;--navh:68px}
+:root{color-scheme:light dark;--bg:light-dark(#fff7fa,#140a12);--ink:light-dark(#1d0f1a,#f7eaf2);--muted:light-dark(#6d5a66,#bca8b4);--line:light-dark(#eddde5,#3a2433);--card:light-dark(#ffffff,#1f1019);--soft:light-dark(#fbeef4,#26131f);--band:light-dark(#d4145a,#8e0e44);--bandink:light-dark(#b0104a,#ff8fbf);--accent:#ffd23f;--screen:#23081d;--nav:light-dark(rgba(255,255,255,.94),rgba(26,11,22,.94));--festif:#f2b400;--energie:#ff6a2b;--doux:#e0527a;--triste:#9b6dff;--navh:68px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -261,7 +261,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .lab2{margin:0 0 8px;font-size:14px;font-weight:600}
 .sheet .fold{background:var(--soft);border-color:transparent}
 .sheet .fold[open]>*+*{margin-top:12px}
-.moodgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.moodgrid .chip{min-height:56px;font-size:17px;justify-content:center}
+.moodgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.moodgrid .chip{min-height:64px;font-size:15px;justify-content:center;flex-direction:column;gap:2px;border-radius:16px;padding:6px}
 .sheet .cover{width:120px;height:120px}
 @media(max-width:400px){.res{grid-template-columns:92px minmax(0,1fr)}.res .pic{width:92px;height:92px}.cfilters{gap:8px}}
 @media(min-width:761px){.draw{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start;gap:28px}.cfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -298,10 +298,9 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
         <p class="flabel">Ambiance</p>
         <div class="chips" id="f-moods" role="group" aria-label="Ambiance">
           <button class="chip" type="button" data-fmood="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Toutes</button>
-          <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🎉</span>Festif</button>
-          <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">⚡</span>Énergique</button>
-          <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">🌙</span>Doux</button>
-          <button class="chip m-triste" type="button" data-fmood="triste" aria-pressed="false"><span class="em" aria-hidden="true">🥀</span>Mélancolique</button>
+          <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🕺</span>Ça danse</button>
+          <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">🎸</span>Ça envoie</button>
+          <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">💔</span>Émotion</button>
         </div>
         <p class="flabel">Difficulté</p>
         <div class="seg4" id="f-diffs" role="group" aria-label="Difficulté">
@@ -355,7 +354,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
       <label>Style<select id="i-style"></select></label>
     </div>
     <div class="grid2">
-      <label>Ambiance<select id="i-mood"><option value="">À définir</option><option value="festif">Festif</option><option value="energie">Énergique</option><option value="doux">Doux</option><option value="triste">Mélancolique</option></select></label>
+      <label>Ambiance<select id="i-mood"><option value="">À définir</option><option value="festif">🕺 Ça danse</option><option value="energie">🎸 Ça envoie</option><option value="doux">💔 Émotion</option></select></label>
       <label>Langue<select id="i-lang"><option value="">Deviner</option><option value="fr">Français</option><option value="en">Anglais</option><option value="es">Espagnol</option><option value="it">Italien</option><option value="de">Allemand</option><option value="pt">Portugais</option><option value="other">Autre</option></select></label>
     </div>
     <fieldset>
@@ -384,7 +383,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
     </div>
     <div class="grid2" id="sg-filters">
       <label>Langue<select id="sg-lang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option><option value="other">Autres langues</option></select></label>
-      <label>Ambiance<select id="sg-mood"><option value="">Toutes</option><option value="festif">Festif</option><option value="energie">Énergique</option><option value="doux">Doux</option><option value="triste">Mélancolique</option></select></label>
+      <label>Ambiance<select id="sg-mood"><option value="">Toutes</option><option value="festif">🕺 Ça danse</option><option value="energie">🎸 Ça envoie</option><option value="doux">💔 Émotion</option></select></label>
     </div>
     <div class="actions" id="sg-ideas" hidden><button class="btn main" type="button" id="sg-find">Chercher des idées</button></div>
     <p class="msg" id="sg-status" role="status"></p>
@@ -407,6 +406,13 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
       <div class="actions"><button class="btn" type="button" id="sync-now">Synchroniser maintenant</button><button class="btn" type="button" id="sync-out">Déconnecter cet appareil</button></div>
     </div>
     <p class="msg" id="sync-msg" role="status"></p>
+  </div>
+
+  <div class="panel">
+    <h3>Ambiances</h3>
+    <p class="hint">L'appli écoute l'énergie de chaque chanson (ReccoBeats) et regarde si c'est une ballade (Wikipédia), puis la range en 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion. Les ambiances que vous choisissez vous-même ne sont jamais modifiées.</p>
+    <button class="btn main" type="button" id="reclass" style="justify-self:start">✨ Reclasser avec la musique</button>
+    <p class="msg" id="reclass-msg" role="status"></p>
   </div>
 
   <div class="panel">
@@ -465,7 +471,7 @@ function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.arti
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fT={mood:'',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
 try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung')fC.sort=so}catch(e){}
-const MOODL={festif:'Festif',energie:'Énergique',doux:'Doux',triste:'Mélancolique'};
+const MOODL={festif:'Ça danse',energie:'Ça envoie',doux:'Émotion'};
 const cmp=(x,y)=>x.localeCompare(y,'fr',{sensitivity:'base',numeric:true});
 const LANG={fr:'Français',en:'Anglais',es:'Espagnol',it:'Italien',de:'Allemand',pt:'Portugais',other:'Autre'};
 const STOP={
@@ -524,7 +530,7 @@ const IC={
  check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
  again:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>'};
 
-const MOODE={festif:'🎉',energie:'⚡',doux:'🌙',triste:'🥀'};
+const MOODE={festif:'🕺',energie:'🎸',doux:'💔'};
 function moodChip(k){return '<span class="em" aria-hidden="true">'+MOODE[k]+'</span>'+MOODL[k]}
 function chipGroups(F,withMood,noDiff){
   const A=all(),cnt=f=>{const m={};for(const s of A){const k=f(s);m[k]=(m[k]||0)+1}return m},g=[];
@@ -580,7 +586,7 @@ function render(){
 }
 
 const WCOL={festif:['var(--festif)','#1d0f1a'],energie:['var(--energie)','#1d0f1a'],doux:['var(--doux)','#fff'],triste:['var(--triste)','#fff']};
-function wheelOrder(){const have=['festif','doux','energie','triste'].filter(m=>all().some(s=>s.mood===m));if(!have.length)return[];const o=[];while(o.length<6||o.length%have.length)o.push(...have);return o.slice(0,have.length===4?8:have.length===3?6:6)}
+function wheelOrder(){const have=['festif','doux','energie'].filter(m=>all().some(s=>s.mood===m));if(!have.length)return[];const o=[];while(o.length<6||o.length%have.length)o.push(...have);return o.slice(0,have.length===4?8:have.length===3?6:6)}
 function wheelHTML(){
   const order=wheelOrder();
   if(!order.length)return '<p class="slogan">Surprise&#8239;!</p><h2>La roue a besoin d\'ambiances</h2><p class="empty">Donnez une ambiance à vos chansons, et la roue pourra choisir pour vous.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-classify>Classer mes chansons</button></div>';
@@ -588,7 +594,7 @@ function wheelHTML(){
   let h='<circle r="196" fill="#3a1030"/><circle r="196" fill="none" stroke="#ffd23f" stroke-width="3"/>';
   order.forEach((m,i)=>{const a0=i*STEP,mid=a0+STEP/2;
     h+='<path d="M0 0L'+pt(a0,R)+'A'+R+' '+R+' 0 0 1 '+pt(a0+STEP,R)+'Z" style="fill:'+WCOL[m][0]+'" stroke="#23081d" stroke-width="3"/>';
-    h+='<g transform="rotate('+mid+')"><text y="-147" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="'+(m==='triste'?12.5:14)+'" fill="'+WCOL[m][1]+'">'+MOODL[m]+'</text><text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text></g>'});
+    h+='<g transform="rotate('+mid+')"><text y="-147" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="14" fill="'+WCOL[m][1]+'">'+MOODL[m]+'</text><text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text></g>'});
   for(let i=0;i<24;i++){const [x,y]=pt(i*15,188).split(' ');h+='<circle class="bulb'+(i%2?' b':'')+'" cx="'+x+'" cy="'+y+'" r="4.5"/>'}
   return '<p class="slogan">Surprise&#8239;! La roue choisit l\'ambiance</p><div class="wheelbox" id="wheelbox"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="#ffd23f" stroke="#23081d" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="#23081d"/></svg><svg class="wheel" id="wheel" viewBox="-200 -200 400 400" role="img" aria-label="Roue des ambiances" style="transform:rotate('+wheelRot+'deg)">'+h+'</svg><button class="whub" type="button" data-spin aria-label="Lancer la roue"><svg viewBox="146 94 220 220" aria-hidden="true"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></button></div><button class="spinbtn" type="button" data-spin>Lancer la roue</button>';
 }
@@ -608,8 +614,7 @@ function spinWheel(){
   w.addEventListener('transitionend',finish,{once:true});setTimeout(finish,reduce?300:5200);
   requestAnimationFrame(()=>{w.style.transition='transform '+(reduce?0.01:4.6)+'s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+wheelRot+'deg)'});
 }
-const MOODF={festif:['festive','festives'],energie:['énergique','énergiques'],doux:['douce','douces'],triste:['mélancolique','mélancoliques']};
-function poolText(n){const m=MOODF[fT.mood];return n?plural(n)+(m?' '+m[n>1?1:0]:'')+' dans la sélection':'Aucune chanson ne correspond : élargissez les filtres.'}
+function poolText(n){const m=MOODL[fT.mood];return n?plural(n)+(m?' « '+m+' »':'')+' dans la sélection':'Aucune chanson ne correspond : élargissez les filtres.'}
 function showScreen(){
   const sc=$('#screen'),total=all().length;
   if(!total){sc.className='screen idle';sc.innerHTML='<p class="lab">Prochaine chanson</p><h2>Rien à chanter… pour l\'instant</h2><p class="empty">Ajoutez quelques titres, ou importez votre sauvegarde.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-go="ajouter">Ajouter des chansons</button><button class="btn" type="button" data-go="reglages">Importer une sauvegarde</button></div>';return}
@@ -732,8 +737,8 @@ $('#sheet').addEventListener('click',e=>{
   else if(t.dataset.savelink){const v=$('#s-link').value.trim();if(v&&!/^https:\/\//.test(v)){msg.textContent='Le lien doit commencer par https://';return}const id=t.dataset.savelink;put(id,{...songs[id],link:v});openSheet(id,true);$('#s-msg').textContent='Lien enregistré.'}
   else if(t.dataset.autolink){const id=t.dataset.autolink;put(id,{...songs[id],link:''});openSheet(id,true);$('#s-msg').textContent='Retour à la recherche automatique.'}
   else if(t.dataset.edit)startEdit(t.dataset.edit);
-  else if(t.dataset.setmood){const id=t.dataset.id,o=songs[id];put(id,{...o,mood:o.mood===t.dataset.setmood&&!o.moodAuto?'':t.dataset.setmood,moodAuto:false});openSheet(id,$('#s-fold').open)}
-  else if(t.dataset.cls){const id=t.dataset.id;put(id,{...songs[id],mood:t.dataset.cls,moodAuto:false});openClassify()}
+  else if(t.dataset.setmood){const id=t.dataset.id,o=songs[id];put(id,{...o,mood:o.mood===t.dataset.setmood&&!o.moodAuto?'':t.dataset.setmood,moodAuto:false,moodMine:true});openSheet(id,$('#s-fold').open)}
+  else if(t.dataset.cls){const id=t.dataset.id;put(id,{...songs[id],mood:t.dataset.cls,moodAuto:false,moodMine:true});openClassify()}
   else if(t.dataset.clsskip){clsSkip.add(t.dataset.clsskip);openClassify()}
   else if(t.dataset.okmeta){const id=t.dataset.okmeta;put(id,{...songs[id],meta:'ok'});openSheet(id,true)}
   else if(t.dataset.research){const s=songs[t.dataset.research];startEdit(t.dataset.research);$('#s-q').value=(s.title+' '+(s.artist||'')).trim();$('#search').requestSubmit();$('#search').scrollIntoView({block:'start'});$('#s-status').textContent='Choisissez le bon résultat pour remplacer les infos de la fiche.'}
@@ -956,7 +961,8 @@ function cleanBackup(o){
   if(has('link'))r.link=/^https:\/\//.test(str(o.link))?str(o.link):'';
   if(typeof o.fav==='boolean')r.fav=o.fav;if(Number.isInteger(o.sung)&&o.sung>=0)r.sung=o.sung;
   if(/^\d{4}-\d{2}-\d{2}$/.test(str(o.added)))r.added=str(o.added);
-  if(MOODL[o.mood]||o.mood===''){r.mood=o.mood;r.moodAuto=o.moodAuto===true}
+  if(o.mood==='triste')o={...o,mood:'doux'};
+  if(MOODL[o.mood]||o.mood===''){r.mood=o.mood;r.moodAuto=o.moodAuto===true;if(o.moodMine===true)r.moodMine=true}
   if(/^\d{4}-\d{2}-\d{2}$/.test(str(o.lastSung)))r.lastSung=str(o.lastSung);
   if(LANG[o.lang]){r.lang=o.lang;r.langAuto=o.langAuto===true}else if(o.lang===''){r.lang='';r.langAuto=o.langAuto!==false}
   if(safeImg(o.art))r.art=o.art;
@@ -984,7 +990,7 @@ function importText(text){
     const key=norm(r.title)+'|'+norm(r.artist);if(!norm(r.title))continue;if(have.has(key)){dup++;continue}have.add(key);
     const s={title:r.title,artist:r.artist,style:matchStyle(r.style),diff:parseDiff(r.diff),year:parseYear(r.year),link:'',fav:false,sung:0,added:new Date().toISOString().slice(0,10)};
     const pl=parseLang(r.lang);if(pl){s.lang=pl;s.langAuto=false}
-    {const mv=norm(r.mood||'');const mk=mv?Object.keys(MOODL).find(k=>norm(MOODL[k])===mv||k===mv||(k==='triste'&&/trist|melan/.test(mv))||(k==='energie'&&/energ/.test(mv))):null;if(mk){s.mood=mk;s.moodAuto=false}}
+    {const mv=norm(r.mood||'');const mk=!mv?null:/fest|dans|party/.test(mv)?'festif':/energ|envoi|rock/.test(mv)?'energie':/doux|trist|melan|emotion|ballad/.test(mv)?'doux':null;if(mk){s.mood=mk;s.moodAuto=false}}
     if(/^https:\/\//.test(r.link||''))s.link=r.link;
     if(/^(oui|yes|true|1|x|♥)$/i.test(String(r.fav||'').trim()))s.fav=true;
     const sg=parseInt(r.sung,10);if(sg>0)s.sung=sg;
@@ -1140,7 +1146,8 @@ const CLASSICS=[
 ];
 
 /* ambiance */
-const MOOD={festif:'Festif',energie:'Énergique',doux:'Doux',triste:'Mélancolique'};
+const MOOD=MOODL;
+for(const c of CLASSICS)if(c[5]==='triste')c[5]='doux';
 const CLASSIC_MOOD={};for(const c of CLASSICS)CLASSIC_MOOD[norm(c[0])+'|'+norm(c[1])]=c[5];
 function withMood(s){if(s.mood===undefined){const m=CLASSIC_MOOD[norm(s.title)+'|'+norm(s.artist)];return m?{...s,mood:m,moodAuto:true}:{...s,mood:''}}return s}
 function unclassified(){return all().filter(s=>!s.mood).sort((a,b)=>cmp(a.title,b.title))}
@@ -1173,7 +1180,7 @@ function renderSugg(){
       .map(r=>({title:r.title,artist:r.artist,mood:knownMood(r)}));
     items=md?cand.filter(r=>r.mood===md):cand;
     if(md&&items.length<suggShown&&ambAvailable()){const todo=cand.filter(r=>!r.mood&&!(mkey(r) in moodCache));if(todo.length)moodScan(todo)}
-    $('#sg-status').textContent=suggFlash+(hitsBusy?hitsNote:hitsErr&&!hits?'Les tubes du karaoké ne se chargent pas pour l\'instant (connexion ou iTunes indisponible). Essayez les « Classiques ».':md&&!ambAvailable()?ambWhyText():(moodBusy&&md?'Recherche de tubes '+(MOODF[md][1])+'… '+moodScanned+' analysés. ':'')+items.length+' tube'+(items.length>1?'s':'')+' '+(md?MOODF[md][items.length>1?1:0]+' ':'')+'pas encore dans votre catalogue, les plus chantés en premier.');
+    $('#sg-status').textContent=suggFlash+(hitsBusy?hitsNote:hitsErr&&!hits?'Les tubes du karaoké ne se chargent pas pour l\'instant (connexion ou iTunes indisponible). Essayez les « Classiques ».':md&&!ambAvailable()?ambWhyText():(moodBusy&&md?'Recherche de tubes « '+MOODL[md]+' »… '+moodScanned+' analysés. ':'')+items.length+' tube'+(items.length>1?'s':'')+(md?' « '+MOODL[md]+' »':'')+' pas encore dans votre catalogue, les plus chantés en premier.');
   }else if(suggMode==='classics'){
     if(!suggOrder){suggOrder=CLASSICS.map((c,i)=>i);for(let i=suggOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[suggOrder[i],suggOrder[j]]=[suggOrder[j],suggOrder[i]]}}
     const lg=$('#sg-lang').value,md=$('#sg-mood').value;
@@ -1238,23 +1245,69 @@ async function findArtistIdeas(){
   }
   ideasBusy=false;$('#sg-find').disabled=false;renderSugg();
 }
-/* ambiance proposée (Last.fm, via la fonction /api/ambiance) */
+/* ambiance proposée : ReccoBeats (énergie, dansabilité, gratuit, sans clé) + Wikipédia (catégories « ballads »),
+   interrogés directement depuis l'appli. Règle : ballade (et pas très énergique) ou calme → Émotion ; sinon dansant → Ça danse, sinon → Ça envoie. */
 const mkey=r=>norm(r.title)+'|'+norm(r.artist);
-let clsNote='',moodCache={},ambState='',moodBusy=false,moodScanned=0,autoIds=new Set(),autoTimer=null;
-try{moodCache=JSON.parse(localStorage.getItem('karaoke-moods')||'{}')||{}}catch(e){moodCache={}}
-function saveMoodCache(){try{localStorage.setItem('karaoke-moods',JSON.stringify(moodCache))}catch(e){}}
-function knownMood(r){const k=mkey(r);return CLASSIC_MOOD[k]||(MOODL[moodCache[k]]?moodCache[k]:'')}
-function ambAvailable(){return canSync&&!!syncCode&&ambState!=='no-key'&&ambState!=='off'}
-function ambWhyText(){return !canSync?'Les ambiances automatiques fonctionnent sur le site en ligne.':!syncCode?'Pour connaître l\'ambiance des tubes, connectez cet appareil au catalogue en ligne (⚙ Réglages).':ambState==='no-key'?'Les ambiances automatiques ne sont pas encore prêtes : la clé Last.fm (LASTFM_KEY) n\'est pas réglée dans Netlify.':'Les ambiances automatiques ne répondent pas pour l\'instant.'}
+let clsNote='',ambWait=false,moodCache={},ambState='',ambOffUntil=0,moodBusy=false,moodScanned=0,autoIds=new Set(),autoTimer=null;
+try{moodCache=JSON.parse(localStorage.getItem('karaoke-moods2')||'{}')||{}}catch(e){moodCache={}}
+try{localStorage.removeItem('karaoke-moods')}catch(e){}
+function saveMoodCache(){try{localStorage.setItem('karaoke-moods2',JSON.stringify(moodCache))}catch(e){}}
+function knownMood(r){const k=mkey(r);return MOODL[moodCache[k]]?moodCache[k]:(CLASSIC_MOOD[k]||'')}
+function ambAvailable(){return /^https?:$/.test(location.protocol)&&navigator.onLine!==false&&Date.now()>ambOffUntil}
+function ambWhyText(){return !/^https?:$/.test(location.protocol)?'Les ambiances automatiques fonctionnent sur le site en ligne.':'Les ambiances automatiques ne répondent pas pour l\'instant (connexion ?). Réessayez dans une minute.'}
+const pauseMs=ms=>new Promise(r=>setTimeout(r,ms));
+async function getJSON(url,tries){
+  for(let k=0;k<(tries||6);k++){
+    let r;try{r=await fetch(url,{cache:'no-store'})}catch(e){if(!navigator.onLine)throw e;ambWait=true;await pauseMs(Math.min(60,10*(k+1))*1000);ambWait=false;continue}
+    if(r.status===429||r.status===503){const w=+(r.headers.get('retry-after')||0);ambWait=true;await pauseMs(Math.min(60,w||3*(k+1))*1000);ambWait=false;continue}
+    if(r.status===404)return null;
+    if(!r.ok)throw new Error('http '+r.status);
+    return r.json();
+  }
+  throw new Error('trop de demandes');
+}
+function sameArtist(a,list){a=norm(a);return !!a&&list.some(n=>{n=norm(n);return n&&(n===a||n.includes(a)||a.includes(n))})}
+async function rbFeatures(title,artist){
+  const t=norm(stripVersions(title));
+  for(let page=0;page<2;page++){
+    const d=await getJSON('https://api.reccobeats.com/v1/track/search?'+new URLSearchParams({searchText:stripVersions(title),size:50,page}));
+    const list=(d&&d.content)||[];if(!list.length)break;
+    const hit=list.find(x=>norm(x.trackTitle)===t&&sameArtist(artist,(x.artists||[]).map(a=>a.name)));
+    if(hit)return getJSON('https://api.reccobeats.com/v1/track/'+encodeURIComponent(hit.id)+'/audio-features');
+    await pauseMs(250);
+  }
+  return null;
+}
+const BALLAD=/ballad|ballade|songs about (death|heartache|heartbreak|loneliness|grief|depression|suicide)/i;
+async function wpBallad(title,artist){
+  for(const host of ['en','fr']){
+    const d=await getJSON('https://'+host+'.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',list:'search',srsearch:stripVersions(title)+' '+artist+(host==='en'?' song':' chanson'),srlimit:5,format:'json',formatversion:2,origin:'*'}));
+    const t=norm(stripVersions(title)),hit=((d&&d.query&&d.query.search)||[]).find(h=>norm(h.title).includes(t));
+    if(!hit)continue;
+    const c=await getJSON('https://'+host+'.wikipedia.org/w/api.php?'+new URLSearchParams({action:'query',prop:'categories',titles:hit.title,cllimit:'max',clshow:'!hidden',format:'json',formatversion:2,origin:'*'}));
+    const cats=(((c&&c.query&&c.query.pages)||[])[0]||{}).categories||[];
+    return {found:true,ballad:cats.some(x=>BALLAD.test(x.title))};
+  }
+  return {found:false,ballad:false};
+}
+async function moodOf(title,artist){
+  const f=await rbFeatures(title,artist);
+  let w;try{w=await wpBallad(title,artist)}catch(e){w={found:false,ballad:false}}
+  if(w.ballad&&(!f||f.energy<0.85))return 'doux';
+  if(!f)return '';
+  if(f.energy<0.55)return 'doux';
+  return f.danceability>=0.6?'festif':'energie';
+}
 async function askMoods(list){
   const todo=list.filter(r=>r.artist&&!(mkey(r) in moodCache)).slice(0,10);
   list.filter(r=>!r.artist).forEach(r=>moodCache[mkey(r)]='');
   if(!todo.length||!ambAvailable())return 0;
-  let r;try{r=await fetch('/api/ambiance',{method:'POST',headers:{'content-type':'application/json','x-code':syncCode},body:JSON.stringify({songs:todo.map(x=>({title:x.title,artist:x.artist}))}),cache:'no-store'})}catch(e){ambState='off';return 0}
-  if(r.status===503){const d=await r.json().catch(()=>({}));ambState=d.error==='no-key'?'no-key':'off';return 0}
-  if(!r.ok){ambState='off';return 0}
-  const d=await r.json().catch(()=>({}));const m=Array.isArray(d.moods)?d.moods:[];
-  todo.forEach((x,i)=>{moodCache[mkey(x)]=MOODL[m[i]]?m[i]:''});saveMoodCache();ambState='ok';return todo.length;
+  let n=0;
+  for(const x of todo){
+    try{moodCache[mkey(x)]=await moodOf(x.title,x.artist);n++}catch(e){console.warn('ambiance',x.title,e);ambOffUntil=Date.now()+60000;break}
+    await pauseMs(300);
+  }
+  saveMoodCache();return n;
 }
 async function moodScan(cands,once){
   if(moodBusy)return;moodBusy=true;moodScanned=0;
@@ -1264,7 +1317,7 @@ async function moodScan(cands,once){
       if(suggMode==='hits'&&!$('#v-ajouter').hidden)renderSuggQuiet();
       if(once)break;
       const md=$('#sg-mood').value;if(!md||$('#v-ajouter').hidden)break;
-      if(cands.filter(r=>knownMood(r)===md).length>=suggShown)break;
+      if(cands.filter(r=>knownMood(r)===md).length>=suggShown||moodScanned>=40)break;
     }
   }finally{moodBusy=false;if(suggMode==='hits'&&!$('#v-ajouter').hidden)renderSuggQuiet()}
 }
@@ -1274,7 +1327,7 @@ async function flushAutoMood(){
   const ids=[...autoIds].filter(id=>songs[id]&&!songs[id].mood&&songs[id].artist).slice(0,10);ids.forEach(id=>autoIds.delete(id));
   if(!ids.length)return;
   await askMoods(ids.map(id=>songs[id]));
-  for(const id of ids){const s=songs[id];if(!s||s.mood)continue;const m=moodCache[mkey(s)];if(MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
+  for(const id of ids){const s=songs[id];if(!s||s.mood||s.moodMine)continue;const m=moodCache[mkey(s)];if(MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
   if(autoIds.size)autoTimer=setTimeout(flushAutoMood,1500);
 }
 async function proposeAllMoods(){
@@ -1291,6 +1344,22 @@ async function proposeAllMoods(){
   btn.disabled=false;
   const left=all().filter(s=>!s.mood).length;
   clsNote=(ambAvailable()?found+' ambiance'+(found>1?'s':'')+' proposée'+(found>1?'s':'')+'. ':ambWhyText()+' ')+(left?plural(left)+' encore sans ambiance.':'');render();setTimeout(()=>{clsNote='';render()},9000);
+}
+async function reclassifyAll(){
+  const btn=$('#reclass'),msg=$('#reclass-msg');
+  if(!ambAvailable()){msg.textContent=ambWhyText();return}
+  const list=all().filter(s=>s.artist&&!s.moodMine);
+  if(!list.length){msg.textContent='Rien à reclasser : toutes les ambiances ont été choisies à la main.';return}
+  btn.disabled=true;let done=0,changed=0;const count={festif:0,energie:0,doux:0},none=[];
+  for(const x of list){
+    delete moodCache[mkey(x)];await askMoods([x]);done++;
+    const s=songs[x.id],m=moodCache[mkey(x)];
+    if(s&&!s.moodMine&&MOODL[m]){count[m]++;if(s.mood!==m||!s.moodAuto){put(x.id,{...s,mood:m,moodAuto:true});changed++}}else if(s)none.push(s.title);
+    msg.textContent='Analyse : '+done+' sur '+list.length+'…'+(ambWait?' (Wikipédia demande de patienter)':'');
+    if(!ambAvailable()){msg.textContent=ambWhyText()+' '+done+' chansons traitées.';break}
+  }
+  btn.disabled=false;
+  if(ambAvailable())msg.textContent='Terminé : '+MOODE.festif+' '+count.festif+' · '+MOODE.energie+' '+count.energie+' · '+MOODE.doux+' '+count.doux+(none.length?' · non trouvées : '+none.slice(0,6).join(', ')+(none.length>6?'…':'')+' (gardent leur ambiance actuelle).':'.');
 }
 function addSuggestion(r){
   const s={title:r.title,artist:r.artist,year:r.year||null,style:STYLES.includes(r.style)?r.style:(r.style||''),diff:2,link:'',fav:false,sung:0,added:today()};
@@ -1321,7 +1390,7 @@ function saveSync(){try{if(syncCode)localStorage.setItem('karaoke-sync-code',syn
 const sameSong=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function diffOps(from,to){const ops=[];for(const id of Object.keys(to))if(!from[id]||!sameSong(from[id],to[id]))ops.push({id,song:to[id]});for(const id of Object.keys(from))if(!Object.prototype.hasOwnProperty.call(to,id))ops.push({id,song:null});return ops}
 function applyOps(base,ops){const r={...base};for(const o of ops){if(o.song===null)delete r[o.id];else r[o.id]=o.song}return r}
-function cleanServer(d){const r={};if(d&&d.songs&&typeof d.songs==='object'&&!Array.isArray(d.songs))for(const [id,s] of Object.entries(d.songs))if(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(id)&&s&&typeof s==='object'&&typeof s.title==='string')r[id]=s;return r}
+function cleanServer(d){const r={};if(d&&d.songs&&typeof d.songs==='object'&&!Array.isArray(d.songs))for(const [id,s] of Object.entries(d.songs))if(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(id)&&s&&typeof s==='object'&&typeof s.title==='string')r[id]=s.mood==='triste'?{...s,mood:'doux'}:s;return r}
 function scheduleSync(ms){if(!syncCode||!canSync)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,ms===undefined?1500:ms)}
 function showSync(text){
   $('#sync-off').hidden=!!syncCode||!canSync;$('#sync-on').hidden=!syncCode||!canSync;
@@ -1370,9 +1439,10 @@ loadLocal();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
 showSync();
-for(const id of Object.keys(songs))songs[id]=withMood(songs[id]);saveLocal();render();renderSugg();
+for(const id of Object.keys(songs)){if(songs[id].mood==='triste')songs[id]={...songs[id],mood:'doux'};songs[id]=withMood(songs[id])}saveLocal();render();renderSugg();
 $('#cls-go').addEventListener('click',()=>{clsSkip=new Set();openClassify()});
 $('#cls-auto').addEventListener('click',proposeAllMoods);
+$('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
 if(syncCode&&canSync)syncNow();
 }

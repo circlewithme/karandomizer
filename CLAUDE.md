@@ -11,7 +11,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 ## Current state
 
 - **One self-contained file: `site/index.html`** (~1200 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts), plus `site/manifest.webmanifest` and icons (`icon.svg`, `icon-180/192/512.png`, `icon-maskable-512.png`) so the app installs on a phone home screen (standalone, no service worker).
-- **Two Netlify Functions**: `netlify/functions/catalogue.mjs` (the online catalogue, see below; only dependency `@netlify/blobs`) and `netlify/functions/ambiance.mjs` (mood suggestions from Last.fm, see below).
+- **One Netlify Function**: `netlify/functions/catalogue.mjs` (the online catalogue, see below; only dependency `@netlify/blobs`). Mood suggestions call ReccoBeats and Wikipédia directly from the browser (no function, no key).
 - Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
 - Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
 - Data lives in the browser's **localStorage**, and, once a device is connected, in the **online catalogue** shared by all devices.
@@ -21,7 +21,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 ### Layout (UI redesign, Nov 2026)
 - Slim magenta header: title + **status line** (dot + short text: grey "Sur cet appareil", green "En ligne · à jour à HH:MM", orange "Hors ligne", yellow pulsing "Infos iTunes : x sur y"); tapping it or the ⚙ button opens **Réglages**.
 - Tabs Tirage / Catalogue / Ajouter: **fixed bottom bar on phones** (≤760 px, safe-area aware), classic tabs in the header on desktop. Réglages is a 4th view (`#v-reglages`, back button returns to `lastView`), not a tab.
-- Ambiance colours used everywhere (chips, tags, list): Festif `--festif` yellow, Énergique `--energie` orange, Doux `--doux` blue, Mélancolique `--triste` violet (`.m-<mood>` sets `--m`). Difficulty shown as gold stars ★★☆ everywhere (`dots()`; the owner asked for stars).
+- **Three moods** (Nov 2026, chosen by the owner after testing what tools can measure), keys kept from the old scheme so data and sync did not change: `festif` = **🕺 Ça danse** (yellow `--festif`), `energie` = **🎸 Ça envoie** (orange `--energie`), `doux` = **💔 Émotion** (pink `--doux`). The old `triste` (« Mélancolique ») is merged into `doux` everywhere: at start-up, in `cleanBackup`, in `cleanServer`, in `CLASSICS`. `MOODL`, `MOODE`, `moodChip`; `.m-<mood>` sets `--m`. Difficulty shown as gold stars ★★☆ everywhere (`dots()`; the owner asked for stars).
 - `pic(s)`: cover with the title's initial underneath and `onerror="this.remove()"` on the image, so a missing cover never shows a broken image.
 
 ### Tirage (draw)
@@ -67,11 +67,12 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - **Sauvegarde**:
   - *Sauvegarde complète* `.json` (`{app:'ce-soir-je-chante', version:1, exported, songs:[…]}`): all fields. Restoring it merges: an existing song (same title + artist) is updated only with the fields present in the file, new songs are added.
 
-### Ambiance proposée (Last.fm)
-- Server `POST /api/ambiance` (`ambiance.mjs`): same `x-code` check as the catalogue, env var `LASTFM_KEY` (503 `no-key` when missing), body `{songs:[{title,artist}]}` (max 10), calls Last.fm `track.gettoptags` (`autocorrect=1`, 5 at a time then 1 s pause, generic User-Agent) and maps tags to a mood with `pickMood` (weighted rules: party/dance/happy → festif, energetic/powerful/rock → energie, chill/mellow/love/romantic → doux, sad/melancholy/heartbreak → triste; best score ≥ 15 and ≥ 1.3 × the second, else `""`). Returns `{moods:[…]}`.
-- Client: `askMoods` (batches of 10, results cached per normalised title + artist in `karaoke-moods`, `""` cached too), `knownMood` (CLASSICS first, then cache), `ambAvailable`/`ambWhyText` (needs the site online, the device connected with the secret code, and the key in Netlify; otherwise a clear message).
-- `outils/test-ambiances-lastfm.html` (not published): standalone page for the owner, opened from disk, calls Last.fm directly by JSONP with the key typed in (kept in that page's localStorage), tests one song or a whole backup file and compares proposed vs current mood. Its `RULES`/`pickMood` are copied from `ambiance.mjs`: regenerate the copy whenever the rules change.
-- Uses: the « Tubes » ideas show a mood on each visible row and can be filtered by mood (`moodScan` analyses candidates in rank order, 10 at a time, until enough match); adding a song without mood (`addSuggestion`, end of an iTunes `lookup`) calls `autoMood` (debounced batch); the catalogue row « N chansons sans ambiance » has **✨ Proposer** (`proposeAllMoods`) next to « Classer moi-même ». Proposed moods are stored with `moodAuto:true`, so the sheet shows « (proposée) » and the owner can correct it.
+### Ambiance proposée (ReccoBeats + Wikipédia)
+- Why: Last.fm's API returns empty tags for most songs (tested, abandoned); audio measures alone cannot tell tender from sad (lyrics), so the owner moved to 3 moods.
+- `moodOf(title, artist)`: **ReccoBeats** (free, no key, CORS ok, `https://api.reccobeats.com`) `GET /v1/track/search?searchText=<title>&size=50&page=` → match normalised title + artist (`sameArtist`) → `GET /v1/track/<id>/audio-features` (energy, danceability, valence…). **Wikipédia** (en, then fr; `origin=*`): search « title artist song/chanson », then the page's categories; `BALLAD` = « …ballads », « ballade », « Songs about death/heartache/loneliness… ». Rule: ballad and energy < 0.85 → `doux`; no ReccoBeats data → `''`; energy < 0.55 → `doux`; danceability ≥ 0.6 → `festif`; else `energie`. On the owner's 75 songs this matched their judgement for ~75 % (energetic vs emotional: ~88 %).
+- `getJSON` retries on 429/503 (honours `Retry-After`, up to 60 s) and on network errors (Wikipédia's 429 has no CORS header, so the browser reports a network error). A Wikipédia failure for one song falls back to ReccoBeats only. `ambOffUntil` pauses everything 60 s after a hard failure. Cloud test environments get throttled hard by Wikipédia; a phone normally does not.
+- Cache per normalised title + artist in `karaoke-moods2` (`''` too); `knownMood` (cache, then CLASSICS). `ambAvailable` = online page (http/https) and not paused.
+- Uses: « Tubes » ideas show a mood and can be filtered (`moodScan`, at most 40 analysed per filter); songs added without mood get one (`autoMood`, marked `moodAuto`); catalogue row « ✨ Proposer » for songs without mood; **Réglages → Ambiances → « ✨ Reclasser avec la musique »** (`reclassifyAll`) re-sorts every song except those the owner set by hand. A mood chosen by hand (sheet chips, quick classify) sets **`moodMine:true`** and is never changed automatically. Songs not found keep their current mood.
 
 ### Catalogue en ligne (sync)
 - Panel "Catalogue en ligne" in Réglages: secret code → "Connecter cet appareil"; then "Synchroniser maintenant" / "Déconnecter cet appareil". Header status shows "En ligne · à jour à HH:MM" (green dot), "Hors ligne · envoi plus tard" (orange, `syncErr`).
@@ -93,7 +94,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `style` | string | one of `STYLES` (Pop, Rock, Variété française, Rap, R&B / Soul, Disco / Funk, Électro, Metal, Reggae, Jazz, Comédie musicale / Film, Country, Autre) or free text |
 | `diff` | 1, 2 or 3 | Facile / Moyen / Difficile, personal judgement |
 | `lang` / `langAuto` | `fr en es it de pt other` or `''` / bool | `langAuto` = guessed |
-| `mood` / `moodAuto` | `festif energie doux triste` or `''` / bool | `moodAuto` = taken from `CLASSICS` |
+| `mood` / `moodAuto` / `moodMine` | `festif energie doux` or `''` / bool / bool | `moodAuto` = proposed (CLASSICS, ReccoBeats/Wikipédia); `moodMine` = chosen by hand, never reclassified |
 | `link` | string | chosen karaoke URL, must start with `https://` |
 | `fav` | bool | |
 | `sung` / `lastSung` | int / `YYYY-MM-DD` | |
@@ -103,7 +104,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `itunes` | string | "title — artist" of the iTunes match, shown for `check` |
 | `demo` | bool | demo songs |
 
-Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`), `karaoke-hits` (`{at, items:[{title,artist,lang}]}`, 7-day cache), `karaoke-moods` (`{normTitle|normArtist: mood or ""}`).
+Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`), `karaoke-hits` (`{at, items:[{title,artist,lang}]}`, 7-day cache), `karaoke-moods2` (`{normTitle|normArtist: mood or ""}`, ReccoBeats + Wikipédia results).
 
 ## Key code (site/index.html, one `<script>` block)
 
@@ -120,13 +121,13 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 - Language: `guessTitleLang` (stop words + accents/apostrophes per language, ambiguous → `''`), `artistLang` (reuse the artist's other songs). Changing a language in the sheet propagates it to the artist's other *guessed* songs.
 - Ambiance: `MOODL`, `CLASSICS`, `CLASSIC_MOOD`, `withMood`, `openClassify`.
 - Suggestions: `renderSugg`, `findArtistIdeas`, `addSuggestion`, `loadHits`, `fromKaraokeLabel`.
-- Moods: `askMoods`, `moodScan`, `autoMood`/`flushAutoMood`, `proposeAllMoods`, `knownMood`, `mkey`, `clsNote`.
+- Moods: `moodOf`, `rbFeatures`, `wpBallad`, `getJSON`, `askMoods`, `moodScan`, `autoMood`/`flushAutoMood`, `proposeAllMoods`, `reclassifyAll`, `knownMood`, `mkey`, `clsNote`.
 
 ## Constraints and decisions (keep them)
 
 - **No lyrics in the app.** Lyrics are copyrighted: Musixmatch's free API only gives 30%, Genius's API gives none, and scraping is not acceptable. Karaoke videos on YouTube already show lyrics. A future "Paroles" button may only *link* to a lyrics site.
 - **Metadata: iTunes Search API** (no key, JSONP works from a static page or a local file). About 20 calls/minute. If the site becomes public, Apple's terms ask for a store badge near previews and covers. Deezer and MusicBrainz were considered; Spotify's developer API is too restricted since 2026; Last.fm needs a key and is non-commercial only.
-- **Mood**: there is no real mood API (Spotify audio features closed to new apps since late 2024). Moods are proposed from Last.fm listener tags (owner's free API key in `LASTFM_KEY`, personal non-commercial use), from `CLASSICS`, and set by hand. Never present a proposed mood as certain: keep `moodAuto` and the « proposée » label.
+- **Mood**: there is no real mood API (Spotify audio features closed to new apps since late 2024; Last.fm API tags are mostly empty). Moods are proposed from ReccoBeats audio measures + Wikipédia « ballad » categories, from `CLASSICS`, and set by hand (`moodMine`, never overwritten). Never present a proposed mood as certain: keep `moodAuto` and the « proposée » label.
 - **Security**: everything coming from storage, files or iTunes is text. Always escape with `esc()` or use `textContent`. Only `https://` links, and only mzstatic covers.
 - Phone first: 44 px touch targets, 16 px inputs, no `alert`/`confirm`/`prompt`, `prefers-reduced-motion` respected, light and dark themes via `light-dark()`.
 - Design: magenta "curtain" band `#d4145a`, spotlight yellow `#ffd23f`, plum karaoke screen `#23081d`; fonts Bungee (titles) + Inter.
@@ -150,7 +151,7 @@ The UI redesign was checked with a third script (one phone context): projector v
 
 Check after each change: no `pageerror`, import of a real YouTube Music CSV, queue, draw without repeats, filters independence, backup round trip (JSON identical after restore).
 
-The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. The mood function was tested the same way, with `fetch` to `ws.audioscrobbler.com` replaced by fake tag lists (fourth script: tubes rows, mood filter, add, ✨ Proposer, unknown song, device not connected, no key). Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
+The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. The mood classification was tested in Chromium with the real ReccoBeats and Wikipédia categories replayed from a saved copy (the cloud test IP is throttled by Wikipédia). Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
 
 ## Ideas not done yet
 

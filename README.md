@@ -14,9 +14,7 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
 |---|---|
 | `site/` | L'application (`index.html`, un seul fichier) et son icône pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
 | `netlify/functions/catalogue.mjs` | Le petit programme qui garde le catalogue en ligne, protégé par un code secret. |
-| `netlify/functions/ambiance.mjs` | Le petit programme qui propose l'ambiance d'une chanson grâce à Last.fm. |
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
-| `outils/test-ambiances-lastfm.html` | Page à ouvrir sur l'ordinateur pour tester sa clé Last.fm et voir quelles ambiances seraient proposées à ses chansons. Non publiée. |
 | `logo/` | Le logo en images à télécharger : icône carrée, icône arrondie, micro-dé seul, logo horizontal (fond magenta ou transparent). Ces fichiers ne sont pas publiés sur le site. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
 | `netlify.toml`, `package.json` | Les réglages pour Netlify. |
@@ -30,13 +28,9 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
    **Project configuration** → **Environment variables** → **Add a variable**
    - Key : `CATALOGUE_CODE`
    - Value : votre code, **au moins 8 caractères** : une petite phrase inventée par vous, à ne jamais écrire dans le dépôt (Netlify bloque la mise en ligne s'il la trouve dans les fichiers)
-5. (Facultatif) Pour que l'appli propose l'ambiance des chansons : créer une clé gratuite sur
-   [last.fm/api/account/create](https://www.last.fm/api/account/create), puis l'ajouter de la même façon :
-   - Key : `LASTFM_KEY`
-   - Value : la clé « API key » donnée par Last.fm
-6. Relancer une mise en ligne pour que les réglages soient pris en compte :
+5. Relancer une mise en ligne pour que les réglages soient pris en compte :
    **Deploys** → **Trigger deploy** → **Deploy project**.
-7. Renommer le site si besoin : **Project configuration** → **Change project name**.
+6. Renommer le site si besoin : **Project configuration** → **Change project name**.
 
 Ensuite, chaque modification arrivée sur `main` est mise en ligne automatiquement.
 
@@ -67,3 +61,10 @@ les chansons restent dans ce navigateur.
 
 Ouvrir le site dans Chrome (Android) ou Safari (iPhone), puis menu **⋮** → **Ajouter à l'écran d'accueil**
 (sur iPhone : bouton **Partager** → **Sur l'écran d'accueil**). L'appli s'ouvre alors en plein écran, avec son icône.
+
+## Les ambiances
+
+Trois ambiances : 🕺 **Ça danse**, 🎸 **Ça envoie**, 💔 **Émotion**. L'appli les propose toute seule
+(énergie de la musique mesurée par ReccoBeats, ballades repérées sur Wikipédia), sans compte ni clé.
+**⚙ Réglages → Ambiances → « ✨ Reclasser avec la musique »** range tout le catalogue d'un coup.
+Une ambiance choisie à la main n'est jamais modifiée par l'appli.
