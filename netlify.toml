@@ -2,8 +2,8 @@
 [build]
   # Le dossier publié sur Internet : seulement l'appli (pas les sauvegardes ni la documentation).
   publish = "site"
-  # Rien à construire : l'appli est un seul fichier.
-  command = ""
+  # Rien à construire : l'appli est un seul fichier. Cette commande ne fait qu'afficher un message.
+  command = "npm run build"
 
 [functions]
   # Le petit programme qui garde le catalogue en ligne.

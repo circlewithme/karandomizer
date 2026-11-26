@@ -8,7 +8,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 
 - **One self-contained file: `site/index.html`** (~1000 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts).
 - **One Netlify Function: `netlify/functions/catalogue.mjs`** (the online catalogue, see below). Its only dependency is `@netlify/blobs` (`package.json`).
-- Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public) and has no build command. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
+- Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
 - Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
 - Data lives in the browser's **localStorage**, and, once a device is connected, in the **online catalogue** shared by all devices.
 
