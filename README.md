@@ -28,7 +28,7 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
    **Project configuration** → **Environment variables** → **Add a variable**
    - Key : `CATALOGUE_CODE`
    - Value : votre code, **au moins 8 caractères** : une petite phrase inventée par vous, à ne jamais écrire dans le dépôt (Netlify bloque la mise en ligne s'il la trouve dans les fichiers)
-5. Relancer une mise en ligne pour que le code soit pris en compte :
+5. Relancer une mise en ligne pour que les réglages soient pris en compte :
    **Deploys** → **Trigger deploy** → **Deploy project**.
 6. Renommer le site si besoin : **Project configuration** → **Change project name**.
 
@@ -61,3 +61,10 @@ les chansons restent dans ce navigateur.
 
 Ouvrir le site dans Chrome (Android) ou Safari (iPhone), puis menu **⋮** → **Ajouter à l'écran d'accueil**
 (sur iPhone : bouton **Partager** → **Sur l'écran d'accueil**). L'appli s'ouvre alors en plein écran, avec son icône.
+
+## Les ambiances
+
+Trois ambiances : 🕺 **Ça danse**, 🎸 **Ça envoie**, 💔 **Émotion**. L'appli les propose toute seule
+(énergie de la musique mesurée par ReccoBeats, ballades repérées sur Wikipédia), sans compte ni clé.
+**⚙ Réglages → Ambiances → « ✨ Reclasser avec la musique »** range tout le catalogue d'un coup.
+Une ambiance choisie à la main n'est jamais modifiée par l'appli.
