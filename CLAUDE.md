@@ -125,7 +125,7 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 - **Security**: everything coming from storage, files or iTunes is text. Always escape with `esc()` or use `textContent`. Only `https://` links, and only mzstatic covers.
 - Phone first: 44 px touch targets, 16 px inputs, no `alert`/`confirm`/`prompt`, `prefers-reduced-motion` respected, light and dark themes via `light-dark()`.
 - Design: magenta "curtain" band `#d4145a`, spotlight yellow `#ffd23f`, plum karaoke screen `#23081d`; fonts Bungee (titles) + Inter.
-- Logo: a microphone whose head is a golden die showing five (karaoke + random), tilted, on the magenta gradient with a yellow spotlight glow and two sparkles. Source `site/icon.svg`; the header uses the same mark without background (inline `svg.logo`, gradient ids `lg-*`). PNG icons are rendered from `icon.svg` with headless Chromium.
+- Logo: a microphone whose head is a golden die showing five (karaoke + random), tilted, on the magenta gradient with a yellow spotlight glow and two sparkles. Source `site/icon.svg`; the header uses the same mark without background (inline `svg.logo`, gradient ids `lg-*`). PNG icons are rendered from `icon.svg` with headless Chromium. `logo/` (not published) holds downloadable exports for the owner: square and rounded 1024 px icons, the mark alone on transparent, horizontal logo (mark + Bungee wordmark + tagline) on magenta and on transparent.
 
 ## Leftovers to clean
 
