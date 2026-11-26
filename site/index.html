@@ -112,6 +112,40 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .chip small{font-size:12px;font-weight:700;opacity:.6;margin-left:-2px}
 .chip.sm{min-height:44px;padding:6px 13px;font-size:15px;gap:6px}
 .chip[class*=m-]:not([aria-pressed=true]){background:color-mix(in srgb,var(--m) 13%,var(--card));border-color:color-mix(in srgb,var(--m) 45%,var(--line))}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1.5px solid var(--line)}
+.modes button{min-height:46px;border:0;border-radius:12px;background:none;color:var(--muted);font:700 16px Inter,sans-serif;cursor:pointer}
+.modes button[aria-selected=true]{background:var(--band);color:#fff;box-shadow:0 4px 12px -4px rgba(212,20,90,.6)}
+.scrollrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:2px max(4vw,16px);scroll-padding:0 16px}
+.scrollrow::-webkit-scrollbar{display:none}.scrollrow .chip{flex:none}
+@media(min-width:761px){.scrollrow{flex-wrap:wrap;margin:0;padding:0}}
+.fline{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer;text-align:left}
+.fline .fl-t{flex:none}.fline .chev{font-size:22px;color:var(--muted);line-height:1}
+.frows{display:grid;border-top:1px solid var(--line)}
+.frow{border-bottom:1px solid var(--line)}
+.frow-h{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:0 2px;border:0;background:none;color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer;text-align:left}
+.frow-h .val{flex:1;text-align:right;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow-h .val.on{color:var(--bandink);font-weight:700}
+.frow-h .chev{color:var(--muted);transition:transform .2s;font-size:20px}
+.frow-h[aria-expanded=true] .chev{transform:rotate(90deg)}
+.frow .chips{padding:2px 0 14px}
+.fswitch{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:54px;border:0;background:none;color:var(--ink);font:600 16px Inter,sans-serif;cursor:pointer;padding:0 2px;border-bottom:1px solid var(--line)}
+.fswitch .sw{width:46px;height:28px;border-radius:99px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.fswitch .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.fswitch[aria-pressed=true] .sw{background:var(--band)}.fswitch[aria-pressed=true] .sw::after{transform:translateX(18px)}
+.ffoot{display:grid;grid-template-columns:auto 1fr;gap:10px;position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));background:var(--bg);padding:10px 0 calc(4px + env(safe-area-inset-bottom));margin-bottom:calc(-22px - env(safe-area-inset-bottom))}
+.shead2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.shead2 h2{font-size:22px}
+/* roue (mode Surprise) */
+.wheelbox{position:relative;width:min(100%,330px);aspect-ratio:1;margin:0 auto}
+.wheel{width:100%;height:100%;display:block}
+.wpointer{position:absolute;left:50%;top:-8px;transform:translateX(-50%);width:40px;height:50px;z-index:2;filter:drop-shadow(0 4px 6px rgba(0,0,0,.5))}
+.whub{position:absolute;inset:0;margin:auto;width:24%;height:24%;border-radius:50%;background:radial-gradient(circle at 40% 35%,#4a1640,var(--screen));box-shadow:0 0 0 5px var(--accent),0 6px 18px rgba(0,0,0,.55);display:grid;place-items:center;z-index:2;border:0;cursor:pointer;padding:0}
+.whub svg{width:62%;height:auto}
+.bulb{fill:#ffe9a0;animation:blink 1s steps(1) infinite}.bulb.b{animation-delay:.5s}
+.spinning .bulb{animation-duration:.25s}
+@keyframes blink{50%{fill:#6b3a1c}}
+.spinbtn{justify-self:center;min-height:54px;padding:12px 28px;border-radius:999px;border:0;cursor:pointer;color:#2a1600;font:400 19px/1 Bungee,Impact,sans-serif;background:radial-gradient(circle at 40% 30%,#fff3b0,var(--accent) 55%,#e99a10);box-shadow:0 10px 30px -8px rgba(255,210,63,.6)}
+.spinbtn[disabled]{opacity:.55;cursor:default}
 .fgroups{display:grid;gap:14px;padding-top:2px}
 .fgroup{display:grid;gap:8px}
 .flabel{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
@@ -145,7 +179,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .res{display:grid;grid-template-columns:112px minmax(0,1fr);gap:16px;align-items:center}
 .res .pic{width:112px;height:112px;border-radius:14px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
 .res .pic b{font-size:44px}
-.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 .btn{font-size:15px;gap:5px;padding:8px 4px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.row3 .btn{font-size:15px;gap:5px;padding:8px 4px;white-space:nowrap}
 .screen .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff;padding:10px 8px}
 .screen .btn.yt{background:var(--accent);border-color:var(--accent);color:#2a1600}
 .screen .left{font-size:13px;color:#f7a9cc;margin:0;text-align:center}
@@ -247,21 +281,20 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 <section class="view" id="v-tirage">
   <div class="draw">
     <div class="filters">
-      <div class="chips" id="f-moods" role="group" aria-label="Ambiance">
-        <button class="chip" type="button" data-fmood="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Toutes</button>
-        <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🎉</span>Festif</button>
-        <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">⚡</span>Énergique</button>
-        <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">🌙</span>Doux</button>
-        <button class="chip m-triste" type="button" data-fmood="triste" aria-pressed="false"><span class="em" aria-hidden="true">🥀</span>Mélancolique</button>
+      <div class="modes" role="tablist" aria-label="Mode de tirage">
+        <button role="tab" type="button" data-mode="pick" aria-selected="true"><span aria-hidden="true">🎯</span> Je choisis</button>
+        <button role="tab" type="button" data-mode="wheel" aria-selected="false"><span aria-hidden="true">🎡</span> Surprise</button>
       </div>
-      <details class="fold" id="f-fold">
-        <summary><span class="sumt">Plus de filtres</span><span class="fsum" id="f-sum"></span><span class="badge" id="f-active"></span></summary>
-        <div class="fgroups" id="f-groups"></div>
-        <div class="foldfoot">
-          <button class="chip" type="button" id="f-fav" aria-pressed="false"><span class="em" aria-hidden="true">♥</span>Favoris seulement</button>
-          <button class="btn small" type="button" id="f-reset">Tout effacer</button>
+      <div id="pick-tools" class="filters">
+        <div class="chips scrollrow" id="f-moods" role="group" aria-label="Ambiance">
+          <button class="chip" type="button" data-fmood="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Toutes</button>
+          <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🎉</span>Festif</button>
+          <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">⚡</span>Énergique</button>
+          <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">🌙</span>Doux</button>
+          <button class="chip m-triste" type="button" data-fmood="triste" aria-pressed="false"><span class="em" aria-hidden="true">🥀</span>Mélancolique</button>
         </div>
-      </details>
+        <button class="fline" type="button" id="f-open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="fl-t">Filtres</span><span class="fsum" id="f-sum">Aucun</span><span class="badge" id="f-active"></span><span class="chev" aria-hidden="true">›</span></button>
+      </div>
     </div>
     <div class="screen idle" id="screen" aria-live="polite"></div>
   </div>
@@ -271,16 +304,9 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
   <div class="ctools">
     <label class="search"><span class="sr">Rechercher</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="q" placeholder="Titre, artiste ou style" autocomplete="off"></label>
     <div class="ctrow">
-      <button class="btn small" type="button" id="c-toggle" aria-expanded="false" aria-controls="c-fold">Filtres <span class="badge" id="c-active"></span></button>
+      <button class="btn small" type="button" id="c-toggle">Filtres <span class="badge" id="c-active"></span></button>
       <label class="sortlab" style="flex:1"><span class="sr">Trier par</span><select id="c-sort" style="width:100%"><option value="title">Titre A → Z</option><option value="artist">Artiste A → Z</option><option value="sung">Les plus chantées</option></select></label>
       <button class="iconbtn" type="button" id="c-view" aria-label="Afficher en grandes cartes" title="Changer l'affichage"></button>
-    </div>
-    <div class="fold cpanel" id="c-fold" hidden>
-      <div class="fgroups" id="c-groups"></div>
-      <div class="foldfoot">
-        <button class="chip" type="button" id="f-check" aria-pressed="false"><span class="em" aria-hidden="true">⚠</span>À vérifier seulement</button>
-        <button class="btn small" type="button" id="reset">Tout effacer</button>
-      </div>
     </div>
   </div>
   <p class="count" id="count2" style="margin-top:10px"></p>
@@ -410,7 +436,7 @@ const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','An
 const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara','Michel Sardou',1981,'Variété française',2],['I Will Survive','Gloria Gaynor',1978,'Disco / Funk',2],['Wonderwall','Oasis',1995,'Rock',1],['Alexandrie Alexandra','Claude François',1978,'Variété française',1],['Dancing Queen','ABBA',1976,'Disco / Funk',2],['Toxic','Britney Spears',2003,'Pop',2],['Shallow','Lady Gaga & Bradley Cooper',2018,'Pop',3]];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+let drawMode='pick',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(u)?u:''}
@@ -500,18 +526,34 @@ function chipGroups(F,withMood){
   {const c=cnt(s=>s.style||'');const st=Object.keys(c).filter(Boolean).sort((a,b)=>c[b]-c[a]||cmp(a,b));g.push(['style','Style',[['','Tous les styles']].concat(st.map(k=>[k,esc(k),c[k]]))])}
   return g.map(([k,lab,opts])=>'<div class="fgroup"><p class="flabel">'+lab+'</p><div class="chips" role="group" aria-label="'+lab+'">'+opts.map(([v,t,n])=>'<button class="chip sm'+(k==='mood'&&MOODL[v]?' m-'+v:'')+'" type="button" data-fk="'+k+'" data-fv="'+esc(v)+'" aria-pressed="'+(F[k]===v)+'">'+t+(n?'<small>'+n+'</small>':'')+'</button>').join('')+'</div></div>').join('');
 }
-let chipCache={};
-function setHTML(sel,h){if(chipCache[sel]!==h){chipCache[sel]=h;$(sel).innerHTML=h}}
+function openFilters(target){filterFor=target;filterOpen='';renderFilters();$('#sheet').hidden=false;$('#sheet-box').querySelector('[data-close]').focus({preventScroll:true})}
+function renderFilters(){
+  const F=filterFor==='T'?fT:fC,withMood=filterFor==='C',box=$('#sheet-box');box.dataset.kind='filters';
+  const html=chipGroups(F,withMood);const tmp=document.createElement('div');tmp.innerHTML=html;
+  const n=filtered(filterFor==='C').length;
+  let rows='';
+  tmp.querySelectorAll('.fgroup').forEach(g=>{
+    const k=g.querySelector('[data-fk]').dataset.fk,lab=g.querySelector('.flabel').textContent,on=g.querySelector('[aria-pressed=true]');
+    const val=!F[k]?(k==='style'?'Tous':'Toutes'):k==='mood'?(F.mood==='none'?'Sans ambiance':MOODE[F.mood]+' '+MOODL[F.mood]):k==='era'?eraLabel(F.era==='old'?1960:+F.era):k==='diff'?DIFF[F.diff]:k==='lang'?(F.lang==='none'?'Non précisée':F.lang==='other'?'Autres langues':LANG[F.lang]):F.style;
+    rows+='<div class="frow"><button class="frow-h" type="button" data-fopen="'+k+'" aria-expanded="'+(filterOpen===k)+'"><span>'+lab+'</span><span class="val'+(F[k]?' on':'')+'">'+esc(val)+'</span><span class="chev" aria-hidden="true">›</span></button>'+(filterOpen===k?g.querySelector('.chips').outerHTML:'')+'</div>';
+  });
+  const tog=filterFor==='T'?['fav','♥ Favoris seulement',fT.fav]:['check','⚠ Infos à vérifier seulement',fC.check];
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">Filtres'+(filterFor==='C'?' du catalogue':' du tirage')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+    +'<div class="frows">'+rows+'<button class="fswitch" type="button" data-ftog="'+tog[0]+'" aria-pressed="'+!!tog[2]+'"><span>'+tog[1]+'</span><span class="sw" aria-hidden="true"></span></button></div>'
+    +'<div class="ffoot"><button class="btn" type="button" data-freset>Tout effacer</button><button class="btn main" type="button" data-close'+(n?'':' disabled')+'>'+(n?'Voir '+plural(n):'Aucune chanson')+'</button></div>';
+}
 function fillSelects(){
   const used=[...new Set(all().map(s=>s.style).filter(Boolean))];
   const st=[...STYLES,...used.filter(x=>!STYLES.includes(x))];
-  setHTML('#f-groups',chipGroups(fT,false));setHTML('#c-groups',chipGroups(fC,true));syncSel();
+  syncSel();if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='filters')renderFilters();
   const cur=$('#i-style').value;
   $('#i-style').innerHTML='<option value="">À définir</option>'+st.map(x=>'<option>'+esc(x)+'</option>').join('');
   $('#i-style').value=cur;
 }
-function syncSel(){$('#c-sort').value=fC.sort;$('#f-fav').setAttribute('aria-pressed',String(!!fT.fav));$('#f-check').setAttribute('aria-pressed',String(!!fC.check));
-  $('#f-sum').textContent=[fT.style,eraLabel(fT.era==='old'?1960:+fT.era||0),DIFF[fT.diff],fT.lang==='none'?'Langue non précisée':LANG[fT.lang],fT.fav?'♥ Favoris':''].filter(Boolean).join(' · ');document.querySelectorAll('[data-fmood]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmood===fT.mood)))}
+function fSummary(F,withMood){return [withMood?(F.mood==='none'?'Sans ambiance':MOODL[F.mood]):'',eraLabel(F.era==='old'?1960:+F.era||0),DIFF[F.diff],F.lang==='none'?'Langue non précisée':F.lang==='other'?'Autres langues':LANG[F.lang],F.style,F.fav?'♥ Favoris':'',F.check?'À vérifier':''].filter(Boolean).join(' · ')}
+function syncSel(){$('#c-sort').value=fC.sort;
+  $('#f-sum').textContent=fSummary(fT,false)||'Aucun';$('#f-sum').classList.toggle('on',!!fSummary(fT,false));
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mode===drawMode)));$('#pick-tools').hidden=drawMode!=='pick';document.querySelectorAll('[data-fmood]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmood===fT.mood)))}
 
 function render(){
   fillSelects();
@@ -528,20 +570,49 @@ function render(){
   showScreen();
 }
 
+const WCOL={festif:['var(--festif)','#1d0f1a'],energie:['var(--energie)','#1d0f1a'],doux:['var(--doux)','#fff'],triste:['var(--triste)','#fff']};
+function wheelOrder(){const have=['festif','doux','energie','triste'].filter(m=>all().some(s=>s.mood===m));if(!have.length)return[];const o=[];while(o.length<6||o.length%have.length)o.push(...have);return o.slice(0,have.length===4?8:have.length===3?6:6)}
+function wheelHTML(){
+  const order=wheelOrder();
+  if(!order.length)return '<p class="slogan">Surprise&#8239;!</p><h2>La roue a besoin d\'ambiances</h2><p class="empty">Donnez une ambiance à vos chansons, et la roue pourra choisir pour vous.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-classify>Classer mes chansons</button></div>';
+  const N=order.length,STEP=360/N,R=178,pt=(a,r)=>{const t=(a-90)*Math.PI/180;return(r*Math.cos(t)).toFixed(2)+' '+(r*Math.sin(t)).toFixed(2)};
+  let h='<circle r="196" fill="#3a1030"/><circle r="196" fill="none" stroke="#ffd23f" stroke-width="3"/>';
+  order.forEach((m,i)=>{const a0=i*STEP,mid=a0+STEP/2;
+    h+='<path d="M0 0L'+pt(a0,R)+'A'+R+' '+R+' 0 0 1 '+pt(a0+STEP,R)+'Z" style="fill:'+WCOL[m][0]+'" stroke="#23081d" stroke-width="3"/>';
+    h+='<g transform="rotate('+mid+')"><text y="-147" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="'+(m==='triste'?12.5:14)+'" fill="'+WCOL[m][1]+'">'+MOODL[m]+'</text><text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text></g>'});
+  for(let i=0;i<24;i++){const [x,y]=pt(i*15,188).split(' ');h+='<circle class="bulb'+(i%2?' b':'')+'" cx="'+x+'" cy="'+y+'" r="4.5"/>'}
+  return '<p class="slogan">Surprise&#8239;! La roue choisit l\'ambiance</p><div class="wheelbox" id="wheelbox"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="#ffd23f" stroke="#23081d" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="#23081d"/></svg><svg class="wheel" id="wheel" viewBox="-200 -200 400 400" role="img" aria-label="Roue des ambiances" style="transform:rotate('+wheelRot+'deg)">'+h+'</svg><button class="whub" type="button" data-spin aria-label="Lancer la roue"><svg viewBox="146 94 220 220" aria-hidden="true"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></button></div><button class="spinbtn" type="button" data-spin>Lancer la roue</button>';
+}
+function spinWheel(){
+  if(wheelBusy)return;
+  if(current){current=null;showScreen()}
+  const order=wheelOrder(),w=$('#wheel');if(!order.length||!w)return;
+  wheelBusy=true;document.querySelectorAll('[data-spin]').forEach(b=>b.disabled=true);$('#wheelbox').classList.add('spinning');
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,N=order.length,STEP=360/N,i=Math.floor(Math.random()*N);
+  const target=-(i*STEP+STEP/2)+(Math.random()-.5)*STEP*.7,cur=((wheelRot%360)+360)%360;
+  wheelRot+=(reduce?0:360*5)+(((target-cur)%360)+360)%360;wheelMood=order[i];
+  let done=false;const finish=()=>{if(done)return;done=true;wheelBusy=false;
+    const pool=all().filter(s=>s.mood===wheelMood);if(!pool.length){showScreen();return}
+    const pick=pickFrom(pool);remaining=null;current=pick.id;justDrawn=!reduce;
+    try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
+    showScreen();const sc=$('#screen'),r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'})};
+  w.addEventListener('transitionend',finish,{once:true});setTimeout(finish,reduce?300:5200);
+  requestAnimationFrame(()=>{w.style.transition='transform '+(reduce?0.01:4.6)+'s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+wheelRot+'deg)'});
+}
 function poolText(n){const m=MOODL[fT.mood];return n?plural(n)+(m?' '+m.toLowerCase()+(n>1&&!/e$/.test(m)?'s':''):'')+' dans la sélection':'Aucune chanson ne correspond : élargissez les filtres.'}
 function showScreen(){
   const sc=$('#screen'),total=all().length;
   if(!total){sc.className='screen idle';sc.innerHTML='<p class="lab">Prochaine chanson</p><h2>Rien à chanter… pour l\'instant</h2><p class="empty">Ajoutez quelques titres, ou importez votre sauvegarde.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-go="ajouter">Ajouter des chansons</button><button class="btn" type="button" data-go="reglages">Importer une sauvegarde</button></div>';return}
+  if(wheelBusy)return;
+  if(!current&&drawMode==='wheel'){sc.className='screen idle';sc.innerHTML=wheelHTML();return}
   if(!current){const n=filtered(false).length;sc.className='screen idle';sc.innerHTML='<p class="slogan">Le karaoké au hasard !</p><button class="spot" id="spot" type="button" data-draw'+(n?'':' disabled')+'><span>Tirer au sort</span><small>'+(n?plural(n):'aucune chanson')+'</small></button><p class="empty">'+esc(poolText(n))+'</p>';return}
   const s=songs[current];
   sc.className='screen'+(justDrawn?' lights':'');
-  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px"><div class="res">'+pic(s)+'<div><p class="lab">Prochaine chanson</p><h2>'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+'</p></div></div><div class="tags">'+tags(s)+'</div><a class="btn yt big" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a><div class="row3"><button class="btn" type="button" data-sung="'+esc(current)+'"'+(sungNow===current?' disabled':'')+'>'+(sungNow===current?IC.check+'Noté':'J\'ai chanté')+'</button><button class="btn" type="button" data-redraw>'+IC.again+'Une autre</button><button class="btn" type="button" data-open="'+esc(current)+'">Fiche</button></div>'+(remaining!==null?'<p class="left">'+(remaining?remaining+' chanson'+(remaining>1?'s':'')+' à découvrir avant les répétitions':'Toute la sélection est passée : le prochain tirage recommence un tour')+'</p>':'')+'</div>';
+  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px"><div class="res">'+pic(s)+'<div><p class="lab">'+(drawMode==='wheel'&&MOODL[s.mood]?'La roue a choisi '+MOODE[s.mood]+' '+MOODL[s.mood]:'Prochaine chanson')+'</p><h2>'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+'</p></div></div><div class="tags">'+tags(s)+'</div><a class="btn yt big" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a><div class="row3"><button class="btn" type="button" data-sung="'+esc(current)+'"'+(sungNow===current?' disabled':'')+'>'+(sungNow===current?IC.check+'Noté':'J\'ai chanté')+'</button>'+(drawMode==='wheel'?'<button class="btn" type="button" data-spin>🎡&nbsp;Relancer</button>':'<button class="btn" type="button" data-redraw>'+IC.again+'Une autre</button>')+'<button class="btn" type="button" data-open="'+esc(current)+'">Fiche</button></div>'+(remaining!==null?'<p class="left">'+(remaining?remaining+' chanson'+(remaining>1?'s':'')+' à découvrir avant les répétitions':'Toute la sélection est passée : le prochain tirage recommence un tour')+'</p>':'')+'</div>';
   justDrawn=false;
 }
 
-function draw(){
-  const pool=filtered(false);
-  if(!pool.length){current=null;showScreen();return}
+function pickFrom(pool){
   const ids=new Set(pool.map(s=>s.id));
   let bag=[];try{bag=JSON.parse(localStorage.getItem('karaoke-bag')||'[]')}catch(e){}
   bag=Array.isArray(bag)?bag.filter(id=>ids.has(id)):[];
@@ -553,6 +624,12 @@ function draw(){
   const nextId=bag.pop(),pick=pool.find(s=>s.id===nextId)||pool[0];
   try{localStorage.setItem('karaoke-bag',JSON.stringify(bag))}catch(e){}
   remaining=bag.length;last=pick.id;sungNow=null;
+  return pick;
+}
+function draw(){
+  const pool=filtered(false);
+  if(!pool.length){current=null;showScreen();return}
+  const pick=pickFrom(pool);
   try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finish=()=>{sc.classList.remove('shuffle');current=pick.id;justDrawn=!reduce;showScreen();const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'})};
@@ -565,7 +642,7 @@ function sung(id){const s=songs[id];if(!s)return;put(id,{...s,sung:(s.sung||0)+1
 
 function openSheet(id,keepFold){
   const s=songs[id];if(!s)return;confirmDel=false;
-  const box=$('#sheet-box'),wasOpen=!$('#sheet').hidden,foldOpen=keepFold||s.meta==='check'||s.meta==='miss';
+  const box=$('#sheet-box');box.dataset.kind='song';const wasOpen=!$('#sheet').hidden,foldOpen=keepFold||s.meta==='check'||s.meta==='miss';
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead">'+pic(s)+'<div><h2 id="s-title">'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+(s.year?' · '+esc(s.year):'')+'</p></div><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +'<div class="tags soft">'+tags(s)+'</div>'
    +'<p class="hint">'+(s.sung?'Chantée '+esc(s.sung)+' fois · dernière fois le '+esc(new Date(s.lastSung).toLocaleDateString('fr-FR')):'Jamais chantée pour l\'instant')+'</p>'
@@ -582,7 +659,7 @@ function openSheet(id,keepFold){
   $('#s-link').value=s.link||'';
   $('#sheet').hidden=false;if(!wasOpen)box.querySelector('[data-close]').focus({preventScroll:true});
 }
-function closeSheet(){$('#sheet').hidden=true}
+function closeSheet(){$('#sheet').hidden=true;$('#sheet-box').dataset.kind=''}
 
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
@@ -607,27 +684,26 @@ function matchStyle(v){v=String(v||'').trim();if(!v)return'';const x=STYLES.find
 
 /* events */
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
-$('#f-groups').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(b){fT[b.dataset.fk]=b.dataset.fv;render()}});
-$('#c-groups').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(b){fC[b.dataset.fk]=b.dataset.fv;render()}});
+$('#f-open').addEventListener('click',()=>openFilters('T'));
+document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||wheelBusy)return;drawMode=b.dataset.mode;try{localStorage.setItem('karaoke-mode',drawMode)}catch(x){}current=null;render()});
+try{if(localStorage.getItem('karaoke-mode')==='wheel')drawMode='wheel'}catch(e){}
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=b.dataset.fmood;render()});
-$('#f-reset').addEventListener('click',()=>{Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
-$('#c-toggle').addEventListener('click',()=>{const o=$('#c-fold').hidden;$('#c-fold').hidden=!o;$('#c-toggle').setAttribute('aria-expanded',String(o))});
+$('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#status').addEventListener('click',()=>setView('reglages'));
 $('#back').addEventListener('click',()=>setView(lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
 $('#manual-open').addEventListener('click',()=>{$('#form').hidden=false;$('#form').scrollIntoView({block:'start'});$('#i-title').value=$('#i-title').value||$('#s-q').value.trim();$('#i-title').focus({preventScroll:true})});
-$('#f-fav').addEventListener('click',()=>{fT.fav=!fT.fav;render()});
-$('#f-check').addEventListener('click',()=>{fC.check=!fC.check;render()});
 $('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
 $('#q').addEventListener('input',e=>{fC.q=e.target.value;render()});
-$('#reset').addEventListener('click',()=>{Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false});$('#q').value='';render();syncSel()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openSheet(b.dataset.id)});
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.sung){sungNow=t.dataset.sung;sung(t.dataset.sung)}
   else if(t.hasAttribute('data-redraw')||t.hasAttribute('data-draw'))draw();
+  else if(t.hasAttribute('data-spin'))spinWheel();
+  else if(t.hasAttribute('data-classify')){clsSkip=new Set();openClassify()}
   else if(t.dataset.open)openSheet(t.dataset.open);
   else if(t.dataset.go)setView(t.dataset.go);
 });
@@ -636,6 +712,10 @@ $('#sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const msg=$('#s-msg');
   if(t.hasAttribute('data-close'))closeSheet();
+  else if(t.dataset.fopen){filterOpen=filterOpen===t.dataset.fopen?'':t.dataset.fopen;renderFilters()}
+  else if(t.dataset.fk){(filterFor==='T'?fT:fC)[t.dataset.fk]=t.dataset.fv;render();renderFilters()}
+  else if(t.dataset.ftog){const F=filterFor==='T'?fT:fC;F[t.dataset.ftog]=!F[t.dataset.ftog];render();renderFilters()}
+  else if(t.hasAttribute('data-freset')){if(filterFor==='T')Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});else Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',check:false});render();renderFilters()}
   else if(t.dataset.fav){const s=songs[t.dataset.fav];put(t.dataset.fav,{...s,fav:!s.fav});openSheet(t.dataset.fav,$('#s-fold').open);$('#s-msg').textContent=s.fav?'Retirée des favoris.':'Ajoutée aux favoris.'}
   else if(t.dataset.sungs){const id=t.dataset.sungs;sung(id);if(current===id)sungNow=id;openSheet(id,$('#s-fold').open);$('#s-msg').textContent='Noté ! Bravo 🎤';render()}
   else if(t.dataset.savelink){const v=$('#s-link').value.trim();if(v&&!/^https:\/\//.test(v)){msg.textContent='Le lien doit commencer par https://';return}const id=t.dataset.savelink;put(id,{...songs[id],link:v});openSheet(id,true);$('#s-msg').textContent='Lien enregistré.'}
@@ -787,7 +867,7 @@ $('#q-acts').addEventListener('click',e=>{
   const t=e.target.closest('button[data-q]');if(!t)return;const a=t.dataset.q;
   if(a==='pause'){qPause=true;showQueue()}
   else if(a==='run'){qNote='';runQueue()}
-  else if(a==='check'){fC.check=true;$('#c-fold').hidden=false;$('#c-toggle').setAttribute('aria-expanded','true');setView('catalogue');render()}
+  else if(a==='check'){fC.check=true;setView('catalogue');render()}
   else if(a==='hide'){qTotal=0;saveQ();showQueue()}
 });
 /* lecture des fichiers d'import (CSV, TXT, exports Excel abîmés) */
@@ -1211,7 +1291,6 @@ loadLocal();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
 showSync();
-if(matchMedia('(min-width: 761px)').matches){$('#c-fold').hidden=false;$('#c-toggle').setAttribute('aria-expanded','true')}
 for(const id of Object.keys(songs))songs[id]=withMood(songs[id]);saveLocal();render();renderSugg();
 $('#cls-go').addEventListener('click',()=>{clsSkip=new Set();openClassify()});
 loadQ();showQueue();if(pendingList().length)runQueue();
