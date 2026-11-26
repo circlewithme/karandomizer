@@ -2,28 +2,52 @@
 
 Petite application web pour le karaoké : on garde la liste des chansons qu'on aime chanter,
 on filtre (ambiance, style, difficulté, époque, langue…) et on **tire une chanson au sort**.
-Pensée d'abord pour le téléphone.
+Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablette.
 
 ## Contenu du dépôt
 
 | Fichier / dossier | À quoi ça sert |
 |---|---|
-| `index.html` | L'application complète, en un seul fichier. |
-| `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). |
+| `site/index.html` | L'application complète, en un seul fichier. C'est le seul dossier publié sur Internet. |
+| `netlify/functions/catalogue.mjs` | Le petit programme qui garde le catalogue en ligne, protégé par un code secret. |
+| `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
-| `netlify.toml` | Réglage pour publier le site sur Netlify directement depuis GitHub. |
+| `netlify.toml`, `package.json` | Les réglages pour Netlify. |
 
-## Utiliser l'application
+## Mettre le site en ligne (une seule fois)
 
-- **Sur l'ordinateur** : ouvrir `index.html` dans un navigateur, c'est tout.
-- **En ligne** : glisser `index.html` sur [Netlify Drop](https://app.netlify.com/drop),
-  ou relier ce dépôt à Netlify pour garder toujours la même adresse.
+1. Créer un compte sur [netlify.com](https://www.netlify.com) avec **Sign up with GitHub**.
+2. **Add new project** → **Import an existing project** → **GitHub** → autoriser le dépôt `karandomizer`.
+3. Branche **`main`**, ne rien changer d'autre, **Deploy**.
+4. Choisir le code secret du catalogue :
+   **Project configuration** → **Environment variables** → **Add a variable**
+   - Key : `CATALOGUE_CODE`
+   - Value : votre code, **au moins 8 caractères** (une petite phrase est idéale, ex. `micro-rose-sur-la-scene`)
+5. Relancer une mise en ligne pour que le code soit pris en compte :
+   **Deploys** → **Trigger deploy** → **Deploy project**.
+6. Renommer le site si besoin : **Project configuration** → **Change project name**.
 
-## Retrouver son catalogue
+Ensuite, chaque modification arrivée sur `main` est mise en ligne automatiquement.
 
-Les chansons sont enregistrées **dans le navigateur** de l'appareil utilisé.
-Pour les retrouver ailleurs (autre téléphone, nouvelle adresse du site) :
+## Le catalogue en ligne
 
-1. Dans l'appli, onglet **Ajouter** → **Sauvegarde complète** pour exporter un `.json`.
-2. Ranger ce fichier dans le dossier `sauvegardes/`.
-3. Sur le nouvel appareil : **Ajouter** → **Importer une liste** → choisir le fichier.
+Sur chaque appareil (téléphone, ordinateur…), une seule fois :
+**Ajouter** → **Catalogue en ligne** → taper le code secret → **Connecter cet appareil**.
+
+- Le premier appareil connecté envoie ses chansons en ligne.
+- Les suivants récupèrent le catalogue en ligne et y ajoutent leurs chansons absentes (les doublons titre + artiste sont ignorés).
+- Ensuite, chaque changement est envoyé tout seul, et l'appli récupère les nouveautés à chaque ouverture.
+- Sans réseau, l'appli continue de marcher : les changements partent au retour de la connexion.
+
+Si vous changez le code dans Netlify, chaque appareil vous le redemandera.
+
+## Sauvegarde de sécurité
+
+Même avec le catalogue en ligne, gardez de temps en temps une copie :
+**Ajouter** → **Télécharger la sauvegarde complète**, puis rangez le fichier dans `sauvegardes/`.
+Pour la restaurer : **Ajouter** → **Importer une liste** → choisir le fichier.
+
+## Ouvrir l'appli sans Internet
+
+Ouvrir `site/index.html` dans un navigateur suffit, mais le catalogue en ligne n'est alors pas disponible :
+les chansons restent dans ce navigateur.

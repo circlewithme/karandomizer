@@ -6,10 +6,11 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 
 ## Current state
 
-- **One self-contained file: `index.html`** (~960 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts).
-- Hosted as a static site on **Netlify Drop** (drag and drop the file). No backend. `netlify.toml` is ready for a future GitHub → Netlify deploy (publish the root, no build).
-- Repo layout: `index.html` (the app), `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner), `CLAUDE.md`. Default branch: `main`.
-- Data lives in the browser's **localStorage**: one browser = one catalogue. Changing the site address (each new Netlify Drop deploy) means the catalogue must be moved with the backup/restore feature.
+- **One self-contained file: `site/index.html`** (~1000 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts).
+- **One Netlify Function: `netlify/functions/catalogue.mjs`** (the online catalogue, see below). Its only dependency is `@netlify/blobs` (`package.json`).
+- Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public) and has no build command. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
+- Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
+- Data lives in the browser's **localStorage**, and, once a device is connected, in the **online catalogue** shared by all devices.
 
 ## Features
 
@@ -52,6 +53,14 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
   - *Copier la liste*: short text version.
 - "Ajouter des exemples": 8 demo songs.
 
+### Catalogue en ligne (sync)
+- Panel "Catalogue en ligne" in Ajouter: secret code → "Connecter cet appareil"; then "Synchroniser maintenant" / "Déconnecter cet appareil". Header status shows "Catalogue en ligne · synchronisé à HH:MM".
+- Server: `POST /api/catalogue`, header `x-code` (compared in constant time with env var `CATALOGUE_CODE`, min 8 chars, else 503), body `{ops:[{id,song}|{id,song:null}]}`; `ops:[]` = read. Applies ops to the blob `songs` in store `catalogue` (strong consistency, conditional write with `onlyIfMatch`/`onlyIfNew`, 5 retries), returns the full `{songs}`. Validates ids (`^[A-Za-z][A-Za-z0-9_-]{0,39}$`), song size (20 KB), body (3 MB), count (10 000).
+- Client: `saveLocal()` schedules a sync (1.5 s debounce) — every write path goes through it, including direct `songs[id]=` writes followed by `saveLocal()`. `syncNow()` diffs the current catalogue against `syncBase` (last server state, `karaoke-sync-base`), sends only the changes, then rebuilds `songs` = server state + changes made during the request. Per-song last write wins.
+- First connection of a device (`syncBase` null): reads the server, keeps the server version for songs with the same normalised title + artist, uploads local-only songs.
+- Syncs on start, on `visibilitychange` (pull when reopened, flush with `keepalive` when hidden), on `online`. Offline: changes stay local and are sent later. 401 → code forgotten (base kept), 503 → "code not set in Netlify", 404 → site not deployed from GitHub. Disabled on `file://`.
+- Only songs are synced; the draw bag, sort, dismissed suggestions and iTunes queue progress stay per device.
+
 ## Data model
 
 `songs` is an object `{ id: song }` saved as JSON in `localStorage['karaoke-songs']`. Ids look like `s<base36 time><random>`.
@@ -73,11 +82,12 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `itunes` | string | "title — artist" of the iTunes match, shown for `check` |
 | `demo` | bool | demo songs |
 
-Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions).
+Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue).
 
-## Key code (index.html, one `<script>` block)
+## Key code (site/index.html, one `<script>` block)
 
-- `put(id, song)` / `remove(id)`: the **only** write path. `put` runs `withLang` + `withMood` (fills guesses when the field is undefined), saves, re-renders.
+- `put(id, song)` / `remove(id)`: the normal write path. `put` runs `withLang` + `withMood` (fills guesses when the field is undefined), saves, re-renders. Any write must end with `saveLocal()` so the online catalogue gets it (`saveLocal(true)` = save without syncing, used only after applying server data).
+- Sync: `scheduleSync`, `syncNow`, `diffOps`, `applyOps`, `cleanServer`, `showSync` (also sets the header status; use it instead of a hard-coded idle status).
 - `render()`: refreshes filters, counters, catalogue cards, result screen, suggestions (when the Ajouter tab is open).
 - `filtered(useQ)`: `useQ=false` → Tirage filters `fT`, `useQ=true` → Catalogue filters `fC` + search + sort.
 - `draw()`: shuffle bag.
@@ -100,8 +110,8 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 
 ## Leftovers to clean
 
-- `col` and the `if(col){…}` branches in `put`/`remove` come from an earlier prototype hosted as a Claude artifact (cloud database). They are dead code here (`col` is always `null`).
 - The earlier Claude-artifact prototype ("Compléter avec Claude", synced database) is separate and no longer maintained.
+- Restoring a JSON backup adds `moodAuto:false` to songs whose `mood` is `''` (harmless, the backup round trip is otherwise identical).
 
 ## Testing
 
@@ -114,9 +124,11 @@ await page.goto('file:///…/index.html')
 
 Check after each change: no `pageerror`, import of a real YouTube Music CSV, queue, draw without repeats, filters independence, backup round trip (JSON identical after restore).
 
+The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
+
 ## Ideas not done yet
 
-- Real sync between devices (e.g. Supabase) instead of localStorage + backups.
 - "Paroles" button (link only).
 - Choose and remember the exact karaoke video automatically.
-- Proper repo structure (split CSS/JS), automated tests, deploy from GitHub to Netlify (stable address, so no more catalogue moves).
+- Proper repo structure (split CSS/JS), automated tests.
+- Install as an app on the phone (web manifest + icon).

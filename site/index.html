@@ -252,9 +252,22 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
     </div>
   </div>
 
+  <div class="panel" id="sync">
+    <h3>Catalogue en ligne</h3>
+    <p class="hint" id="sync-intro">Gardez un seul catalogue pour tous vos appareils : téléphone, ordinateur, tablette. Chaque changement est envoyé en ligne et retrouvé partout. Le code secret est celui réglé dans Netlify ; il est demandé une seule fois par appareil.</p>
+    <div id="sync-off" class="filters">
+      <label>Code secret<input type="password" id="sync-code" autocomplete="current-password" autocapitalize="off" spellcheck="false"></label>
+      <div class="actions"><button class="btn main" type="button" id="sync-go">Connecter cet appareil</button></div>
+    </div>
+    <div id="sync-on" hidden>
+      <div class="actions"><button class="btn" type="button" id="sync-now">Synchroniser maintenant</button><button class="btn" type="button" id="sync-out">Déconnecter cet appareil</button></div>
+    </div>
+    <p class="msg" id="sync-msg" role="status"></p>
+  </div>
+
   <div class="panel">
     <h3>Sauvegarde</h3>
-    <p class="hint">Vos chansons sont gardées dans ce navigateur uniquement. La <b>sauvegarde complète</b> garde tout : liens choisis, favoris, nombre de fois chantée, pochettes, langue, statut. Pour la restaurer, ici ou sur un autre appareil, choisissez le fichier avec « Choisir un fichier » dans « Importer une liste ».</p>
+    <p class="hint">Sans catalogue en ligne, vos chansons sont gardées dans ce navigateur uniquement. La <b>sauvegarde complète</b> garde tout : liens choisis, favoris, nombre de fois chantée, pochettes, langue, statut. Pour la restaurer, ici ou sur un autre appareil, choisissez le fichier avec « Choisir un fichier » dans « Importer une liste ».</p>
     <p class="msg" id="bk-msg" role="status"></p>
     <div class="actions">
       <button class="btn main" type="button" id="dl">Télécharger la sauvegarde complète</button>
@@ -276,7 +289,7 @@ const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','An
 const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara','Michel Sardou',1981,'Variété française',2],['I Will Survive','Gloria Gaynor',1978,'Disco / Funk',2],['Wonderwall','Oasis',1995,'Rock',1],['Alexandrie Alexandra','Claude François',1978,'Variété française',1],['Dancing Queen','ABBA',1976,'Disco / Funk',2],['Toxic','Britney Spears',2003,'Pop',2],['Shallow','Lady Gaga & Bradley Cooper',2018,'Pop',3]];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let remaining=null,songs={},col=null,current=null,last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+let remaining=null,songs={},current=null,last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(u)?u:''}
@@ -331,9 +344,9 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function setStatus(t){$('#status').textContent=t}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
-function saveLocal(){try{localStorage.setItem('karaoke-songs',JSON.stringify(songs))}catch(e){}}
-async function put(id,s){s=withMood(withLang(id,s));songs[id]=s;saveLocal();render();if(col){try{await col.doc(id).set(s)}catch(e){setStatus('Synchronisation impossible, gardé sur cet appareil')}}}
-async function remove(id){delete songs[id];saveLocal();render();if(col){try{await col.doc(id).delete()}catch(e){}}}
+function saveLocal(quiet){try{localStorage.setItem('karaoke-songs',JSON.stringify(songs))}catch(e){}if(!quiet)scheduleSync()}
+function put(id,s){s=withMood(withLang(id,s));songs[id]=s;saveLocal();render()}
+function remove(id){delete songs[id];saveLocal();render()}
 function all(){return Object.entries(songs).map(([id,s])=>({id,...s}))}
 function filtered(useQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||(F.mood==='none'?!s.mood:s.mood===F.mood))&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!F.check||s.meta==='check'||s.meta==='miss')&&(!q||[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q))).sort(useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
 function plural(n){return n+(n>1?' chansons':' chanson')}
@@ -549,7 +562,7 @@ async function lookup(id){
 function showQueue(){
   const pend=pendingList().length,box=$('#queue'),done=Math.max(0,qTotal-pend);
   const toCheck=all().filter(s=>s.meta==='check'||s.meta==='miss').length;
-  if(!qTotal&&!pend){box.hidden=true;setStatus('Vos chansons sont gardées dans ce navigateur');return}
+  if(!qTotal&&!pend){box.hidden=true;showSync();return}
   box.hidden=false;
   const tot=Math.max(qTotal,pend);
   $('#q-bar').style.width=(tot?Math.round(done/tot*100):100)+'%';
@@ -561,7 +574,7 @@ function showQueue(){
   }else{
     $('#q-text').textContent='Terminé : '+tot+' chanson'+(tot>1?'s':'')+' traitée'+(tot>1?'s':'')+(toCheck?', '+toCheck+' à vérifier.':'.');
     $('#q-acts').innerHTML=(toCheck?'<button class="btn main" type="button" data-q="check">Voir les chansons à vérifier</button>':'')+'<button class="btn" type="button" data-q="hide">Masquer</button>';
-    setStatus('Vos chansons sont gardées dans ce navigateur');
+    showSync();
   }
 }
 async function runQueue(){
@@ -948,15 +961,68 @@ $('#sg-list').addEventListener('click',e=>{
   else if(t.dataset.splay!==undefined){const r=items[+t.dataset.splay];if(!r||!r.preview)return;if(playing===r.preview){stopAudio();return}stopAudio();audio=new Audio(r.preview);playing=r.preview;audio.play().then(()=>{t.textContent='■ Stop'}).catch(()=>{t.textContent='Lecture impossible'});audio.onended=stopAudio}
 });
 
+/* catalogue en ligne (fonction Netlify /api/catalogue) */
+const SYNC_URL='/api/catalogue',canSync=/^https?:$/.test(location.protocol);
+let syncCode='',syncBase=null,syncTimer=null,syncBusy=false,syncAgain=false,syncAt='',syncNote='';
+try{syncCode=localStorage.getItem('karaoke-sync-code')||'';syncBase=JSON.parse(localStorage.getItem('karaoke-sync-base')||'null')}catch(e){}
+if(!syncBase||typeof syncBase!=='object'||Array.isArray(syncBase))syncBase=null;
+function saveSync(){try{if(syncCode)localStorage.setItem('karaoke-sync-code',syncCode);else localStorage.removeItem('karaoke-sync-code');if(syncBase)localStorage.setItem('karaoke-sync-base',JSON.stringify(syncBase));else localStorage.removeItem('karaoke-sync-base')}catch(e){}}
+const sameSong=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function diffOps(from,to){const ops=[];for(const id of Object.keys(to))if(!from[id]||!sameSong(from[id],to[id]))ops.push({id,song:to[id]});for(const id of Object.keys(from))if(!Object.prototype.hasOwnProperty.call(to,id))ops.push({id,song:null});return ops}
+function applyOps(base,ops){const r={...base};for(const o of ops){if(o.song===null)delete r[o.id];else r[o.id]=o.song}return r}
+function cleanServer(d){const r={};if(d&&d.songs&&typeof d.songs==='object'&&!Array.isArray(d.songs))for(const [id,s] of Object.entries(d.songs))if(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(id)&&s&&typeof s==='object'&&typeof s.title==='string')r[id]=s;return r}
+function scheduleSync(ms){if(!syncCode||!canSync)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,ms===undefined?1500:ms)}
+function showSync(text){
+  $('#sync-off').hidden=!!syncCode||!canSync;$('#sync-on').hidden=!syncCode||!canSync;
+  if(!canSync)$('#sync-intro').textContent='Le catalogue en ligne fonctionne sur le site publié avec Netlify, pas quand le fichier est ouvert directement sur l\'ordinateur.';
+  if(text!==undefined)$('#sync-msg').textContent=text;
+  setStatus(syncCode&&canSync?(syncAt?'Catalogue en ligne · synchronisé à '+syncAt:'Catalogue en ligne'):'Vos chansons sont gardées dans ce navigateur');
+}
+async function syncNow(){
+  if(!syncCode||!canSync)return;
+  if(syncBusy){syncAgain=true;return}
+  syncBusy=true;clearTimeout(syncTimer);
+  const first=!syncBase,snap=JSON.parse(JSON.stringify(songs)),ops=first?[]:diffOps(syncBase,snap),body=JSON.stringify({ops});
+  try{
+    const r=await fetch(SYNC_URL,{method:'POST',headers:{'content-type':'application/json','x-code':syncCode},body,cache:'no-store',keepalive:body.length<60000});
+    if(r.status===401){syncCode='';saveSync();showSync('Code refusé : vérifiez-le, puis reconnectez cet appareil. Vos chansons restent sur cet appareil.');return}
+    if(r.status===503){showSync('Le catalogue en ligne n\'est pas encore prêt : le code secret n\'est pas réglé dans Netlify (variable CATALOGUE_CODE, 8 caractères minimum).');return}
+    if(r.status===404){showSync('Le catalogue en ligne n\'est pas disponible sur ce site : il doit être publié depuis GitHub.');return}
+    if(!r.ok)throw new Error('http '+r.status);
+    const server=cleanServer(await r.json());
+    let extra,msg='';
+    if(first){
+      const keys=new Set(Object.values(server).map(s=>norm(s.title)+'|'+norm(s.artist)));
+      extra=Object.entries(songs).filter(([id,s])=>!server[id]&&!keys.has(norm(s.title)+'|'+norm(s.artist))).map(([id,song])=>({id,song}));
+      const n=Object.keys(server).length;
+      msg='Appareil connecté. '+(n?plural(n)+' déjà en ligne':'Le catalogue en ligne était vide')+(extra.length?', '+plural(extra.length)+' envoyée'+(extra.length>1?'s':'')+' depuis cet appareil.':'.');
+    }else extra=diffOps(snap,songs);
+    syncBase=server;songs=applyOps(server,extra);saveSync();saveLocal(true);render();
+    if(extra.length)syncAgain=true;
+    syncAt=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+    if(first)syncNote=msg;
+    showSync(syncNote||'Tout est à jour.');
+    if(!first&&!extra.length)syncNote='';
+  }catch(e){showSync('Pas de connexion pour l\'instant : vos changements sont gardés sur cet appareil et seront envoyés plus tard.')}
+  finally{syncBusy=false;if(syncAgain&&syncCode){syncAgain=false;scheduleSync(300)}}
+}
+$('#sync-go').addEventListener('click',()=>{const c=$('#sync-code').value.trim();if(c.length<8){showSync('Le code fait au moins 8 caractères.');return}syncCode=c;$('#sync-code').value='';saveSync();showSync('Connexion…');syncNow()});
+$('#sync-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#sync-go').click()}});
+$('#sync-now').addEventListener('click',()=>{showSync('Synchronisation…');syncNow()});
+$('#sync-out').addEventListener('click',()=>{clearTimeout(syncTimer);syncCode='';syncBase=null;syncAt='';saveSync();showSync('Cet appareil n\'est plus relié au catalogue en ligne. Les chansons restent sur cet appareil.')});
+document.addEventListener('visibilitychange',()=>{if(syncCode)syncNow()});
+addEventListener('online',()=>{if(syncCode)syncNow()});
+
 /* démarrage */
 loadLocal();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
-setStatus('Vos chansons sont gardées dans ce navigateur');
+showSync();
 if(matchMedia('(min-width: 601px)').matches)$('#c-fold').open=true;
 for(const id of Object.keys(songs))songs[id]=withMood(songs[id]);saveLocal();render();renderSugg();
 $('#cls-go').addEventListener('click',()=>{clsSkip=new Set();openClassify()});
 loadQ();showQueue();if(pendingList().length)runQueue();
+if(syncCode&&canSync)syncNow();
 }
 </script>
 </body>
