@@ -108,6 +108,15 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 15px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--m,var(--muted))}
+.chip .em{font-size:18px;line-height:1}
+.chip small{font-size:12px;font-weight:700;opacity:.6;margin-left:-2px}
+.chip.sm{min-height:44px;padding:6px 13px;font-size:15px;gap:6px}
+.chip[class*=m-]:not([aria-pressed=true]){background:color-mix(in srgb,var(--m) 13%,var(--card));border-color:color-mix(in srgb,var(--m) 45%,var(--line))}
+.fgroups{display:grid;gap:14px;padding-top:2px}
+.fgroup{display:grid;gap:8px}
+.flabel{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.fold>summary .sumt{flex:none}
+.fsum{flex:1;min-width:0;font-weight:500;font-size:14px;color:var(--bandink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed=true]{background:var(--m,var(--ink));border-color:var(--m,var(--ink));color:var(--m,var(--bg))}
 .chip[aria-pressed=true][class*=m-]{color:#1d0f1a}
 .chip[aria-pressed=true] i{background:#1d0f1a}
@@ -239,22 +248,17 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
   <div class="draw">
     <div class="filters">
       <div class="chips" id="f-moods" role="group" aria-label="Ambiance">
-        <button class="chip" type="button" data-fmood="" aria-pressed="true">Toutes</button>
-        <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><i></i>Festif</button>
-        <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><i></i>Énergique</button>
-        <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><i></i>Doux</button>
-        <button class="chip m-triste" type="button" data-fmood="triste" aria-pressed="false"><i></i>Mélancolique</button>
+        <button class="chip" type="button" data-fmood="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Toutes</button>
+        <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🎉</span>Festif</button>
+        <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">⚡</span>Énergique</button>
+        <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">🌙</span>Doux</button>
+        <button class="chip m-triste" type="button" data-fmood="triste" aria-pressed="false"><span class="em" aria-hidden="true">🥀</span>Mélancolique</button>
       </div>
       <details class="fold" id="f-fold">
-        <summary>Plus de filtres <span class="badge" id="f-active"></span></summary>
-        <div class="cfilters">
-          <label>Style<select id="f-style"></select></label>
-          <label>Difficulté<select id="f-diff"><option value="">Toutes</option><option value="1">Facile</option><option value="2">Moyen</option><option value="3">Difficile</option></select></label>
-          <label>Époque<select id="f-era"></select></label>
-          <label>Langue<select id="f-lang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option><option value="es">Espagnol</option><option value="it">Italien</option><option value="de">Allemand</option><option value="pt">Portugais</option><option value="other">Autre</option><option value="none">Non précisée</option></select></label>
-        </div>
+        <summary><span class="sumt">Plus de filtres</span><span class="fsum" id="f-sum"></span><span class="badge" id="f-active"></span></summary>
+        <div class="fgroups" id="f-groups"></div>
         <div class="foldfoot">
-          <label class="toggle"><input type="checkbox" id="f-fav"> Favoris seulement</label>
+          <button class="chip" type="button" id="f-fav" aria-pressed="false"><span class="em" aria-hidden="true">♥</span>Favoris seulement</button>
           <button class="btn small" type="button" id="f-reset">Tout effacer</button>
         </div>
       </details>
@@ -272,15 +276,9 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
       <button class="iconbtn" type="button" id="c-view" aria-label="Afficher en grandes cartes" title="Changer l'affichage"></button>
     </div>
     <div class="fold cpanel" id="c-fold" hidden>
-      <div class="cfilters">
-        <label>Ambiance<select id="c-mood"><option value="">Toutes</option><option value="festif">Festif</option><option value="energie">Énergique</option><option value="doux">Doux</option><option value="triste">Mélancolique</option><option value="none">Non précisée</option></select></label>
-        <label>Style<select id="c-style"></select></label>
-        <label>Difficulté<select id="c-diff"><option value="">Toutes</option><option value="1">Facile</option><option value="2">Moyen</option><option value="3">Difficile</option></select></label>
-        <label>Époque<select id="c-era"></select></label>
-        <label>Langue<select id="c-lang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option><option value="es">Espagnol</option><option value="it">Italien</option><option value="de">Allemand</option><option value="pt">Portugais</option><option value="other">Autre</option><option value="none">Non précisée</option></select></label>
-      </div>
+      <div class="fgroups" id="c-groups"></div>
       <div class="foldfoot">
-        <label class="toggle"><input type="checkbox" id="f-check"> À vérifier seulement</label>
+        <button class="chip" type="button" id="f-check" aria-pressed="false"><span class="em" aria-hidden="true">⚠</span>À vérifier seulement</button>
         <button class="btn small" type="button" id="reset">Tout effacer</button>
       </div>
     </div>
@@ -491,17 +489,29 @@ const IC={
  check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
  again:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>'};
 
+const MOODE={festif:'🎉',energie:'⚡',doux:'🌙',triste:'🥀'};
+function moodChip(k){return '<span class="em" aria-hidden="true">'+MOODE[k]+'</span>'+MOODL[k]}
+function chipGroups(F,withMood){
+  const A=all(),cnt=f=>{const m={};for(const s of A){const k=f(s);m[k]=(m[k]||0)+1}return m},g=[];
+  if(withMood){const c=cnt(s=>s.mood||'none');g.push(['mood','Ambiance',[['','<span class="em" aria-hidden="true">🎲</span>Toutes']].concat(Object.keys(MOODL).filter(k=>c[k]).map(k=>[k,moodChip(k),c[k]])).concat(c.none?[['none','Sans ambiance',c.none]]:[])])}
+  {const c=cnt(s=>era(s.year));g.push(['era','Époque',[['','Toutes']].concat(ERAS.slice(1).filter(e=>c[e[0]]).map(e=>[e[0],e[1],c[e[0]]]))])}
+  {const c=cnt(s=>String(s.diff||''));g.push(['diff','Difficulté',[['','Toutes']].concat(['1','2','3'].filter(k=>c[k]).map(k=>[k,dots(k)+' '+DIFF[k],c[k]]))])}
+  {const c=cnt(s=>s.lang||'none');g.push(['lang','Langue',[['','Toutes']].concat(Object.keys(LANG).filter(k=>c[k]).map(k=>[k,k==='other'?'Autres langues':LANG[k],c[k]])).concat(c.none?[['none','Non précisée',c.none]]:[])])}
+  {const c=cnt(s=>s.style||'');const st=Object.keys(c).filter(Boolean).sort((a,b)=>c[b]-c[a]||cmp(a,b));g.push(['style','Style',[['','Tous les styles']].concat(st.map(k=>[k,esc(k),c[k]]))])}
+  return g.map(([k,lab,opts])=>'<div class="fgroup"><p class="flabel">'+lab+'</p><div class="chips" role="group" aria-label="'+lab+'">'+opts.map(([v,t,n])=>'<button class="chip sm'+(k==='mood'&&MOODL[v]?' m-'+v:'')+'" type="button" data-fk="'+k+'" data-fv="'+esc(v)+'" aria-pressed="'+(F[k]===v)+'">'+t+(n?'<small>'+n+'</small>':'')+'</button>').join('')+'</div></div>').join('');
+}
+let chipCache={};
+function setHTML(sel,h){if(chipCache[sel]!==h){chipCache[sel]=h;$(sel).innerHTML=h}}
 function fillSelects(){
   const used=[...new Set(all().map(s=>s.style).filter(Boolean))];
   const st=[...STYLES,...used.filter(x=>!STYLES.includes(x))];
-  const opts='<option value="">Tous</option>'+st.filter(x=>used.includes(x)).map(x=>'<option>'+esc(x)+'</option>').join('');
-  $('#f-style').innerHTML=opts;$('#c-style').innerHTML=opts;syncSel();
+  setHTML('#f-groups',chipGroups(fT,false));setHTML('#c-groups',chipGroups(fC,true));syncSel();
   const cur=$('#i-style').value;
   $('#i-style').innerHTML='<option value="">À définir</option>'+st.map(x=>'<option>'+esc(x)+'</option>').join('');
   $('#i-style').value=cur;
 }
-$('#f-era').innerHTML=$('#c-era').innerHTML=ERAS.map(e=>'<option value="'+e[0]+'">'+e[1]+'</option>').join('');
-function syncSel(){for(const k of ['style','diff','era','lang'])$('#f-'+k).value=fT[k];for(const k of ['mood','style','diff','era','lang'])$('#c-'+k).value=fC[k];$('#c-sort').value=fC.sort;document.querySelectorAll('[data-fmood]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmood===fT.mood)))}
+function syncSel(){$('#c-sort').value=fC.sort;$('#f-fav').setAttribute('aria-pressed',String(!!fT.fav));$('#f-check').setAttribute('aria-pressed',String(!!fC.check));
+  $('#f-sum').textContent=[fT.style,eraLabel(fT.era==='old'?1960:+fT.era||0),DIFF[fT.diff],fT.lang==='none'?'Langue non précisée':LANG[fT.lang],fT.fav?'♥ Favoris':''].filter(Boolean).join(' · ');document.querySelectorAll('[data-fmood]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fmood===fT.mood)))}
 
 function render(){
   fillSelects();
@@ -561,7 +571,7 @@ function openSheet(id,keepFold){
    +'<p class="hint">'+(s.sung?'Chantée '+esc(s.sung)+' fois · dernière fois le '+esc(new Date(s.lastSung).toLocaleDateString('fr-FR')):'Jamais chantée pour l\'instant')+'</p>'
    +'<a class="btn main big" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
    +'<div class="row2"><button class="btn" type="button" data-sungs="'+esc(id)+'">'+IC.check+'J\'ai chanté</button><button class="btn" type="button" data-fav="'+esc(id)+'" aria-pressed="'+!!s.fav+'">'+(s.fav?'♥ Favori':'♡ Favori')+'</button></div>'
-   +'<div><p class="lab2">Ambiance'+(s.moodAuto&&s.mood?' (proposée)':'')+'</p><div class="chips">'+Object.entries(MOODL).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-setmood="'+k+'" data-id="'+esc(id)+'" aria-pressed="'+(s.mood===k)+'"><i></i>'+v+'</button>').join('')+'</div></div>'
+   +'<div><p class="lab2">Ambiance'+(s.moodAuto&&s.mood?' (proposée)':'')+'</p><div class="chips">'+Object.entries(MOODL).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-setmood="'+k+'" data-id="'+esc(id)+'" aria-pressed="'+(s.mood===k)+'">'+moodChip(k)+'</button>').join('')+'</div></div>'
    +'<p class="msg" id="s-msg" role="status"></p>'
    +'<details class="fold" id="s-fold"'+(foldOpen?' open':'')+'><summary>Modifier les infos</summary>'
    +(s.meta==='check'?'<p class="hint">Infos iTunes à vérifier'+(s.itunes?' (trouvé : '+esc(s.itunes)+')':'')+'.</p><div class="actions"><button class="btn" type="button" data-okmeta="'+esc(id)+'">'+IC.check+'Les infos sont bonnes</button></div>':s.meta==='miss'?'<p class="hint">Pas trouvée automatiquement sur iTunes.</p>':s.meta==='pending'?'<p class="hint">Infos iTunes en attente.</p>':'')
@@ -597,10 +607,10 @@ function matchStyle(v){v=String(v||'').trim();if(!v)return'';const x=STYLES.find
 
 /* events */
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
-for(const k of ['style','diff','era','lang'])$('#f-'+k).addEventListener('change',e=>{fT[k]=e.target.value;render()});
-for(const k of ['mood','style','diff','era','lang'])$('#c-'+k).addEventListener('change',e=>{fC[k]=e.target.value;render()});
+$('#f-groups').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(b){fT[b.dataset.fk]=b.dataset.fv;render()}});
+$('#c-groups').addEventListener('click',e=>{const b=e.target.closest('[data-fk]');if(b){fC[b.dataset.fk]=b.dataset.fv;render()}});
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=b.dataset.fmood;render()});
-$('#f-reset').addEventListener('click',()=>{Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});$('#f-fav').checked=false;render()});
+$('#f-reset').addEventListener('click',()=>{Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
 $('#c-toggle').addEventListener('click',()=>{const o=$('#c-fold').hidden;$('#c-fold').hidden=!o;$('#c-toggle').setAttribute('aria-expanded',String(o))});
 $('#status').addEventListener('click',()=>setView('reglages'));
@@ -608,11 +618,11 @@ $('#back').addEventListener('click',()=>setView(lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
 $('#manual-open').addEventListener('click',()=>{$('#form').hidden=false;$('#form').scrollIntoView({block:'start'});$('#i-title').value=$('#i-title').value||$('#s-q').value.trim();$('#i-title').focus({preventScroll:true})});
-$('#f-fav').addEventListener('change',e=>{fT.fav=e.target.checked;render()});
-$('#f-check').addEventListener('change',e=>{fC.check=e.target.checked;render()});
+$('#f-fav').addEventListener('click',()=>{fT.fav=!fT.fav;render()});
+$('#f-check').addEventListener('click',()=>{fC.check=!fC.check;render()});
 $('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
 $('#q').addEventListener('input',e=>{fC.q=e.target.value;render()});
-$('#reset').addEventListener('click',()=>{Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false});$('#f-check').checked=false;$('#q').value='';render();syncSel()});
+$('#reset').addEventListener('click',()=>{Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false});$('#q').value='';render();syncSel()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openSheet(b.dataset.id)});
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
@@ -777,7 +787,7 @@ $('#q-acts').addEventListener('click',e=>{
   const t=e.target.closest('button[data-q]');if(!t)return;const a=t.dataset.q;
   if(a==='pause'){qPause=true;showQueue()}
   else if(a==='run'){qNote='';runQueue()}
-  else if(a==='check'){fC.check=true;$('#f-check').checked=true;$('#c-fold').hidden=false;$('#c-toggle').setAttribute('aria-expanded','true');setView('catalogue');render()}
+  else if(a==='check'){fC.check=true;$('#c-fold').hidden=false;$('#c-toggle').setAttribute('aria-expanded','true');setView('catalogue');render()}
   else if(a==='hide'){qTotal=0;saveQ();showQueue()}
 });
 /* lecture des fichiers d'import (CSV, TXT, exports Excel abîmés) */
@@ -1075,7 +1085,7 @@ function openClassify(){
   const box=$('#sheet-box');
   if(!todo.length){box.innerHTML='<button class="btn small" type="button" data-close style="justify-self:end">Fermer</button><h2 id="s-title">C\'est fini !</h2><p>'+(unclassified().length?'Il reste '+plural(unclassified().length)+' passée'+(unclassified().length>1?'s':'')+' sans ambiance.':'Toutes vos chansons ont une ambiance.')+'</p>';$('#sheet').hidden=false;return}
   const s=todo[0],done=all().length-unclassified().length;
-  box.innerHTML='<button class="btn small" type="button" data-close style="justify-self:end">Terminer</button><p class="hint">Classement rapide · '+done+' sur '+all().length+' classée'+(done>1?'s':'')+'</p><div class="shead">'+pic(s)+'<div><h2 id="s-title">'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+'</p></div></div><p class="hint">Quelle ambiance pour cette chanson ?</p><div class="moodgrid">'+Object.entries(MOOD).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-cls="'+k+'" data-id="'+esc(s.id)+'"><i></i>'+v+'</button>').join('')+'</div><div class="actions"><a class="btn" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">Écouter sur YouTube</a><button class="btn" type="button" data-clsskip="'+esc(s.id)+'">Je ne sais pas</button></div>';
+  box.innerHTML='<button class="btn small" type="button" data-close style="justify-self:end">Terminer</button><p class="hint">Classement rapide · '+done+' sur '+all().length+' classée'+(done>1?'s':'')+'</p><div class="shead">'+pic(s)+'<div><h2 id="s-title">'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+'</p></div></div><p class="hint">Quelle ambiance pour cette chanson ?</p><div class="moodgrid">'+Object.entries(MOOD).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-cls="'+k+'" data-id="'+esc(s.id)+'">'+moodChip(k)+'</button>').join('')+'</div><div class="actions"><a class="btn" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">Écouter sur YouTube</a><button class="btn" type="button" data-clsskip="'+esc(s.id)+'">Je ne sais pas</button></div>';
   $('#sheet').hidden=false;
 }
 
@@ -1201,7 +1211,7 @@ loadLocal();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
 showSync();
-if(matchMedia('(min-width: 761px)').matches){$('#c-fold').hidden=false;$('#c-toggle').setAttribute('aria-expanded','true');$('#f-fold').open=true}
+if(matchMedia('(min-width: 761px)').matches){$('#c-fold').hidden=false;$('#c-toggle').setAttribute('aria-expanded','true')}
 for(const id of Object.keys(songs))songs[id]=withMood(songs[id]);saveLocal();render();renderSugg();
 $('#cls-go').addEventListener('click',()=>{clsSkip=new Set();openClassify()});
 loadQ();showQueue();if(pendingList().length)runQueue();
