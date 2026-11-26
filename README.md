@@ -16,6 +16,7 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
 | `netlify/functions/catalogue.mjs` | Le petit programme qui garde le catalogue en ligne, protégé par un code secret. |
 | `netlify/functions/ambiance.mjs` | Le petit programme qui propose l'ambiance d'une chanson grâce à Last.fm. |
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
+| `outils/test-ambiances-lastfm.html` | Page à ouvrir sur l'ordinateur pour tester sa clé Last.fm et voir quelles ambiances seraient proposées à ses chansons. Non publiée. |
 | `logo/` | Le logo en images à télécharger : icône carrée, icône arrondie, micro-dé seul, logo horizontal (fond magenta ou transparent). Ces fichiers ne sont pas publiés sur le site. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
 | `netlify.toml`, `package.json` | Les réglages pour Netlify. |
