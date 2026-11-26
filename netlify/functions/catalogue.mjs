@@ -1,4 +1,4 @@
-// Catalogue en ligne de « Ce soir, je chante ».
+// Catalogue en ligne de Karandomizer.
 // Garde toutes les chansons dans le stockage Netlify (Netlify Blobs), protégé par un code secret.
 // Le code est réglé dans Netlify : variable d'environnement CATALOGUE_CODE (8 caractères minimum).
 //

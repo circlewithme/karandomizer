@@ -1,4 +1,6 @@
-# Ce soir, je chante
+# Karandomizer
+
+(Formerly "Ce soir, je chante". Renamed in Nov 2026; the backup file keeps `app:'ce-soir-je-chante'` and localStorage keys keep the `karaoke-` prefix on purpose, so existing backups and catalogues still work.)
 
 Personal karaoke helper web app: keep a catalogue of songs I like to sing, filter it, and **draw a song at random** so I don't have to think about what to sing. The UI is in French. It's used mainly on a smartphone.
 
@@ -118,6 +120,7 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 - **Security**: everything coming from storage, files or iTunes is text. Always escape with `esc()` or use `textContent`. Only `https://` links, and only mzstatic covers.
 - Phone first: 44 px touch targets, 16 px inputs, no `alert`/`confirm`/`prompt`, `prefers-reduced-motion` respected, light and dark themes via `light-dark()`.
 - Design: magenta "curtain" band `#d4145a`, spotlight yellow `#ffd23f`, plum karaoke screen `#23081d`; fonts Bungee (titles) + Inter.
+- Logo: a microphone whose head is a golden die showing five (karaoke + random), tilted, on the magenta gradient with a yellow spotlight glow and two sparkles. Source `site/icon.svg`; the header uses the same mark without background (inline `svg.logo`, gradient ids `lg-*`). PNG icons are rendered from `icon.svg` with headless Chromium.
 
 ## Leftovers to clean
 
