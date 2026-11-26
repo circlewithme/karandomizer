@@ -1,5 +1,5 @@
 {
-  "name": "karandomizer",
+  "name": "kararoulette",
   "private": true,
   "description": "Le catalogue en ligne de l'appli karaoké (fonction Netlify).",
   "scripts": {

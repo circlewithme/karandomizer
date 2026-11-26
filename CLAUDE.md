@@ -1,6 +1,8 @@
-# Karandomizer
+# Kararoulette
 
-(Formerly "Ce soir, je chante". Renamed in Nov 2026; the backup file keeps `app:'ce-soir-je-chante'` and localStorage keys keep the `karaoke-` prefix on purpose, so existing backups and catalogues still work.)
+Tagline: **« Le karaoké au hasard ! »** (French spacing: narrow no-break space before « ! »). Shown under the name in the header on desktop (`.tagline`) and at the top of the idle draw screen on phones (`.slogan`).
+
+(Formerly "Ce soir, je chante", briefly "Karandomizer". Renamed in Nov 2026; the GitHub repo and the Netlify address are still `karandomizer`. Do not rename the Netlify site without warning the owner: a new address means a new browser storage, so every device must reconnect to the online catalogue. the backup file keeps `app:'ce-soir-je-chante'` and localStorage keys keep the `karaoke-` prefix on purpose, so existing backups and catalogues still work.)
 
 Personal karaoke helper web app: keep a catalogue of songs I like to sing, filter it, and **draw a song at random** so I don't have to think about what to sing. The UI is in French. It's used mainly on a smartphone.
 
