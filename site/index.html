@@ -327,7 +327,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
     </div>
   </div>
   <p class="count" id="count2" style="margin-top:10px"></p>
-  <div class="classify" id="cls-row" hidden><span id="cls-text"></span><button class="btn small" type="button" id="cls-go">Classer rapidement</button></div>
+  <div class="classify" id="cls-row" hidden><span id="cls-text"></span><span class="actions"><button class="btn small" type="button" id="cls-auto">✨ Proposer</button><button class="btn small" type="button" id="cls-go">Classer moi-même</button></span></div>
   <ul class="list rows" id="list"></ul>
 </section>
 
@@ -574,7 +574,7 @@ function render(){
   $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Ajoutez des chansons dans l\'onglet Ajouter.')+'</li>';
   if(typeof renderSugg==='function'&&!$('#v-ajouter').hidden)try{renderSugg()}catch(e){}
   {const k=['mood','style','diff','era','lang'].filter(x=>fC[x]).length+(fC.check?1:0);$('#c-active').textContent=k?String(k):'';const f=['style','era','lang'].filter(x=>fT[x]).length+(fT.fav?1:0);$('#f-active').textContent=f?String(f):'';}
-  {const n=all().filter(s=>!s.mood).length;$('#cls-row').hidden=!n;$('#cls-text').textContent=plural(n)+' sans ambiance';}
+  {const n=all().filter(s=>!s.mood).length;$('#cls-row').hidden=!n&&!clsNote;$('#cls-text').textContent=clsNote||plural(n)+' sans ambiance';$('#cls-auto').hidden=!n;}
   if(current&&!songs[current])current=null;
   showScreen();
 }
@@ -840,7 +840,7 @@ async function lookup(id){
     if(best.art)u.art=best.art;
     u.meta=norm(s.artist)&&bs>=4?'ok':'check';u.itunes=best.title+' — '+best.artist;
   }else u.meta='miss';
-  delete u.seq;put(id,u);
+  delete u.seq;put(id,u);if(!u.mood)autoMood(id);
 }
 function showQueue(){
   const pend=pendingList().length,box=$('#queue'),done=Math.max(0,qTotal-pend);
@@ -1164,14 +1164,16 @@ let suggFlash='';
 function renderSugg(){
   catKeys=null;
   document.querySelectorAll('[data-smode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.smode===suggMode)));
-  $('#sg-filters').hidden=suggMode==='artists';$('#sg-mood').closest('label').hidden=suggMode!=='classics';$('#sg-ideas').hidden=suggMode!=='artists';
+  $('#sg-filters').hidden=suggMode==='artists';$('#sg-mood').closest('label').hidden=suggMode==='artists';$('#sg-ideas').hidden=suggMode!=='artists';
   const ul=$('#sg-list');let items=[];
   if(suggMode==='hits'){
     if(!hits&&!hitsBusy&&!$('#v-ajouter').hidden)loadHits();
-    const lg=$('#sg-lang').value;
-    items=(hits||[]).filter(r=>(!lg||(lg==='other'?r.lang&&!['fr','en'].includes(r.lang):r.lang===lg))&&!dismissed.has(norm(r.title)+'|'+norm(r.artist))&&!inCatalogue(r.title,r.artist))
-      .map(r=>({title:r.title,artist:r.artist,mood:CLASSIC_MOOD[norm(r.title)+'|'+norm(r.artist)]||''}));
-    $('#sg-status').textContent=suggFlash+(hitsBusy?hitsNote:hitsErr&&!hits?'Les tubes du karaoké ne se chargent pas pour l\'instant (connexion ou iTunes indisponible). Essayez les « Classiques ».':items.length+' tube'+(items.length>1?'s':'')+' du karaoké pas encore dans votre catalogue, les plus chantés en premier.');
+    const lg=$('#sg-lang').value,md=$('#sg-mood').value;
+    const cand=(hits||[]).filter(r=>(!lg||(lg==='other'?r.lang&&!['fr','en'].includes(r.lang):r.lang===lg))&&!dismissed.has(norm(r.title)+'|'+norm(r.artist))&&!inCatalogue(r.title,r.artist))
+      .map(r=>({title:r.title,artist:r.artist,mood:knownMood(r)}));
+    items=md?cand.filter(r=>r.mood===md):cand;
+    if(md&&items.length<suggShown&&ambAvailable()){const todo=cand.filter(r=>!r.mood&&!(mkey(r) in moodCache));if(todo.length)moodScan(todo)}
+    $('#sg-status').textContent=suggFlash+(hitsBusy?hitsNote:hitsErr&&!hits?'Les tubes du karaoké ne se chargent pas pour l\'instant (connexion ou iTunes indisponible). Essayez les « Classiques ».':md&&!ambAvailable()?ambWhyText():(moodBusy&&md?'Recherche de tubes '+(MOODF[md][1])+'… '+moodScanned+' analysés. ':'')+items.length+' tube'+(items.length>1?'s':'')+' '+(md?MOODF[md][items.length>1?1:0]+' ':'')+'pas encore dans votre catalogue, les plus chantés en premier.');
   }else if(suggMode==='classics'){
     if(!suggOrder){suggOrder=CLASSICS.map((c,i)=>i);for(let i=suggOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[suggOrder[i],suggOrder[j]]=[suggOrder[j],suggOrder[i]]}}
     const lg=$('#sg-lang').value,md=$('#sg-mood').value;
@@ -1184,6 +1186,7 @@ function renderSugg(){
   }
   window._sugg=items.slice(0,suggShown);
   ul.innerHTML=window._sugg.map((r,i)=>resultRow(r,i,'data-sadd')).join('');
+  if(suggMode==='hits'&&ambAvailable()&&!moodBusy){const miss=window._sugg.filter(r=>!r.mood&&!(mkey(r) in moodCache));if(miss.length)moodScan(miss,true)}
   $('#sg-more').hidden=items.length<=suggShown;
 }
 /* tubes du karaoké : catalogues des maisons de karaoké sur iTunes ("My Way (Karaoké - Rendu célèbre par Frank Sinatra)") */
@@ -1235,12 +1238,66 @@ async function findArtistIdeas(){
   }
   ideasBusy=false;$('#sg-find').disabled=false;renderSugg();
 }
+/* ambiance proposée (Last.fm, via la fonction /api/ambiance) */
+const mkey=r=>norm(r.title)+'|'+norm(r.artist);
+let clsNote='',moodCache={},ambState='',moodBusy=false,moodScanned=0,autoIds=new Set(),autoTimer=null;
+try{moodCache=JSON.parse(localStorage.getItem('karaoke-moods')||'{}')||{}}catch(e){moodCache={}}
+function saveMoodCache(){try{localStorage.setItem('karaoke-moods',JSON.stringify(moodCache))}catch(e){}}
+function knownMood(r){const k=mkey(r);return CLASSIC_MOOD[k]||(MOODL[moodCache[k]]?moodCache[k]:'')}
+function ambAvailable(){return canSync&&!!syncCode&&ambState!=='no-key'&&ambState!=='off'}
+function ambWhyText(){return !canSync?'Les ambiances automatiques fonctionnent sur le site en ligne.':!syncCode?'Pour connaître l\'ambiance des tubes, connectez cet appareil au catalogue en ligne (⚙ Réglages).':ambState==='no-key'?'Les ambiances automatiques ne sont pas encore prêtes : la clé Last.fm (LASTFM_KEY) n\'est pas réglée dans Netlify.':'Les ambiances automatiques ne répondent pas pour l\'instant.'}
+async function askMoods(list){
+  const todo=list.filter(r=>r.artist&&!(mkey(r) in moodCache)).slice(0,10);
+  list.filter(r=>!r.artist).forEach(r=>moodCache[mkey(r)]='');
+  if(!todo.length||!ambAvailable())return 0;
+  let r;try{r=await fetch('/api/ambiance',{method:'POST',headers:{'content-type':'application/json','x-code':syncCode},body:JSON.stringify({songs:todo.map(x=>({title:x.title,artist:x.artist}))}),cache:'no-store'})}catch(e){ambState='off';return 0}
+  if(r.status===503){const d=await r.json().catch(()=>({}));ambState=d.error==='no-key'?'no-key':'off';return 0}
+  if(!r.ok){ambState='off';return 0}
+  const d=await r.json().catch(()=>({}));const m=Array.isArray(d.moods)?d.moods:[];
+  todo.forEach((x,i)=>{moodCache[mkey(x)]=MOODL[m[i]]?m[i]:''});saveMoodCache();ambState='ok';return todo.length;
+}
+async function moodScan(cands,once){
+  if(moodBusy)return;moodBusy=true;moodScanned=0;
+  try{
+    for(let i=0;i<cands.length;i+=10){
+      const n=await askMoods(cands.slice(i,i+10));moodScanned+=n;if(!n&&!ambAvailable())break;
+      if(suggMode==='hits'&&!$('#v-ajouter').hidden)renderSuggQuiet();
+      if(once)break;
+      const md=$('#sg-mood').value;if(!md||$('#v-ajouter').hidden)break;
+      if(cands.filter(r=>knownMood(r)===md).length>=suggShown)break;
+    }
+  }finally{moodBusy=false;if(suggMode==='hits'&&!$('#v-ajouter').hidden)renderSuggQuiet()}
+}
+function renderSuggQuiet(){const y=scrollY;renderSugg();scrollTo(0,y)}
+function autoMood(id){if(!ambAvailable())return;autoIds.add(id);clearTimeout(autoTimer);autoTimer=setTimeout(flushAutoMood,2500)}
+async function flushAutoMood(){
+  const ids=[...autoIds].filter(id=>songs[id]&&!songs[id].mood&&songs[id].artist).slice(0,10);ids.forEach(id=>autoIds.delete(id));
+  if(!ids.length)return;
+  await askMoods(ids.map(id=>songs[id]));
+  for(const id of ids){const s=songs[id];if(!s||s.mood)continue;const m=moodCache[mkey(s)];if(MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
+  if(autoIds.size)autoTimer=setTimeout(flushAutoMood,1500);
+}
+async function proposeAllMoods(){
+  const btn=$('#cls-auto');
+  if(!ambAvailable()){clsNote=ambWhyText();render();setTimeout(()=>{clsNote='';render()},9000);return}
+  const list=all().filter(s=>!s.mood&&s.artist);if(!list.length){clsNote='Rien à proposer : il manque l\'artiste des chansons sans ambiance.';render();setTimeout(()=>{clsNote='';render()},9000);return}
+  btn.disabled=true;let done=0,found=0;
+  for(let i=0;i<list.length;i+=10){
+    const part=list.slice(i,i+10);await askMoods(part);
+    for(const x of part){const s=songs[x.id];if(!s||s.mood)continue;const m=moodCache[mkey(s)];if(MOODL[m]){put(x.id,{...s,mood:m,moodAuto:true});found++}}
+    done+=part.length;clsNote='Ambiances proposées : '+found+' sur '+done+' analysées…';render();
+    if(!ambAvailable())break;
+  }
+  btn.disabled=false;
+  const left=all().filter(s=>!s.mood).length;
+  clsNote=(ambAvailable()?found+' ambiance'+(found>1?'s':'')+' proposée'+(found>1?'s':'')+'. ':ambWhyText()+' ')+(left?plural(left)+' encore sans ambiance.':'');render();setTimeout(()=>{clsNote='';render()},9000);
+}
 function addSuggestion(r){
   const s={title:r.title,artist:r.artist,year:r.year||null,style:STYLES.includes(r.style)?r.style:(r.style||''),diff:2,link:'',fav:false,sung:0,added:today()};
   if(r.lang){s.lang=r.lang;s.langAuto=false}
   if(r.mood){s.mood=r.mood;s.moodAuto=true}
   if(r.art){s.art=r.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
-  put(newId(),s);
+  const nid=newId();put(nid,s);if(!s.mood)autoMood(nid);
   if(s.meta==='pending'){enqueue(1);runQueue()}
 }
 document.querySelectorAll('[data-smode]').forEach(b=>b.addEventListener('click',()=>{suggFlash='';suggMode=b.dataset.smode;suggShown=6;renderSugg()}));
@@ -1315,6 +1372,7 @@ saveLocal();render();
 showSync();
 for(const id of Object.keys(songs))songs[id]=withMood(songs[id]);saveLocal();render();renderSugg();
 $('#cls-go').addEventListener('click',()=>{clsSkip=new Set();openClassify()});
+$('#cls-auto').addEventListener('click',proposeAllMoods);
 loadQ();showQueue();if(pendingList().length)runQueue();
 if(syncCode&&canSync)syncNow();
 }

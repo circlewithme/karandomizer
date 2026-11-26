@@ -14,6 +14,7 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
 |---|---|
 | `site/` | L'application (`index.html`, un seul fichier) et son icône pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
 | `netlify/functions/catalogue.mjs` | Le petit programme qui garde le catalogue en ligne, protégé par un code secret. |
+| `netlify/functions/ambiance.mjs` | Le petit programme qui propose l'ambiance d'une chanson grâce à Last.fm. |
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
 | `logo/` | Le logo en images à télécharger : icône carrée, icône arrondie, micro-dé seul, logo horizontal (fond magenta ou transparent). Ces fichiers ne sont pas publiés sur le site. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
@@ -28,9 +29,13 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
    **Project configuration** → **Environment variables** → **Add a variable**
    - Key : `CATALOGUE_CODE`
    - Value : votre code, **au moins 8 caractères** : une petite phrase inventée par vous, à ne jamais écrire dans le dépôt (Netlify bloque la mise en ligne s'il la trouve dans les fichiers)
-5. Relancer une mise en ligne pour que le code soit pris en compte :
+5. (Facultatif) Pour que l'appli propose l'ambiance des chansons : créer une clé gratuite sur
+   [last.fm/api/account/create](https://www.last.fm/api/account/create), puis l'ajouter de la même façon :
+   - Key : `LASTFM_KEY`
+   - Value : la clé « API key » donnée par Last.fm
+6. Relancer une mise en ligne pour que les réglages soient pris en compte :
    **Deploys** → **Trigger deploy** → **Deploy project**.
-6. Renommer le site si besoin : **Project configuration** → **Change project name**.
+7. Renommer le site si besoin : **Project configuration** → **Change project name**.
 
 Ensuite, chaque modification arrivée sur `main` est mise en ligne automatiquement.
 
