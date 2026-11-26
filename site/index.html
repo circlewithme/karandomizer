@@ -599,7 +599,8 @@ function spinWheel(){
   w.addEventListener('transitionend',finish,{once:true});setTimeout(finish,reduce?300:5200);
   requestAnimationFrame(()=>{w.style.transition='transform '+(reduce?0.01:4.6)+'s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+wheelRot+'deg)'});
 }
-function poolText(n){const m=MOODL[fT.mood];return n?plural(n)+(m?' '+m.toLowerCase()+(n>1&&!/e$/.test(m)?'s':''):'')+' dans la sélection':'Aucune chanson ne correspond : élargissez les filtres.'}
+const MOODF={festif:['festive','festives'],energie:['énergique','énergiques'],doux:['douce','douces'],triste:['mélancolique','mélancoliques']};
+function poolText(n){const m=MOODF[fT.mood];return n?plural(n)+(m?' '+m[n>1?1:0]:'')+' dans la sélection':'Aucune chanson ne correspond : élargissez les filtres.'}
 function showScreen(){
   const sc=$('#screen'),total=all().length;
   if(!total){sc.className='screen idle';sc.innerHTML='<p class="lab">Prochaine chanson</p><h2>Rien à chanter… pour l\'instant</h2><p class="empty">Ajoutez quelques titres, ou importez votre sauvegarde.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-go="ajouter">Ajouter des chansons</button><button class="btn" type="button" data-go="reglages">Importer une sauvegarde</button></div>';return}
