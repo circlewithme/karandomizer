@@ -25,14 +25,15 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - `pic(s)`: cover with the title's initial underneath and `onerror="this.remove()"` on the image, so a missing cover never shows a broken image.
 
 ### Tirage (draw)
-- Ambiance as 5 chips (Toutes + 4 moods, `data-fmood`); Style, Difficulté, Époque, Langue, Favoris in a "Plus de filtres" fold (`#f-fold`, closed on phones) with a count badge and "Tout effacer".
+- Ambiance as 5 chips with an emoji each (🎲 Toutes, 🎉 Festif, ⚡ Énergique, 🌙 Doux, 🥀 Mélancolique; `MOODE`, `moodChip`), tinted with the mood colour. Époque, Difficulté, Langue and Style are **chip groups** (no drop-down menus) in a "Plus de filtres" fold (`#f-fold`, closed by default) whose summary line lists the active choices (`#f-sum`), plus a count badge, a "♥ Favoris seulement" toggle chip and "Tout effacer".
+- Chip groups come from `chipGroups(F, withMood)`: only values present in the catalogue, each with its song count; labels "Toutes" / "Tous les styles" / "Autres langues" / "Non précisée" / "Sans ambiance". Rendered with `setHTML` (only when the HTML changed), clicks delegated on `#f-groups` / `#c-groups` (`data-fk`, `data-fv`).
 - The karaoke screen (`#screen`) holds the round "Tirer au sort" button when nothing is drawn (`.idle`, button `#spot` with `data-draw`), and the result after a draw, so both are visible without scrolling. Draw **without repeats** ("shuffle bag"): every song of the current selection comes out once before a new round. The bag is kept in localStorage, and the last song of a round never starts the next one.
 - Result screen: cover, title, artist, tags, big **Chanter sur YouTube**, then **J'ai chanté** (increments `sung`, sets `lastSung`; becomes "✓ Noté" via `sungNow`), **Une autre** (redraw), **Fiche**, and "N chansons à découvrir avant les répétitions". Light sweep + reveal animation (off with reduced motion), short vibration, scroll into view only if needed.
 
 ### Catalogue
 - Compact **list** by default (56 px cover, title, artist, one meta line: ambiance, year, difficulty dots, ♥, "Chantée N×", status): about 6 songs on the first phone screen. A button switches to a **grid** of big cards; the choice is kept in `karaoke-view`.
 - Search across title, artist, style, difficulty, language and ambiance.
-- Its own filters, **independent from the Tirage filters**: Ambiance, Style, Difficulté, Époque, Langue, "À vérifier seulement". "Filtres" button (`#c-toggle`, count badge) opens the panel `#c-fold` (closed on phones, open on desktop); sort and view buttons sit on the same row.
+- Its own filters, **independent from the Tirage filters**, as the same chip groups (with Ambiance): Ambiance, Époque, Difficulté, Langue, Style, and an "À vérifier seulement" toggle chip (`#f-check`). "Filtres" button (`#c-toggle`, count badge) opens the panel `#c-fold` (closed on phones, open on desktop); sort and view buttons sit on the same row.
 - Sort: Titre A→Z, Artiste A→Z, Les plus chantées (remembered).
 - "N chansons sans ambiance · Classer rapidement" → quick classification mode: one song at a time, 4 big ambiance buttons, "Je ne sais pas", "Écouter sur YouTube".
 
