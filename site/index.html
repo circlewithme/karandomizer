@@ -324,7 +324,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
     <label class="search"><span class="sr">Rechercher</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="q" placeholder="Titre, artiste ou style" autocomplete="off"></label>
     <div class="ctrow">
       <button class="btn small" type="button" id="c-toggle">Filtres <span class="badge" id="c-active"></span></button>
-      <label class="sortlab" style="flex:1"><span class="sr">Trier par</span><select id="c-sort" style="width:100%"><option value="title">Titre A → Z</option><option value="artist">Artiste A → Z</option><option value="sung">Les plus chantées</option></select></label>
+      <label class="sortlab" style="flex:1"><span class="sr">Trier par</span><select id="c-sort" style="width:100%"><option value="title">Titre A → Z</option><option value="artist">Artiste A → Z</option><option value="recent">Ajoutées récemment</option><option value="sung">Les plus chantées</option></select></label>
       <button class="iconbtn" type="button" id="c-view" aria-label="Afficher en grandes cartes" title="Changer l'affichage"></button>
     </div>
   </div>
@@ -443,7 +443,7 @@ function itunesRaw(term,limit,attr){return new Promise((res,rej)=>{
 function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.artistName||''),year:parseInt(String(r.releaseDate||'').slice(0,4),10)||null,style:mapGenre(r.primaryGenreName),art:bigArt(r.artworkUrl100),preview:typeof r.previewUrl==='string'&&/^https:\/\//.test(r.previewUrl)?r.previewUrl:''}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fT={mood:'',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
-try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung')fC.sort=so}catch(e){}
+try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung'||so==='recent')fC.sort=so}catch(e){}
 const MOODL={festif:'Ça danse',energie:'Ça envoie',doux:'Émotion'};
 const cmp=(x,y)=>x.localeCompare(y,'fr',{sensitivity:'base',numeric:true});
 const LANG={fr:'Français',en:'Anglais',es:'Espagnol',it:'Italien',de:'Allemand',pt:'Portugais',other:'Autre'};
@@ -476,6 +476,7 @@ function withLang(id,s){if(s.lang===undefined||s.lang===''&&s.langAuto){const g=
 function era(y){if(!y)return'';if(y<1970)return'old';return String(Math.floor(y/10)*10)}
 function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x[1]:''}
 function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.youtube.com/results?search_query='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke')}
+function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local'}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
@@ -483,7 +484,7 @@ function saveLocal(quiet){try{localStorage.setItem('karaoke-songs',JSON.stringif
 function put(id,s){s=withMood(withLang(id,s));songs[id]=s;saveLocal();render()}
 function remove(id){delete songs[id];saveLocal();render()}
 function all(){return Object.entries(songs).map(([id,s])=>({id,...s}))}
-function filtered(useQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||(F.mood==='none'?!s.mood:s.mood===F.mood))&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!F.check||s.meta==='check'||s.meta==='miss')&&(!q||[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q))).sort(useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
+function filtered(useQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||(F.mood==='none'?!s.mood:s.mood===F.mood))&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!F.check||s.meta==='check'||s.meta==='miss')&&(!q||[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q))).sort(useQ&&fC.sort==='recent'?(a,b)=>cmp(b.added||'',a.added||'')||(idTime(b.id)-idTime(a.id))||cmp(a.title,b.title):useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
 function plural(n){return n+(n>1?' chansons':' chanson')}
 const META={pending:'Infos en attente',check:'À vérifier',miss:'Non trouvée'};
 function initial(t){return esc((String(t||'').match(/[\p{L}\p{N}]/u)||['♪'])[0].toUpperCase())}
@@ -649,7 +650,7 @@ let edit=null;
 function editFields(s){return {title:s.title||'',artist:s.artist||'',year:s.year?String(s.year):'',style:s.style||'',mood:MOODL[s.mood]?s.mood:'',diff:String(s.diff||2),lang:s.langAuto?'':(s.lang||''),link:s.link||'',fav:!!s.fav}}
 function openEdit(id,o){
   o=o||{};const s=id&&songs[id]?songs[id]:{title:o.title||'',diff:2};
-  edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back};
+  edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back,moodWait:!!(id&&autoIds.has(id)&&!s.mood),moodProposed:false};
   renderEdit();$('#sheet').hidden=false;
   if(!id)setTimeout(()=>{const t=$('#e-title');if(t)t.focus()},50);
   if(o.itunes)editItunes();
@@ -664,7 +665,7 @@ function renderEdit(){
    +'<label>Titre<input type="text" id="e-title" autocomplete="off" value="'+esc(c.title)+'"></label>'
    +'<label>Artiste<input type="text" id="e-artist" autocomplete="off" value="'+esc(c.artist)+'"></label>'
    +'<div class="grid2"><label>Année<input type="number" id="e-year" inputmode="numeric" min="1900" max="2100" value="'+esc(c.year)+'"></label><label>Style<select id="e-style"><option value="">À définir</option>'+st.map(x=>'<option'+(x===c.style?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label></div>'
-   +'<div><p class="lab2">Ambiance</p><div class="chips">'+Object.keys(MOODL).map(k=>'<button class="chip m-'+k+'" type="button" data-emood="'+k+'" aria-pressed="'+(c.mood===k)+'">'+moodChip(k)+'</button>').join('')+'</div></div>'
+   +'<div><p class="lab2">Ambiance'+(e.moodWait&&!c.mood?' <span class="hint">· recherche en cours…</span>':c.mood&&c.mood===e.init.mood&&(e.moodProposed||(s&&s.moodAuto))?' <span class="hint">· proposée, touchez pour changer</span>':'')+'</p><div class="chips">'+Object.keys(MOODL).map(k=>'<button class="chip m-'+k+'" type="button" data-emood="'+k+'" aria-pressed="'+(c.mood===k)+'">'+moodChip(k)+'</button>').join('')+'</div></div>'
    +'<div><p class="lab2">Difficulté pour moi</p><div class="seg4 seg3x" role="group" aria-label="Difficulté">'+[1,2,3].map(d=>'<button type="button" data-ediff="'+d+'" aria-pressed="'+(c.diff===String(d))+'"><span class="dots" aria-hidden="true">'+'★'.repeat(d)+'<b>'+'★'.repeat(3-d)+'</b></span>'+DIFF[d]+'</button>').join('')+'</div></div>'
    +'<label>Langue<select id="e-lang"><option value="">Deviner</option>'+Object.entries(LANG).map(([k,v])=>'<option value="'+k+'"'+(c.lang===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'
    +'<label>Lien de la version karaoké (facultatif)<input type="url" id="e-link" placeholder="https://www.youtube.com/watch?v=…" value="'+esc(c.link)+'"></label>'
@@ -698,7 +699,7 @@ function saveEdit(){
     if(c.lang){s.lang=c.lang;s.langAuto=false}
     if(c.mood){s.mood=c.mood;s.moodAuto=false;s.moodMine=true}
     if(e.art){s.art=e.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
-    put(id,s);if(!s.mood)autoMood(id);if(s.meta==='pending'){enqueue(1);runQueue()}
+    put(id,s);if(!s.mood)autoMood(id,true);if(s.meta==='pending'){enqueue(1);runQueue()}
   }else{
     if(!songs[id]){closeSheet();return}
     s={...songs[id]};
@@ -743,7 +744,7 @@ $('#back').addEventListener('click',()=>setView(lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
 $('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim()}));
-$('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
+$('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung','recent'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
 $('#q').addEventListener('input',e=>{fC.q=e.target.value;render()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openSheet(b.dataset.id)});
 $('#screen').addEventListener('click',e=>{
@@ -1181,7 +1182,12 @@ let dismissed=new Set();try{dismissed=new Set(JSON.parse(localStorage.getItem('k
 function saveDismissed(){try{localStorage.setItem('karaoke-dismissed',JSON.stringify([...dismissed]))}catch(e){}}
 let suggMode='hits',suggShown=6,artistIdeas=[],ideasBusy=false,suggOrder=null;
 let catKeys=null;
-function inCatalogue(t,a){if(!catKeys)catKeys=new Set(all().map(s=>norm(s.title)+'|'+norm(s.artist)));return catKeys.has(norm(t)+'|'+norm(a))}
+function inCatalogue(t,a){
+  if(!catKeys){catKeys={};for(const s of all()){const k=norm(stripVersions(s.title));(catKeys[k]=catKeys[k]||[]).push(norm(s.artist))}}
+  const list=catKeys[norm(stripVersions(t))];if(!list)return false;
+  const na=norm(a),parts=x=>x.split(/ (?:and|et|with|x|vs) /).map(y=>y.trim()).filter(Boolean);
+  return list.some(x=>!x||!na||x===na||x.includes(na)||na.includes(x)||parts(x).some(p=>parts(na).includes(p)));
+}
 let suggFlash='';
 function renderSugg(){
   catKeys=null;
@@ -1337,12 +1343,13 @@ async function moodScan(cands,once){
   }finally{moodBusy=false;if(suggMode==='hits'&&!$('#v-ajouter').hidden)renderSuggQuiet()}
 }
 function renderSuggQuiet(){const y=scrollY;renderSugg();scrollTo(0,y)}
-function autoMood(id){if(!ambAvailable())return;autoIds.add(id);clearTimeout(autoTimer);autoTimer=setTimeout(flushAutoMood,2500)}
+function autoMood(id,now){if(!ambAvailable())return;const s=songs[id];if(now&&s&&moodCache[mkey(s)]==='')delete moodCache[mkey(s)];autoIds.add(id);clearTimeout(autoTimer);autoTimer=setTimeout(flushAutoMood,now?50:2500);if(now&&edit&&edit.id===id){edit.moodWait=true;readEdit();renderEdit()}}
 async function flushAutoMood(){
   const ids=[...autoIds].filter(id=>songs[id]&&!songs[id].mood&&songs[id].artist).slice(0,10);ids.forEach(id=>autoIds.delete(id));
   if(!ids.length)return;
   await askMoods(ids.map(id=>songs[id]));
-  for(const id of ids){const s=songs[id];if(!s||s.mood||s.moodMine)continue;const m=moodCache[mkey(s)];if(MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
+  for(const id of ids){const s=songs[id];const m=s&&moodCache[mkey(s)];if(s&&!s.mood&&!s.moodMine&&MOODL[m])put(id,{...s,mood:m,moodAuto:true});
+    if(edit&&edit.id===id){readEdit();edit.moodWait=false;const now=songs[id];if(now&&edit.cur.mood===edit.init.mood&&MOODL[now.mood]){edit.cur.mood=edit.init.mood=now.mood;edit.moodProposed=true}renderEdit()}}
   if(autoIds.size)autoTimer=setTimeout(flushAutoMood,1500);
 }
 async function proposeAllMoods(){
@@ -1381,7 +1388,7 @@ function addSuggestion(r){
   if(r.lang){s.lang=r.lang;s.langAuto=false}
   if(r.mood){s.mood=r.mood;s.moodAuto=true}
   if(r.art){s.art=r.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
-  const nid=newId();put(nid,s);if(!s.mood)autoMood(nid);
+  const nid=newId();put(nid,s);if(!s.mood)autoMood(nid,true);
   if(s.meta==='pending'){enqueue(1);runQueue()}
   return nid;
 }
