@@ -1,5 +1,10 @@
-# Réglages pour un déploiement Netlify relié à GitHub (optionnel).
-# Le site est un simple fichier : rien à construire, on publie le dossier tel quel.
+# Réglages Netlify, utilisés quand le site est relié à ce dépôt GitHub.
 [build]
-  publish = "."
+  # Le dossier publié sur Internet : seulement l'appli (pas les sauvegardes ni la documentation).
+  publish = "site"
+  # Rien à construire : l'appli est un seul fichier.
   command = ""
+
+[functions]
+  # Le petit programme qui garde le catalogue en ligne.
+  directory = "netlify/functions"

@@ -1,0 +1,8 @@
+{
+  "name": "ce-soir-je-chante",
+  "private": true,
+  "description": "Le catalogue en ligne de l'appli karaoké (fonction Netlify).",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}
