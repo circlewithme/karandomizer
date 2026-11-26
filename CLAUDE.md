@@ -6,7 +6,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 
 ## Current state
 
-- **One self-contained file: `site/index.html`** (~1000 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts).
+- **One self-contained file: `site/index.html`** (~1200 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts), plus `site/manifest.webmanifest` and icons (`icon.svg`, `icon-180/192/512.png`, `icon-maskable-512.png`) so the app installs on a phone home screen (standalone, no service worker).
 - **One Netlify Function: `netlify/functions/catalogue.mjs`** (the online catalogue, see below). Its only dependency is `@netlify/blobs` (`package.json`).
 - Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
 - Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
@@ -14,30 +14,39 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 
 ## Features
 
+### Layout (UI redesign, Nov 2026)
+- Slim magenta header: title + **status line** (dot + short text: grey "Sur cet appareil", green "En ligne · à jour à HH:MM", orange "Hors ligne", yellow pulsing "Infos iTunes : x sur y"); tapping it or the ⚙ button opens **Réglages**.
+- Tabs Tirage / Catalogue / Ajouter: **fixed bottom bar on phones** (≤760 px, safe-area aware), classic tabs in the header on desktop. Réglages is a 4th view (`#v-reglages`, back button returns to `lastView`), not a tab.
+- Ambiance colours used everywhere (chips, tags, list): Festif `--festif` yellow, Énergique `--energie` orange, Doux `--doux` blue, Mélancolique `--triste` violet (`.m-<mood>` sets `--m`). Difficulty shown as dots ●●○ (`dots()`).
+- `pic(s)`: cover with the title's initial underneath and `onerror="this.remove()"` on the image, so a missing cover never shows a broken image.
+
 ### Tirage (draw)
-- Filters: Ambiance, Style, Difficulté, Époque (decade), Langue, Favoris seulement.
-- Big round "Tirer au sort" button. Draw **without repeats** ("shuffle bag"): every song of the current selection comes out once before a new round. The bag is kept in localStorage, and the last song of a round never starts the next one.
-- Result screen: cover, title, artist, tags, "N chansons à découvrir avant les répétitions", buttons **Chanter sur YouTube**, **J'ai chanté** (increments `sung`, sets `lastSung`), **Relancer**, **Fiche**.
+- Ambiance as 5 chips (Toutes + 4 moods, `data-fmood`); Style, Difficulté, Époque, Langue, Favoris in a "Plus de filtres" fold (`#f-fold`, closed on phones) with a count badge and "Tout effacer".
+- The karaoke screen (`#screen`) holds the round "Tirer au sort" button when nothing is drawn (`.idle`, button `#spot` with `data-draw`), and the result after a draw, so both are visible without scrolling. Draw **without repeats** ("shuffle bag"): every song of the current selection comes out once before a new round. The bag is kept in localStorage, and the last song of a round never starts the next one.
+- Result screen: cover, title, artist, tags, big **Chanter sur YouTube**, then **J'ai chanté** (increments `sung`, sets `lastSung`; becomes "✓ Noté" via `sungNow`), **Une autre** (redraw), **Fiche**, and "N chansons à découvrir avant les répétitions". Light sweep + reveal animation (off with reduced motion), short vibration, scroll into view only if needed.
 
 ### Catalogue
-- Cards in a grid (2 columns on phones, up to 5 on desktop): cover (or a gradient with the title's initial), favourite heart, title, artist, "Chantée N fois", tags (ambiance, style, difficulté, époque, langue, status).
+- Compact **list** by default (56 px cover, title, artist, one meta line: ambiance, year, difficulty dots, ♥, "Chantée N×", status): about 6 songs on the first phone screen. A button switches to a **grid** of big cards; the choice is kept in `karaoke-view`.
 - Search across title, artist, style, difficulty, language and ambiance.
-- Its own filters, **independent from the Tirage filters**: Ambiance, Style, Difficulté, Époque, Langue, "À vérifier seulement". They sit in a collapsible "Filtres" panel (closed on phones, open on desktop) with an "N actifs" badge.
+- Its own filters, **independent from the Tirage filters**: Ambiance, Style, Difficulté, Époque, Langue, "À vérifier seulement". "Filtres" button (`#c-toggle`, count badge) opens the panel `#c-fold` (closed on phones, open on desktop); sort and view buttons sit on the same row.
 - Sort: Titre A→Z, Artiste A→Z, Les plus chantées (remembered).
 - "N chansons sans ambiance · Classer rapidement" → quick classification mode: one song at a time, 4 big ambiance buttons, "Je ne sais pas", "Écouter sur YouTube".
 
 ### Fiche (song sheet, bottom sheet)
-- Cover, title, artist, year, tags, quick **Langue** select (marked "devinée" when guessed), quick **Ambiance** buttons (marked "proposée" when it came from the classics list).
-- Times sung and last date, "Chanter sur YouTube", favourite toggle.
+- Top: cover, title, artist, year, ✕; tags; times sung; big **Chanter sur YouTube**; **J'ai chanté** and **♥ Favori**; **Ambiance** colour chips (marked "proposée" when it came from the classics list).
+- Everything else is in the **"Modifier les infos"** fold (`#s-fold`, opened automatically for `check`/`miss` songs and kept open after an action inside it via `openSheet(id, true)`): iTunes status, **Langue** select (marked "devinée"), link, Chercher sur iTunes, Tout modifier, Supprimer.
 - **Lien choisi**: a pasted YouTube link has priority. Without one, the app opens a YouTube search "title artist karaoke". There's a button to go back to the automatic search.
 - iTunes status ("à vérifier" / "non trouvée") with "Les infos sont bonnes", "Chercher sur iTunes", "Modifier", "Supprimer" (two-step confirm, no `confirm()`).
 
 ### Ajouter (add)
-- **Suggestions**:
+- **One search field** (`#s-q`): matching `CLASSICS` appear while typing ("Dans les classiques", `localFound`), "Chercher" adds iTunes results ("Sur iTunes", `found`). Each row: cover, extract ▶, **+** adds directly (`addSuggestion`), or "✓ Déjà là". In edit mode the button is "Choisir" and fills the form. "Ajouter à la main" opens the form (`#form`, hidden by default).
+- After "Tout modifier" (from the sheet) and save/close, the app returns to the catalogue and reopens the sheet.
+- **Idées de chansons** (6 at a time, "Voir plus d'idées" +6), rows with ▶ / + / ✕ icon buttons:
   - *Classiques du karaoké*: built-in list `CLASSICS` (~117 songs: title, artist, year, style, lang, mood), filterable by language and ambiance, excluding songs already in the catalogue. Buttons: add / ✕ hide forever (`karaoke-dismissed`).
   - *De vos artistes*: picks the top 8 artists of the catalogue (count + favourites + times sung) and asks iTunes (`attribute=artistTerm`) for their other songs, without live versions, remixes, karaoke versions or duplicates. Max 4 per artist, with a 30-second preview.
 - **Rechercher sur iTunes**: results with cover, year, genre, preview; "Choisir" fills the form.
 - **Form**: title, artist, year, style, ambiance, language (or guess), difficulty (Facile / Moyen / Difficile, personal), karaoke link.
+- **Réglages** (⚙): Catalogue en ligne, Importer une liste (with the iTunes queue), Sauvegarde. These moved out of Ajouter.
 - **Importer une liste**: paste text or pick a file (CSV, TXT or JSON backup).
   - CSV: delimiter auto-detected (`,` `;` tab), columns found by header name (title/titre, artist/artiste, année, style/genre, difficulté, langue, ambiance/mood, lien, favori, fois chantée, dernière fois).
   - Repairs CSV lines mangled by Excel (whole line wrapped in quotes, doubled quotes, stray `;`).
@@ -54,7 +63,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - "Ajouter des exemples": 8 demo songs.
 
 ### Catalogue en ligne (sync)
-- Panel "Catalogue en ligne" in Ajouter: secret code → "Connecter cet appareil"; then "Synchroniser maintenant" / "Déconnecter cet appareil". Header status shows "Catalogue en ligne · synchronisé à HH:MM".
+- Panel "Catalogue en ligne" in Réglages: secret code → "Connecter cet appareil"; then "Synchroniser maintenant" / "Déconnecter cet appareil". Header status shows "En ligne · à jour à HH:MM" (green dot), "Hors ligne · envoi plus tard" (orange, `syncErr`).
 - Server: `POST /api/catalogue`, header `x-code` (compared in constant time with env var `CATALOGUE_CODE`, min 8 chars, else 503), body `{ops:[{id,song}|{id,song:null}]}`; `ops:[]` = read. Applies ops to the blob `songs` in store `catalogue` (strong consistency, conditional write with `onlyIfMatch`/`onlyIfNew`, 5 retries), returns the full `{songs}`. Validates ids (`^[A-Za-z][A-Za-z0-9_-]{0,39}$`), song size (20 KB), body (3 MB), count (10 000).
 - Client: `saveLocal()` schedules a sync (1.5 s debounce) — every write path goes through it, including direct `songs[id]=` writes followed by `saveLocal()`. `syncNow()` diffs the current catalogue against `syncBase` (last server state, `karaoke-sync-base`), sends only the changes, then rebuilds `songs` = server state + changes made during the request. Per-song last write wins.
 - First connection of a device (`syncBase` null): reads the server, keeps the server version for songs with the same normalised title + artist, uploads local-only songs.
@@ -83,12 +92,13 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `itunes` | string | "title — artist" of the iTunes match, shown for `check` |
 | `demo` | bool | demo songs |
 
-Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue).
+Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`).
 
 ## Key code (site/index.html, one `<script>` block)
 
 - `put(id, song)` / `remove(id)`: the normal write path. `put` runs `withLang` + `withMood` (fills guesses when the field is undefined), saves, re-renders. Any write must end with `saveLocal()` so the online catalogue gets it (`saveLocal(true)` = save without syncing, used only after applying server data).
-- Sync: `scheduleSync`, `syncNow`, `diffOps`, `applyOps`, `cleanServer`, `showSync` (also sets the header status; use it instead of a hard-coded idle status).
+- Sync: `scheduleSync`, `syncNow`, `diffOps`, `applyOps`, `cleanServer`, `showSync` (also sets the header status; use it instead of a hard-coded idle status). `setStatus(text, state)` with state `local ok warn busy`.
+- Display helpers: `pic`, `initial`, `moodTag`, `dots`, `tags`, `metaLine`, `IC` (inline SVG icons), `resultRow`/`renderResults`/`itemFor` (search and idea rows), `playPreview`, `poolText`, `setView` (also `reglages`).
 - `render()`: refreshes filters, counters, catalogue cards, result screen, suggestions (when the Ajouter tab is open).
 - `filtered(useQ)`: `useQ=false` → Tirage filters `fT`, `useQ=true` → Catalogue filters `fC` + search + sort.
 - `draw()`: shuffle bag.
@@ -123,6 +133,8 @@ await page.route('https://itunes.apple.com/**', handler)  # read 'callback' and 
 await page.goto('file:///…/index.html')
 ```
 
+The UI redesign was checked with a third script (one phone context): projector visible without scrolling, mood chip count, draw without repeats over a whole mood, result fully visible, "J'ai chanté" feedback, filter badge/reset, filters independence, list density, grid toggle kept after reload, sheet fold behaviour, link validation, Escape, add from classics while typing, add from iTunes (cover + year), manual add, "Tout modifier" round trip, two-step delete, ideas paging and hiding, classify chips, dark-theme sheet title colour, cover fallback with covers blocked.
+
 Check after each change: no `pageerror`, import of a real YouTube Music CSV, queue, draw without repeats, filters independence, backup round trip (JSON identical after restore).
 
 The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
@@ -132,4 +144,3 @@ The online catalogue was tested with a small Node server that serves `site/` and
 - "Paroles" button (link only).
 - Choose and remember the exact karaoke video automatically.
 - Proper repo structure (split CSS/JS), automated tests.
-- Install as an app on the phone (web manifest + icon).
