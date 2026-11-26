@@ -8,7 +8,7 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
 
 | Fichier / dossier | À quoi ça sert |
 |---|---|
-| `site/index.html` | L'application complète, en un seul fichier. C'est le seul dossier publié sur Internet. |
+| `site/` | L'application (`index.html`, un seul fichier) et son icône pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
 | `netlify/functions/catalogue.mjs` | Le petit programme qui garde le catalogue en ligne, protégé par un code secret. |
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
@@ -32,7 +32,7 @@ Ensuite, chaque modification arrivée sur `main` est mise en ligne automatiqueme
 ## Le catalogue en ligne
 
 Sur chaque appareil (téléphone, ordinateur…), une seule fois :
-**Ajouter** → **Catalogue en ligne** → taper le code secret → **Connecter cet appareil**.
+**⚙ Réglages** → **Catalogue en ligne** → taper le code secret → **Connecter cet appareil**.
 
 - Le premier appareil connecté envoie ses chansons en ligne.
 - Les suivants récupèrent le catalogue en ligne et y ajoutent leurs chansons absentes (les doublons titre + artiste sont ignorés).
@@ -44,10 +44,15 @@ Si vous changez le code dans Netlify, chaque appareil vous le redemandera.
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :
-**Ajouter** → **Télécharger la sauvegarde complète**, puis rangez le fichier dans `sauvegardes/`.
-Pour la restaurer : **Ajouter** → **Importer une liste** → choisir le fichier.
+**⚙ Réglages** → **Télécharger la sauvegarde complète**, puis rangez le fichier dans `sauvegardes/`.
+Pour la restaurer : **⚙ Réglages** → **Importer une liste** → choisir le fichier.
 
 ## Ouvrir l'appli sans Internet
 
 Ouvrir `site/index.html` dans un navigateur suffit, mais le catalogue en ligne n'est alors pas disponible :
 les chansons restent dans ce navigateur.
+
+## Installer l'appli sur le téléphone
+
+Ouvrir le site dans Chrome (Android) ou Safari (iPhone), puis menu **⋮** → **Ajouter à l'écran d'accueil**
+(sur iPhone : bouton **Partager** → **Sur l'écran d'accueil**). L'appli s'ouvre alors en plein écran, avec son icône.
