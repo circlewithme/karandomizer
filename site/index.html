@@ -670,7 +670,7 @@ let edit=null;
 function editFields(s){return {title:s.title||'',artist:s.artist||'',year:s.year?String(s.year):'',style:s.style||'',mood:MOODL[s.mood]?s.mood:'',diff:String(s.diff||2),lang:s.langAuto?'':(s.lang||''),link:s.link||'',fav:!!s.fav}}
 function openEdit(id,o){
   o=o||{};const s=id&&songs[id]?songs[id]:{title:o.title||'',diff:2};
-  edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back,moodWait:!!(id&&autoIds.has(id)&&!s.mood),moodProposed:false};
+  edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back,fromAdd:!!o.fromAdd,moodWait:!!(id&&autoIds.has(id)&&!s.mood),moodProposed:false};
   renderEdit();$('#sheet').hidden=false;
   if(!id)setTimeout(()=>{const t=$('#e-title');if(t)t.focus()},50);
   if(o.itunes)editItunes();
@@ -732,9 +732,13 @@ function saveEdit(){
     if(ch('lang')&&c.lang){const a=norm(s.artist);if(a)for(const [oid,o] of Object.entries(songs))if(oid!==id&&norm(o.artist)===a&&o.langAuto&&o.lang!==c.lang)put(oid,{...o,lang:c.lang,langAuto:true})}
   }
   const back=e.back;edit=null;
-  if(back)openSheet(id);else{closeSheet();const st=$('#s-status');if(st&&!$('#v-ajouter').hidden)st.textContent='Enregistrée : '+c.title+'.';renderResults()}
+  if(back)openSheet(id);else{closeSheet();if(e.fromAdd)resetAddSearch();const st=$('#s-status');if(st&&!$('#v-ajouter').hidden)st.textContent='Enregistrée : '+c.title+'.';renderResults()}
 }
-function closeSheet(){$('#sheet').hidden=true;$('#sheet-box').dataset.kind='';edit=null}
+function resetAddSearch(){
+  const q=$('#s-q');if(!q)return;q.value='';localFound=[];found=[];stopAudio();renderResults();
+  if(!$('#v-ajouter').hidden)$('#search').scrollIntoView({block:'start'});
+}
+function closeSheet(){const e=edit;$('#sheet').hidden=true;$('#sheet-box').dataset.kind='';edit=null;if(e&&e.fromAdd&&e.id)resetAddSearch()}
 
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
@@ -763,7 +767,7 @@ $('#status').addEventListener('click',()=>setView('reglages'));
 $('#back').addEventListener('click',()=>setView(lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
-$('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim()}));
+$('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim(),fromAdd:true}));
 $('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung','recent'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
 $('#q').addEventListener('input',e=>{fC.q=e.target.value;render()});
 $('#list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openSheet(b.dataset.id)});
@@ -781,7 +785,7 @@ $('#sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const msg=$('#s-msg');
   if(t.hasAttribute('data-close'))closeSheet();
-  else if(t.hasAttribute('data-ecancel')){const e=edit;edit=null;if(e&&e.back&&e.id&&songs[e.id])openSheet(e.id);else closeSheet()}
+  else if(t.hasAttribute('data-ecancel')){const e=edit;edit=null;if(e&&e.back&&e.id&&songs[e.id])openSheet(e.id);else{closeSheet();if(e&&e.fromAdd&&e.id){resetAddSearch();$('#s-status').textContent='Ajoutée : '+(songs[e.id]?songs[e.id].title:'')+'.'}}}
   else if(t.hasAttribute('data-esave'))saveEdit();
   else if(t.dataset.emood){readEdit();edit.cur.mood=edit.cur.mood===t.dataset.emood?'':t.dataset.emood;renderEdit()}
   else if(t.dataset.ediff){readEdit();edit.cur.diff=t.dataset.ediff;renderEdit()}
@@ -853,7 +857,7 @@ $('#search').addEventListener('submit',async e=>{
 $('#results').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.play!==undefined){const r=itemFor(t.dataset.play);if(r&&r.preview)playPreview(t,r.preview)}
-  else if(t.dataset.add!==undefined){const r=itemFor(t.dataset.add);if(!r)return;stopAudio();openEdit(addSuggestion(r),{note:'Ajoutée ! Vérifiez et complétez la fiche.'});$('#s-status').textContent='Ajoutée : '+r.title+(r.artist?' – '+r.artist:'')+'. Elle est dans le catalogue.';renderResults()}
+  else if(t.dataset.add!==undefined){const r=itemFor(t.dataset.add);if(!r)return;stopAudio();openEdit(addSuggestion(r),{note:'Ajoutée ! Vérifiez et complétez la fiche.',fromAdd:true});$('#s-status').textContent='Ajoutée : '+r.title+(r.artist?' – '+r.artist:'')+'. Elle est dans le catalogue.';renderResults()}
 
 });
 
@@ -1419,7 +1423,7 @@ $('#sg-more').addEventListener('click',()=>{suggShown+=6;renderSugg()});
 $('#sg-find').addEventListener('click',findArtistIdeas);
 $('#sg-list').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const items=window._sugg||[];
-  if(t.dataset.sadd!==undefined){const r=items[+t.dataset.sadd];if(!r)return;stopAudio();suggFlash='Ajoutée : '+r.title+'. ';const nid=addSuggestion(r);renderSugg();openEdit(nid,{note:'Ajoutée ! Vérifiez et complétez la fiche.'})}
+  if(t.dataset.sadd!==undefined){const r=items[+t.dataset.sadd];if(!r)return;stopAudio();suggFlash='Ajoutée : '+r.title+'. ';const nid=addSuggestion(r);renderSugg();openEdit(nid,{note:'Ajoutée ! Vérifiez et complétez la fiche.',fromAdd:true})}
   else if(t.dataset.sno!==undefined){const r=items[+t.dataset.sno];if(!r)return;dismissed.add(norm(r.title)+'|'+norm(r.artist));saveDismissed();renderSugg()}
   else if(t.dataset.splay!==undefined){const r=items[+t.dataset.splay];if(r&&r.preview)playPreview(t,r.preview)}
 });
