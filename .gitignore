@@ -1,0 +1,18 @@
+# Fichiers système
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Éditeurs
+.vscode/
+.idea/
+*.swp
+
+# Outils de test (plus tard)
+node_modules/
+__pycache__/
+test-results/
+playwright-report/
+
+# Réglages locaux de Claude Code
+.claude/settings.local.json

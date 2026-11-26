@@ -1,0 +1,5 @@
+# Réglages pour un déploiement Netlify relié à GitHub (optionnel).
+# Le site est un simple fichier : rien à construire, on publie le dossier tel quel.
+[build]
+  publish = "."
+  command = ""
