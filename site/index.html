@@ -109,11 +109,11 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 15px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
 .chip i{width:10px;height:10px;border-radius:50%;background:var(--m,var(--muted))}
 .chip .em{font-size:18px;line-height:1}
-.chip .dots{font-size:11px;letter-spacing:1px}
+.chip .dots{font-size:14px;letter-spacing:1px}
 .seg4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1.5px solid var(--line)}
-.seg4 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:50px;border:0;border-radius:12px;background:none;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
-.seg4 .dots{font-size:10px;letter-spacing:2px;line-height:1.2;color:var(--muted)}
-.seg4 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg4 button[aria-pressed=true] .dots{color:inherit}
+.seg4 button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border:0;border-radius:12px;background:none;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg4 .dots{font-size:15px;letter-spacing:1px;line-height:1.1;color:#f2b400}
+.seg4 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.seg4 button[aria-pressed=true] .dots{color:#f2b400}
 #f-moods{gap:6px}#f-moods .chip{padding:6px 11px;font-size:15px;gap:6px;min-height:44px}#f-moods .em{font-size:16px}
 .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.seg3 .btn{padding:8px 6px;font-size:14px}
 .chip[aria-pressed=true] .dots b{opacity:.35}
@@ -156,7 +156,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .spinbtn[disabled]{opacity:.55;cursor:default}
 .fgroups{display:grid;gap:14px;padding-top:2px}
 .fgroup{display:grid;gap:8px}
-.flabel{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.flabel{margin:4px 0 -4px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .fold>summary .sumt{flex:none}
 .fsum{flex:1;min-width:0;font-weight:500;font-size:14px;color:var(--bandink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip[aria-pressed=true]{background:var(--m,var(--ink));border-color:var(--m,var(--ink));color:var(--m,var(--bg))}
@@ -168,7 +168,8 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .soft .tag{background:var(--soft);color:var(--ink)}
 .tag i,.mm i{width:8px;height:8px;border-radius:50%;background:var(--m)}
 .tag.warn{background:#ffe9a8;color:#5a3a00}
-.dots{letter-spacing:1px}.dots b{opacity:.3;font-weight:inherit}
+.dots{letter-spacing:1px;color:#f2b400}.dots b{color:currentColor;opacity:.28;font-weight:inherit}
+.meta .dots,.tag .dots{color:#e9a800}
 
 /* tirage */
 .draw{display:grid;gap:16px}
@@ -294,6 +295,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
         <button role="tab" type="button" data-mode="wheel" aria-selected="false"><span aria-hidden="true">🎡</span> Surprise</button>
       </div>
       <div id="pick-tools" class="filters">
+        <p class="flabel">Ambiance</p>
         <div class="chips" id="f-moods" role="group" aria-label="Ambiance">
           <button class="chip" type="button" data-fmood="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Toutes</button>
           <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🎉</span>Festif</button>
@@ -301,11 +303,12 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
           <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">🌙</span>Doux</button>
           <button class="chip m-triste" type="button" data-fmood="triste" aria-pressed="false"><span class="em" aria-hidden="true">🥀</span>Mélancolique</button>
         </div>
+        <p class="flabel">Difficulté</p>
         <div class="seg4" id="f-diffs" role="group" aria-label="Difficulté">
-          <button type="button" data-fdiff="" aria-pressed="true"><span class="dots" aria-hidden="true">&nbsp;</span>Toutes</button>
-          <button type="button" data-fdiff="1" aria-pressed="false"><span class="dots" aria-hidden="true">●<b>●●</b></span>Facile</button>
-          <button type="button" data-fdiff="2" aria-pressed="false"><span class="dots" aria-hidden="true">●●<b>●</b></span>Moyen</button>
-          <button type="button" data-fdiff="3" aria-pressed="false"><span class="dots" aria-hidden="true">●●●</span>Difficile</button>
+          <button type="button" data-fdiff="" aria-pressed="true"><span class="dots" aria-hidden="true"><b>★★★</b></span>Toutes</button>
+          <button type="button" data-fdiff="1" aria-pressed="false"><span class="dots" aria-hidden="true">★<b>★★</b></span>Facile</button>
+          <button type="button" data-fdiff="2" aria-pressed="false"><span class="dots" aria-hidden="true">★★<b>★</b></span>Moyen</button>
+          <button type="button" data-fdiff="3" aria-pressed="false"><span class="dots" aria-hidden="true">★★★</span>Difficile</button>
         </div>
         <button class="fline" type="button" id="f-open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="fl-t">Plus de filtres</span><span class="fsum" id="f-sum">Aucun</span><span class="badge" id="f-active"></span><span class="chev" aria-hidden="true">›</span></button>
       </div>
@@ -507,7 +510,7 @@ const META={pending:'Infos en attente',check:'À vérifier',miss:'Non trouvée'}
 function initial(t){return esc((String(t||'').match(/[\p{L}\p{N}]/u)||['♪'])[0].toUpperCase())}
 function pic(s,cls){const u=safeImg(s.art);return '<span class="pic'+(cls?' '+cls:'')+'" aria-hidden="true"><b>'+initial(s.title)+'</b>'+(u?'<img alt="" loading="lazy" src="'+esc(u)+'" onerror="this.remove()">':'')+'</span>'}
 function moodTag(m){return MOODL[m]?'<span class="tag m-'+m+'"><i></i>'+MOODL[m]+'</span>':''}
-function dots(d){d=+d;return DIFF[d]?'<span class="dots" role="img" aria-label="Difficulté : '+DIFF[d]+'" title="'+DIFF[d]+'">'+'●'.repeat(d)+'<b>'+'●'.repeat(3-d)+'</b></span>':''}
+function dots(d){d=+d;return DIFF[d]?'<span class="dots" role="img" aria-label="Difficulté : '+DIFF[d]+'" title="'+DIFF[d]+'">'+'★'.repeat(d)+'<b>'+'★'.repeat(3-d)+'</b></span>':''}
 function tags(s){return moodTag(s.mood)+[s.style,eraLabel(s.year),LANG[s.lang]].filter(Boolean).map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+(DIFF[s.diff]?'<span class="tag">'+dots(s.diff)+' '+DIFF[s.diff]+'</span>':'')+(META[s.meta]?'<span class="tag warn">'+META[s.meta]+'</span>':'')}
 function metaLine(s){return '<span class="meta">'+(MOODL[s.mood]?'<span class="mm m-'+s.mood+'"><i></i>'+MOODL[s.mood]+'</span>':'')+(s.year?'<span>'+esc(s.year)+'</span>':'')+dots(s.diff)+(s.fav?'<span class="fav" aria-label="Favori">♥</span>':'')+(s.sung?'<span>Chantée '+esc(s.sung)+'×</span>':'')+(META[s.meta]?'<span class="warn">'+META[s.meta]+'</span>':'')+'</span>'}
 const IC={
