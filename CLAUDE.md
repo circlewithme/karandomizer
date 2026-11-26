@@ -25,15 +25,17 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - `pic(s)`: cover with the title's initial underneath and `onerror="this.remove()"` on the image, so a missing cover never shows a broken image.
 
 ### Tirage (draw)
-- Ambiance as 5 chips with an emoji each (🎲 Toutes, 🎉 Festif, ⚡ Énergique, 🌙 Doux, 🥀 Mélancolique; `MOODE`, `moodChip`), tinted with the mood colour. Époque, Difficulté, Langue and Style are **chip groups** (no drop-down menus) in a "Plus de filtres" fold (`#f-fold`, closed by default) whose summary line lists the active choices (`#f-sum`), plus a count badge, a "♥ Favoris seulement" toggle chip and "Tout effacer".
-- Chip groups come from `chipGroups(F, withMood)`: only values present in the catalogue, each with its song count; labels "Toutes" / "Tous les styles" / "Autres langues" / "Non précisée" / "Sans ambiance". Rendered with `setHTML` (only when the HTML changed), clicks delegated on `#f-groups` / `#c-groups` (`data-fk`, `data-fv`).
+- Two modes, switch at the top (`.modes`, `drawMode` `pick`/`wheel`, kept in `karaoke-mode`):
+  - **🎯 Je choisis**: one scrollable row of mood chips with emoji (🎲 Toutes, 🎉 Festif, ⚡ Énergique, 🌙 Doux, 🥀 Mélancolique; `MOODE`, `moodChip`), then one **« Filtres »** line (`#f-open`) showing a summary of the active filters (`#f-sum`, "Aucun") and a count badge, then the projector.
+  - **🎡 Surprise**: a roulette wheel (`wheelHTML`, `spinWheel`) with sectors for each mood present in the catalogue (`wheelOrder`), bulbs on the rim, a die as the hub. It spins ~4.6 s, picks a mood, then a song of that mood with the shuffle bag (`pickFrom`), ignoring the other filters. The result says « La roue a choisi 🌙 Doux » and its middle button is « 🎡 Relancer ». `showScreen` does nothing while `wheelBusy`, so a sync during the spin cannot break it. No mood in the catalogue → message + « Classer mes chansons ».
+- **Filter sheet** (`openFilters('T'|'C')`, `renderFilters`, shared with the Catalogue): one row per filter (Ambiance for the catalogue only, Époque, Difficulté, Langue, Style) showing its current value; tapping a row unfolds its choices (chips from `chipGroups`, with counts), one row open at a time (`filterOpen`). Then a switch (« ♥ Favoris seulement » for the draw, « ⚠ Infos à vérifier seulement » for the catalogue), « Tout effacer » and « Voir N chansons ». The sheet box carries `data-kind` (`filters`/`song`) so `fillSelects` re-renders it when the catalogue changes. The owner found chips laid out flat for every filter too cluttered: keep filters behind this sheet.
 - The karaoke screen (`#screen`) holds the round "Tirer au sort" button when nothing is drawn (`.idle`, button `#spot` with `data-draw`), and the result after a draw, so both are visible without scrolling. Draw **without repeats** ("shuffle bag"): every song of the current selection comes out once before a new round. The bag is kept in localStorage, and the last song of a round never starts the next one.
 - Result screen: cover, title, artist, tags, big **Chanter sur YouTube**, then **J'ai chanté** (increments `sung`, sets `lastSung`; becomes "✓ Noté" via `sungNow`), **Une autre** (redraw), **Fiche**, and "N chansons à découvrir avant les répétitions". Light sweep + reveal animation (off with reduced motion), short vibration, scroll into view only if needed.
 
 ### Catalogue
 - Compact **list** by default (56 px cover, title, artist, one meta line: ambiance, year, difficulty dots, ♥, "Chantée N×", status): about 6 songs on the first phone screen. A button switches to a **grid** of big cards; the choice is kept in `karaoke-view`.
 - Search across title, artist, style, difficulty, language and ambiance.
-- Its own filters, **independent from the Tirage filters**, as the same chip groups (with Ambiance): Ambiance, Époque, Difficulté, Langue, Style, and an "À vérifier seulement" toggle chip (`#f-check`). "Filtres" button (`#c-toggle`, count badge) opens the panel `#c-fold` (closed on phones, open on desktop); sort and view buttons sit on the same row.
+- Its own filters, **independent from the Tirage filters**: the « Filtres » button (`#c-toggle`, count badge) opens the same filter sheet with Ambiance, Époque, Difficulté, Langue, Style and « Infos à vérifier seulement ». Sort and view buttons sit on the same row.
 - Sort: Titre A→Z, Artiste A→Z, Les plus chantées (remembered).
 - "N chansons sans ambiance · Classer rapidement" → quick classification mode: one song at a time, 4 big ambiance buttons, "Je ne sais pas", "Écouter sur YouTube".
 
@@ -97,7 +99,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `itunes` | string | "title — artist" of the iTunes match, shown for `check` |
 | `demo` | bool | demo songs |
 
-Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`).
+Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`).
 
 ## Key code (site/index.html, one `<script>` block)
 
