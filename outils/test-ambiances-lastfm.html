@@ -86,25 +86,38 @@ function pickMood(tags) {
   const [best, second] = ranked;
   return best[1] >= 15 && best[1] >= second[1] * 1.3 ? best[0] : "";
 }
+let srcCount={};
 const MOODL={festif:'🎉 Festif',energie:'⚡ Énergique',doux:'🌙 Doux',triste:'🥀 Mélancolique'};
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 try{$('#key').value=localStorage.getItem('lastfm-test-key')||''}catch(e){}
 $('#key').addEventListener('change',()=>{try{localStorage.setItem('lastfm-test-key',$('#key').value.trim())}catch(e){}});
-function lastfm(title,artist){return new Promise((res,rej)=>{
+function call(method,params){return new Promise((res,rej)=>{
   const cb='lf'+Date.now()+Math.floor(Math.random()*1e6),s=document.createElement('script');
   const done=()=>{clearTimeout(t);delete window[cb];s.remove()};
   const t=setTimeout(()=>{done();rej(new Error('Last.fm ne répond pas'))},12000);
-  window[cb]=d=>{done();if(d&&d.error)rej(new Error(d.error===10||d.error===26?'Clé refusée par Last.fm':d.message||'Erreur Last.fm'));else res(d&&d.toptags&&d.toptags.tag||[])};
+  window[cb]=d=>{done();if(d&&d.error&&d.error!==6)rej(new Error(d.error===10||d.error===26?'Clé refusée par Last.fm':d.error===29?'Trop de questions à la fois (Last.fm)':d.message||'Erreur Last.fm'));else res(d||{})};
   s.onerror=()=>{done();rej(new Error('Last.fm injoignable'))};
-  s.src='https://ws.audioscrobbler.com/2.0/?method=track.gettoptags&autocorrect=1&format=json&callback='+cb+'&api_key='+encodeURIComponent($('#key').value.trim())+'&artist='+encodeURIComponent(artist)+'&track='+encodeURIComponent(title);
+  s.src='https://ws.audioscrobbler.com/2.0/?method='+method+'&format=json&callback='+cb+'&api_key='+encodeURIComponent($('#key').value.trim())+Object.entries(params).map(([k,v])=>'&'+k+'='+encodeURIComponent(v)).join('');
   document.head.appendChild(s);
 })}
+const asList=t=>Array.isArray(t)?t:t?[t]:[];
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+// essaie plusieurs façons de demander les étiquettes, et dit laquelle a répondu
+async function lastfm(title,artist){
+  let d=await call('track.gettoptags',{artist,track:title,autocorrect:1});
+  let tags=asList(d.toptags&&d.toptags.tag);if(tags.length)return{tags,src:'track.getTopTags'};
+  await pause(250);
+  d=await call('track.getinfo',{artist,track:title,autocorrect:1});
+  const info=d.track||null;tags=asList(info&&info.toptags&&info.toptags.tag).map((t,i)=>({name:t.name,count:t.count||Math.max(100-i*15,20)}));
+  if(tags.length)return{tags,src:'track.getInfo'};
+  return{tags:[],src:info?'chanson trouvée, sans étiquette':'chanson introuvable'};
+}
 const tagText=tags=>(Array.isArray(tags)?tags:[tags]).filter(Boolean).slice(0,8).map(t=>t.name+' ('+t.count+')').join(', ')||'aucune';
 $('#one').addEventListener('click',async()=>{
   const m=$('#one-msg');if(!$('#key').value.trim()){m.textContent='Collez d\'abord votre clé.';return}
   m.textContent='Question à Last.fm…';
-  try{const tags=await lastfm($('#t').value.trim(),$('#a').value.trim());const mood=pickMood(tags);m.innerHTML='Ambiance proposée : <b>'+(MOODL[mood]||'aucune (pas assez d\'indices)')+'</b><br><span class="tags">Étiquettes : '+esc(tagText(tags))+'</span>'}
+  try{const r=await lastfm($('#t').value.trim(),$('#a').value.trim());const mood=pickMood(r.tags);m.innerHTML='Ambiance proposée : <b>'+(MOODL[mood]||'aucune (pas assez d\'indices)')+'</b><br><span class="tags">Étiquettes : '+esc(tagText(r.tags))+' · source : '+esc(r.src)+'</span>'}
   catch(e){m.textContent=e.message}
 });
 $('#file').addEventListener('change',e=>{
@@ -115,18 +128,18 @@ $('#file').addEventListener('change',e=>{
 });
 async function run(list){
   if(!$('#key').value.trim()){$('#all-msg').textContent='Collez d\'abord votre clé.';return}
-  const tb=$('#tab tbody');tb.innerHTML='';$('#tab').hidden=false;let same=0,other=0,none=0,newly=0;
+  const tb=$('#tab tbody');tb.innerHTML='';$('#tab').hidden=false;let same=0,other=0,none=0,newly=0;srcCount={};
   for(let i=0;i<list.length;i++){
     const s=list[i];$('#all-msg').textContent='Analyse : '+(i+1)+' sur '+list.length+'…';
-    let tags=[],mood='',err='';
-    try{tags=await lastfm(s.title,s.artist);mood=pickMood(tags)}catch(e){err=e.message;if(/Clé/.test(err)){$('#all-msg').textContent=err;return}}
+    let tags=[],mood='',err='',src='';
+    try{const r=await lastfm(s.title,s.artist);tags=r.tags;src=r.src;mood=pickMood(tags);srcCount[src]=(srcCount[src]||0)+1}catch(e){err=e.message;if(/Clé/.test(err)){$('#all-msg').textContent=err;return}}
     const cur=s.mood||'';
     if(!mood)none++;else if(!cur)newly++;else if(cur===mood)same++;else other++;
     const tr=document.createElement('tr');
-    tr.innerHTML='<td><b>'+esc(s.title)+'</b><br>'+esc(s.artist)+'</td><td class="tags">'+esc(err||tagText(tags))+'</td><td class="'+(!mood||!cur?'':cur===mood?'same':'other')+'">'+(MOODL[mood]||'—')+'</td><td>'+(MOODL[cur]||'—')+'</td>';
+    tr.innerHTML='<td><b>'+esc(s.title)+'</b><br>'+esc(s.artist)+'</td><td class="tags">'+esc(err||tagText(tags))+'<br><i>'+esc(src)+'</i></td><td class="'+(!mood||!cur?'':cur===mood?'same':'other')+'">'+(MOODL[mood]||'—')+'</td><td>'+(MOODL[cur]||'—')+'</td>';
     tb.appendChild(tr);
-    $('#sum').innerHTML='<span class="same">Identiques : '+same+'</span><span class="other">Différentes : '+other+'</span><span>Nouvelles : '+newly+'</span><span>Sans avis : '+none+'</span>';
-    await new Promise(r=>setTimeout(r,220));
+    $('#sum').innerHTML='<span class="same">Identiques : '+same+'</span><span class="other">Différentes : '+other+'</span><span>Nouvelles : '+newly+'</span><span>Sans avis : '+none+'</span><span class="tags">Sources : '+esc(Object.entries(srcCount).map(([k,v])=>k+' '+v).join(' · '))+'</span>';
+    await pause(300);
   }
   $('#all-msg').textContent='Terminé : '+list.length+' chansons analysées.';
 }
