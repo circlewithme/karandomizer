@@ -11,7 +11,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 ## Current state
 
 - **One self-contained file: `site/index.html`** (~1200 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts), plus `site/manifest.webmanifest` and icons (`icon.svg`, `icon-180/192/512.png`, `icon-maskable-512.png`) so the app installs on a phone home screen (standalone, no service worker).
-- **One Netlify Function: `netlify/functions/catalogue.mjs`** (the online catalogue, see below). Its only dependency is `@netlify/blobs` (`package.json`).
+- **Two Netlify Functions**: `netlify/functions/catalogue.mjs` (the online catalogue, see below; only dependency `@netlify/blobs`) and `netlify/functions/ambiance.mjs` (mood suggestions from Last.fm, see below).
 - Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
 - Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
 - Data lives in the browser's **localStorage**, and, once a device is connected, in the **online catalogue** shared by all devices.
@@ -67,6 +67,11 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - **Sauvegarde**:
   - *Sauvegarde complète* `.json` (`{app:'ce-soir-je-chante', version:1, exported, songs:[…]}`): all fields. Restoring it merges: an existing song (same title + artist) is updated only with the fields present in the file, new songs are added.
 
+### Ambiance proposée (Last.fm)
+- Server `POST /api/ambiance` (`ambiance.mjs`): same `x-code` check as the catalogue, env var `LASTFM_KEY` (503 `no-key` when missing), body `{songs:[{title,artist}]}` (max 10), calls Last.fm `track.gettoptags` (`autocorrect=1`, 5 at a time then 1 s pause, generic User-Agent) and maps tags to a mood with `pickMood` (weighted rules: party/dance/happy → festif, energetic/powerful/rock → energie, chill/mellow/love/romantic → doux, sad/melancholy/heartbreak → triste; best score ≥ 15 and ≥ 1.3 × the second, else `""`). Returns `{moods:[…]}`.
+- Client: `askMoods` (batches of 10, results cached per normalised title + artist in `karaoke-moods`, `""` cached too), `knownMood` (CLASSICS first, then cache), `ambAvailable`/`ambWhyText` (needs the site online, the device connected with the secret code, and the key in Netlify; otherwise a clear message).
+- Uses: the « Tubes » ideas show a mood on each visible row and can be filtered by mood (`moodScan` analyses candidates in rank order, 10 at a time, until enough match); adding a song without mood (`addSuggestion`, end of an iTunes `lookup`) calls `autoMood` (debounced batch); the catalogue row « N chansons sans ambiance » has **✨ Proposer** (`proposeAllMoods`) next to « Classer moi-même ». Proposed moods are stored with `moodAuto:true`, so the sheet shows « (proposée) » and the owner can correct it.
+
 ### Catalogue en ligne (sync)
 - Panel "Catalogue en ligne" in Réglages: secret code → "Connecter cet appareil"; then "Synchroniser maintenant" / "Déconnecter cet appareil". Header status shows "En ligne · à jour à HH:MM" (green dot), "Hors ligne · envoi plus tard" (orange, `syncErr`).
 - Server: `POST /api/catalogue`, header `x-code` (compared in constant time with env var `CATALOGUE_CODE`, min 8 chars, else 503), body `{ops:[{id,song}|{id,song:null}]}`; `ops:[]` = read. Applies ops to the blob `songs` in store `catalogue` (strong consistency, conditional write with `onlyIfMatch`/`onlyIfNew`, 5 retries), returns the full `{songs}`. Validates ids (`^[A-Za-z][A-Za-z0-9_-]{0,39}$`), song size (20 KB), body (3 MB), count (10 000).
@@ -97,7 +102,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `itunes` | string | "title — artist" of the iTunes match, shown for `check` |
 | `demo` | bool | demo songs |
 
-Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`), `karaoke-hits` (`{at, items:[{title,artist,lang}]}`, 7-day cache).
+Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`), `karaoke-hits` (`{at, items:[{title,artist,lang}]}`, 7-day cache), `karaoke-moods` (`{normTitle|normArtist: mood or ""}`).
 
 ## Key code (site/index.html, one `<script>` block)
 
@@ -114,12 +119,13 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 - Language: `guessTitleLang` (stop words + accents/apostrophes per language, ambiguous → `''`), `artistLang` (reuse the artist's other songs). Changing a language in the sheet propagates it to the artist's other *guessed* songs.
 - Ambiance: `MOODL`, `CLASSICS`, `CLASSIC_MOOD`, `withMood`, `openClassify`.
 - Suggestions: `renderSugg`, `findArtistIdeas`, `addSuggestion`, `loadHits`, `fromKaraokeLabel`.
+- Moods: `askMoods`, `moodScan`, `autoMood`/`flushAutoMood`, `proposeAllMoods`, `knownMood`, `mkey`, `clsNote`.
 
 ## Constraints and decisions (keep them)
 
 - **No lyrics in the app.** Lyrics are copyrighted: Musixmatch's free API only gives 30%, Genius's API gives none, and scraping is not acceptable. Karaoke videos on YouTube already show lyrics. A future "Paroles" button may only *link* to a lyrics site.
 - **Metadata: iTunes Search API** (no key, JSONP works from a static page or a local file). About 20 calls/minute. If the site becomes public, Apple's terms ask for a store badge near previews and covers. Deezer and MusicBrainz were considered; Spotify's developer API is too restricted since 2026; Last.fm needs a key and is non-commercial only.
-- **No mood API**: ambiance is manual, plus suggestions from `CLASSICS`.
+- **Mood**: there is no real mood API (Spotify audio features closed to new apps since late 2024). Moods are proposed from Last.fm listener tags (owner's free API key in `LASTFM_KEY`, personal non-commercial use), from `CLASSICS`, and set by hand. Never present a proposed mood as certain: keep `moodAuto` and the « proposée » label.
 - **Security**: everything coming from storage, files or iTunes is text. Always escape with `esc()` or use `textContent`. Only `https://` links, and only mzstatic covers.
 - Phone first: 44 px touch targets, 16 px inputs, no `alert`/`confirm`/`prompt`, `prefers-reduced-motion` respected, light and dark themes via `light-dark()`.
 - Design: magenta "curtain" band `#d4145a`, spotlight yellow `#ffd23f`, plum karaoke screen `#23081d`; fonts Bungee (titles) + Inter.
@@ -143,7 +149,7 @@ The UI redesign was checked with a third script (one phone context): projector v
 
 Check after each change: no `pageerror`, import of a real YouTube Music CSV, queue, draw without repeats, filters independence, backup round trip (JSON identical after restore).
 
-The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
+The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. The mood function was tested the same way, with `fetch` to `ws.audioscrobbler.com` replaced by fake tag lists (fourth script: tubes rows, mood filter, add, ✨ Proposer, unknown song, device not connected, no key). Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
 
 ## Ideas not done yet
 
