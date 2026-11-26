@@ -11,7 +11,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 ## Current state
 
 - **One self-contained file: `site/index.html`** (~1200 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts), plus `site/manifest.webmanifest` and icons (`icon.svg`, `icon-180/192/512.png`, `icon-maskable-512.png`) so the app installs on a phone home screen (standalone, no service worker).
-- **One Netlify Function: `netlify/functions/catalogue.mjs`** (the online catalogue, see below). Its only dependency is `@netlify/blobs` (`package.json`).
+- **One Netlify Function**: `netlify/functions/catalogue.mjs` (the online catalogue, see below; only dependency `@netlify/blobs`). Mood suggestions call ReccoBeats and Wikipédia directly from the browser (no function, no key).
 - Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
 - Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
 - Data lives in the browser's **localStorage**, and, once a device is connected, in the **online catalogue** shared by all devices.
@@ -21,14 +21,14 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 ### Layout (UI redesign, Nov 2026)
 - Slim magenta header: title + **status line** (dot + short text: grey "Sur cet appareil", green "En ligne · à jour à HH:MM", orange "Hors ligne", yellow pulsing "Infos iTunes : x sur y"); tapping it or the ⚙ button opens **Réglages**.
 - Tabs Tirage / Catalogue / Ajouter: **fixed bottom bar on phones** (≤760 px, safe-area aware), classic tabs in the header on desktop. Réglages is a 4th view (`#v-reglages`, back button returns to `lastView`), not a tab.
-- Ambiance colours used everywhere (chips, tags, list): Festif `--festif` yellow, Énergique `--energie` orange, Doux `--doux` blue, Mélancolique `--triste` violet (`.m-<mood>` sets `--m`). Difficulty shown as dots ●●○ (`dots()`).
+- **Three moods** (Nov 2026, chosen by the owner after testing what tools can measure), keys kept from the old scheme so data and sync did not change: `festif` = **🕺 Ça danse** (yellow `--festif`), `energie` = **🎸 Ça envoie** (orange `--energie`), `doux` = **💔 Émotion** (pink `--doux`). The old `triste` (« Mélancolique ») is merged into `doux` everywhere: at start-up, in `cleanBackup`, in `cleanServer`, in `CLASSICS`. `MOODL`, `MOODE`, `moodChip`; `.m-<mood>` sets `--m`. Difficulty shown as gold stars ★★☆ everywhere (`dots()`; the owner asked for stars).
 - `pic(s)`: cover with the title's initial underneath and `onerror="this.remove()"` on the image, so a missing cover never shows a broken image.
 
 ### Tirage (draw)
 - Two modes, switch at the top (`.modes`, `drawMode` `pick`/`wheel`, kept in `karaoke-mode`):
-  - **🎯 Je choisis**: one scrollable row of mood chips with emoji (🎲 Toutes, 🎉 Festif, ⚡ Énergique, 🌙 Doux, 🥀 Mélancolique; `MOODE`, `moodChip`), then one **« Filtres »** line (`#f-open`) showing a summary of the active filters (`#f-sum`, "Aucun") and a count badge, then the projector.
-  - **🎡 Surprise**: a roulette wheel (`wheelHTML`, `spinWheel`) with sectors for each mood present in the catalogue (`wheelOrder`), bulbs on the rim, a die as the hub. It spins ~4.6 s, picks a mood, then a song of that mood with the shuffle bag (`pickFrom`), ignoring the other filters. The result says « La roue a choisi 🌙 Doux » and its middle button is « 🎡 Relancer ». `showScreen` does nothing while `wheelBusy`, so a sync during the spin cannot break it. No mood in the catalogue → message + « Classer mes chansons ».
-- **Filter sheet** (`openFilters('T'|'C')`, `renderFilters`, shared with the Catalogue): one row per filter (Ambiance for the catalogue only, Époque, Difficulté, Langue, Style) showing its current value; tapping a row unfolds its choices (chips from `chipGroups`, with counts), one row open at a time (`filterOpen`). Then a switch (« ♥ Favoris seulement » for the draw, « ⚠ Infos à vérifier seulement » for the catalogue), « Tout effacer » and « Voir N chansons ». The sheet box carries `data-kind` (`filters`/`song`) so `fillSelects` re-renders it when the catalogue changes. The owner found chips laid out flat for every filter too cluttered: keep filters behind this sheet.
+  - **🎯 Je choisis**: the owner wants exactly two things visible on the home screen, **mood and difficulty**. Mood chips with emoji (🎲 Toutes, 🕺 Ça danse, 🎸 Ça envoie, 💔 Émotion; `MOODE`, `moodChip`), a 4-option difficulty selector (`.seg4`, `#f-diffs`, `data-fdiff`: Toutes / ★☆☆ Facile / ★★☆ Moyen / ★★★ Difficile), each group with a small heading (« Ambiance », « Difficulté »: the owner found unlabeled chips unclear), then one **« Plus de filtres »** line (`#f-open`) with a summary (`#f-sum`, "Aucun") and a count badge, then the projector. Difficulty is not in the draw filter sheet (`chipGroups(F, withMood, noDiff)`).
+  - **🎡 Surprise**: a roulette wheel (`wheelHTML`, `spinWheel`) with sectors for each mood present in the catalogue (`wheelOrder`), bulbs on the rim, a die as the hub. It spins ~4.6 s, picks a mood, then a song of that mood with the shuffle bag (`pickFrom`), ignoring the other filters. The result says « La roue a choisi 💔 Émotion » and its middle button is « 🎡 Relancer ». `showScreen` does nothing while `wheelBusy`, so a sync during the spin cannot break it. No mood in the catalogue → message + « Classer mes chansons ».
+- **Filter sheet** (`openFilters('T'|'C')`, `renderFilters`, shared with the Catalogue): one row per filter (Ambiance and Difficulté for the catalogue only, Époque, Langue, Style) showing its current value; tapping a row unfolds its choices (chips from `chipGroups`, with counts), one row open at a time (`filterOpen`). Then a switch (« ♥ Favoris seulement » for the draw, « ⚠ Infos à vérifier seulement » for the catalogue), « Tout effacer » and « Voir N chansons ». The sheet box carries `data-kind` (`filters`/`song`) so `fillSelects` re-renders it when the catalogue changes. The owner found chips laid out flat for every filter too cluttered: keep filters behind this sheet.
 - The karaoke screen (`#screen`) holds the round "Tirer au sort" button when nothing is drawn (`.idle`, button `#spot` with `data-draw`), and the result after a draw, so both are visible without scrolling. Draw **without repeats** ("shuffle bag"): every song of the current selection comes out once before a new round. The bag is kept in localStorage, and the last song of a round never starts the next one.
 - Result screen: cover, title, artist, tags, big **Chanter sur YouTube**, then **J'ai chanté** (increments `sung`, sets `lastSung`; becomes "✓ Noté" via `sungNow`), **Une autre** (redraw), **Fiche**, and "N chansons à découvrir avant les répétitions". Light sweep + reveal animation (off with reduced motion), short vibration, scroll into view only if needed.
 
@@ -37,7 +37,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - Search across title, artist, style, difficulty, language and ambiance.
 - Its own filters, **independent from the Tirage filters**: the « Filtres » button (`#c-toggle`, count badge) opens the same filter sheet with Ambiance, Époque, Difficulté, Langue, Style and « Infos à vérifier seulement ». Sort and view buttons sit on the same row.
 - Sort: Titre A→Z, Artiste A→Z, Les plus chantées (remembered).
-- "N chansons sans ambiance · Classer rapidement" → quick classification mode: one song at a time, 4 big ambiance buttons, "Je ne sais pas", "Écouter sur YouTube".
+- "N chansons sans ambiance · Classer rapidement" → quick classification mode: one song at a time, 3 big ambiance buttons, "Je ne sais pas", "Écouter sur YouTube".
 
 ### Fiche (song sheet, bottom sheet)
 - Top: cover, title, artist, year, ✕; tags; times sung; big **Chanter sur YouTube**; **J'ai chanté** and **♥ Favori**; **Ambiance** colour chips (marked "proposée" when it came from the classics list).
@@ -48,13 +48,14 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 ### Ajouter (add)
 - **One search field** (`#s-q`): matching `CLASSICS` appear while typing ("Dans les classiques", `localFound`), "Chercher" adds iTunes results ("Sur iTunes", `found`). Each row: cover, extract ▶, **+** adds directly (`addSuggestion`), or "✓ Déjà là". In edit mode the button is "Choisir" and fills the form. "Ajouter à la main" opens the form (`#form`, hidden by default).
 - After "Tout modifier" (from the sheet) and save/close, the app returns to the catalogue and reopens the sheet.
-- **Idées de chansons** (6 at a time, "Voir plus d'idées" +6), rows with ▶ / + / ✕ icon buttons:
-  - *Classiques du karaoké*: built-in list `CLASSICS` (~117 songs: title, artist, year, style, lang, mood), filterable by language and ambiance, excluding songs already in the catalogue. Buttons: add / ✕ hide forever (`karaoke-dismissed`).
-  - *De vos artistes*: picks the top 8 artists of the catalogue (count + favourites + times sung) and asks iTunes (`attribute=artistTerm`) for their other songs, without live versions, remixes, karaoke versions or duplicates. Max 4 per artist, with a 30-second preview.
+- **Idées de chansons** (6 at a time, "Voir plus d'idées" +6), rows with ▶ / + / ✕ icon buttons, three sources (`suggMode`, `.seg3`):
+  - *🎤 Tubes* (default, `hits`): songs that karaoke labels publish on iTunes. `loadHits` asks iTunes (`attribute=artistTerm`, 200 results each) for the catalogues of `KLABELS` (Karaoké Playback Français, Univers Karaoké, Ameritz, Party Tyme Karaoke, The Karaoke Channel, Zoom Karaoke) and `fromKaraokeLabel` turns titles like « My Way (Karaoké - Rendu célèbre par Frank Sinatra) » or « Africa (In the Style of Toto) [Karaoke Version] » into the real title + artist (`KPAT`, `KCUT`, `stripVersions`). Songs offered by several labels rank first. About 840 songs; cached 7 days in `karaoke-hits`; loaded only when the Ajouter tab is open (~18 s the first time, low priority). Language filter only (guessed, French labels → `fr`). Adding one sets `meta:'pending'`, so the queue fetches the original's cover, year and style.
+  - *Classiques*: built-in list `CLASSICS` (~117 songs: title, artist, year, style, lang, mood), filterable by language and ambiance, excluding songs already in the catalogue. Buttons: add / ✕ hide forever (`karaoke-dismissed`).
+  - *Vos artistes*: picks the top 8 artists of the catalogue (count + favourites + times sung) and asks iTunes (`attribute=artistTerm`) for their other songs, without live versions, remixes, karaoke versions or duplicates. Max 4 per artist, with a 30-second preview.
 - **Rechercher sur iTunes**: results with cover, year, genre, preview; "Choisir" fills the form.
 - **Form**: title, artist, year, style, ambiance, language (or guess), difficulty (Facile / Moyen / Difficile, personal), karaoke link.
-- **Réglages** (⚙): Catalogue en ligne, Importer une liste (with the iTunes queue), Sauvegarde. These moved out of Ajouter.
-- **Importer une liste**: paste text or pick a file (CSV, TXT or JSON backup).
+- **Réglages** (⚙), kept minimal on purpose (the owner found it cluttered): Catalogue en ligne; **Importer** = one « Importer un fichier » button (JSON backup, CSV or TXT; iTunes completion always on) plus the queue progress; **Sauvegarde** = one « Télécharger la sauvegarde complète » button. The CSV export, « Copier la liste », the paste-text area, « Compléter le catalogue existant » and « Ajouter des exemples » were removed from the UI (the import parsers are unchanged).
+- **Importer un fichier** (CSV, TXT or JSON backup):
   - CSV: delimiter auto-detected (`,` `;` tab), columns found by header name (title/titre, artist/artiste, année, style/genre, difficulté, langue, ambiance/mood, lien, favori, fois chantée, dernière fois).
   - Repairs CSV lines mangled by Excel (whole line wrapped in quotes, doubled quotes, stray `;`).
   - Cleans titles: removes version mentions in brackets or after " - " (Live, Remaster, Single Version, Radio Mix, year…), keeps real subtitles ("Sway (Quien Sera)").
@@ -65,9 +66,13 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
   - Matching: compares the input with the top 5 results (normalised title/artist score). Confident → `ok`; plausible or no artist given → `check` ("À vérifier"); nothing close → `miss`. Never overwrites a field the user provided.
 - **Sauvegarde**:
   - *Sauvegarde complète* `.json` (`{app:'ce-soir-je-chante', version:1, exported, songs:[…]}`): all fields. Restoring it merges: an existing song (same title + artist) is updated only with the fields present in the file, new songs are added.
-  - *Export tableau* `.csv` for Excel (`;`, UTF-8 BOM, French headers). It can be re-imported, but cover and status are not read back.
-  - *Copier la liste*: short text version.
-- "Ajouter des exemples": 8 demo songs.
+
+### Ambiance proposée (ReccoBeats + Wikipédia)
+- Why: Last.fm's API returns empty tags for most songs (tested, abandoned); audio measures alone cannot tell tender from sad (lyrics), so the owner moved to 3 moods.
+- `moodOf(title, artist)`: **ReccoBeats** (free, no key, CORS ok, `https://api.reccobeats.com`) `GET /v1/track/search?searchText=<title>&size=50&page=` → match normalised title + artist (`sameArtist`) → `GET /v1/track/<id>/audio-features` (energy, danceability, valence…). **Wikipédia** (en, then fr; `origin=*`): search « title artist song/chanson », then the page's categories; `BALLAD` = « …ballads », « ballade », « Songs about death/heartache/loneliness… ». Rule: ballad and energy < 0.85 → `doux`; no ReccoBeats data → `''`; energy < 0.55 → `doux`; danceability ≥ 0.6 → `festif`; else `energie`. On the owner's 75 songs this matched their judgement for ~75 % (energetic vs emotional: ~88 %).
+- `getJSON` retries on 429/503 (honours `Retry-After`, up to 60 s) and on network errors (Wikipédia's 429 has no CORS header, so the browser reports a network error). A Wikipédia failure for one song falls back to ReccoBeats only. `ambOffUntil` pauses everything 60 s after a hard failure. Cloud test environments get throttled hard by Wikipédia; a phone normally does not.
+- Cache per normalised title + artist in `karaoke-moods2` (`''` too); `knownMood` (cache, then CLASSICS). `ambAvailable` = online page (http/https) and not paused.
+- Uses: « Tubes » ideas show a mood and can be filtered (`moodScan`, at most 40 analysed per filter); songs added without mood get one (`autoMood`, marked `moodAuto`); catalogue row « ✨ Proposer » for songs without mood; **Réglages → Ambiances → « ✨ Reclasser avec la musique »** (`reclassifyAll`) re-sorts every song except those the owner set by hand. A mood chosen by hand (sheet chips, quick classify) sets **`moodMine:true`** and is never changed automatically. Songs not found keep their current mood.
 
 ### Catalogue en ligne (sync)
 - Panel "Catalogue en ligne" in Réglages: secret code → "Connecter cet appareil"; then "Synchroniser maintenant" / "Déconnecter cet appareil". Header status shows "En ligne · à jour à HH:MM" (green dot), "Hors ligne · envoi plus tard" (orange, `syncErr`).
@@ -89,7 +94,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `style` | string | one of `STYLES` (Pop, Rock, Variété française, Rap, R&B / Soul, Disco / Funk, Électro, Metal, Reggae, Jazz, Comédie musicale / Film, Country, Autre) or free text |
 | `diff` | 1, 2 or 3 | Facile / Moyen / Difficile, personal judgement |
 | `lang` / `langAuto` | `fr en es it de pt other` or `''` / bool | `langAuto` = guessed |
-| `mood` / `moodAuto` | `festif energie doux triste` or `''` / bool | `moodAuto` = taken from `CLASSICS` |
+| `mood` / `moodAuto` / `moodMine` | `festif energie doux` or `''` / bool / bool | `moodAuto` = proposed (CLASSICS, ReccoBeats/Wikipédia); `moodMine` = chosen by hand, never reclassified |
 | `link` | string | chosen karaoke URL, must start with `https://` |
 | `fav` | bool | |
 | `sung` / `lastSung` | int / `YYYY-MM-DD` | |
@@ -99,7 +104,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `itunes` | string | "title — artist" of the iTunes match, shown for `check` |
 | `demo` | bool | demo songs |
 
-Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`).
+Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`), `karaoke-hits` (`{at, items:[{title,artist,lang}]}`, 7-day cache), `karaoke-moods2` (`{normTitle|normArtist: mood or ""}`, ReccoBeats + Wikipédia results).
 
 ## Key code (site/index.html, one `<script>` block)
 
@@ -109,19 +114,20 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 - `render()`: refreshes filters, counters, catalogue cards, result screen, suggestions (when the Ajouter tab is open).
 - `filtered(useQ)`: `useQ=false` → Tirage filters `fT`, `useQ=true` → Catalogue filters `fC` + search + sort.
 - `draw()`: shuffle bag.
-- `itunes(term, limit, attr)`: **JSONP** call to `https://itunes.apple.com/search` (`country=fr`, `entity=song`) through a **global throttle (one call every 3.1 s)**, because Apple allows about 20 calls per minute. Every iTunes call must go through it.
+- `itunes(term, limit, attr, prio)`: **JSONP** call to `https://itunes.apple.com/search` (`country=fr`, `entity=song`) through **one queue (`itQ`, `itPump`), one call every 3.1 s**, because Apple allows about 20 calls per minute. Every iTunes call must go through it. Priority: 0 = a search the user typed, 1 = normal (queue lookups, artist ideas), 2 = karaoke hits loading.
 - `fromItunes`, `mapGenre` (iTunes genre → `STYLES`), `bigArt`.
 - Queue: `pendingList`, `lookup`, `runQueue`, `showQueue`, `enqueue`, `score`, `norm` (lowercase, no accents, no brackets/feat).
 - Import: `parseImport`, `repairLine`, `splitCSV`, `stripVersions`, `fromKaraokeChannel`, `importText`, `restoreJSON`, `cleanBackup`.
 - Language: `guessTitleLang` (stop words + accents/apostrophes per language, ambiguous → `''`), `artistLang` (reuse the artist's other songs). Changing a language in the sheet propagates it to the artist's other *guessed* songs.
 - Ambiance: `MOODL`, `CLASSICS`, `CLASSIC_MOOD`, `withMood`, `openClassify`.
-- Suggestions: `renderSugg`, `findArtistIdeas`, `addSuggestion`.
+- Suggestions: `renderSugg`, `findArtistIdeas`, `addSuggestion`, `loadHits`, `fromKaraokeLabel`.
+- Moods: `moodOf`, `rbFeatures`, `wpBallad`, `getJSON`, `askMoods`, `moodScan`, `autoMood`/`flushAutoMood`, `proposeAllMoods`, `reclassifyAll`, `knownMood`, `mkey`, `clsNote`.
 
 ## Constraints and decisions (keep them)
 
 - **No lyrics in the app.** Lyrics are copyrighted: Musixmatch's free API only gives 30%, Genius's API gives none, and scraping is not acceptable. Karaoke videos on YouTube already show lyrics. A future "Paroles" button may only *link* to a lyrics site.
 - **Metadata: iTunes Search API** (no key, JSONP works from a static page or a local file). About 20 calls/minute. If the site becomes public, Apple's terms ask for a store badge near previews and covers. Deezer and MusicBrainz were considered; Spotify's developer API is too restricted since 2026; Last.fm needs a key and is non-commercial only.
-- **No mood API**: ambiance is manual, plus suggestions from `CLASSICS`.
+- **Mood**: there is no real mood API (Spotify audio features closed to new apps since late 2024; Last.fm API tags are mostly empty). Moods are proposed from ReccoBeats audio measures + Wikipédia « ballad » categories, from `CLASSICS`, and set by hand (`moodMine`, never overwritten). Never present a proposed mood as certain: keep `moodAuto` and the « proposée » label.
 - **Security**: everything coming from storage, files or iTunes is text. Always escape with `esc()` or use `textContent`. Only `https://` links, and only mzstatic covers.
 - Phone first: 44 px touch targets, 16 px inputs, no `alert`/`confirm`/`prompt`, `prefers-reduced-motion` respected, light and dark themes via `light-dark()`.
 - Design: magenta "curtain" band `#d4145a`, spotlight yellow `#ffd23f`, plum karaoke screen `#23081d`; fonts Bungee (titles) + Inter.
@@ -145,7 +151,7 @@ The UI redesign was checked with a third script (one phone context): projector v
 
 Check after each change: no `pageerror`, import of a real YouTube Music CSV, queue, draw without repeats, filters independence, backup round trip (JSON identical after restore).
 
-The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
+The online catalogue was tested with a small Node server that serves `site/` and calls the real function, backed by the local Netlify Blobs server (`BlobsServer` from `@netlify/blobs/server`, context passed in `NETLIFY_BLOBS_CONTEXT` as base64 JSON `{edgeURL, uncachedEdgeURL, siteID, token}`), plus two Playwright browser contexts acting as two devices: wrong code, first connection, merge on a second device, edit/delete propagation, offline then `online`, reload, disconnect, server without `CATALOGUE_CODE`, `file://`. The mood classification was tested in Chromium with the real ReccoBeats and Wikipédia categories replayed from a saved copy (the cloud test IP is throttled by Wikipédia). Note: the local Blobs server does not make conditional writes atomic, so concurrent-write tests only pass on real Netlify.
 
 ## Ideas not done yet
 
