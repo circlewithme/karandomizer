@@ -59,6 +59,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - Client: `saveLocal()` schedules a sync (1.5 s debounce) — every write path goes through it, including direct `songs[id]=` writes followed by `saveLocal()`. `syncNow()` diffs the current catalogue against `syncBase` (last server state, `karaoke-sync-base`), sends only the changes, then rebuilds `songs` = server state + changes made during the request. Per-song last write wins.
 - First connection of a device (`syncBase` null): reads the server, keeps the server version for songs with the same normalised title + artist, uploads local-only songs.
 - Syncs on start, on `visibilitychange` (pull when reopened, flush with `keepalive` when hidden), on `online`. Offline: changes stay local and are sent later. 401 → code forgotten (base kept), 503 → "code not set in Netlify", 404 → site not deployed from GitHub. Disabled on `file://`.
+- `CATALOGUE_CODE` is a Netlify secret: Netlify secret scanning fails the deploy if its value appears in any repo file. Never write an example code in docs.
 - Only songs are synced; the draw bag, sort, dismissed suggestions and iTunes queue progress stay per device.
 
 ## Data model
