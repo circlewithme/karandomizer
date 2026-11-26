@@ -1,7 +1,7 @@
 {
-  "name": "Karandomizer",
-  "short_name": "Karandomizer",
-  "description": "Votre catalogue de karaoké : filtrez, tirez une chanson au sort, chantez.",
+  "name": "Kararoulette",
+  "short_name": "Kararoulette",
+  "description": "Le karaoké au hasard ! Votre catalogue de chansons : filtrez, tirez au sort, chantez.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

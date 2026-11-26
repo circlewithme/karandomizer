@@ -1,6 +1,8 @@
 <img src="site/icon.svg" alt="" width="96">
 
-# Karandomizer
+# Kararoulette
+
+**Le karaoké au hasard !**
 
 Petite application web pour le karaoké : on garde la liste des chansons qu'on aime chanter,
 on filtre (ambiance, style, difficulté, époque, langue…) et on **tire une chanson au sort**.
