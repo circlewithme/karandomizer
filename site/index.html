@@ -120,7 +120,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .chip small{font-size:12px;font-weight:700;opacity:.6;margin-left:-2px}
 .chip.sm{min-height:44px;padding:6px 13px;font-size:15px;gap:6px}
 .chip[class*=m-]:not([aria-pressed=true]){background:color-mix(in srgb,var(--m) 13%,var(--card));border-color:color-mix(in srgb,var(--m) 45%,var(--line))}
-.modes{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1.5px solid var(--line)}
+.modes{margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1.5px solid var(--line)}
 .modes button{min-height:46px;border:0;border-radius:12px;background:none;color:var(--muted);font:700 16px Inter,sans-serif;cursor:pointer}
 .modes button[aria-selected=true]{background:var(--band);color:#fff;box-shadow:0 4px 12px -4px rgba(212,20,90,.6)}
 .scrollrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:2px max(4vw,16px);scroll-padding:0 16px}
@@ -195,7 +195,14 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .screen .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff;padding:10px 8px}
 .screen .btn.yt{background:var(--accent);border-color:var(--accent);color:#2a1600}
 .screen .left{font-size:13px;color:#f7a9cc;margin:0;text-align:center}
-.shuffle h2{opacity:.65}
+.shuffle h2{opacity:.75}
+.drum{display:grid;gap:6px;text-align:center;min-height:120px;align-content:center}
+.drum h2{transition:none}
+.screen.shuffle .drum .art{opacity:.7}
+.drum.winner h2{opacity:1;animation:winner 1.2s ease-out both}
+.drum.winner .lab{color:var(--accent);font-weight:700}
+@keyframes winner{0%{transform:scale(.9);text-shadow:0 0 0 rgba(255,210,63,0)}35%{transform:scale(1.12);text-shadow:0 0 24px rgba(255,210,63,.9),0 0 48px rgba(255,210,63,.5)}100%{transform:scale(1);text-shadow:0 0 14px rgba(255,210,63,.55)}}
+.screen.win{animation:lights 1.2s ease-out}
 .reveal{animation:reveal .5s cubic-bezier(.2,.8,.2,1)}
 @keyframes reveal{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 .screen.lights{animation:lights .9s ease-out}
@@ -267,6 +274,7 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .moodgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.moodgrid .chip{min-height:64px;font-size:15px;justify-content:center;flex-direction:column;gap:2px;border-radius:16px;padding:6px}
 .sheet .cover{width:120px;height:120px}
 @media(max-width:400px){.res{grid-template-columns:92px minmax(0,1fr)}.res .pic{width:92px;height:92px}.cfilters{gap:8px}}
+@media(max-width:760px){.draw>#screen{order:-1}.screen.idle{min-height:0;padding:14px 16px;gap:8px}.screen.idle .spot{width:min(46vw,190px)}.screen.idle .slogan{font-size:13px}}
 @media(min-width:761px){.draw{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start;gap:28px}.cfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -291,12 +299,12 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 <main><div class="wrap">
 
 <section class="view" id="v-tirage">
+  <div class="modes" role="tablist" aria-label="Mode de tirage">
+    <button role="tab" type="button" data-mode="pick" aria-selected="true"><span aria-hidden="true">🎯</span> Je choisis</button>
+    <button role="tab" type="button" data-mode="wheel" aria-selected="false"><span aria-hidden="true">🎡</span> Surprise</button>
+  </div>
   <div class="draw">
     <div class="filters">
-      <div class="modes" role="tablist" aria-label="Mode de tirage">
-        <button role="tab" type="button" data-mode="pick" aria-selected="true"><span aria-hidden="true">🎯</span> Je choisis</button>
-        <button role="tab" type="button" data-mode="wheel" aria-selected="false"><span aria-hidden="true">🎡</span> Surprise</button>
-      </div>
       <div id="pick-tools" class="filters">
         <p class="flabel">Ambiance</p>
         <div class="chips" id="f-moods" role="group" aria-label="Ambiance">
@@ -422,7 +430,7 @@ const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','An
 const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara','Michel Sardou',1981,'Variété française',2],['I Will Survive','Gloria Gaynor',1978,'Disco / Funk',2],['Wonderwall','Oasis',1995,'Rock',1],['Alexandrie Alexandra','Claude François',1978,'Variété française',1],['Dancing Queen','ABBA',1976,'Disco / Funk',2],['Toxic','Britney Spears',2003,'Pop',2],['Shallow','Lady Gaga & Bradley Cooper',2018,'Pop',3]];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let drawMode='pick',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+let drawBusy=false,drawMode='pick',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(u)?u:''}
@@ -589,7 +597,7 @@ function poolText(n){const m=MOODL[fT.mood];return n?plural(n)+(m?' « '+m+' »'
 function showScreen(){
   const sc=$('#screen'),total=all().length;
   if(!total){sc.className='screen idle';sc.innerHTML='<p class="lab">Prochaine chanson</p><h2>Rien à chanter… pour l\'instant</h2><p class="empty">Ajoutez quelques titres, ou importez votre sauvegarde.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-go="ajouter">Ajouter des chansons</button><button class="btn" type="button" data-go="reglages">Importer une sauvegarde</button></div>';return}
-  if(wheelBusy)return;
+  if(wheelBusy||drawBusy)return;
   if(!current&&drawMode==='wheel'){sc.className='screen idle';sc.innerHTML=wheelHTML();return}
   if(!current){const n=filtered(false).length;sc.className='screen idle';sc.innerHTML='<p class="slogan">Le karaoké au hasard !</p><button class="spot" id="spot" type="button" data-draw'+(n?'':' disabled')+'><span>Tirer au sort</span><small>'+(n?plural(n):'aucune chanson')+'</small></button><p class="empty">'+esc(poolText(n))+'</p>';return}
   const s=songs[current];
@@ -613,6 +621,7 @@ function pickFrom(pool){
   return pick;
 }
 function draw(){
+  if(drawBusy)return;
   const pool=filtered(false);
   if(!pool.length){current=null;showScreen();return}
   const pick=pickFrom(pool);
@@ -620,8 +629,19 @@ function draw(){
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finish=()=>{sc.classList.remove('shuffle');current=pick.id;justDrawn=!reduce;showScreen();const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'})};
   if(reduce||pool.length<3){finish();return}
-  sc.className='screen shuffle';let n=0;
-  const tick=setInterval(()=>{const r=pool[Math.floor(Math.random()*pool.length)];sc.innerHTML='<p class="lab">Tirage…</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p>';if(++n>8){clearInterval(tick);finish()}},70);
+  drawBusy=true;sc.className='screen shuffle';sc.setAttribute('aria-busy','true');
+  const STEPS=22;let step=0,prev=null;
+  const frame=()=>{
+    const last=step===STEPS;let r=pick;
+    if(!last){do{r=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>2&&(r===prev||r.id===pick.id))}
+    prev=r;
+    sc.innerHTML='<div class="drum'+(last?' winner':'')+'"><p class="lab">'+(last?'Et ce sera…':step>STEPS-6?'Ça ralentit…':'Tirage…')+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div>';
+    if(last){sc.className='screen shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}
+      setTimeout(()=>{drawBusy=false;sc.removeAttribute('aria-busy');finish()},1300);return}
+    const t=step/STEPS;step++;
+    setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
+  };
+  frame();
 }
 
 function sung(id){const s=songs[id];if(!s)return;put(id,{...s,sung:(s.sung||0)+1,lastSung:new Date().toISOString().slice(0,10)})}
