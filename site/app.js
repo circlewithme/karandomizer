@@ -1048,7 +1048,7 @@ function authMsg(e){
     'auth/invalid-email':'Cette adresse e-mail n\'est pas valide.','auth/weak-password':'Mot de passe trop court : 8 caractères minimum.','auth/missing-password':'Tapez votre mot de passe.',
     'auth/too-many-requests':'Trop d\'essais : patientez quelques minutes.','auth/network-request-failed':'Pas de connexion Internet pour l\'instant.',
     'auth/popup-closed-by-user':'','auth/cancelled-popup-request':'','auth/user-disabled':'Ce compte a été désactivé.',
-    'auth/unauthorized-domain':'Ce site n\'est pas autorisé dans Firebase (Authentication → Settings → Authorized domains).',
+    'auth/unauthorized-domain':(window.top!==window?'La connexion ne marche pas quand l\'appli est affichée à l\'intérieur d\'une autre page : ouvrez l\'adresse directement dans un onglet du navigateur. ':'')+'Adresse vue par Firebase : '+location.hostname+' (à ajouter dans Authentication → Paramètres → Domaines autorisés si elle n\'y est pas).',
     'auth/operation-not-allowed':'Ce mode de connexion n\'est pas activé dans Firebase.'})[c]??'La connexion a échoué. Réessayez dans un instant.';
 }
 async function onUser(user){
