@@ -341,6 +341,20 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   // la soirée survit à une réouverture de l'appli
   await page.reload();
   check((await page.locator("#party-tools .results li").count()) === 3 && /Ce soir/i.test(await page.locator("#party-tools").innerText()), "la soirée devrait être gardée après réouverture");
+  // playlist : tout le monde chante des chansons françaises connues, et on peut en garder une
+  await page.click('[data-fmood=""]');
+  await page.click('[data-psrc="pl"]');
+  await page.click('[data-ppl="fr"]');
+  await page.click("#screen [data-pnext]");
+  const cp = (await party()).cur;
+  check(cp.pl === "🇫🇷 Chansons françaises" && cp.lang === "fr", "la chanson devrait venir de la playlist « Chansons françaises » : " + JSON.stringify(cp));
+  const avant = Object.keys(await songsOf(page)).length;
+  if (await page.locator("#screen [data-padd]").count()) {
+    await page.click("#screen [data-padd]");
+    check(Object.keys(await songsOf(page)).length === avant + 1, "« + Ajouter à mon catalogue » n'a pas ajouté la chanson");
+  }
+  await page.click('[data-psrc="cats"]');
+
   // fin de soirée : gardée dans « Soirées précédentes »
   await page.click("[data-pend]");
   await page.click("[data-pend]");
@@ -521,6 +535,10 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await C.page.click(`[data-pfriend="${uidA}"]`);
   await until(async () => /Julie_K[\s\S]*Son catalogue · 6 chansons/.test(await C.page.locator("#party-tools").innerText()), 10000, "Julie dans la soirée avec ses 6 chansons");
   await C.page.click(`[data-pfor="f:${uidA}"]`);
+  // « Tout mettre en commun » : 6 chansons en tout (la chanson empruntée par Marco est déjà chez Julie)
+  await C.page.click("[data-pshare]");
+  check(/6 chansons à chanter/.test(await C.page.locator("#party-tools").innerText()), "en commun, la soirée devrait compter 6 chansons sans doublon");
+  await C.page.click("[data-pshare]");
   const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
   check(Object.values(SEED_TITLES).includes(cJ.title), "la chanson de Julie devrait venir de son catalogue : " + cJ.title);
   await tab(C.page, "reglages");
