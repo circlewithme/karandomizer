@@ -297,3 +297,6 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg2 .btn[aria-pressed=true],.chips .chip[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
 .chips .chip small{opacity:.75;font-weight:600}
 .screen .linkbtn.plus{color:#ffd23f;justify-self:center}
+.pstack{display:flex;margin-left:auto}.pstack .av-mini{width:28px;height:28px;margin-left:-8px;box-shadow:0 0 0 2px var(--card)}.pstack .av-mini:first-child{margin-left:0}
+.av-mini.av-none{font-size:12px}
+.drum .singer{justify-content:center;margin-bottom:8px}.drum .singer p{margin:0}
