@@ -165,7 +165,7 @@ function wheelPersonIcon(p){
   if(AV[q.avatar])return AVS.svg(q.avatar,q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
   return '<circle cx="0" cy="-100" r="26" fill="#23081d"/><text y="-91" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="26" fill="#ffd23f">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
-function wheelPeople(list){return list.map((p,i)=>({label:p.name.length>11?p.name.slice(0,10)+'…':p.name,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'#23081d',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+(p.kind==='me'?'C\'est à vous&#8239;!':esc(p.name))+'</b>'}))}
+function wheelPeople(list){return list.map((p,i)=>({label:p.name.length>11?p.name.slice(0,10)+'…':p.name,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'#23081d',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(p.name)+'</b>'+(p.kind==='me'?'<small>c\'est à vous&#8239;!</small>':'')}))}
 function wheelMoods(list){return list.map(m=>m==='none'?{label:'Surprise',fill:'#d9d4ea',ink:'#23081d',icon:'<text y="-98" text-anchor="middle" font-size="34">🎲</text>',win:'<span class="wemo">🎲</span><b>Surprise</b>'}:({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>',win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'}))}
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (environ 3 s)
 function spinOn(sc,sec,i,title){
@@ -1539,11 +1539,7 @@ async function partyMoodScan(){
 }
 function poolFor(p){
   const done=new Set(party.done.map(d=>d.key)),pl=plSource();
-  if(pl){
-    const ok=plSongs(pl).filter(s=>plMatch(s)&&!done.has(songKey(s)));if(!fT.diff)return ok;
-    // difficulté choisie : d'abord les chansons dont on connaît la difficulté ; s'il n'y en a pas, celles pas encore notées
-    const known=ok.filter(s=>String(s.diff)===fT.diff);return known.length?known:ok.filter(s=>!s.diff);
-  }
+  if(pl)return plSongs(pl).filter(s=>plMatch(s)&&!done.has(songKey(s)));
   return catalogueOf(p).filter(s=>partyMatch(s)&&!done.has(songKey(s)));
 }
 async function partyFetch(){
@@ -1559,6 +1555,8 @@ function nextSinger(){
   if(cand.length>1)cand=cand.filter(p=>p.id!==lastP);
   return cand[Math.floor(Math.random()*cand.length)];
 }
+// « 🎤 Test1, c'est à vous ! » / « 🎤 Au tour de Léa »
+function singerLine(p){return p.kind==='me'?(p.name&&p.name!=='Vous'?'🎤 <b>'+esc(p.name)+'</b>, c\'est à vous&#8239;!':'🎤 C\'est à <b>vous</b>&#8239;!'):'🎤 Au tour de <b>'+esc(p.name)+'</b>'}
 let autoPv=false;
 async function partyDraw(pid,sameSinger){
   if(partyBusy)return;partyEnsure();stopAudio();
@@ -1592,7 +1590,7 @@ async function partyDraw(pid,sameSinger){
     // 3. les titres défilent, ralentissent, puis « Et ce sera… » (comme avant dans « Je choisis »)
     try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
     if(!reduce&&fresh.length>=3){
-      const who=many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+(p.kind==='me'?'🎤 C\'est à <b>vous</b>&#8239;!':'🎤 Au tour de <b>'+esc(p.name)+'</b>')+'</p></div>':'';
+      const who=many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'';
       sc.className='screen shuffle';
       await new Promise(res=>{const STEPS=22;let step=0,prev=null;
         const frame=()=>{const last=step===STEPS;let r=s;
@@ -1624,7 +1622,7 @@ function partyScreen(sc){
   if(c.none){sc.className='screen idle';sc.innerHTML=(many?'<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div>':'<h2>Plus rien à tirer</h2>')+'<p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson'+(many?' pour '+esc(p.name):'')+' avec ces filtres : élargissez l\'ambiance ou la difficulté'+(many?', ou passez son tour.':'.'))+'</p><div class="row3"><button class="btn" type="button" data-pskip>'+(many?'Passer son tour':'Retour')+'</button>'+(many?'<button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button>':'')+'</div>';return}
   sc.className='screen'+(justDrawn?' lights':'');
   const where=c.wheel==='none'?'La roue a choisi 🎲 Surprise':c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
-  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+(p.kind==='me'?'<p>🎤 C\'est à <b>vous</b>&#8239;!</p></div>':'<p>🎤 Au tour de <b>'+esc(p.name)+'</b></p></div>'):'')
+  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
    +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
    +'<div class="tags">'+tags(c)+'</div><a class="btn yt big" href="'+esc(ytUrl(c))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
@@ -1652,6 +1650,7 @@ function renderParty(){
     h+='<button class="stepcard src" type="button" data-psheet="songs">'+(ids.length?pic({title:name.replace(/^\S+\s/,''),art:m.pic}):'<span class="srcic" aria-hidden="true">🎵</span>')
       +'<span class="srct"><b>'+esc(name)+'</b><small>'+(!ids.length?'Touchez pour choisir':(busy?'chargement…':plural(n))+(partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:''))+'</small></span><span class="chev" aria-hidden="true">›</span></button>'}
   box.innerHTML=h;
+  $('#diff-step').hidden=isPl;
   const kind=$('#sheet-box').dataset.kind;if(!$('#sheet').hidden&&/^party-/.test(kind||''))renderPartySheet(kind.slice(6));
 }
 function renderPartySheet(which){
