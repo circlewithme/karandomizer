@@ -19,3 +19,6 @@ playwright-report/
 
 # Journaux du simulateur Firebase (npm test)
 *-debug.log
+
+# Travail en cours des outils
+outils/.ambiances-en-cours.json

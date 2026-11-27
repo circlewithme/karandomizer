@@ -139,6 +139,11 @@ async function newPhone(base, seed, testOptions) {
     if (u.pathname === "/playlist/7280809544/tracks") d = { data: [tr("Halo", "Beyoncé"), tr("Take on Me", "a-ha"), tr("Halo", "Beyoncé")], total: 3 };
     // la première demande de la playlist Disney reçoit « Quota limit exceeded » : l'appli doit patienter et réessayer
     else if (u.pathname === "/playlist/555/tracks") d = (dzQuota = (dzQuota || 0) + 1) === 1 ? { error: { type: "Exception", message: "Quota limit exceeded", code: 4 } } : { data: [tr("Libérée, délivrée", "Anaïs Delva"), tr("Hakuna Matata", "Jimmy Cliff")], total: 2 };
+    else if (u.pathname === "/search") {
+      // recherche d'un extrait : on renvoie le titre demandé avec un lien d'extrait
+      const q = u.searchParams.get("q") || "", t = (q.match(/track:"([^"]*)"/) || [])[1] || q, a = (q.match(/artist:"([^"]*)"/) || [])[1] || "";
+      d = { data: [{ title_short: t, artist: { name: a }, preview: "https://cdnt-preview.dzcdn.net/test-extrait.mp3" }] };
+    }
     else if (u.pathname === "/search/playlist") d = { data: [{ id: 555, title: "Disney Hits", nb_tracks: 40, user: { name: "Deezer Editor" }, picture_medium: "" }, { id: 556, title: "trop courte", nb_tracks: 3, user: { name: "x" } }] };
     route.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify(d)})` });
   });
@@ -201,6 +206,11 @@ test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) 
   const box = await page.locator("#spot").boundingBox();
   check(box && box.y + box.height <= 844 - 70, "le bouton « Tirer au sort » devrait être visible sans faire défiler");
   await page.click("#spot");
+  // ▶ sur la pochette : l'extrait est cherché sur Deezer puis joué
+  const extraits = [];
+  page.on("request", (r) => { if (/dzcdn\.net\/test-extrait/.test(r.url())) extraits.push(r.url()); });
+  await page.click("#screen [data-xprev]");
+  await until(async () => extraits.length > 0, 8000, "extrait de la chanson tirée demandé");
   const seen = [];
   for (let i = 0; i < 6; i++) {
     const t = await page.locator("#screen h2").innerText();
@@ -418,7 +428,7 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click("[data-pend]");
   const fresh = await party();
   check(!fresh || (fresh.done.length === 0 && fresh.people.length === 1), "la soirée devrait être terminée (une nouvelle soirée vide, avec seulement moi)");
-  check(/Soirées précédentes \(1\)/.test(await page.locator("#party-tools").innerText()), "la soirée devrait apparaître dans « Soirées précédentes »");
+  check(!/Ce soir|Soirées précédentes/.test(await page.locator("#party-tools").innerText()), "après la fin, plus de ligne « Ce soir » ni « Soirées précédentes »");
   await ctx.close();
 });
 
