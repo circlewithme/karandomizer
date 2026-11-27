@@ -10,10 +10,11 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 
 ## Current state
 
-- **One self-contained file: `site/index.html`** (~1200 lines: HTML + CSS + JS, no build step, no framework, no dependency except Google Fonts), plus `site/manifest.webmanifest` and icons (`icon.svg`, `icon-180/192/512.png`, `icon-maskable-512.png`) so the app installs on a phone home screen (standalone, no service worker).
+- **Three files, no build step, no framework, no dependency except Google Fonts** (split in Nov 2026): `site/index.html` (HTML only, ~170 lines), `site/style.css` (all CSS), `site/app.js` (all JS, one top-level `{ … }` block loaded by a classic `<script src>` at the end of `<body>`). Plus `site/manifest.webmanifest` and icons (`icon.svg`, `icon-180/192/512.png`, `icon-maskable-512.png`) so the app installs on a phone home screen (standalone, no service worker). The maskable icon is the mark scaled to 74 % on the full background so it fits Android's round mask; its source is `logo/kararoulette-icone-adaptable.svg` (render at 512 px with headless Chromium).
+- **Content-Security-Policy** in a `<meta>` of `index.html` (works on Netlify and `file://`): scripts only from `'self'` and `itunes.apple.com` (JSONP), styles `'self'` + inline styles + Google Fonts, images `'self' data: blob:` + `*.mzstatic.com`, audio `*.apple.com` + `*.mzstatic.com`, fetch `'self'`, ReccoBeats, en/fr Wikipédia. **Any new external service must be added there, and no inline event handler (`onclick=`, `onerror=`…) may be used**: they are blocked. Other headers (`X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`) are in `netlify.toml`.
 - **One Netlify Function**: `netlify/functions/catalogue.mjs` (the online catalogue, see below; only dependency `@netlify/blobs`). Mood suggestions call ReccoBeats and Wikipédia directly from the browser (no function, no key).
-- Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every push to `main` is a production deploy and costs 15 Netlify credits (free plan: 300/month): group changes, don't push `main` for every small fix.
-- Repo layout: `site/` (published), `netlify/functions/`, `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
+- Hosted on **Netlify, deployed from GitHub** (`main` = production). `netlify.toml` publishes only `site/` (so `sauvegardes/` and docs are never public). Its build command is `npm run build`, a no-op `echo` in `package.json`: keep it, Netlify ignored an empty `command = ""` and ran the UI default `npm run build`, which failed. Every production deploy costs 15 Netlify credits (free plan: 300/month); deploy previews, branch deploys, failed deploys and rollbacks are free. `netlify.toml` has an `ignore` command: a push to `main` that changes nothing in `site/`, `netlify/`, `netlify.toml` or `package*.json` is cancelled (docs, tests, logos, backups cost nothing). Work on a branch, group changes, merge to `main` rarely. Deploy previews share the **same Blobs store** as production: connecting a preview with the real code edits the real catalogue.
+- Repo layout: `site/` (published), `netlify/functions/`, `tests/` (automated checks, see Testing), `sauvegardes/` (JSON backups exported from the app, real user data: never edit by hand), `README.md` (French, for the owner, with the Netlify setup steps), `CLAUDE.md`. Default branch: `main`.
 - Data lives in the browser's **localStorage**, and, once a device is connected, in the **online catalogue** shared by all devices.
 
 ## Features
@@ -22,7 +23,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - Slim magenta header: title + **status line** (dot + short text: grey "Sur cet appareil", green "En ligne · à jour à HH:MM", orange "Hors ligne", yellow pulsing "Infos iTunes : x sur y"); tapping it or the ⚙ button opens **Réglages**.
 - Tabs Tirage / Catalogue / Ajouter: **fixed bottom bar on phones** (≤760 px, safe-area aware), classic tabs in the header on desktop. Réglages is a 4th view (`#v-reglages`, back button returns to `lastView`), not a tab.
 - **Three moods** (Nov 2026, chosen by the owner after testing what tools can measure), keys kept from the old scheme so data and sync did not change: `festif` = **🕺 Ça danse** (yellow `--festif`), `energie` = **🎸 Ça envoie** (orange `--energie`), `doux` = **💔 Émotion** (pink `--doux`). The old `triste` (« Mélancolique ») is merged into `doux` everywhere: at start-up, in `cleanBackup`, in `cleanServer`, in `CLASSICS`. `MOODL`, `MOODE`, `moodChip`; `.m-<mood>` sets `--m`. Difficulty shown as gold stars ★★☆ everywhere (`dots()`; the owner asked for stars).
-- `pic(s)`: cover with the title's initial underneath and `onerror="this.remove()"` on the image, so a missing cover never shows a broken image.
+- `pic(s)`: cover with the title's initial underneath; one capturing `error` listener on `document` (top of `app.js`) removes any `.pic img` that fails, so a missing cover never shows a broken image (no inline `onerror`, the CSP blocks it).
 
 ### Tirage (draw)
 - Two modes, switch at the top (`.modes`, above `.draw`, `drawMode` `pick`/`wheel`, kept in `karaoke-mode`). **On phones the karaoke screen (projector or wheel) comes first**, right under the switch, then Ambiance / Difficulté / « Plus de filtres » (`.draw>#screen{order:-1}`, compact idle screen, projector `min(46vw,190px)`): the owner wants « Tirer au sort » visible without scrolling. On desktop: filters left, screen right.
@@ -111,7 +112,9 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 
 Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (remaining draw ids), `karaoke-sort`, `karaoke-dismissed` (hidden suggestions), `karaoke-sync-code` (secret code of this device), `karaoke-sync-base` (last known server catalogue), `karaoke-view` (`rows`/`grid`), `karaoke-mode` (`pick`/`wheel`), `karaoke-hits` (`{at, items:[{title,artist,lang}]}`, 7-day cache), `karaoke-moods2` (`{normTitle|normArtist: mood or ""}`, ReccoBeats + Wikipédia results).
 
-## Key code (site/index.html, one `<script>` block)
+## Key code (site/app.js)
+
+- `saveLocal()` catches a full or blocked localStorage: `saveErr` becomes true, the header status shows « Mémoire pleine · faites une sauvegarde » (orange, priority over the sync status in `showSync`) and `#bk-msg` explains; it clears itself at the next successful save.
 
 - `put(id, song)` / `remove(id)`: the normal write path. `put` runs `withLang` + `withMood` (fills guesses when the field is undefined), saves, re-renders. Any write must end with `saveLocal()` so the online catalogue gets it (`saveLocal(true)` = save without syncing, used only after applying server data).
 - Sync: `scheduleSync`, `syncNow`, `diffOps`, `applyOps`, `cleanServer`, `showSync` (also sets the header status; use it instead of a hard-coded idle status). `setStatus(text, state)` with state `local ok warn busy`.
@@ -145,12 +148,9 @@ Other localStorage keys: `karaoke-q-total` (queue progress), `karaoke-bag` (rema
 
 ## Testing
 
-No test suite yet. Changes were checked with Playwright (Python, headless Chromium, 390 px phone viewport), iTunes mocked by intercepting `https://itunes.apple.com/**` and answering `callback({...})`:
+**`npm test`** (`tests/verifier.cjs`, Node + global Playwright/Chromium, after `npm install` for `@netlify/blobs`) runs about 10 checks in ~15 s and prints ✓/✗ in French: it starts a local server serving `site/` plus the real `catalogue.mjs` on a temporary `BlobsServer`, opens phone-sized contexts (390 px, reduced motion), mocks iTunes (JSONP), ReccoBeats, Wikipédia, Google Fonts and makes mzstatic covers 404. Covered: function rejections (405/401/400), `file://` opening, draw without repeats + button visible without scrolling, « J'ai chanté », filters independence, favourite from the list, « Mémoire pleine » warning, CSV import + iTunes queue (`ok`/`miss`) + no duplicates + cover fallback, backup round trip (same content, field order ignored), two devices sharing the online catalogue (wrong code, upload, favourite and delete propagation). Any `pageerror` or CSP violation fails the check. **Run it before every merge to `main`**, and add a check when adding a feature. Real network (iTunes, covers, previews) cannot be reached from the cloud test environment: check those on the deploy preview.
 
-```python
-await page.route('https://itunes.apple.com/**', handler)  # read 'callback' and 'term' from the query string
-await page.goto('file:///…/index.html')
-```
+Older manual checks (Python Playwright scripts, not kept):
 
 The UI redesign was checked with a third script (one phone context): projector visible without scrolling, mood chip count, draw without repeats over a whole mood, result fully visible, "J'ai chanté" feedback, filter badge/reset, filters independence, list density, grid toggle kept after reload, sheet fold behaviour, link validation, Escape, add from classics while typing, add from iTunes (cover + year), manual add, "Tout modifier" round trip, two-step delete, ideas paging and hiding, classify chips, dark-theme sheet title colour, cover fallback with covers blocked.
 
@@ -162,4 +162,5 @@ The online catalogue was tested with a small Node server that serves `site/` and
 
 - "Paroles" button (link only).
 - Choose and remember the exact karaoke video automatically.
-- Proper repo structure (split CSS/JS), automated tests.
+- Split `app.js` further by theme (draw, catalogue, add, sync, moods) if it keeps growing.
+- Accounts (the owner wants to replace the shared secret code by a real account system).
