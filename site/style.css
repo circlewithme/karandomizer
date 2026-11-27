@@ -451,8 +451,11 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-c-title{margin:0;font-weight:700;font-size:clamp(15px,2.4vw,22px);color:#f3d9e6;max-width:90%;overflow-wrap:anywhere}
 .pl-c-btn{margin-top:6px;padding:10px 22px;border-radius:999px;background:var(--accent);color:#2a1600;font:400 clamp(15px,2.2vw,20px)/1.1 Bungee,Impact,sans-serif;box-shadow:0 0 22px rgba(255,210,63,.5)}
 @media(max-width:760px){.pl-cover[data-mode=play],.pl-cover[data-mode=bands]{clip-path:polygon(0 0,100% 0,100% calc(100% - 44px),calc(100% - 100px) calc(100% - 44px),calc(100% - 100px) 100%,0 100%)}.pl-curtain{gap:4px}.pl-c-btn{padding:8px 16px}}
-.pl-band{position:absolute;left:0;right:0;background:linear-gradient(180deg,#2a0a24,#1f0619)}
-.pl-band.top{top:0;height:72px;background:linear-gradient(180deg,#1f0619 70%,rgba(31,6,25,0))}
-.pl-band.bot{bottom:0;height:64px;background:linear-gradient(0deg,#1f0619 70%,rgba(31,6,25,0))}
+.pl-band{position:absolute;background:#1f0619}
+.pl-band.top{top:0;left:0;right:0;height:72px;background:linear-gradient(180deg,#1f0619 72%,rgba(31,6,25,0))}
+/* la bande du bas s'arrête avant le logo YouTube, avec un bout arrondi : plus de coin vert découpé */
+.pl-band.bot{bottom:0;left:0;right:150px;height:60px;border-top-right-radius:16px;background:linear-gradient(0deg,#1f0619 75%,#2a0a24)}
+/* le symbole ❚❚ que YouTube laisse au milieu : caché par une petite pastille ♪ */
+.pl-band.mid{left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;display:grid;place-items:center;font-size:28px;color:var(--accent);background:radial-gradient(circle,#3a0f30,#1f0619);box-shadow:0 0 0 2px rgba(255,210,63,.55),0 0 18px rgba(255,210,63,.35)}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.55);letter-spacing:.02em}
-@media(max-width:760px){.pl-band.top{height:48px}.pl-band.bot{height:46px}.pl-c-yt{right:10px;bottom:6px;font-size:11px}}
+@media(max-width:760px){.pl-band.top{height:48px}.pl-band.bot{height:44px;right:100px}.pl-band.mid{width:46px;height:46px;margin:-23px 0 0 -23px;font-size:20px}.pl-c-yt{right:10px;bottom:6px;font-size:11px}}

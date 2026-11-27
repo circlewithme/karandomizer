@@ -1810,7 +1810,7 @@ function ytBar(){
    Rien tant que le lecteur ne répond pas, et plus rien si une commande n'est pas suivie d'effet (iPhone) : on ne bloque jamais la vidéo. */
 // juste après le lancement, YouTube montre ses boutons quelques secondes : au tout début, notre rideau « C'est parti ! » (l'intro, sans paroles) ;
 // après une pause, seulement deux bandes en haut et en bas (titre, « Plus de vidéos »), pour laisser voir les paroles au milieu
-const YT_HIDE_MS=3500;
+const YT_HIDE_MS=6500; // YouTube laisse ses boutons environ 6 s (vu sur la vidéo du propriétaire)
 function ytCover(){
   const c=$('#player .pl-cover');if(!c||!yt)return;
   clearTimeout(ytP.coverT);
@@ -1821,7 +1821,7 @@ function ytCover(){
   c.hidden=false;if(c.dataset.mode===mode)return;c.dataset.mode=mode;
   c.setAttribute('aria-label',mode==='play'||mode==='bands'||mode==='go'?'Mettre en pause':'Lancer la vidéo');
   const yt1='<span class="pl-c-yt">Vidéo YouTube</span>';
-  c.innerHTML=mode==='play'?'':mode==='bands'?'<span class="pl-band top"></span><span class="pl-band bot"></span>'
+  c.innerHTML=mode==='play'?'':mode==='bands'?'<span class="pl-band top"></span><span class="pl-band mid">♪</span><span class="pl-band bot"></span>'
     :'<div class="pl-curtain"><p class="pl-c-big">'+(mode==='go'?'🎤 C\'est parti&#8239;!':mode==='end'?'🎉 Bravo&#8239;!':mode==='pause'?'En pause':'🎤 Prêt&#8239;?')+'</p><p class="pl-c-title">'+esc(yt.s.title)+'</p>'+(mode==='go'?'':'<span class="pl-c-btn">'+(mode==='end'?'↺ Rejouer':'▶ '+(mode==='pause'?'Reprendre':'C\'est parti'))+'</span>')+yt1+'</div>';
 }
 function ytWatchPlay(){clearTimeout(ytP.check);ytP.check=setTimeout(()=>{if(!(ytP.real===1||ytP.real===3)&&yt){ytP.noCover=true;yt.msg='Touchez la vidéo pour la lancer.';ytCover();renderPlayer()}},2500)}
@@ -1834,7 +1834,7 @@ window.addEventListener('message',e=>{
   if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
   else if(d.event==='onError'&&yt){yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisissez-en une autre.';yt.more=true;renderPlayer()}
   else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
-  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played;ytP.played=true}
+  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true}
   ytBar();
 });
 function ytControl(c){

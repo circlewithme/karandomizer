@@ -273,14 +273,14 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   // en lecture : vitre transparente par-dessus la vidéo ; en pause : notre rideau à la place de l'écran de pause de YouTube
   // au lancement, notre rideau « C'est parti ! » cache les boutons que YouTube montre quelques secondes, puis la vitre transparente
   check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "go", "le rideau « C'est parti ! » devrait cacher le début");
-  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 6000, "vitre transparente après le lancement");
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 10000, "vitre transparente après le lancement");
   await page.click('#player .pl-bar [data-yc="play"]');
   await until(async () => (await page.locator('#player .pl-bar [data-yc="play"]').getAttribute("aria-label")) === "Lecture", 3000, "pause par le bouton de l'appli");
   await until(async () => /En pause/.test(await page.locator("#player .pl-cover").innerText()), 3000, "rideau « En pause » par-dessus la vidéo");
   await page.click("#player .pl-cover");
   // après une pause : seulement les bandes du haut et du bas, puis la vitre transparente
   await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "bands", 3000, "bandes après la reprise");
-  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 6000, "reprise en touchant le rideau");
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 10000, "reprise en touchant le rideau");
   await page.click('#player [data-yc="fwd"]');
   await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "+10 secondes");
   await page.click('#player [data-yc="mute"]');
