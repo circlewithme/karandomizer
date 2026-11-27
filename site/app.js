@@ -999,7 +999,7 @@ $('#sg-list').addEventListener('click',e=>{
    donc deux appareils qui modifient des chansons différentes ne s'écrasent pas.
    Le kit Firebase n'est chargé que si un compte est utilisé sur cet appareil. */
 const FB_VER='13.2.0';
-const FIREBASE={apiKey:'',authDomain:'',projectId:'',appId:''}; // réglages publics du projet Firebase (pas des secrets)
+const FIREBASE={apiKey:'AIzaSyCSd64SAaSv7iFs9GCx-9EU6WftczLcmks',authDomain:'kararoulette.firebaseapp.com',projectId:'kararoulette',appId:'1:1087881384201:web:05f59c9523116f232383d8'}; // réglages publics du projet Firebase (pas des secrets)
 const TEST=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&window.KARA_TEST||null; // simulateur, seulement en local
 const FBCONF=TEST?TEST.config:FIREBASE;
 const canSync=/^https?:$/.test(location.protocol)&&!!FBCONF.apiKey;
