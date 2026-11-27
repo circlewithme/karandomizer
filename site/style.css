@@ -379,11 +379,13 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .player{position:fixed;inset:0;z-index:20;background:var(--screen);color:#fff;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body:has(#player:not([hidden])){overflow:hidden}
 .pl-top{display:flex;align-items:center;gap:12px;padding:10px 16px;width:100%;max-width:1000px;margin:0 auto}
+/* la vidéo prend toute la largeur, sans dépasser la hauteur de l'écran (moins le titre et le gros bouton) */
+.pl-video,.pl-top{width:min(100%,calc((100vh - 215px) * 16 / 9));width:min(100%,calc((100dvh - 215px) * 16 / 9));max-width:none}
 .pl-title{flex:1}
 .pl-title h2{margin:0;font:400 19px/1.15 Bungee,Impact,sans-serif;color:var(--accent);overflow-wrap:anywhere}
 .pl-title p{margin:2px 0 0;font-weight:600;color:#e6cfdc}
 .player .iconbtn{background:rgba(255,255,255,.14);border:0;color:#fff}
-.pl-video{width:100%;max-width:1000px;margin:0 auto;aspect-ratio:16/9;background:#000;flex:none;display:grid;place-items:center}
+.pl-video{margin:0 auto;aspect-ratio:16/9;background:#000;flex:none;display:grid;place-items:center}
 .pl-video:not(.on){background:rgba(255,255,255,.06);aspect-ratio:auto;min-height:160px;border-radius:0}
 .pl-video iframe{width:100%;height:100%;border:0;display:block}
 .pl-empty{padding:24px 20px;text-align:center;display:grid;gap:6px;max-width:520px}
@@ -400,4 +402,6 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-paste{display:grid;gap:8px}.pl-paste label{font-weight:600;font-size:14px;color:#e6cfdc}
 .pl-row{display:flex;gap:8px}.pl-row input{flex:1;min-height:44px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff;padding:8px 12px}
 /* téléphone couché : la vidéo prend tout l'écran, le reste en dessous en faisant défiler */
-@media (orientation:landscape) and (max-height:500px){.pl-top{padding:4px 12px}.pl-video.on{height:calc(100vh - 56px);height:calc(100dvh - 56px);aspect-ratio:auto}}
+@media (orientation:landscape) and (max-height:500px){.pl-video.on{order:-1;width:100%;height:100vh;height:100dvh;aspect-ratio:auto}.pl-top{width:100%}}
+.pl-video:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#000}
+.player .btn.full{min-height:50px;font-size:17px}

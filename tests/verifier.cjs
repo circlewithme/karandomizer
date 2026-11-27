@@ -250,6 +250,14 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   const src = () => page.locator("#player iframe").getAttribute("src");
   await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await src()), 8000, "vidéo karaoké de Sing King choisie en premier");
   check(/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(await src()), "la vidéo n'est pas lue dans l'appli");
+  // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
+  let vw = (await page.locator("#player iframe").boundingBox()).width;
+  check(vw >= 385, "la vidéo devrait prendre toute la largeur du téléphone : " + vw);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  vw = (await page.locator("#player iframe").boundingBox()).width;
+  check(vw >= 1000, "sur ordinateur, la vidéo devrait être grande : " + vw);
+  await page.setViewportSize({ width: 390, height: 844 });
+  check(await page.locator("#player [data-ytfull]").isVisible(), "bouton « Plein écran » absent");
   await page.click("#player [data-ytmore]");
   await page.click('#player [data-ytpick="cccccccccc3"]');
   await until(async () => /cccccccccc3/.test(await src()), 3000, "autre vidéo lue");
