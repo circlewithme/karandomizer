@@ -107,7 +107,7 @@ const ITUNES = {
 let browser;
 const problems = []; // erreurs de la page, toutes vérifications confondues
 
-async function newPhone(base, seed) {
+async function newPhone(base, seed, testOptions) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", acceptDownloads: true, locale: "fr-FR" });
   await ctx.route("https://itunes.apple.com/**", (route) => {
     const u = new URL(route.request().url());
@@ -127,7 +127,7 @@ async function newPhone(base, seed) {
     if (m[1] !== FB_VER) return route.fulfill({ status: 404, body: "version " + m[1] + " absente (node_modules a " + FB_VER + ")" });
     route.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(FB_DIR, m[2])) });
   });
-  await ctx.addInitScript((t) => (window.KARA_TEST = t), KARA_TEST);
+  await ctx.addInitScript((t) => (window.KARA_TEST = t), { ...KARA_TEST, ...(testOptions || {}) });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => problems.push("Erreur dans la page : " + e.message));
   page.on("console", (m) => {
@@ -364,6 +364,29 @@ test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris e
   await B.page.fill("#acc-pass", "");
   await B.page.click("#acc-reset");
   await until(async () => /nouveau mot de passe/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe oublié »");
+  await A.ctx.close();
+  await B.ctx.close();
+});
+
+test("Compte : sans mise à jour en direct, la synchronisation marche quand même", async ({ base }) => {
+  // certains réseaux ou réglages Firebase bloquent le direct : l'appli doit lire et envoyer quand même
+  const A = await newPhone(base, SEED, { noLive: true });
+  await signUp(A.page, EMAIL, PASS, true);
+  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  const uid = await uidOf(A.page);
+  await until(async () => Object.keys((await onlineSongs(uid)) || {}).length === 6, 15000, "les 6 chansons arrivent en ligne sans le direct");
+  await until(async () => /En ligne/.test(await statusOf(A.page)), 8000, "statut « En ligne »");
+  const B = await newPhone(base, null, { noLive: true });
+  await signUp(B.page, EMAIL, PASS, false);
+  await until(async () => Object.keys(await songsOf(B.page)).length === 6, 15000, "B reçoit les 6 chansons sans le direct");
+  await A.page.click("#back");
+  await tab(A.page, "catalogue");
+  await A.page.locator("#list [data-lfav]").first().click();
+  await until(async () => Object.values((await onlineSongs(uid)) || {}).filter((s) => s.fav === true).length === 2, 10000, "le favori de A arrive en ligne");
+  await tab(B.page, "reglages");
+  await B.page.click("#acc-sync");
+  await until(async () => Object.values(await songsOf(B.page)).filter((s) => s.fav).length === 2, 10000, "« Synchroniser maintenant » récupère le favori sur B");
+  await until(async () => /Tout est à jour/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « Tout est à jour » (et non « Synchronisation… » sans fin)");
   await A.ctx.close();
   await B.ctx.close();
 });

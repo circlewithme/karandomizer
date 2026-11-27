@@ -1003,7 +1003,7 @@ const FIREBASE={apiKey:'AIzaSyCSd64SAaSv7iFs9GCx-9EU6WftczLcmks',authDomain:'kar
 const TEST=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&window.KARA_TEST||null; // simulateur, seulement en local
 const FBCONF=TEST?TEST.config:FIREBASE;
 const canSync=/^https?:$/.test(location.protocol)&&!!FBCONF.apiKey;
-let fb=null,fbLoading=null,fbUser=null,fbUnsub=null,fbRef=null,accBusy=false,outArmed=false;
+let fb=null,fbLoading=null,fbUser=null,fbUnsub=null,fbRef=null,accBusy=false,outArmed=false,liveOk=false,pulling=null,creating=false;
 let syncBase=null,syncTimer=null,syncBusy=false,syncAgain=false,syncAt='',syncNote='',syncErr=false;
 let accUid='';
 try{accUid=localStorage.getItem('karaoke-account')||'';syncBase=JSON.parse(localStorage.getItem('karaoke-fb-base')||'null');localStorage.removeItem('karaoke-sync-code');localStorage.removeItem('karaoke-sync-base')}catch(e){}
@@ -1026,6 +1026,8 @@ function showSync(text){
   if(!on){setStatus(accUid&&canSync?'Connexion…':'Sur cet appareil',accUid&&canSync?'busy':'local');return}
   setStatus(syncErr?'Hors ligne · envoi plus tard':syncAt?'En ligne · à jour à '+syncAt:'Connexion…',syncErr?'warn':syncAt?'ok':'busy');
 }
+const errCode=e=>e&&e.code?' ('+String(e.code).replace(/^[a-z]+\//,'')+')':'';
+const offMsg=e=>'Pas de connexion au catalogue en ligne pour l\'instant'+errCode(e)+' : vos changements sont gardés sur cet appareil et seront envoyés plus tard.';
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms))]);
 function loadFb(){
   if(fbLoading)return fbLoading;
@@ -1057,12 +1059,22 @@ async function onUser(user){
   if(!user){if(accUid){accUid='';syncBase=null;syncAt='';saveSync()}showSync();return}
   if(accUid&&accUid!==user.uid){songs={};syncBase=null;saveLocal(true);render()} // chansons d'un autre compte : on ne les mélange pas
   accUid=user.uid;saveSync();showSync();
-  fbRef=fb.doc(fb.db,'catalogues',user.uid);
-  fbUnsub=fb.onSnapshot(fbRef,snap=>onRemote(snap,user),e=>{syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':'Pas de connexion pour l\'instant : vos changements sont gardés sur cet appareil et seront envoyés plus tard.')});
+  fbRef=fb.doc(fb.db,'catalogues',user.uid);liveOk=false;
+  // mise à jour en direct si possible ; on lit aussi le catalogue une fois, pour ne pas dépendre du direct
+  if(!(TEST&&TEST.noLive))fbUnsub=fb.onSnapshot(fbRef,snap=>{if(!snap.metadata.fromCache)liveOk=true;onRemote(snap,user)},e=>{liveOk=false;syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':offMsg(e))});
+  pullNow();
+}
+/* lecture directe du catalogue en ligne (au démarrage, sur « Synchroniser maintenant », et quand le direct ne marche pas) */
+function pullNow(){
+  if(!fbUser||!fbRef)return Promise.resolve();
+  if(pulling)return pulling;
+  const user=fbUser;
+  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':offMsg(e))}finally{pulling=null}})();
+  return pulling;
 }
 async function onRemote(snap,user){
   if(snap.metadata.hasPendingWrites||user!==fbUser)return;
-  if(!snap.exists()){try{await fb.setDoc(fbRef,{songs:{},updated:fb.serverTimestamp()})}catch(e){syncErr=true;showSync()}return}
+  if(!snap.exists()){if(creating)return;creating=true;try{await withTimeout(fb.setDoc(fbRef,{songs:{},updated:fb.serverTimestamp()}),20000);if(!liveOk)setTimeout(pullNow,300)}catch(e){syncErr=true;showSync(offMsg(e))}finally{creating=false}return}
   const remote=cleanServer(snap.data());let extra,msg;
   if(!syncBase){ // première connexion de ce compte sur cet appareil : on garde la version en ligne, on ajoute les chansons absentes
     const keys=new Set(Object.values(remote).map(s=>norm(s.title)+'|'+norm(s.artist)));
@@ -1076,11 +1088,12 @@ async function onRemote(snap,user){
   if(extra.length)scheduleSync(300);else syncNote='';
 }
 async function syncNow(){
-  if(!fbUser||!syncBase||!fbRef)return;
+  if(!fbUser||!fbRef)return;
+  if(!syncBase){await pullNow();if(!syncBase)return}
   if(syncBusy){syncAgain=true;return}
   clearTimeout(syncTimer);
   const ops=diffOps(syncBase,songs);
-  if(!ops.length){syncAt=hhmm();showSync();return}
+  if(!ops.length){syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');syncNote='';return}
   syncBusy=true;
   try{
     const args=[];
@@ -1090,8 +1103,7 @@ async function syncNow(){
     syncBase=applyOps(syncBase,ops);saveSync();syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');syncNote='';
   }catch(e){
     syncErr=true;
-    showSync(e&&e.code==='permission-denied'?'Le catalogue en ligne a refusé ce changement (catalogue trop grand ?). Vos chansons restent sur cet appareil.'
-      :'Pas de connexion pour l\'instant : vos changements sont gardés sur cet appareil et seront envoyés plus tard.');
+    showSync(e&&e.code==='permission-denied'?'Le catalogue en ligne a refusé ce changement (catalogue trop grand ?). Vos chansons restent sur cet appareil.':offMsg(e));
     if(e&&e.code==='timeout')syncAgain=true;
   }finally{syncBusy=false;if(syncAgain&&fbUser){syncAgain=false;scheduleSync(syncErr?30000:300)}}
 }
@@ -1126,7 +1138,7 @@ $('#acc-reset').addEventListener('click',()=>accRun(async()=>{
   showSync('Si un compte existe pour '+email+', un e-mail pour choisir un nouveau mot de passe vient de partir.');
 }));
 $('#acc-resend').addEventListener('click',()=>accRun(async()=>{await fb.sendEmailVerification(fbUser);showSync('E-mail de confirmation renvoyé.')}));
-$('#acc-sync').addEventListener('click',()=>{showSync('Synchronisation…');syncNow()});
+$('#acc-sync').addEventListener('click',async()=>{showSync('Synchronisation…');await pullNow();await syncNow()});
 $('#acc-out').addEventListener('click',()=>accRun(async()=>{
   const pending=syncBase?diffOps(syncBase,songs).length:0;
   if(pending){await syncNow();}
@@ -1137,8 +1149,8 @@ $('#acc-out').addEventListener('click',()=>accRun(async()=>{
   try{localStorage.removeItem('karaoke-bag')}catch(e){}
   render();showSync('Vous êtes déconnecté. Vos chansons restent dans votre compte ; cet appareil a été vidé.');
 }));
-document.addEventListener('visibilitychange',()=>{if(fbUser)syncNow()});
-addEventListener('online',()=>{if(fbUser){syncErr=false;syncNow()}});
+document.addEventListener('visibilitychange',async()=>{if(!fbUser)return;if(!liveOk&&document.visibilityState==='visible')await pullNow();syncNow()});
+addEventListener('online',async()=>{if(fbUser){syncErr=false;if(!liveOk)await pullNow();syncNow()}});
 
 /* démarrage */
 loadLocal();
