@@ -237,6 +237,8 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
     await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
       searches++;
       const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      // « lower key » : une vraie version plus grave, et une vidéo qui ne l'annonce pas (à écarter)
+      if (/lower key/.test(new URL(route.request().url()).searchParams.get("q") || "")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("eeeeeeeeee5", "Chanson (Karaoke Version) Lower Key", "Sing King"), v("ffffffffff6", "Chanson karaoké", "Autre")] }) });
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson live", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
     });
     await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>vidéo</p>" }));
@@ -266,7 +268,8 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await page.click("#player [data-ytdone]");
   check(await page.locator("#player").isHidden(), "le lecteur devrait se fermer après « J'ai chanté »");
   s = Object.values(await songsOf(page)).find((x) => x.title === t);
-  check(s.sung === 1, "« J'ai chanté » dans le lecteur n'a pas compté la chanson");
+  const seedSung = Object.values(SEED).find((x) => x.title === t).sung || 0;
+  check(s.sung === seedSung + 1, "« J'ai chanté » dans le lecteur n'a pas compté la chanson");
   // la même chanson rouverte : la vidéo retenue revient, sans nouvelle recherche
   const id = Object.keys(await songsOf(page)).find((k) => SEED[k] && SEED[k].title === t);
   await tab(page, "catalogue");
@@ -274,6 +277,14 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await page.click(`#sheet [data-yt="${id}"]`);
   await until(async () => /cccccccccc3/.test((await src()) || ""), 3000, "vidéo retenue relue");
   check(searches === 1, "recherche YouTube relancée inutilement : " + searches);
+  // « Plus grave » : seule la version annoncée « Lower Key » est proposée, et elle est retenue une fois choisie
+  await page.click('#player [data-ytkey="low"]');
+  await until(async () => (await page.locator('#player [data-ytpick="eeeeeeeeee5"]').count()) > 0, 3000, "version plus grave proposée");
+  check(!(await page.locator('#player [data-ytpick="ffffffffff6"]').count()), "une vidéo sans « lower key » a été proposée comme plus grave");
+  await page.click('#player [data-ytpick="eeeeeeeeee5"]');
+  await until(async () => /eeeeeeeeee5/.test((await src()) || ""), 3000, "version plus grave lue");
+  check(/eeeeeeeeee5/.test((await songsOf(page))[id].link), "la version plus grave n'est pas retenue pour la chanson");
+  check(await page.locator('#player [data-ytkey="high"]').isVisible(), "bouton « Plus aigu » absent");
   await page.keyboard.press("Escape");
   check(await page.locator("#player").isHidden(), "Échap devrait fermer le lecteur");
   await ctx.close();
@@ -291,7 +302,8 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await B.page.click("#player [data-ytlink]");
   await until(async () => /dddddddddd4/.test((await B.page.locator("#player iframe").getAttribute("src")) || ""), 3000, "lien collé lu");
   check((await songsOf(B.page)).s3.link === "https://www.youtube.com/watch?v=dddddddddd4", "le lien collé n'est pas retenu");
-  check(searches === 1, "sans clé, aucune recherche YouTube ne devrait partir");
+  check(searches === 2, "sans clé, aucune recherche YouTube ne devrait partir (" + searches + " recherches au total)");
+  check(/lower%20key|lower\+key/.test(await B.page.locator('#player a.btn', { hasText: "Plus grave" }).getAttribute("href")), "sans clé, « Plus grave » devrait ouvrir une recherche YouTube « lower key »");
   await B.ctx.close();
 });
 

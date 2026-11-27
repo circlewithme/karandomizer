@@ -1747,9 +1747,9 @@ let ytCache={};try{const o=JSON.parse(localStorage.getItem('karaoke-yt')||'{}');
 function ytSave(){try{const ks=Object.keys(ytCache);if(ks.length>400)ks.sort((a,b)=>(ytCache[a].at||0)-(ytCache[b].at||0)).slice(0,ks.length-400).forEach(k=>delete ytCache[k]);localStorage.setItem('karaoke-yt',JSON.stringify(ytCache))}catch(e){}}
 // chaînes karaoké connues : leurs vidéos passent devant
 const YT_GOOD=/sing king|karafun|karaoké playback|karaoke playback|univers karaok|zoom karaoke|party tyme|karaoke version|stingray|lugn|sing2piano|karaoké studio|ameritz/i;
-async function ytSearch(s){
+async function ytSearch(s,extra){
   const key=ytKey();if(!key)return null;
-  const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=FR&q='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke')+'&key='+encodeURIComponent(key);
+  const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=FR&q='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke'+(extra?' '+extra:''))+'&key='+encodeURIComponent(key);
   let r;try{r=await fetch(u)}catch(e){throw new Error('net')}
   const d=await r.json().catch(()=>({}));
   if(!r.ok){const why=(((d||{}).error||{}).errors||[{}])[0].reason||'';throw new Error(/quota|limit/i.test(why)?'quota':'err')}
@@ -1773,8 +1773,23 @@ async function ytFind(){
   catch(e){if(yt!==y)return;y.msg=e.message==='quota'?'La recherche automatique est épuisée pour aujourd\'hui (limite gratuite de YouTube). Collez un lien, ou réessayez demain.':'La recherche YouTube ne répond pas. Collez un lien, ou ouvrez YouTube.'}
   y.busy=false;renderPlayer();
 }
+// autre tonalité : les chaînes karaoké publient souvent la même chanson « Lower Key » (plus grave) ou « Higher Key » (plus aiguë).
+// YouTube ne laisse pas un site changer le son d'une vidéo : on cherche donc une autre version. Seules les vidéos qui l'annoncent sont gardées.
+const YT_KEYQ={low:'lower key',high:'higher key'};
+const YT_KEYOK={low:/lower|low key|plus grave|tonalit[ée] (basse|grave)|male key|key of|\(-\s?\d|\[-\s?\d|\s-\d\s?(st|demi|tons?)?\b/i,high:/higher|high key|plus aigu|tonalit[ée] (haute|aigu)|female key|key of|\(\+\s?\d|\[\+\s?\d|\s\+\d/i};
+const ytKeyUrl=(s,dir)=>'https://www.youtube.com/results?search_query='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke '+YT_KEYQ[dir]);
+async function ytKeyFind(dir){
+  const y=yt;if(!y)return;
+  if(y.alt&&y.alt.dir===dir&&!y.alt.busy){y.alt=null;renderPlayer();return} // second appui : on replie
+  const ck=y.key+'#'+dir,c=ytCache[ck];
+  if(c&&Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5){y.alt={dir,list:c.list};renderPlayer();return}
+  y.alt={dir,busy:true,list:[]};renderPlayer();
+  try{const list=(await ytSearch(y.s,YT_KEYQ[dir])||[]).filter(v=>YT_KEYOK[dir].test(v.t));if(yt!==y||!y.alt||y.alt.dir!==dir)return;y.alt={dir,list};ytCache[ck]={at:Date.now(),list};ytSave()}
+  catch(e){if(yt!==y)return;y.alt=null;y.msg=e.message==='quota'?'La recherche automatique est épuisée pour aujourd\'hui (limite gratuite de YouTube).':'La recherche YouTube ne répond pas.'}
+  renderPlayer();
+}
 function ytChoose(id,note){
-  const y=yt;if(!y||!YT_ID.test(id))return;y.vid=id;y.more=false;
+  const y=yt;if(!y||!YT_ID.test(id))return;y.vid=id;y.more=false;y.alt=null;
   const c=ytCache[y.key]||{at:Date.now(),list:y.list||[]};c.pick=id;ytCache[y.key]=c;ytSave();
   if(y.mid&&songs[y.mid]){put(y.mid,{...songs[y.mid],link:ytWatch(id)});y.own=true;y.msg=note||'Vidéo retenue pour cette chanson : elle reviendra la prochaine fois.'}
   else y.msg=note||'Vidéo retenue sur cet appareil.';
@@ -1797,6 +1812,8 @@ function renderPlayer(){
     (y.vid?'<button class="btn full" type="button" data-ytfull>⛶ Plein écran</button>':'')
     +(y.fromDraw&&y.vid?'<button class="btn main big" type="button" data-ytdone>'+IC.check+(party&&party.people.length>1?'Chanté ! Au suivant':'J\'ai chanté')+'</button>':'')
     +'<p class="msg" role="status">'+esc(y.msg)+(y.busy&&y.vid?' Recherche…':'')+'</p>'
+    +(y.vid?'<div class="row2 pl-key">'+['low','high'].map(d=>{const lab=d==='low'?'🔽 Plus grave':'🔼 Plus aigu';return ytKey()?'<button class="btn" type="button" data-ytkey="'+d+'" aria-pressed="'+!!(y.alt&&y.alt.dir===d)+'">'+lab+'</button>':'<a class="btn" href="'+esc(ytKeyUrl(y.s,d))+'" target="_blank" rel="noopener">'+lab+'</a>'}).join('')+'</div>':'')
+    +(y.alt?(y.alt.busy?'<p class="hint pl-hint">Recherche d\'une version '+(y.alt.dir==='low'?'plus grave':'plus aiguë')+'…</p>':y.alt.list.length?'<p class="hint pl-hint">Versions '+(y.alt.dir==='low'?'plus graves':'plus aiguës')+' trouvées : touchez pour l\'essayer.</p><ul class="pl-list">'+y.alt.list.map(v=>'<li><button type="button" data-ytpick="'+esc(v.id)+'"'+(v.id===y.vid?' aria-current="true"':'')+'><img src="'+ytThumb(v.id)+'" alt="" loading="lazy" width="120" height="68"><span><b>'+esc(v.t)+'</b><small>'+esc(v.c)+'</small></span></button></li>').join('')+'</ul>':'<p class="hint pl-hint">Pas de version '+(y.alt.dir==='low'?'plus grave':'plus aiguë')+' trouvée pour cette chanson. <a href="'+esc(ytKeyUrl(y.s,y.alt.dir))+'" target="_blank" rel="noopener">Chercher sur YouTube</a></p>'):'')
     +(y.vid&&others.length?'<button class="btn" type="button" data-ytmore aria-expanded="'+y.more+'">'+(y.more?'Masquer les autres vidéos':'La vidéo ne va pas ? Voir '+others.length+' autre'+(others.length>1?'s':''))+'</button>':'')
     +((!y.vid||y.more)&&others.length?'<ul class="pl-list">'+others.map(v=>'<li><button type="button" data-ytpick="'+esc(v.id)+'"><img src="'+ytThumb(v.id)+'" alt="" loading="lazy" width="120" height="68"><span><b>'+esc(v.t)+'</b><small>'+esc(v.c)+'</small></span></button></li>').join('')+'</ul>':'')
     +(!y.vid?'<a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">🔎 Chercher sur YouTube</a>':'')
@@ -1814,6 +1831,7 @@ $('#player').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t||!yt)return;
   if(t.hasAttribute('data-ytclose'))closePlayer();
   else if(t.hasAttribute('data-ytfull'))ytFull();
+  else if(t.dataset.ytkey)ytKeyFind(t.dataset.ytkey);
   else if(t.hasAttribute('data-ytmore')){yt.more=!yt.more;renderPlayer()}
   else if(t.dataset.ytpick)ytChoose(t.dataset.ytpick);
   else if(t.hasAttribute('data-ytfind')){yt.list=null;ytFind()}
