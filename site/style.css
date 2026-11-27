@@ -300,3 +300,6 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .pstack{display:flex;margin-left:auto}.pstack .av-mini{width:28px;height:28px;margin-left:-8px;box-shadow:0 0 0 2px var(--card)}.pstack .av-mini:first-child{margin-left:0}
 .av-mini.av-none{font-size:12px}
 .drum .singer{justify-content:center;margin-bottom:8px}.drum .singer p{margin:0}
+.prate{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#f3d9e6}
+.prate button{min-height:36px;min-width:52px;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);background:none;cursor:pointer;padding:0 8px}
+.prate button[aria-pressed=true]{background:rgba(255,210,63,.18);border-color:#ffd23f}

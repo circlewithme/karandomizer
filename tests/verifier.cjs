@@ -357,7 +357,8 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   }
   check((await party()).cur && (await party()).cur.none, "quand tout est chanté, l'appli devrait le dire");
   check(/Plus aucune chanson/.test(await page.locator("#screen").innerText()), "message « plus aucune chanson » absent");
-  // la soirée survit à une réouverture de l'appli
+  // ambiance déjà connue pour « Halo » (comme si l'appli l'avait analysée) ; la soirée survit à une réouverture
+  await page.evaluate(() => localStorage.setItem("karaoke-moods2", JSON.stringify({ "halo|beyonce": "doux" })));
   await page.reload();
   check((await page.locator("#party-tools .pstack .av").count()) === 3 && /Ce soir/i.test(await page.locator("#party-tools").innerText()), "la soirée devrait être gardée après réouverture");
   await page.click('[data-fmood=""]');
@@ -370,6 +371,28 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   check(await page.locator("#sheet").isHidden(), "choisir une playlist devrait fermer la fenêtre");
   await until(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
   check(/Deezer · 🎤 Karaoke Hits · 2 chansons/.test(await page.locator("#party-tools").innerText()), "la ligne « Chansons » devrait résumer le choix");
+  // ambiance : seules les chansons dont l'ambiance est connue (ou analysée) sortent avec un filtre
+  await until(async () => !/ambiances/.test(await page.locator("#party-tools").innerText()), 8000, "fin de l'analyse des ambiances de la playlist");
+  await page.click('[data-fmood="doux"]');
+  await page.click("#screen [data-pnext]");
+  check((await party()).cur.title === "Halo" && (await party()).cur.mood === "doux", "avec « Émotion », la playlist devrait donner « Halo » : " + (await party()).cur.title);
+  await page.click("#screen [data-pskip]");
+  await page.click('[data-fmood=""]');
+  // difficulté : on la note après avoir chanté, puis le filtre s'en sert
+  await page.click("#screen [data-pnext]");
+  const noted = (await party()).cur.title;
+  await page.click('#screen [data-prate="1"]');
+  check((await party()).cur.diff === 1, "la difficulté notée devrait être retenue");
+  await page.click("#screen [data-pskip]");
+  await page.click('[data-fdiff="1"]');
+  await page.click("#screen [data-pnext]");
+  check((await party()).cur.title === noted, "avec « Facile », la chanson notée facile devrait sortir");
+  await page.click("#screen [data-pskip]");
+  await page.click('[data-fdiff="3"]');
+  await page.click("#screen [data-pnext]");
+  check((await party()).cur.title !== noted && !(await party()).cur.diff, "sans chanson notée « Difficile », une chanson pas encore notée devrait sortir");
+  await page.click("#screen [data-pskip]");
+  await page.click('[data-fdiff=""]');
   await page.click("#screen [data-pnext]");
   const cd = (await party()).cur;
   check(/^Deezer · /.test(cd.pl) && ["Halo", "Take on Me"].includes(cd.title), "la chanson devrait venir de la playlist Deezer : " + JSON.stringify(cd));
@@ -517,7 +540,7 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(async () => (await A.page.locator("#acc-name").innerText()) === "Julie_K", 8000, "pseudo affiché dans Mon compte");
   check(await A.page.locator("#t-reglages.has-av .av svg").count() === 1, "l'avatar devrait remplacer la roue crantée en haut");
   const uidA = await uidOf(A.page);
-  check(((await rawDoc("pseudos/julie_k")) || {}).uid === uidA, "le pseudo devrait être réservé pour A");
+  await until(async () => ((await rawDoc("pseudos/julie_k")) || {}).uid === uidA, 8000, "le pseudo devrait être réservé pour A");
 
   const C = await newPhone(base, null);
   await signUp(C.page, "marco@exemple.fr", PASS, true);

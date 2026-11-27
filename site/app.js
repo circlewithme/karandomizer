@@ -1501,7 +1501,7 @@ async function loadDz(id,name){
     const keep=Object.entries(dzCache).sort((a,b)=>b[1].at-a[1].at).slice(0,12);dzCache=Object.fromEntries(keep);
     try{localStorage.setItem('karaoke-deezer',JSON.stringify(dzCache))}catch(e){}
   }catch(e){dzErr[id]=true}
-  finally{dzBusy[id]=false;renderParty();showScreen()}
+  finally{dzBusy[id]=false;renderParty();showScreen();partyMoodScan()}
 }
 async function searchDz(){
   const q=($('#dz-q').value||'').trim();if(q.length<2)return;
@@ -1513,17 +1513,42 @@ async function searchDz(){
   }catch(e){dzFound=null;dzSearchErr=true}
   dzSearching=false;renderParty();const i=$('#dz-q');if(i)i.value=q;
 }
+/* Deezer ne donne ni l'ambiance ni la difficulté :
+   - ambiance : analysée en arrière-plan (ReccoBeats + Wikipédia, comme pour vos chansons), voir partyMoodScan ;
+   - difficulté : celle de mon catalogue ou du catalogue d'un ami présent, sinon celle notée après avoir chanté (karaoke-dzdiff). */
+let dzDiff={},partyMoodBusy=false,partyMoodDone=0,partyMoodPause=0;
+try{dzDiff=JSON.parse(localStorage.getItem('karaoke-dzdiff')||'{}')||{}}catch(e){dzDiff={}}
+function diffMap(){const m={};for(const q of (party?party.people:[]))if(q.kind==='friend')for(const x of partyCats[q.uid]||[])if(DIFF[x.diff])m[songKey(x)]=x.diff;for(const x of all())if(DIFF[x.diff])m[songKey(x)]=x.diff;return m}
 function plSongs(id){
   if(!/^dz:/.test(id))return [];const c=dzCache[id.slice(3)];
-  return c?c.items.map(x=>({...x,dz:true,lang:guessTitleLang(x.title)||'',mood:knownMood(x)})):[];
+  if(!c)return [];const dm=diffMap();
+  return c.items.map(x=>{const k=songKey(x);return {...x,dz:true,lang:guessTitleLang(x.title)||'',mood:knownMood(x),diff:dm[k]||dzDiff[k]||0}});
 }
 const plMatch=s=>(!fT.style||s.dz||s.style===fT.style)&&(!fT.era||s.dz||era(s.year)===fT.era)&&(!fT.mood||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
 // toutes les chansons apportées par la soirée (moi + amis présents), sans doublons
 function commonPool(){const seen=new Set(),out=[];for(const q of party.people)if(q.kind!=='guest')for(const s of (q.kind==='me'?all():partyCats[q.uid]||[])){const k=songKey(s);if(!seen.has(k)){seen.add(k);out.push(s)}}return out}
 const plSource=()=>party&&/^dz:/.test(party.source||'')?party.source:'';
+async function partyMoodScan(){
+  if(partyMoodBusy||!party||Date.now()<partyMoodPause)return;const pl=plSource();if(!pl||!ambAvailable())return;
+  if(!plSongs(pl).some(x=>x.artist&&!(mkey(x) in moodCache)))return;
+  partyMoodBusy=true;
+  try{
+    for(;;){
+      if(plSource()!==pl||!ambAvailable())break;
+      const items=plSongs(pl),todo=items.filter(x=>x.artist&&!(mkey(x) in moodCache));
+      partyMoodDone=items.length-todo.length;renderParty();
+      if(!todo.length)break;
+      const n=await askMoods(todo.slice(0,1));if(!n){partyMoodPause=Date.now()+60000;break} // une chanson à la fois : le compteur avance au fur et à mesure
+    }
+  }finally{partyMoodBusy=false;renderParty();if(party&&!party.cur&&!partyBusy)showScreen()}
+}
 function poolFor(p){
   const done=new Set(party.done.map(d=>d.key)),pl=plSource();
-  if(pl)return plSongs(pl).filter(s=>plMatch(s)&&!done.has(songKey(s)));
+  if(pl){
+    const ok=plSongs(pl).filter(s=>plMatch(s)&&!done.has(songKey(s)));if(!fT.diff)return ok;
+    // difficulté choisie : d'abord les chansons dont on connaît la difficulté ; s'il n'y en a pas, celles pas encore notées
+    const known=ok.filter(s=>String(s.diff)===fT.diff);return known.length?known:ok.filter(s=>!s.diff);
+  }
   return (party.shared?commonPool():catalogueOf(p)).filter(s=>partyMatch(s)&&!done.has(songKey(s)));
 }
 async function partyFetch(){
@@ -1549,6 +1574,7 @@ function partyDraw(pid,sameSinger){
   const mine=p.kind==='me'?all().find(x=>songKey(x)===songKey(s)):null,pl=plSource();
   const pick={p:p.id,key:songKey(s),id:mine?mine.id:null,pl:pl?'Deezer · '+dzName(pl.slice(3)):'',shared:!pl&&!!party.shared,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
   if(!party.round.includes(p.id))party.round.push(p.id);
+  if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finish=()=>{party.cur=pick;partySave();justDrawn=!reduce;partyBusy=false;sc.removeAttribute('aria-busy');showScreen();renderParty();try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}};
   try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
@@ -1576,12 +1602,13 @@ function partyScreen(sc){
     sc.innerHTML='<p class="slogan">🎉 Soirée karaoké</p><button class="spot" type="button" data-pnext><span>À qui le tour&#8239;?</span><small>'+n+' participant'+(n>1?'s':'')+'</small></button><p class="empty">'+(n<2?'Ajoutez les participants (ligne « Participants » ci-dessous) : l\'appli choisira qui chante, puis une chanson pour cette personne.':'Chacun chante une fois avant que le tour recommence.'+(party.done.length?' '+party.done.length+' chanson'+(party.done.length>1?'s':'')+' ce soir.':''))+'</p>';
     return;
   }
-  if(c.none){sc.className='screen idle';sc.innerHTML='<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div><p class="empty">Plus aucune chanson pour '+esc(p.name)+' avec ces filtres : élargissez l\'ambiance ou la difficulté, ou passez son tour.</p><div class="row3"><button class="btn" type="button" data-pskip>Passer son tour</button><button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button></div>';return}
+  if(c.none){sc.className='screen idle';sc.innerHTML='<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div><p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson pour '+esc(p.name)+' avec ces filtres : élargissez l\'ambiance ou la difficulté, ou passez son tour.')+'</p><div class="row3"><button class="btn" type="button" data-pskip>Passer son tour</button><button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button></div>';return}
   sc.className='screen'+(justDrawn?' lights':'');
   sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px"><div class="singer">'+avatarHTML(personOf(p),'av-row')+(p.kind==='me'?'<p>🎤 C\'est à <b>vous</b>&#8239;!</p></div>':'<p>🎤 Au tour de <b>'+esc(p.name)+'</b></p></div>')
    +'<div class="res">'+pic(c)+'<div><p class="lab">'+(c.pl?'Playlist '+esc(c.pl):c.shared||p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue')+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
    +'<div class="tags">'+tags(c)+'</div><a class="btn yt big" href="'+esc(ytUrl(c))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
    +'<div class="row3"><button class="btn main" type="button" data-pdone>'+IC.check+'Chanté !</button><button class="btn" type="button" data-pagain>'+IC.again+'Une autre</button><button class="btn" type="button" data-pskip>Passer</button></div>'
+   +(c.pl?'<div class="prate"><span>'+(c.diff?'Difficulté pour moi':'Pas encore notée : c\'était')+'</span>'+[1,2,3].map(d=>'<button type="button" data-prate="'+d+'" aria-pressed="'+(c.diff===d)+'" aria-label="'+DIFF[d]+'">'+dots(d)+'</button>').join('')+'</div>':'')
    +(inCatalogue(c.title,c.artist)?'':'<button class="linkbtn plus" type="button" data-padd>+ Ajouter à mon catalogue</button>')+'</div>';
   justDrawn=false;
 }
@@ -1592,9 +1619,10 @@ function renderParty(){
   partyEnsure();
   const pl=plSource(),dzId=pl?pl.slice(3):'';
   if(dzId&&!dzBusy[dzId]&&!dzErr[dzId]&&!(dzCache[dzId]&&Date.now()-dzCache[dzId].at<7*864e5))setTimeout(()=>loadDz(dzId),0);
-  const n=poolFor(party.people[0]).length,past=pastSoirees();
+  else if(dzId&&dzCache[dzId]&&!partyMoodBusy)setTimeout(partyMoodScan,0);
+  const n=poolFor(party.people[0]).length,past=pastSoirees(),tot=pl?plSongs(pl).length:0;
   const src=pl?'Deezer · '+dzName(dzId):party.shared?'Nos catalogues, en commun':'Nos catalogues';
-  let h='<button class="fline" type="button" data-psheet="songs"><span class="fl-t">🎵 Chansons</span><span class="fsum">'+esc(src)+(pl&&dzBusy[dzId]?' · chargement…':pl||party.shared?' · '+plural(n):'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
+  let h='<button class="fline" type="button" data-psheet="songs"><span class="fl-t">🎵 Chansons</span><span class="fsum">'+esc(src)+(pl&&dzBusy[dzId]?' · chargement…':pl||party.shared?' · '+plural(n):'')+(pl&&partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
   h+='<button class="fline" type="button" data-psheet="people"><span class="fl-t">👥 Participants</span><span class="pstack">'+party.people.slice(0,6).map(p=>avatarHTML(personOf(p),'av-mini')).join('')+'</span><span class="badge">'+party.people.length+'</span><span class="chev" aria-hidden="true">›</span></button>';
   if(party.done.length||past.length)h+='<button class="fline" type="button" data-psheet="hist"><span class="fl-t">📜 '+(party.done.length?'Ce soir':'Soirées précédentes ('+past.length+')')+'</span><span class="fsum">'+(party.done.length?party.done.length+' chanson'+(party.done.length>1?'s':''):'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
   box.innerHTML=h;
@@ -1616,7 +1644,7 @@ function renderPartySheet(which){
         +'<div class="ctrow"><label class="search" style="flex:1"><span class="sr">Chercher une playlist Deezer</span>'+SEARCH_IC+'<input type="search" id="dz-q" placeholder="Autre thème (rock, Noël…)" autocomplete="off" enterkeyhint="search"></label><button class="btn" type="button" data-pdzq>Chercher</button></div>'
         +(dzSearching?'<p class="hint">Recherche sur Deezer…</p>':dzSearchErr?'<p class="hint">Deezer ne répond pas pour l\'instant (connexion ?). Réessayez dans un moment.</p>':dzFound?(dzFound.length?'<ul class="results">'+dzFound.map((x,i)=>'<li>'+pic({title:x.name,art:x.pic})+'<div><div class="t">'+esc(x.name)+'</div><div class="a">'+x.n+' titres · '+esc(x.by)+'</div></div><div class="acts"><button class="btn small main" type="button" data-pdzf="'+i+'">Choisir</button></div></li>').join('')+'</ul>':'<p class="hint">Aucune playlist trouvée.</p>'):'')
         +'<p class="hint">'+(dzBusy[dzId]?'Chargement de la playlist…':dzErr[dzId]&&!dzCache[dzId]?'Cette playlist ne se charge pas pour l\'instant (connexion ?). Réessayez dans un moment.'
-          :'Tout le monde chante dans cette playlist. L\'ambiance et la langue s\'appliquent, pas la difficulté. Playlists et pochettes fournies par <a href="https://www.deezer.com/'+(dzId?'playlist/'+esc(dzId):'')+'" target="_blank" rel="noopener">Deezer</a>.')+'</p>';
+          :'Tout le monde chante dans cette playlist. Les ambiances sont estimées par l\'appli au fur et à mesure ; la difficulté est celle de vos catalogues, ou celle que vous notez après avoir chanté. Playlists et pochettes fournies par <a href="https://www.deezer.com/'+(dzId?'playlist/'+esc(dzId):'')+'" target="_blank" rel="noopener">Deezer</a>.')+'</p>';
     }
     h+='<div class="ffoot"><button class="btn main" type="button" data-close>'+(dzId&&dzBusy[dzId]?'Chargement de la playlist…':n?'Voir '+plural(n)+' à chanter':'Aucune chanson avec ces filtres')+'</button></div>';
   }else if(which==='people'){
@@ -1669,7 +1697,8 @@ $('#screen').addEventListener('click',e=>{
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
   else if(t.hasAttribute('data-pskip')){party.cur=null;partySave();showScreen();renderParty()}
-  else if(t.hasAttribute('data-padd')&&party.cur){const c=party.cur;addSuggestion({title:c.title,artist:c.artist,year:c.year,style:c.style,lang:c.lang,mood:c.mood,art:c.art});catKeys=null;showScreen();renderParty()}
+  else if(t.hasAttribute('data-padd')&&party.cur){const c=party.cur;const nid=addSuggestion({title:c.title,artist:c.artist,year:c.year,style:c.style,lang:c.lang,mood:c.mood,art:c.art});if(DIFF[c.diff]&&songs[nid])put(nid,{...songs[nid],diff:c.diff});catKeys=null;showScreen();renderParty()}
+  else if(t.dataset.prate&&party.cur){const d=+t.dataset.prate;party.cur.diff=d;dzDiff[party.cur.key]=d;try{localStorage.setItem('karaoke-dzdiff',JSON.stringify(dzDiff))}catch(e){}partySave();showScreen();renderParty()}
   else if(t.hasAttribute('data-pdone')&&party.cur&&!party.cur.none){
     const c=party.cur,p=party.people.find(x=>x.id===c.p);
     party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
