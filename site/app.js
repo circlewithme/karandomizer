@@ -1780,16 +1780,62 @@ function ytChoose(id,note){
   else y.msg=note||'Vidéo retenue sur cet appareil.';
   renderPlayer();
 }
+/* nos propres commandes : la barre de YouTube est masquée (controls=0) et l'appli pilote le lecteur officiel
+   par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
+   YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
+const YT_HOST='https://www.youtube-nocookie.com';
+let ytP={win:null,ready:false,state:-1,cur:0,dur:0,muted:false,seeking:false,hello:null};
+function ytBarReset(){clearInterval(ytP.hello);ytP={win:null,ready:false,state:-1,cur:0,dur:0,muted:false,seeking:false,hello:null};const b=$('#player .pl-bar');if(b)b.hidden=true}
+function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
+function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
+// on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
+function ytHello(){
+  const f=$('#player .pl-video iframe');if(!f)return;ytP.win=f.contentWindow;let n=0;
+  clearInterval(ytP.hello);ytP.hello=setInterval(()=>{if(ytP.ready||++n>60){clearInterval(ytP.hello);return}ytPost({event:'listening'});ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError'])},250);
+}
+const ytTime=t=>{t=Math.max(0,Math.floor(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+function ytBar(){
+  const b=$('#player .pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;
+  const playing=ytP.state===1||ytP.state===3;
+  const pb=b.querySelector('[data-yc="play"]');pb.innerHTML=playing?'❚❚':'▶';pb.setAttribute('aria-label',playing?'Pause':'Lecture');
+  const mb=b.querySelector('[data-yc="mute"]');mb.textContent=ytP.muted?'🔇':'🔊';mb.setAttribute('aria-label',ytP.muted?'Remettre le son':'Couper le son');
+  const r=b.querySelector('.pl-seek');if(!ytP.seeking){r.max=String(Math.max(1,Math.floor(ytP.dur)));r.value=String(Math.floor(ytP.cur))}
+  r.style.setProperty('--p',(ytP.dur?Math.min(100,(ytP.seeking?+r.value:ytP.cur)/ytP.dur*100):0)+'%');
+  b.querySelector('.pl-time').textContent=ytTime(ytP.seeking?+r.value:ytP.cur)+' / '+ytTime(ytP.dur);
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==YT_HOST||!ytP.win||e.source!==ytP.win)return;
+  let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(x){return}if(!d||typeof d!=='object')return;
+  if(!ytP.ready){ytP.ready=true;clearInterval(ytP.hello)}
+  const i=d.info;
+  if(d.event==='onStateChange'&&typeof i==='number')ytP.state=i;
+  else if(d.event==='onError'&&yt){yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisissez-en une autre.';yt.more=true;renderPlayer()}
+  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
+  ytBar();
+});
+function ytControl(c){
+  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else{ytCmd('playVideo');ytP.state=1}}
+  else if(c==='restart'){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0}
+  else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true])}
+  else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true])}
+  else if(c==='mute'){ytCmd(ytP.muted?'unMute':'mute');ytP.muted=!ytP.muted}
+  ytBar();
+}
+{const r=$('#player .pl-seek');
+ r.addEventListener('input',()=>{ytP.seeking=true;ytBar()});
+ r.addEventListener('change',()=>{ytP.cur=+r.value;ytCmd('seekTo',[ytP.cur,true]);ytP.seeking=false;ytBar()});}
 function renderPlayer(){
   const y=yt,box=$('#player');if(!y||box.hidden)return;
   const vbox=box.querySelector('.pl-video');
   const vk=y.vid||('-'+y.busy+(y.list?y.list.length:''));
   if(ytShown!==vk){
     ytShown=vk;
-    vbox.innerHTML=y.vid?'<iframe src="https://www.youtube-nocookie.com/embed/'+y.vid+'?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+    ytBarReset();
+    vbox.innerHTML=y.vid?'<iframe src="'+YT_HOST+'/embed/'+y.vid+'?autoplay=1&playsinline=1&rel=0&controls=0&fs=0&iv_load_policy=3&disablekb=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
       :'<div class="pl-empty">'+(y.busy?'<p class="pl-big">Recherche de la vidéo karaoké…</p>':'<p class="pl-big">Pas encore de vidéo pour cette chanson</p><p>'+(ytKey()?'':'Cherchez-la sur YouTube, copiez son lien (« Partager » puis « Copier le lien ») et collez-le ci-dessous.')+'</p>')+'</div>';
   }
   vbox.classList.toggle('on',!!y.vid);box.querySelector('.pl-frame').classList.toggle('on',!!y.vid);
+  if(y.vid&&ytShown===vk&&!ytP.win)ytHello();
   const list=y.list||[],others=list.filter(v=>v.id!==y.vid),open=!y.vid||y.more;
   const clip=navigator.clipboard&&navigator.clipboard.readText;
   // qui chante : avec plusieurs personnes, son avatar et « Au tour de Léa » ; seul, « À vous de chanter »
@@ -1809,15 +1855,16 @@ function renderPlayer(){
 }
 // plein écran : la vidéo seule, téléphone basculé à l'horizontale (Android, ordinateur) ; sur iPhone, on explique de tourner le téléphone
 async function ytFull(){
-  const v=$('#player .pl-video'),req=v.requestFullscreen||v.webkitRequestFullscreen;
+  const v=$('#player .pl-frame'),req=v.requestFullscreen||v.webkitRequestFullscreen;
   if(req){try{await req.call(v);try{await screen.orientation.lock('landscape')}catch(e){}return}catch(e){}}
-  if(yt){yt.msg='Tournez le téléphone à l\'horizontale : la vidéo prend tout l\'écran. (Ou touchez ⛶ en bas à droite de la vidéo.)';renderPlayer()}
+  if(yt){yt.msg='Tournez le téléphone à l\'horizontale : la vidéo prend tout l\'écran. ';renderPlayer()}
 }
-function closePlayer(){const b=$('#player');if(b.hidden)return;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}b.hidden=true;b.querySelector('.pl-video').innerHTML='';ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden)openSheet(y.mid)}
+function closePlayer(){const b=$('#player');if(b.hidden)return;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}b.hidden=true;b.querySelector('.pl-video').innerHTML='';ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden)openSheet(y.mid)}
 $('#player').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t||!yt)return;
   if(t.hasAttribute('data-ytclose'))closePlayer();
   else if(t.hasAttribute('data-ytfull'))ytFull();
+  else if(t.dataset.yc)ytControl(t.dataset.yc);
   else if(t.hasAttribute('data-ytmore')){yt.more=!yt.more;renderPlayer()}
   else if(t.dataset.ytpick)ytChoose(t.dataset.ytpick);
   else if(t.hasAttribute('data-ytfind')){yt.list=null;ytFind()}

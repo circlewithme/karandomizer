@@ -184,7 +184,13 @@
 
 <div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="pl-h" hidden>
   <div class="pl-top"><div class="pl-title"></div><button class="iconbtn" type="button" data-ytclose aria-label="Fermer la vidéo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="pl-frame"><div class="pl-video"></div></div>
+  <div class="pl-frame"><div class="pl-video"></div>
+    <div class="pl-bar" hidden>
+      <input class="pl-seek" type="range" min="0" max="1" value="0" step="1" aria-label="Avancer ou reculer dans la chanson">
+      <span class="pl-time">0:00 / 0:00</span>
+      <div class="pl-ctrl"><button type="button" data-yc="restart" aria-label="Recommencer depuis le début">⏮</button><button type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10</button><button class="pl-play" type="button" data-yc="play" aria-label="Lecture">▶</button><button type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10</button><button type="button" data-yc="mute" aria-label="Couper le son">🔊</button></div>
+    </div>
+  </div>
   <div class="pl-body"></div>
 </div>
 

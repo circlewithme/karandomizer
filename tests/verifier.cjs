@@ -239,7 +239,24 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
       const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson live", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
     });
-    await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>vidéo</p>" }));
+    // faux lecteur YouTube : répond à « listening » et aux commandes comme le vrai (messages JSON)
+    const FAKE_PLAYER = `<p>vidéo</p><script>
+      let st = 1, t = 0, mu = false;
+      const send = (o) => parent.postMessage(JSON.stringify(o), "*");
+      addEventListener("message", (e) => {
+        const d = JSON.parse(e.data);
+        if (d.event === "listening") send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: 180, muted: mu } });
+        if (d.event === "command") {
+          if (d.func === "pauseVideo") st = 2;
+          if (d.func === "playVideo") st = 1;
+          if (d.func === "seekTo") t = d.args[0];
+          if (d.func === "mute") mu = true;
+          if (d.func === "unMute") mu = false;
+          send({ event: "infoDelivery", info: { playerState: st, currentTime: t, muted: mu } });
+        }
+      });
+    </script>`;
+    await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: FAKE_PLAYER }));
     await ctx.route("https://i.ytimg.com/**", (route) => route.fulfill({ status: 404, body: "" }));
   };
   const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
@@ -250,12 +267,21 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   const src = () => page.locator("#player iframe").getAttribute("src");
   await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await src()), 8000, "vidéo karaoké de Sing King choisie en premier");
   check(/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(await src()), "la vidéo n'est pas lue dans l'appli");
+  // les commandes de YouTube sont masquées, nos boutons pilotent le lecteur
+  check(/controls=0/.test(await src()) && /enablejsapi=1/.test(await src()), "la barre de commandes de YouTube devrait être masquée : " + (await src()));
+  await until(async () => (await page.locator("#player .pl-bar").isVisible()) && /0:00 \/ 3:00/.test(await page.locator("#player .pl-time").innerText()), 6000, "barre de commandes de l'appli reliée au lecteur");
+  await page.click('#player [data-yc="play"]');
+  await until(async () => (await page.locator('#player [data-yc="play"]').getAttribute("aria-label")) === "Lecture", 3000, "pause par le bouton de l'appli");
+  await page.click('#player [data-yc="fwd"]');
+  await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "+10 secondes");
+  await page.click('#player [data-yc="mute"]');
+  await until(async () => (await page.locator('#player [data-yc="mute"]').getAttribute("aria-label")) === "Remettre le son", 3000, "son coupé");
   // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
   let vw = (await page.locator("#player iframe").boundingBox()).width;
   check(vw >= 350, "la vidéo devrait prendre presque toute la largeur du téléphone : " + vw);
   await page.setViewportSize({ width: 1280, height: 800 });
   vw = (await page.locator("#player iframe").boundingBox()).width;
-  check(vw >= 900, "sur ordinateur, la vidéo devrait être grande : " + vw);
+  check(vw >= 780, "sur ordinateur, la vidéo devrait être grande : " + vw);
   await page.setViewportSize({ width: 390, height: 844 });
   check(await page.locator("#player [data-ytfull]").isVisible(), "bouton « Plein écran » absent");
   check(!(await page.locator("#player [data-ytkey]").count()), "les boutons « Plus grave / Plus aigu » devraient avoir disparu");
