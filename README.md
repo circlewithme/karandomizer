@@ -81,12 +81,13 @@ L'ancienne variable Netlify `CATALOGUE_CODE` ne sert plus : vous pouvez la suppr
 ## Le mode soirée 🎉
 
 Onglet **Tirage** → **🎉 Soirée**, sur le téléphone ou l'ordinateur qui passe YouTube sur la télé.
+Sous l'écran, trois lignes ouvrent chacune une fenêtre :
 
-1. Ajoutez les participants : des **invités** (juste un prénom) et, si vous avez un compte, vos **amis** (ils chantent dans leur propre catalogue).
-2. Touchez **À qui le tour ?** : l'appli choisit qui chante (chacun passe une fois avant que le tour recommence), puis une chanson pour cette personne. Les invités reçoivent une chanson des catalogues de la soirée.
-3. **Chanté !** passe à la suite. Une chanson chantée ce soir ne ressort pas. L'ambiance et la difficulté choisies en dessous s'appliquent aussi.
-4. **Chansons** (en haut de la liste) : **Nos catalogues** (avec l'interrupteur **Tout mettre en commun** pour que chacun pioche dans tous les catalogues) ou **Une playlist** toute prête : celles de l'appli (incontournables du karaoké, chansons françaises, tubes en anglais, années 60–70, 80, 90 à aujourd'hui, tubes des karaokés), 17 **playlists Deezer** choisies parmi celles des équipes de Deezer (karaoké, variété française, duos, années 80 à 2020, slows, Disney…), ou n'importe quelle autre playlist Deezer trouvée avec **Chercher** (il faut une connexion). Une chanson qui plaît peut être gardée avec **+ Ajouter à mon catalogue**.
-5. **Terminer la soirée** la range dans « Soirées précédentes » (qui a chanté quoi).
+- **👥 Participants** : ajoutez des **invités** (juste un prénom) et, si vous avez un compte, vos **amis** (ils chantent dans leur propre catalogue). Le 🎤 à côté d'un nom tire directement une chanson pour cette personne.
+- **🎵 Chansons** : **Nos catalogues** (avec l'interrupteur **Tout mettre en commun** pour que chacun pioche dans tous les catalogues) ou **une playlist Deezer** : 17 sélections faites par les équipes de Deezer (karaoké, variété française, duos, années 80 à 2020, slows, Disney…) ou n'importe quelle autre trouvée avec **Chercher** (il faut une connexion).
+- **📜 Ce soir** : qui a chanté quoi, **Terminer la soirée**, et les soirées précédentes.
+
+**À qui le tour ?** choisit qui chante (chacun passe une fois avant que le tour recommence) puis tire une chanson, avec la même animation que « Je choisis ». **Chanté !** passe à la suite ; une chanson chantée ce soir ne ressort pas ; l'ambiance et la difficulté choisies en dessous s'appliquent. Une chanson qui plaît peut être gardée avec **+ Ajouter à mon catalogue**.
 
 ## Sauvegarde de sécurité
 
