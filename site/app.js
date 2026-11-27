@@ -243,7 +243,7 @@ let edit=null;
 function editFields(s){return {title:s.title||'',artist:s.artist||'',year:s.year?String(s.year):'',style:s.style||'',mood:MOODL[s.mood]?s.mood:'',diff:String(s.diff||2),lang:s.langAuto?'':(s.lang||''),link:s.link||'',fav:!!s.fav}}
 function openEdit(id,o){
   o=o||{};confirmDel=false;const s=id&&songs[id]?songs[id]:{title:o.title||'',diff:2};
-  edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back,fromAdd:!!o.fromAdd,moodWait:!!(id&&autoIds.has(id)&&!s.mood),moodProposed:false};
+  edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back,fromAdd:!!o.fromAdd,friend:o.friend||null,moodWait:!!(id&&autoIds.has(id)&&!s.mood),moodProposed:false};
   renderEdit();$('#sheet').hidden=false;
   if(!id)setTimeout(()=>{const t=$('#e-title');if(t)t.focus()},50);
   if(o.itunes)editItunes();
@@ -306,6 +306,7 @@ function saveEdit(){
     if(ch('lang')&&c.lang){const a=norm(s.artist);if(a)for(const [oid,o] of Object.entries(songs))if(oid!==id&&norm(o.artist)===a&&o.langAuto&&o.lang!==c.lang)put(oid,{...o,lang:c.lang,langAuto:true})}
   }
   const back=e.back;edit=null;
+  if(e.friend){openFriend(e.friend,true,'Enregistrée dans votre catalogue : '+c.title+'.');return}
   if(back)openSheet(id);else{closeSheet();if(e.fromAdd)resetAddSearch();const st=$('#s-status');if(st&&!$('#v-ajouter').hidden)st.textContent='Enregistrée : '+c.title+'.';renderResults()}
 }
 function resetAddSearch(){
@@ -360,7 +361,7 @@ $('#sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const msg=$('#s-msg');
   if(t.hasAttribute('data-close'))closeSheet();
-  else if(t.hasAttribute('data-ecancel')){const e=edit;edit=null;if(e&&e.back&&e.id&&songs[e.id])openSheet(e.id);else{closeSheet();if(e&&e.fromAdd&&e.id){resetAddSearch();$('#s-status').textContent='Ajoutée : '+(songs[e.id]?songs[e.id].title:'')+'.'}}}
+  else if(t.hasAttribute('data-ecancel')){const e=edit;edit=null;if(e&&e.friend)openFriend(e.friend,true,'Ajoutée à votre catalogue : '+(songs[e.id]?songs[e.id].title:'')+'.');else if(e&&e.back&&e.id&&songs[e.id])openSheet(e.id);else{closeSheet();if(e&&e.fromAdd&&e.id){resetAddSearch();$('#s-status').textContent='Ajoutée : '+(songs[e.id]?songs[e.id].title:'')+'.'}}}
   else if(t.hasAttribute('data-esave'))saveEdit();
   else if(t.dataset.emood){readEdit();edit.cur.mood=edit.cur.mood===t.dataset.emood?'':t.dataset.emood;renderEdit()}
   else if(t.dataset.ediff){readEdit();edit.cur.diff=t.dataset.ediff;renderEdit()}
@@ -1261,7 +1262,7 @@ $('#sheet').addEventListener('click',e=>{
   else if(kind==='friend'&&t.dataset.borrow!==undefined){const s=friendView.list[+t.dataset.borrow];if(!s||inCatalogue(s.title,s.artist))return;
     const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
     if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
-    catKeys=null;renderFriendSongs();$('#fr-msg').textContent='Ajoutée à votre catalogue : '+s.title+'.'}
+    catKeys=null;openEdit(nid,{note:'Ajoutée ! Vérifiez et complétez la fiche (difficulté, favori…).',friend:friendView.uid})}
   else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid,t);
 });
 /* --- vue « Mes amis » --- */
@@ -1327,15 +1328,17 @@ $('#v-amis').addEventListener('click',e=>{
   else if(t.hasAttribute('data-amprof'))openProfile(false);
 });
 /* --- catalogue d'un ami (lecture seule, on peut lui « emprunter » des chansons) --- */
-async function openFriend(uid){
+async function openFriend(uid,keep,note){
   const p=people[uid]||{};unfriendArmed=false;
-  friendView={uid,list:null};
+  const cached=keep&&friendView&&friendView.uid===uid&&friendView.list;
+  if(!cached)friendView={uid,list:null};
   const box=$('#sheet-box');box.dataset.kind='friend';
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><span class="fr-who">'+avatarHTML(p.avatar,'av-row',p.pseudo)+'<h2 id="s-title">'+esc(p.pseudo||'Ami')+'</h2></span><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +'<label class="search"><span class="sr">Chercher dans son catalogue</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fr-q" placeholder="Titre ou artiste" autocomplete="off"></label>'
    +'<p class="msg" id="fr-msg" role="status">Chargement de son catalogue…</p><ul class="results" id="fr-list"></ul>'
    +'<button class="btn" type="button" data-unfriend style="justify-self:start">Retirer des amis</button>';
   $('#sheet').hidden=false;
+  if(cached){catKeys=null;$('#fr-msg').textContent=note||'';renderFriendSongs();return}
   try{
     const s=await withTimeout(fb.getDoc(fb.doc(fb.db,'catalogues',uid)),20000);
     if(!friendView||friendView.uid!==uid)return;
