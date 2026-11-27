@@ -78,16 +78,16 @@ coûte : **15 crédits**, soit 20 mises en ligne par mois au maximum. Les versio
 
 L'ancienne variable Netlify `CATALOGUE_CODE` ne sert plus : vous pouvez la supprimer.
 
-## Le mode soirée 🎉
+## Le tirage (seul ou en soirée) 🎤
 
-Onglet **Tirage** → **🎉 Soirée**, sur le téléphone ou l'ordinateur qui passe YouTube sur la télé.
-Sous l'écran, trois lignes ouvrent chacune une fenêtre :
+Onglet **Tirage** : un seul gros bouton, et en dessous quelques lignes.
 
-- **👥 Participants** : ajoutez des **invités** (juste un prénom) et, si vous avez un compte, vos **amis** (ils chantent dans leur propre catalogue). Le 🎤 à côté d'un nom tire directement une chanson pour cette personne.
-- **🎵 Chansons** : **Nos catalogues** (avec l'interrupteur **Tout mettre en commun** pour que chacun pioche dans tous les catalogues) ou **une playlist Deezer** : 17 sélections faites par les équipes de Deezer (karaoké, variété française, duos, années 80 à 2020, slows, Disney…) ou n'importe quelle autre trouvée avec **Chercher** (il faut une connexion).
-- **📜 Ce soir** : qui a chanté quoi, **Terminer la soirée**, et les soirées précédentes.
+- **🎵 Chansons** : votre catalogue, ou **une playlist Deezer** (17 sélections faites par les équipes de Deezer — karaoké, variété française, duos, années 80 à 2020, slows, Disney… — ou n'importe quelle autre trouvée avec **Chercher** ; il faut une connexion).
+- **👥 Qui chante ?** : vous seul par défaut. Ajoutez des **invités** (juste un prénom) ou vos **amis** (ils chantent dans leur propre catalogue ; les invités piochent dans tous les catalogues) : le bouton devient **À qui le tour ?**, la roue des participants choisit qui chante (chacun passe une fois avant que le tour recommence).
+- **Ambiance** : **🎡 Au hasard** fait tourner la roue des ambiances avant de choisir la chanson. **Difficulté** et **Plus de filtres** comme avant.
+- **📜 Ce soir** : qui a chanté quoi, et **Terminer la soirée**.
 
-**À qui le tour ?** choisit qui chante (chacun passe une fois avant que le tour recommence) puis tire une chanson, avec la même animation que « Je choisis ». **Chanté !** passe à la suite ; une chanson chantée ce soir ne ressort pas ; l'ambiance et la difficulté choisies en dessous s'appliquent. Une chanson qui plaît peut être gardée avec **+ Ajouter à mon catalogue**.
+Sur la chanson tirée : **▶** sur la pochette joue un extrait de 30 secondes (avec un fondu), **Chanter sur YouTube**, **J'ai chanté / Chanté !**, **Une autre**. Une chanson qui plaît peut être gardée avec **+ Ajouter à mon catalogue**.
 
 ## Sauvegarde de sécurité
 

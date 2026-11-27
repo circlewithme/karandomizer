@@ -40,11 +40,6 @@
 <main><div class="wrap">
 
 <section class="view" id="v-tirage">
-  <div class="modes" role="tablist" aria-label="Mode de tirage">
-    <button role="tab" type="button" data-mode="pick" aria-selected="true"><span aria-hidden="true">🎯</span> Je choisis</button>
-    <button role="tab" type="button" data-mode="wheel" aria-selected="false"><span aria-hidden="true">🎡</span> Surprise</button>
-    <button role="tab" type="button" data-mode="party" aria-selected="false"><span aria-hidden="true">🎉</span> Soirée</button>
-  </div>
   <div class="draw">
     <div class="filters">
       <div id="party-tools" class="filters" hidden></div>
@@ -52,6 +47,7 @@
         <p class="flabel">Ambiance</p>
         <div class="chips" id="f-moods" role="group" aria-label="Ambiance">
           <button class="chip" type="button" data-fmood="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Toutes</button>
+          <button class="chip" type="button" data-fmood="roue" aria-pressed="false"><span class="em" aria-hidden="true">🎡</span>Au hasard</button>
           <button class="chip m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🕺</span>Ça danse</button>
           <button class="chip m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">🎸</span>Ça envoie</button>
           <button class="chip m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">💔</span>Émotion</button>
