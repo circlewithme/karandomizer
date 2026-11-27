@@ -321,8 +321,14 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click('[data-mode="party"]');
   const spot = await page.locator("#screen [data-pnext]").boundingBox();
   check(spot && spot.y + spot.height <= 844 - 70, "« À qui le tour ? » devrait être visible sans faire défiler");
+  check((await page.locator("#party-tools > *").count()) <= 3, "sous l'écran, la soirée devrait tenir en quelques lignes (le détail s'ouvre dans des fenêtres)");
+  const sheet = (w) => page.click(`[data-psheet="${w}"]`);
+  const close = () => page.click("#sheet-box [data-close]");
+  await sheet("people");
   for (const n of ["Léa", "Tom"]) { await page.fill("#p-guest", n); await page.click("[data-pguest]"); }
-  check((await page.locator("#party-tools .results li").count()) === 3, "il devrait y avoir 3 participants (moi + 2 invités)");
+  check((await page.locator("#sheet-box .results li").count()) === 3, "il devrait y avoir 3 participants (moi + 2 invités)");
+  await close();
+  check((await page.locator("#party-tools .pstack .av").count()) === 3, "les 3 avatars devraient apparaître sur la ligne « Participants »");
   const party = () => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")));
   const sungBefore = Object.values(await songsOf(page)).reduce((n, s) => n + (s.sung || 0), 0);
   const singers = [];
@@ -342,6 +348,7 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   // filtre d'ambiance : seulement des chansons 💔 Émotion, puis plus rien quand elles sont toutes chantées
   await page.click('[data-fmood="doux"]');
   for (let i = 0; i < 3; i++) {
+    await sheet("people");
     await page.click('[data-pfor="me"]');
     const c = (await party()).cur;
     if (c.none) break;
@@ -352,27 +359,25 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   check(/Plus aucune chanson/.test(await page.locator("#screen").innerText()), "message « plus aucune chanson » absent");
   // la soirée survit à une réouverture de l'appli
   await page.reload();
-  check((await page.locator("#party-tools .results li").count()) === 3 && /Ce soir/i.test(await page.locator("#party-tools").innerText()), "la soirée devrait être gardée après réouverture");
-  // playlist : tout le monde chante des chansons françaises connues, et on peut en garder une
+  check((await page.locator("#party-tools .pstack .av").count()) === 3 && /Ce soir/i.test(await page.locator("#party-tools").innerText()), "la soirée devrait être gardée après réouverture");
   await page.click('[data-fmood=""]');
-  await page.click('[data-psrc="pl"]');
-  await page.click('[data-ppl="fr"]');
-  await page.click("#screen [data-pnext]");
-  const cp = (await party()).cur;
-  check(cp.pl === "🇫🇷 Chansons françaises" && cp.lang === "fr", "la chanson devrait venir de la playlist « Chansons françaises » : " + JSON.stringify(cp));
-  const avant = Object.keys(await songsOf(page)).length;
-  if (await page.locator("#screen [data-padd]").count()) {
-    await page.click("#screen [data-padd]");
-    check(Object.keys(await songsOf(page)).length === avant + 1, "« + Ajouter à mon catalogue » n'a pas ajouté la chanson");
-  }
-  // playlist Deezer toute prête, puis une playlist trouvée par la recherche
+  // playlist Deezer toute prête (choisir ferme la fenêtre), puis une playlist trouvée par la recherche
   await page.click("#screen [data-pskip]");
+  await sheet("songs");
+  await page.click('[data-psrc="pl"]');
+  check((await page.locator("[data-ppl]").count()) === 0, "seules les playlists Deezer devraient être proposées");
   await page.click('[data-pdz="7280809544"]');
-  await until(async () => /Karaoke Hits <small>2|Karaoke Hits 2/.test(await page.locator("#party-tools").innerText()) || (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
+  check(await page.locator("#sheet").isHidden(), "choisir une playlist devrait fermer la fenêtre");
+  await until(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
+  check(/Deezer · 🎤 Karaoke Hits · 2 chansons/.test(await page.locator("#party-tools").innerText()), "la ligne « Chansons » devrait résumer le choix");
   await page.click("#screen [data-pnext]");
   const cd = (await party()).cur;
   check(/^Deezer · /.test(cd.pl) && ["Halo", "Take on Me"].includes(cd.title), "la chanson devrait venir de la playlist Deezer : " + JSON.stringify(cd));
+  const avant = Object.keys(await songsOf(page)).length;
+  await page.click("#screen [data-padd]");
+  check(Object.keys(await songsOf(page)).length === avant + 1, "« + Ajouter à mon catalogue » n'a pas ajouté la chanson");
   await page.click("#screen [data-pskip]");
+  await sheet("songs");
   await page.fill("#dz-q", "disney");
   await page.click("[data-pdzq]");
   await until(async () => (await page.locator("[data-pdzf]").count()) === 1, 8000, "résultat de recherche Deezer (les playlists trop courtes sont écartées)");
@@ -381,9 +386,11 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click("#screen [data-pnext]");
   check(["Libérée, délivrée", "Hakuna Matata"].includes((await party()).cur.title), "la chanson devrait venir de la playlist Disney trouvée");
   await page.click("#screen [data-pskip]");
+  await sheet("songs");
   await page.click('[data-psrc="cats"]');
-
+  await close();
   // fin de soirée : gardée dans « Soirées précédentes »
+  await sheet("hist");
   await page.click("[data-pend]");
   await page.click("[data-pend]");
   const fresh = await party();
@@ -560,13 +567,16 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await C.page.click("#sheet-box [data-close]");
   await tab(C.page, "tirage");
   await C.page.click('[data-mode="party"]');
+  await C.page.click('[data-psheet="people"]');
   await C.page.click(`[data-pfriend="${uidA}"]`);
-  await until(async () => /Julie_K[\s\S]*Son catalogue · 6 chansons/.test(await C.page.locator("#party-tools").innerText()), 10000, "Julie dans la soirée avec ses 6 chansons");
+  await until(async () => /Julie_K[\s\S]*Son catalogue · 6 chansons/.test(await C.page.locator("#sheet-box").innerText()), 10000, "Julie dans la soirée avec ses 6 chansons");
   await C.page.click(`[data-pfor="f:${uidA}"]`);
   // « Tout mettre en commun » : 6 chansons en tout (la chanson empruntée par Marco est déjà chez Julie)
+  await C.page.click('[data-psheet="songs"]');
   await C.page.click("[data-pshare]");
-  check(/6 chansons à chanter/.test(await C.page.locator("#party-tools").innerText()), "en commun, la soirée devrait compter 6 chansons sans doublon");
+  check(/Voir 6 chansons à chanter/.test(await C.page.locator("#sheet-box").innerText()), "en commun, la soirée devrait compter 6 chansons sans doublon");
   await C.page.click("[data-pshare]");
+  await C.page.click("#sheet-box [data-close]");
   const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
   check(Object.values(SEED_TITLES).includes(cJ.title), "la chanson de Julie devrait venir de son catalogue : " + cJ.title);
   await tab(C.page, "reglages");
