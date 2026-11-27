@@ -1238,33 +1238,67 @@ function renderProfile(){
    +(e.first?'<p class="hint">Choisissez un pseudo et un avatar : vos amis vous trouveront ainsi, et ils s\'afficheront en soirée.</p>':'')
    +'<div class="me">'+avatarHTML({...e,pseudo:e.pseudo||'?'},'av-me')+'<div class="me-t"><label>Pseudo<input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(e.pseudo)+'"></label></div></div>'
    +chk
-   +'<div class="actions"><label class="btn" for="p-file">📷 Importer une photo</label>'+(e.photo?'<button class="btn" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div>'
+   +(e.crop?'<p class="flabel">Cadrez votre photo</p><div class="crop" id="p-crop"><img id="p-cimg" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span></div>'
+     +'<label class="zoom">Zoom<input type="range" id="p-zoom" min="1" max="4" step="0.01" value="'+e.crop.z+'"></label>'
+     +'<p class="hint">Faites glisser la photo, et zoomez avec le curseur (ou en pinçant avec deux doigts).</p>'
+     +'<p class="msg" id="p-msg" role="status">'+esc(msg)+'</p>'
+     +'<div class="ffoot"><button class="btn" type="button" data-pcrop-no>Annuler</button><button class="btn main" type="button" data-pcrop-ok>Valider le cadrage</button></div>':'')
+   +(e.crop?'':'<div class="actions"><label class="btn" for="p-file">📷 Importer une photo</label>'+(e.photo?'<button class="btn" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div>'
    +'<input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>'
    +'<p class="flabel">'+(e.photo?'Ou un personnage':'Avatar')+'</p><div class="avgrid" role="group" aria-label="Avatar">'+Object.entries(AV).map(([id,a])=>'<button type="button" data-av="'+id+'" aria-pressed="'+(!e.photo&&e.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML({avatar:id,fond:e.fond||a.color})+'</button>').join('')+'</div>'
    +'<p class="flabel">Couleur du fond</p><div class="swatches" role="group" aria-label="Couleur du fond">'+Object.entries(AVS.colors).map(([k,c])=>'<button type="button" data-fond="'+k+'" aria-pressed="'+(!e.photo&&fond===k)+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'" style="background:radial-gradient(circle at 50% 38%,'+c.c1+','+c.c2+')"></button>').join('')+'</div>'
    +'<p class="msg" id="p-msg" role="status">'+esc(msg)+'</p>'
-   +'<div class="ffoot"><button class="btn" type="button" data-close>'+(e.first?'Plus tard':'Annuler')+'</button><button class="btn main" type="button" data-psave>Enregistrer</button></div>';
+   +'<div class="ffoot"><button class="btn" type="button" data-close>'+(e.first?'Plus tard':'Annuler')+'</button><button class="btn main" type="button" data-psave>Enregistrer</button></div>');
   box.scrollTop=top;
+  if(e.crop){const im=$('#p-cimg');im.src=e.crop.url;requestAnimationFrame(()=>placeCrop(true))}
 }
-// photo importée : recadrée en carré au centre, réduite à 160 px, en JPEG (environ 10 Ko), gardée dans le profil
-function photoFrom(file){
-  return new Promise((ok,ko)=>{
-    const url=URL.createObjectURL(file),img=new Image();
-    img.onload=()=>{try{
-      const n=Math.min(img.naturalWidth,img.naturalHeight);if(!n)throw new Error('vide');
-      const c=document.createElement('canvas');c.width=c.height=160;
-      c.getContext('2d').drawImage(img,(img.naturalWidth-n)/2,(img.naturalHeight-n)/2,n,n,0,0,160,160);
-      let d='';for(const q of [.82,.7,.55,.4]){d=c.toDataURL('image/jpeg',q);if(d.length<=PHOTO_MAX)break}
-      URL.revokeObjectURL(url);goodPhoto(d)?ok(d):ko(new Error('trop lourde'))}catch(e){URL.revokeObjectURL(url);ko(e)}};
-    img.onerror=()=>{URL.revokeObjectURL(url);ko(new Error('illisible'))};
-    img.src=url;
-  });
+/* recadrage de la photo : on déplace et on zoome l'image sous un masque rond, puis on découpe le carré visible */
+function placeCrop(first){
+  const c=profEdit&&profEdit.crop,v=$('#p-crop');if(!c||!v)return;
+  const V=v.clientWidth,w=c.img.naturalWidth,h=c.img.naturalHeight,k=V/Math.min(w,h)*c.z;
+  if(first&&c.ox==null){c.ox=(V-w*k)/2;c.oy=(V-h*k)/2}
+  if(c.V&&c.V!==V){c.ox*=V/c.V;c.oy*=V/c.V}
+  c.V=V;c.k=k;
+  c.ox=Math.min(0,Math.max(V-w*k,c.ox));c.oy=Math.min(0,Math.max(V-h*k,c.oy));
+  const im=$('#p-cimg');im.style.width=w+'px';im.style.height=h+'px';im.style.transform='translate('+c.ox+'px,'+c.oy+'px) scale('+k+')';
 }
-$('#sheet').addEventListener('change',async e=>{
+function zoomCrop(z){
+  const c=profEdit&&profEdit.crop;if(!c||!c.V)return;
+  z=Math.min(4,Math.max(1,z));const V=c.V,cx=(V/2-c.ox)/c.k,cy=(V/2-c.oy)/c.k;
+  c.z=z;const k=V/Math.min(c.img.naturalWidth,c.img.naturalHeight)*z;c.ox=V/2-cx*k;c.oy=V/2-cy*k;placeCrop();
+  const r=$('#p-zoom');if(r&&+r.value!==z)r.value=z;
+}
+function cropDone(ok){
+  const c=profEdit.crop;if(!c)return;
+  if(ok){
+    const sz=c.V/c.k,can=document.createElement('canvas');can.width=can.height=160;
+    can.getContext('2d').drawImage(c.img,-c.ox/c.k,-c.oy/c.k,sz,sz,0,0,160,160);
+    let d='';for(const q of [.82,.7,.55,.4]){d=can.toDataURL('image/jpeg',q);if(d.length<=PHOTO_MAX)break}
+    if(goodPhoto(d)){profEdit.photo=d}else ok=false;
+  }
+  URL.revokeObjectURL(c.url);profEdit.crop=null;renderProfile();
+  $('#p-msg').textContent=ok?'Photo prête : touchez « Enregistrer ».':'';
+}
+const ptrs=new Map();let pinch=null;
+$('#sheet').addEventListener('pointerdown',e=>{const v=e.target.closest('#p-crop');if(!v||!profEdit||!profEdit.crop)return;e.preventDefault();v.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:profEdit.crop.z}}});
+$('#sheet').addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId),c=profEdit&&profEdit.crop;if(!p||!c)return;
+  if(ptrs.size===1){c.ox+=e.clientX-p.x;c.oy+=e.clientY-p.y;placeCrop()}
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(ptrs.size===2&&pinch){const [a,b]=[...ptrs.values()];zoomCrop(pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/(pinch.d||1))}});
+const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
+$('#sheet').addEventListener('pointerup',ptrEnd);$('#sheet').addEventListener('pointercancel',ptrEnd);
+$('#sheet').addEventListener('wheel',e=>{if(!e.target.closest('#p-crop')||!profEdit||!profEdit.crop)return;e.preventDefault();zoomCrop(profEdit.crop.z*(e.deltaY<0?1.08:1/1.08))},{passive:false});
+$('#sheet').addEventListener('input',e=>{if(e.target.id==='p-zoom')zoomCrop(+e.target.value)});
+addEventListener('resize',()=>{if(profEdit&&profEdit.crop)placeCrop()});
+// photo importée : l'utilisateur la cadre lui-même, puis elle est réduite à 160 px en JPEG (environ 10 Ko) et gardée dans le profil
+$('#sheet').addEventListener('change',e=>{
   if(e.target.id!=='p-file'||!profEdit)return;const f=e.target.files&&e.target.files[0];if(!f)return;
-  $('#p-msg').textContent='Préparation de la photo…';
-  try{profEdit.photo=await photoFrom(f);renderProfile();$('#p-msg').textContent='Photo prête : touchez « Enregistrer ».'}
-  catch(err){$('#p-msg').textContent='Cette image ne peut pas être utilisée. Essayez une photo JPEG ou PNG.'}
+  const url=URL.createObjectURL(f),img=new Image();
+  $('#p-msg').textContent='Ouverture de la photo…';
+  img.onload=()=>{if(!img.naturalWidth){img.onerror();return}$('#p-msg').textContent='';profEdit.crop={img,url,z:1,ox:null,oy:null};renderProfile()};
+  img.onerror=()=>{URL.revokeObjectURL(url);$('#p-msg').textContent='Cette image ne peut pas être ouverte. Essayez une photo JPEG ou PNG.'};
+  img.src=url;
 });
 async function checkPseudo(){
   const v=$('#p-pseudo').value.trim(),out=$('#p-check');if(!out)return false;
@@ -1294,6 +1328,8 @@ $('#sheet').addEventListener('click',e=>{
   if(kind==='profile'&&t.dataset.av){profEdit.avatar=t.dataset.av;profEdit.photo='';renderProfile()}
   else if(kind==='profile'&&t.dataset.fond){profEdit.fond=t.dataset.fond;profEdit.photo='';if(!profEdit.avatar)profEdit.avatar=Object.keys(AV)[0];renderProfile()}
   else if(kind==='profile'&&t.hasAttribute('data-pnophoto')){profEdit.photo='';renderProfile()}
+  else if(kind==='profile'&&t.hasAttribute('data-pcrop-ok'))cropDone(true);
+  else if(kind==='profile'&&t.hasAttribute('data-pcrop-no'))cropDone(false);
   else if(kind==='profile'&&t.hasAttribute('data-psave'))accRun(saveProfile);
   else if(kind==='friend'&&t.dataset.borrow!==undefined){const s=friendView.list[+t.dataset.borrow];if(!s||inCatalogue(s.title,s.artist))return;
     const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
