@@ -374,3 +374,30 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .stepcard.src{padding:10px 12px}
 @media(min-width:761px){.draw>.filters{align-self:start}}
 .wwin small{font-size:15px;color:#fff;opacity:.85}
+
+/* lecteur de vidéo karaoké (plein écran, au-dessus de tout) */
+.player{position:fixed;inset:0;z-index:20;background:var(--screen);color:#fff;display:flex;flex-direction:column;overflow:auto;overscroll-behavior:contain;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body:has(#player:not([hidden])){overflow:hidden}
+.pl-top{display:flex;align-items:center;gap:12px;padding:10px 16px;width:100%;max-width:1000px;margin:0 auto}
+.pl-title{flex:1}
+.pl-title h2{margin:0;font:400 19px/1.15 Bungee,Impact,sans-serif;color:var(--accent);overflow-wrap:anywhere}
+.pl-title p{margin:2px 0 0;font-weight:600;color:#e6cfdc}
+.player .iconbtn{background:rgba(255,255,255,.14);border:0;color:#fff}
+.pl-video{width:100%;max-width:1000px;margin:0 auto;aspect-ratio:16/9;background:#000;flex:none;display:grid;place-items:center}
+.pl-video:not(.on){background:rgba(255,255,255,.06);aspect-ratio:auto;min-height:160px;border-radius:0}
+.pl-video iframe{width:100%;height:100%;border:0;display:block}
+.pl-empty{padding:24px 20px;text-align:center;display:grid;gap:6px;max-width:520px}
+.pl-empty p{margin:0;color:#e6cfdc}.pl-empty .pl-big{font:400 18px/1.25 Bungee,Impact,sans-serif;color:#fff}
+.pl-body{width:100%;max-width:640px;margin:0 auto;padding:16px 16px 28px;display:grid;gap:12px}
+.player .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.22);color:#fff}
+.player .btn.main{background:#fff;color:#23081d;border:0;min-height:54px;font-size:18px}
+.player .btn.ghost{background:transparent;border-style:dashed}
+.player .msg{color:var(--accent)}
+.pl-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pl-list button{width:100%;display:flex;gap:12px;align-items:center;text-align:left;padding:6px;border-radius:12px;border:1.5px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05);color:#fff;cursor:pointer;min-height:56px}
+.pl-list img{width:120px;height:68px;object-fit:cover;border-radius:8px;background:#000;flex:none}
+.pl-list b{display:block;font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}.pl-list small{color:#cdb6c4}
+.pl-paste{display:grid;gap:8px}.pl-paste label{font-weight:600;font-size:14px;color:#e6cfdc}
+.pl-row{display:flex;gap:8px}.pl-row input{flex:1;min-height:44px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff;padding:8px 12px}
+/* téléphone couché : la vidéo prend tout l'écran, le reste en dessous en faisant défiler */
+@media (orientation:landscape) and (max-height:500px){.pl-top{padding:4px 12px}.pl-video.on{height:calc(100vh - 56px);height:calc(100dvh - 56px);aspect-ratio:auto}}

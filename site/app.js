@@ -1,5 +1,5 @@
 {
-document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.closest('.pic'))t.remove()},true);
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&t.closest('.pic'))t.remove();else if(t&&t.tagName==='IMG'&&t.closest('.pl-list'))t.style.visibility='hidden'},true);
 const STYLES=['Pop','Rock','Variété française','Rap','R&B / Soul','Disco / Funk','Électro','Metal','Reggae','Jazz','Comédie musicale / Film','Country','Autre'];
 const DIFF={1:'Facile',2:'Moyen',3:'Difficile'};
 const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','Années 80'],['1990','Années 90'],['2000','Années 2000'],['2010','Années 2010'],['2020','Années 2020']];
@@ -190,12 +190,12 @@ function openSheet(id,keepFold){
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead">'+pic(s)+'<div><h2 id="s-title">'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+(s.year?' · '+esc(s.year):'')+'</p></div><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +'<div class="tags soft">'+tags(s)+'</div>'
    +'<p class="hint">'+(s.sung?'Chantée '+esc(s.sung)+' fois · dernière fois le '+esc(new Date(s.lastSung).toLocaleDateString('fr-FR')):'Jamais chantée pour l\'instant')+'</p>'
-   +'<a class="btn main big" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
+   +'<button class="btn main big" type="button" data-yt="'+esc(id)+'">'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<div class="row3"><button class="btn" type="button" data-sungs="'+esc(id)+'">'+IC.check+'Chantée</button><button class="btn" type="button" data-fav="'+esc(id)+'" aria-pressed="'+!!s.fav+'">'+(s.fav?'♥ Favori':'♡ Favori')+'</button><button class="btn" type="button" data-edit="'+esc(id)+'">✏️ Modifier</button></div>'
    +'<div><p class="lab2">Ambiance'+(s.moodAuto&&s.mood?' (proposée)':'')+'</p><div class="chips">'+Object.entries(MOODL).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-setmood="'+k+'" data-id="'+esc(id)+'" aria-pressed="'+(s.mood===k)+'">'+moodChip(k)+'</button>').join('')+'</div></div>'
    +'<p class="msg" id="s-msg" role="status"></p>'
    +(s.meta==='check'?'<div class="fold-note"><p class="hint">Infos iTunes à vérifier'+(s.itunes?' (trouvé : '+esc(s.itunes)+')':'')+'.</p><div class="actions"><button class="btn" type="button" data-okmeta="'+esc(id)+'">'+IC.check+'Les infos sont bonnes</button></div></div>':s.meta==='miss'?'<p class="hint">Pas trouvée automatiquement sur iTunes.</p>':s.meta==='pending'?'<p class="hint">Infos iTunes en attente.</p>':'')
-   +'<p class="hint">'+(s.link?'L\'appli utilise votre lien karaoké.':'Aucun lien : l\'appli lance une recherche YouTube.')+'</p>';
+   +'<p class="hint">'+(s.link?'Vidéo karaoké retenue pour cette chanson.':'Pas encore de vidéo retenue : vous la choisirez en lançant la vidéo.')+'</p>';
   $('#sheet').hidden=false;if(!wasOpen)box.querySelector('[data-close]').focus({preventScroll:true});
 }
 /* fiche d'édition : tous les champs dans la même fenêtre (ajout et modification) */
@@ -330,6 +330,7 @@ $('#sheet').addEventListener('click',e=>{
   else if(t.hasAttribute('data-freset')){if(filterFor==='T')Object.assign(fT,{style:'',era:'',lang:'',fav:false});else Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',check:false});render();renderFilters()}
   else if(t.dataset.fav){const s=songs[t.dataset.fav];put(t.dataset.fav,{...s,fav:!s.fav});openSheet(t.dataset.fav);$('#s-msg').textContent=s.fav?'Retirée des favoris.':'Ajoutée aux favoris.'}
   else if(t.dataset.sungs){const id=t.dataset.sungs;sung(id);if(current===id)sungNow=id;openSheet(id);$('#s-msg').textContent='Noté ! Bravo 🎤';render()}
+  else if(t.dataset.yt){if(songs[t.dataset.yt])openPlayer({...songs[t.dataset.yt],id:t.dataset.yt})}
   else if(t.dataset.edit)openEdit(t.dataset.edit,{back:true});
   else if(t.dataset.setmood){const id=t.dataset.id,o=songs[id];put(id,{...o,mood:o.mood===t.dataset.setmood&&!o.moodAuto?'':t.dataset.setmood,moodAuto:false,moodMine:true});openSheet(id)}
   else if(t.dataset.cls){const id=t.dataset.id;put(id,{...songs[id],mood:t.dataset.cls,moodAuto:false,moodMine:true});openClassify()}
@@ -1624,7 +1625,7 @@ function partyScreen(sc){
   const where=c.wheel==='none'?'La roue a choisi 🎲 Surprise':c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
   sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
    +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
-   +'<div class="tags">'+tags(c)+'</div><a class="btn yt big" href="'+esc(ytUrl(c))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
+   +'<div class="tags">'+tags(c)+'</div><button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
    +'<div class="row2"><button class="btn ghost" type="button" data-pagain>'+IC.again+(many?'Autre chanson pour '+esc(p.kind==='me'?'moi':p.name):'Une autre chanson')+'</button>'
    +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':!c.id||!songs[c.id]?'':'<button class="btn ghost" type="button" data-open="'+esc(c.id)+'">📄 Voir la fiche</button>')+'</div>'
@@ -1715,6 +1716,7 @@ $('#sheet').addEventListener('keydown',e=>{if(!/^party-/.test($('#sheet-box').da
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.psheet||t.hasAttribute("data-pplay")){partyClick(t);return}
+  if(t.hasAttribute('data-ytdraw')){if(party.cur&&!party.cur.none)openPlayer(party.cur,true);return}
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
   else if(t.hasAttribute('data-pskip')){stopAudio();party.cur=null;partySave();showScreen();renderParty()}
@@ -1728,6 +1730,91 @@ $('#screen').addEventListener('click',e=>{
     party.cur=null;partySave();showScreen();renderParty();
   }
 });
+
+/* ===== Vidéos karaoké YouTube, lues dans l'appli =====
+   Lecteur intégré (youtube-nocookie, sans clé). La vidéo d'une chanson : le lien retenu (song.link),
+   sinon celle trouvée par la recherche YouTube (seulement si YOUTUBE_KEY est remplie : clé gratuite,
+   environ 100 recherches par jour), mémorisée sur cet appareil dans karaoke-yt pour ne pas rechercher deux fois.
+   Sans clé : bouton « Chercher sur YouTube » + coller le lien. Choisir une vidéo la retient pour la chanson du catalogue. */
+const YOUTUBE_KEY=''; // clé « YouTube Data API v3 » (publique, limitée au site dans la console Google) ; vide = pas de recherche automatique
+const ytKey=()=>TEST&&typeof TEST.ytKey==='string'?TEST.ytKey:YOUTUBE_KEY;
+const YT_ID=/^[A-Za-z0-9_-]{11}$/;
+function ytId(u){if(typeof u!=='string')return'';const m=u.trim().match(/^(?:https?:\/\/)?(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i);return m?m[1]:''}
+const ytWatch=id=>'https://www.youtube.com/watch?v='+id;
+const ytThumb=id=>'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';
+const ytDec=s=>String(s||'').replace(/&(amp|quot|#39|lt|gt);/g,(m,k)=>({amp:'&',quot:'"','#39':"'",lt:'<',gt:'>'}[k]));
+let ytCache={};try{const o=JSON.parse(localStorage.getItem('karaoke-yt')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))ytCache=o}catch(e){}
+function ytSave(){try{const ks=Object.keys(ytCache);if(ks.length>400)ks.sort((a,b)=>(ytCache[a].at||0)-(ytCache[b].at||0)).slice(0,ks.length-400).forEach(k=>delete ytCache[k]);localStorage.setItem('karaoke-yt',JSON.stringify(ytCache))}catch(e){}}
+// chaînes karaoké connues : leurs vidéos passent devant
+const YT_GOOD=/sing king|karafun|karaoké playback|karaoke playback|univers karaok|zoom karaoke|party tyme|karaoke version|stingray|lugn|sing2piano|karaoké studio|ameritz/i;
+async function ytSearch(s){
+  const key=ytKey();if(!key)return null;
+  const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=FR&q='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke')+'&key='+encodeURIComponent(key);
+  let r;try{r=await fetch(u)}catch(e){throw new Error('net')}
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok){const why=(((d||{}).error||{}).errors||[{}])[0].reason||'';throw new Error(/quota|limit/i.test(why)?'quota':'err')}
+  const list=(Array.isArray(d.items)?d.items:[]).map(it=>({id:String(((it||{}).id||{}).videoId||''),t:ytDec(((it||{}).snippet||{}).title).slice(0,160),c:ytDec(((it||{}).snippet||{}).channelTitle).slice(0,80)})).filter(v=>YT_ID.test(v.id));
+  const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(/\blive\b|reaction|cover|tuto/i.test(v.t)?3:0);
+  return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
+}
+let yt=null,ytShown=null;
+function ytMine(s){if(s.id&&songs[s.id])return s.id;const k=songKey(s),m=all().find(x=>songKey(x)===k);return m?m.id:''}
+function openPlayer(s,fromDraw){
+  if(!s||!s.title)return;stopAudio();
+  const key=songKey(s),mid=ytMine(s),own=ytId(mid?songs[mid].link:s.link)||ytId(s.link),c=ytCache[key]||{};
+  yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false};
+  ytShown=null;$('#player').hidden=false;renderPlayer();
+  $('#player').querySelector('[data-ytclose]').focus({preventScroll:true});
+  if(!yt.list&&ytKey())ytFind();
+}
+async function ytFind(){
+  const y=yt;if(!y||y.busy)return;y.busy=true;y.msg='';renderPlayer();
+  try{const list=await ytSearch(y.s)||[];if(yt!==y)return;y.list=list;if(!y.vid&&list.length)y.vid=list[0].id;ytCache[y.key]={at:Date.now(),pick:y.vid,list};ytSave();if(!list.length)y.msg='Aucune vidéo karaoké trouvée pour cette chanson. Cherchez-la sur YouTube et collez son lien.'}
+  catch(e){if(yt!==y)return;y.msg=e.message==='quota'?'La recherche automatique est épuisée pour aujourd\'hui (limite gratuite de YouTube). Collez un lien, ou réessayez demain.':'La recherche YouTube ne répond pas. Collez un lien, ou ouvrez YouTube.'}
+  y.busy=false;renderPlayer();
+}
+function ytChoose(id,note){
+  const y=yt;if(!y||!YT_ID.test(id))return;y.vid=id;y.more=false;
+  const c=ytCache[y.key]||{at:Date.now(),list:y.list||[]};c.pick=id;ytCache[y.key]=c;ytSave();
+  if(y.mid&&songs[y.mid]){put(y.mid,{...songs[y.mid],link:ytWatch(id)});y.own=true;y.msg=note||'Vidéo retenue pour cette chanson : elle reviendra la prochaine fois.'}
+  else y.msg=note||'Vidéo retenue sur cet appareil.';
+  renderPlayer();
+}
+function renderPlayer(){
+  const y=yt,box=$('#player');if(!y||box.hidden)return;
+  const vbox=box.querySelector('.pl-video');
+  const vk=y.vid||('-'+y.busy+(y.list?y.list.length:''));
+  if(ytShown!==vk){
+    ytShown=vk;
+    vbox.innerHTML=y.vid?'<iframe src="https://www.youtube-nocookie.com/embed/'+y.vid+'?autoplay=1&playsinline=1&rel=0&modestbranding=1" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+      :'<div class="pl-empty">'+(y.busy?'<p class="pl-big">Recherche de la vidéo karaoké…</p>':'<p class="pl-big">Pas encore de vidéo pour cette chanson</p><p>'+(ytKey()?'':'Cherchez-la sur YouTube, copiez son lien (« Partager » puis « Copier le lien ») et collez-le ci-dessous.')+'</p>')+'</div>';
+  }
+  vbox.classList.toggle('on',!!y.vid);
+  const list=y.list||[],others=list.filter(v=>v.id!==y.vid);
+  const clip=navigator.clipboard&&navigator.clipboard.readText;
+  box.querySelector('.pl-title').innerHTML='<h2 id="pl-h">'+esc(y.s.title)+'</h2><p>'+esc(y.s.artist||'Artiste inconnu')+'</p>';
+  box.querySelector('.pl-body').innerHTML=
+    (y.fromDraw&&y.vid?'<button class="btn main big" type="button" data-ytdone>'+IC.check+(party&&party.people.length>1?'Chanté ! Au suivant':'J\'ai chanté')+'</button>':'')
+    +'<p class="msg" role="status">'+esc(y.msg)+(y.busy&&y.vid?' Recherche…':'')+'</p>'
+    +(y.vid&&others.length?'<button class="btn" type="button" data-ytmore aria-expanded="'+y.more+'">'+(y.more?'Masquer les autres vidéos':'La vidéo ne va pas ? Voir '+others.length+' autre'+(others.length>1?'s':''))+'</button>':'')
+    +((!y.vid||y.more)&&others.length?'<ul class="pl-list">'+others.map(v=>'<li><button type="button" data-ytpick="'+esc(v.id)+'"><img src="'+ytThumb(v.id)+'" alt="" loading="lazy" width="120" height="68"><span><b>'+esc(v.t)+'</b><small>'+esc(v.c)+'</small></span></button></li>').join('')+'</ul>':'')
+    +(!y.vid?'<a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">🔎 Chercher sur YouTube</a>':'')
+    +'<div class="pl-paste"><label for="pl-url">'+(y.vid?'Ou collez le lien d\'une autre vidéo':'Lien de la vidéo YouTube')+'</label><div class="pl-row"><input type="url" id="pl-url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="btn" type="button" data-ytlink>Lire</button></div>'+(clip?'<button class="btn ghost" type="button" data-ytclip>📋 Coller le lien copié</button>':'')+'</div>'
+    +(y.vid?'<div class="row2"><a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">🔎 Chercher sur YouTube</a><a class="btn" href="'+ytWatch(y.vid)+'" target="_blank" rel="noopener">Ouvrir dans YouTube</a></div>':ytKey()&&!y.busy?'<button class="btn" type="button" data-ytfind>Rechercher à nouveau</button>':'');
+}
+function closePlayer(){const b=$('#player');if(b.hidden)return;b.hidden=true;b.querySelector('.pl-video').innerHTML='';ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden)openSheet(y.mid)}
+$('#player').addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t||!yt)return;
+  if(t.hasAttribute('data-ytclose'))closePlayer();
+  else if(t.hasAttribute('data-ytmore')){yt.more=!yt.more;renderPlayer()}
+  else if(t.dataset.ytpick)ytChoose(t.dataset.ytpick);
+  else if(t.hasAttribute('data-ytfind')){yt.list=null;ytFind()}
+  else if(t.hasAttribute('data-ytlink')){const v=$('#pl-url').value,id=ytId(v);if(id)ytChoose(id);else{yt.msg=v.trim()?'Ce lien n\'est pas une vidéo YouTube.':'Collez d\'abord le lien de la vidéo.';renderPlayer()}}
+  else if(t.hasAttribute('data-ytclip')){let v='';try{v=await navigator.clipboard.readText()}catch(x){}const id=ytId(v);if(id)ytChoose(id);else{yt.msg=v?'Le lien copié n\'est pas une vidéo YouTube.':'Rien à coller : copiez d\'abord le lien de la vidéo dans YouTube.';renderPlayer()}}
+  else if(t.hasAttribute('data-ytdone')){closePlayer();const b=$('#screen [data-pdone]');if(b)b.click()}
+});
+$('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pl-url'){e.preventDefault();$('#player [data-ytlink]').click()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){e.stopImmediatePropagation();closePlayer()}},true);
 
 /* démarrage */
 loadLocal();
