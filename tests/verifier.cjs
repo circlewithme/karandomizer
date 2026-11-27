@@ -216,7 +216,7 @@ test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) 
     const t = await page.locator("#screen h2").innerText();
     seen.push(t);
     if (i < 5) {
-      await page.click("#screen [data-redraw]");
+      await page.click("#screen [data-pagain]");
       await until(async () => (await page.locator("#screen h2").innerText()) !== t, 3000, "nouvelle chanson tirée");
     }
   }
@@ -228,7 +228,7 @@ test("« J'ai chanté » compte la chanson", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click("#spot");
   const t = await page.locator("#screen h2").innerText();
-  await page.click("#screen [data-sung]");
+  await page.click("#screen [data-pdone]");
   const s = Object.values(await songsOf(page)).find((x) => x.title === t);
   check(s.sung === (SEED[Object.keys(SEED).find((k) => SEED[k].title === t)].sung || 0) + 1, "le compteur « chantée » n'a pas augmenté");
   check(/^\d{4}-\d\d-\d\d$/.test(s.lastSung || ""), "la date « dernière fois » n'a pas été notée");
@@ -239,10 +239,19 @@ test("Filtres du tirage et du catalogue indépendants", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click('[data-fmood="festif"]');
   for (let i = 0; i < 4; i++) {
-    await page.click(i ? "#screen [data-redraw]" : "#spot");
+    await page.click(i ? "#screen [data-pagain]" : "#spot");
     const t = await page.locator("#screen h2").innerText();
     check(["Dancing Queen", "Le Lion est mort ce soir"].includes(t), "le tirage « Ça danse » a donné : " + t);
   }
+  // « 🎡 Au hasard » : la roue choisit l'ambiance, puis une chanson de cette ambiance
+  await page.click('[data-fmood="roue"]');
+  for (let i = 0; i < 3; i++) {
+    await page.click("#screen [data-pagain]");
+    const c = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+    check(["festif", "energie", "doux"].includes(c.wheel) && c.mood === c.wheel, "la chanson devrait avoir l'ambiance choisie par la roue : " + JSON.stringify(c));
+    check(/La roue a choisi/.test(await page.locator("#screen").innerText()), "l'écran devrait dire « La roue a choisi … »");
+  }
+  await page.click('[data-fmood="festif"]');
   await tab(page, "catalogue");
   check((await page.locator("#list > li").count()) === 6, "le catalogue devrait montrer les 6 chansons, sans le filtre du tirage");
   await ctx.close();
@@ -328,7 +337,6 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
 
 test("Soirée : participants, chacun son tour, pas de répétition, historique", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
-  await page.click('[data-mode="party"]');
   const spot = await page.locator("#screen [data-pnext]").boundingBox();
   check(spot && spot.y + spot.height <= 844 - 70, "« À qui le tour ? » devrait être visible sans faire défiler");
   check((await page.locator("#party-tools > *").count()) <= 3, "sous l'écran, la soirée devrait tenir en quelques lignes (le détail s'ouvre dans des fenêtres)");
@@ -599,16 +607,15 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   // soirée : C ajoute Julie, qui chante dans son propre catalogue
   await C.page.click("#sheet-box [data-close]");
   await tab(C.page, "tirage");
-  await C.page.click('[data-mode="party"]');
   await C.page.click('[data-psheet="people"]');
   await C.page.click(`[data-pfriend="${uidA}"]`);
   await until(async () => /Julie_K[\s\S]*Son catalogue · 6 chansons/.test(await C.page.locator("#sheet-box").innerText()), 10000, "Julie dans la soirée avec ses 6 chansons");
   await C.page.click(`[data-pfor="f:${uidA}"]`);
-  // « Tout mettre en commun » : 6 chansons en tout (la chanson empruntée par Marco est déjà chez Julie)
-  await C.page.click('[data-psheet="songs"]');
-  await C.page.click("[data-pshare]");
-  check(/Voir 6 chansons à chanter/.test(await C.page.locator("#sheet-box").innerText()), "en commun, la soirée devrait compter 6 chansons sans doublon");
-  await C.page.click("[data-pshare]");
+  // un invité pioche dans tous les catalogues présents : 6 chansons sans doublon (celle empruntée par Marco est déjà chez Julie)
+  await C.page.click('[data-psheet="people"]');
+  await C.page.fill("#p-guest", "Léa");
+  await C.page.click("[data-pguest]");
+  check(/Léa[\s\S]*Invité · 6 chansons/.test(await C.page.locator("#sheet-box").innerText()), "l'invité devrait avoir les 6 chansons de la soirée, sans doublon");
   await C.page.click("#sheet-box [data-close]");
   const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
   check(Object.values(SEED_TITLES).includes(cJ.title), "la chanson de Julie devrait venir de son catalogue : " + cJ.title);

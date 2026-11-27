@@ -312,3 +312,4 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .dzrow{display:grid;grid-template-columns:56px minmax(0,1fr) 28px;gap:12px;align-items:center;width:100%;padding:8px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .dzrow .pic{width:56px;height:56px;border-radius:10px}.dzrow .t{display:block;font-weight:700}.dzrow .a{display:block;color:var(--muted);font-size:14px}
 .dzrow[aria-pressed=true]{border-color:var(--band);box-shadow:0 0 0 1px var(--band)}.dzrow .ok{color:var(--band)}
+.screen .slogan+.wheelbox{margin-top:14px}

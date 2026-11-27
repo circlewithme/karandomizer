@@ -6,7 +6,7 @@ const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','An
 const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara','Michel Sardou',1981,'Variété française',2],['I Will Survive','Gloria Gaynor',1978,'Disco / Funk',2],['Wonderwall','Oasis',1995,'Rock',1],['Alexandrie Alexandra','Claude François',1978,'Variété française',1],['Dancing Queen','ABBA',1976,'Disco / Funk',2],['Toxic','Britney Spears',2003,'Pop',2],['Shallow','Lady Gaga & Bradley Cooper',2018,'Pop',3]];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let drawBusy=false,drawMode='pick',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+let drawBusy=false,drawMode='party',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -143,86 +143,41 @@ function render(){
 }
 
 const WCOL={festif:['var(--festif)','#1d0f1a'],energie:['var(--energie)','#1d0f1a'],doux:['var(--doux)','#fff'],triste:['var(--triste)','#fff']};
-function wheelOrder(){const have=['festif','doux','energie'].filter(m=>all().some(s=>s.mood===m));if(!have.length)return[];const o=[];while(o.length<6||o.length%have.length)o.push(...have);return o.slice(0,have.length===4?8:have.length===3?6:6)}
-function wheelHTML(){
-  const order=wheelOrder();
-  if(!order.length)return '<p class="slogan">Surprise&#8239;!</p><h2>La roue a besoin d\'ambiances</h2><p class="empty">Donnez une ambiance à vos chansons, et la roue pourra choisir pour vous.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-classify>Classer mes chansons</button></div>';
-  const N=order.length,STEP=360/N,R=178,pt=(a,r)=>{const t=(a-90)*Math.PI/180;return(r*Math.cos(t)).toFixed(2)+' '+(r*Math.sin(t)).toFixed(2)};
+/* roue générique (participants ou ambiances) : secteurs colorés, ampoules, dé au centre ; tourne puis s'arrête sur un secteur */
+const WHEEL_FILL=['#ffd23f','#ff5ea8','#3ad6c5','#ff9f43','#8b5cf6','#5bb8ff','#4ade80','#ff3d86'];
+const WHEEL_HUB='<span class="whub" aria-hidden="true"><svg viewBox="146 94 220 220"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></span>';
+function wheelSVG(sec){
+  const N=sec.length,STEP=360/N,R=178,pt=(a,r)=>{const t=(a-90)*Math.PI/180;return [r*Math.cos(t),r*Math.sin(t)]},P=(a,r)=>pt(a,r).map(v=>v.toFixed(2)).join(' ');
   let h='<circle r="196" fill="#3a1030"/><circle r="196" fill="none" stroke="#ffd23f" stroke-width="3"/>';
-  order.forEach((m,i)=>{const a0=i*STEP,mid=a0+STEP/2;
-    h+='<path d="M0 0L'+pt(a0,R)+'A'+R+' '+R+' 0 0 1 '+pt(a0+STEP,R)+'Z" style="fill:'+WCOL[m][0]+'" stroke="#23081d" stroke-width="3"/>';
-    h+='<g transform="rotate('+mid+')"><text y="-147" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="14" fill="'+WCOL[m][1]+'">'+MOODL[m]+'</text><text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text></g>'});
-  for(let i=0;i<24;i++){const [x,y]=pt(i*15,188).split(' ');h+='<circle class="bulb'+(i%2?' b':'')+'" cx="'+x+'" cy="'+y+'" r="4.5"/>'}
-  return '<p class="slogan">Surprise&#8239;! La roue choisit l\'ambiance</p><div class="wheelbox" id="wheelbox"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="#ffd23f" stroke="#23081d" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="#23081d"/></svg><svg class="wheel" id="wheel" viewBox="-200 -200 400 400" role="img" aria-label="Roue des ambiances" style="transform:rotate('+wheelRot+'deg)">'+h+'</svg><button class="whub" type="button" data-spin aria-label="Lancer la roue"><svg viewBox="146 94 220 220" aria-hidden="true"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></button></div><button class="spinbtn" type="button" data-spin>Lancer la roue</button>';
+  sec.forEach((x,i)=>{const a0=i*STEP,mid=a0+STEP/2;
+    h+=N===1?'<circle r="'+R+'" fill="'+x.fill+'" stroke="#23081d" stroke-width="3"/>':'<path d="M0 0L'+P(a0,R)+'A'+R+' '+R+' 0 0 1 '+P(a0+STEP,R)+'Z" fill="'+x.fill+'" stroke="#23081d" stroke-width="3"/>';
+    h+='<g transform="rotate('+mid+')"><text y="-150" text-anchor="middle" font-family="Inter,system-ui,sans-serif" font-weight="800" font-size="'+(N>6?12:14)+'" fill="'+x.ink+'">'+esc(x.label)+'</text>'+x.icon+'</g>'});
+  for(let i=0;i<24;i++){const [x,y]=pt(i*15,188);h+='<circle class="bulb'+(i%2?' b':'')+'" cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="4.5"/>'}
+  return h;
 }
-function spinWheel(){
-  if(wheelBusy)return;
-  if(current){current=null;showScreen()}
-  const order=wheelOrder(),w=$('#wheel');if(!order.length||!w)return;
-  wheelBusy=true;document.querySelectorAll('[data-spin]').forEach(b=>b.disabled=true);$('#wheelbox').classList.add('spinning');
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,N=order.length,STEP=360/N,i=Math.floor(Math.random()*N);
-  const target=-(i*STEP+STEP/2)+(Math.random()-.5)*STEP*.7,cur=((wheelRot%360)+360)%360;
-  wheelRot+=(reduce?0:360*5)+(((target-cur)%360)+360)%360;wheelMood=order[i];
-  let done=false;const finish=()=>{if(done)return;done=true;wheelBusy=false;
-    const pool=all().filter(s=>s.mood===wheelMood);if(!pool.length){showScreen();return}
-    const pick=pickFrom(pool);remaining=null;current=pick.id;justDrawn=!reduce;
-    try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
-    showScreen();const sc=$('#screen'),r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'})};
-  w.addEventListener('transitionend',finish,{once:true});setTimeout(finish,reduce?300:5200);
-  requestAnimationFrame(()=>{w.style.transition='transform '+(reduce?0.01:4.6)+'s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+wheelRot+'deg)'});
+// icône d'un participant dans un secteur : son avatar (personnage, photo ou initiale), en rond
+let wIc=0;
+function wheelPersonIcon(p){
+  const q=personOf(p),id='wpc'+(++wIc),box='x="-26" y="-126" width="52" height="52"';
+  if(goodPhoto(q.photo))return '<clipPath id="'+id+'"><circle cx="0" cy="-100" r="26"/></clipPath><image href="'+esc(q.photo)+'" '+box+' clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
+  if(AV[q.avatar])return AVS.svg(q.avatar,q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
+  return '<circle cx="0" cy="-100" r="26" fill="#23081d"/><text y="-91" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="26" fill="#ffd23f">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
-function poolText(n){const m=MOODL[fT.mood];return n?plural(n)+(m?' « '+m+' »':'')+' dans la sélection':'Aucune chanson ne correspond : élargissez les filtres.'}
-function showScreen(){
-  const sc=$('#screen'),total=all().length;
-  if(drawMode==='party'){if(!drawBusy&&!partyBusy)partyScreen(sc);return}
-  if(!total){sc.className='screen idle';sc.innerHTML='<p class="lab">Prochaine chanson</p><h2>Rien à chanter… pour l\'instant</h2><p class="empty">Ajoutez quelques titres, ou importez votre sauvegarde.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-go="ajouter">Ajouter des chansons</button><button class="btn" type="button" data-go="reglages">Importer une sauvegarde</button></div>';return}
-  if(wheelBusy||drawBusy||partyBusy)return;
-  if(!current&&drawMode==='wheel'){sc.className='screen idle';sc.innerHTML=wheelHTML();return}
-  if(!current){const n=filtered(false).length;sc.className='screen idle';sc.innerHTML='<p class="slogan">Le karaoké au hasard !</p><button class="spot" id="spot" type="button" data-draw'+(n?'':' disabled')+'><span>Tirer au sort</span><small>'+(n?plural(n):'aucune chanson')+'</small></button><p class="empty">'+esc(poolText(n))+'</p>';return}
-  const s=songs[current];
-  sc.className='screen'+(justDrawn?' lights':'');
-  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px"><div class="res">'+coverHTML(s)+'<div><p class="lab">'+(drawMode==='wheel'&&MOODL[s.mood]?'La roue a choisi '+MOODE[s.mood]+' '+MOODL[s.mood]:'Prochaine chanson')+'</p><h2>'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+'</p></div></div><div class="tags">'+tags(s)+'</div><a class="btn yt big" href="'+esc(ytUrl(s))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a><div class="row3"><button class="btn" type="button" data-sung="'+esc(current)+'"'+(sungNow===current?' disabled':'')+'>'+(sungNow===current?IC.check+'Noté':'J\'ai chanté')+'</button>'+(drawMode==='wheel'?'<button class="btn" type="button" data-spin>🎡&nbsp;Relancer</button>':'<button class="btn" type="button" data-redraw>'+IC.again+'Une autre</button>')+'<button class="btn" type="button" data-open="'+esc(current)+'">Fiche</button></div>'+(remaining!==null?'<p class="left">'+(remaining?remaining+' chanson'+(remaining>1?'s':'')+' à découvrir avant les répétitions':'Toute la sélection est passée : le prochain tirage recommence un tour')+'</p>':'')+'</div>';
-  justDrawn=false;
+function wheelPeople(list){return list.map((p,i)=>({label:p.name.length>11?p.name.slice(0,10)+'…':p.name,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'#23081d',icon:wheelPersonIcon(p)}))}
+function wheelMoods(list){return list.map(m=>({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>'}))}
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (environ 3 s)
+function spinOn(sc,sec,i,title){
+  return new Promise(res=>{
+    const N=sec.length,STEP=360/N;
+    sc.className='screen idle';
+    sc.innerHTML='<p class="slogan">'+title+'</p><div class="wheelbox spinning"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="#ffd23f" stroke="#23081d" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="#23081d"/></svg><svg class="wheel" viewBox="-200 -200 400 400" role="img" aria-label="'+esc(title)+'">'+wheelSVG(sec)+'</svg>'+WHEEL_HUB+'</div>';
+    const w=sc.querySelector('.wheel'),target=360*4+(360-(i*STEP+STEP/2))+(Math.random()-.5)*STEP*.6;
+    let done=false;const end=()=>{if(done)return;done=true;try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}setTimeout(res,650)};
+    w.addEventListener('transitionend',end,{once:true});setTimeout(end,3600);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.transition='transform 3s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)'}));
+  });
 }
-
-function pickFrom(pool){
-  const ids=new Set(pool.map(s=>s.id));
-  let bag=[];try{bag=JSON.parse(localStorage.getItem('karaoke-bag')||'[]')}catch(e){}
-  bag=Array.isArray(bag)?bag.filter(id=>ids.has(id)):[];
-  if(!bag.length){
-    bag=pool.map(s=>s.id);
-    for(let i=bag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
-    if(bag.length>1&&bag[bag.length-1]===last)[bag[0],bag[bag.length-1]]=[bag[bag.length-1],bag[0]];
-  }
-  const nextId=bag.pop(),pick=pool.find(s=>s.id===nextId)||pool[0];
-  try{localStorage.setItem('karaoke-bag',JSON.stringify(bag))}catch(e){}
-  remaining=bag.length;last=pick.id;sungNow=null;
-  return pick;
-}
-function draw(){
-  if(drawBusy)return;stopAudio();
-  const pool=filtered(false);
-  if(!pool.length){current=null;showScreen();return}
-  const pick=pickFrom(pool);
-  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-  const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish=()=>{sc.classList.remove('shuffle');current=pick.id;justDrawn=!reduce;showScreen();const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'})};
-  if(reduce||pool.length<3){finish();return}
-  drawBusy=true;sc.className='screen shuffle';sc.setAttribute('aria-busy','true');
-  const STEPS=22;let step=0,prev=null;
-  const frame=()=>{
-    const last=step===STEPS;let r=pick;
-    if(!last){do{r=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>2&&(r===prev||r.id===pick.id))}
-    prev=r;
-    sc.innerHTML='<div class="drum'+(last?' winner':'')+'"><p class="lab">'+(last?'Et ce sera…':step>STEPS-6?'Ça ralentit…':'Tirage…')+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div>';
-    if(last){sc.className='screen shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}
-      setTimeout(()=>{drawBusy=false;sc.removeAttribute('aria-busy');finish()},1300);return}
-    const t=step/STEPS;step++;
-    setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
-  };
-  frame();
-}
-
+function showScreen(){const sc=$('#screen');if(!partyBusy)partyScreen(sc)}
 function sung(id){const s=songs[id];if(!s)return;put(id,{...s,sung:(s.sung||0)+1,lastSung:new Date().toISOString().slice(0,10)})}
 
 function openSheet(id,keepFold){
@@ -335,8 +290,6 @@ function matchStyle(v){v=String(v||'').trim();if(!v)return'';const x=STYLES.find
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
 $('#f-open').addEventListener('click',()=>openFilters('T'));
 $('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff]');if(!b)return;fT.diff=b.dataset.fdiff;render()});
-document.querySelector('.modes').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b||wheelBusy||partyBusy)return;drawMode=b.dataset.mode;try{localStorage.setItem('karaoke-mode',drawMode)}catch(x){}current=null;render()});
-try{const m=localStorage.getItem('karaoke-mode');if(m==='wheel'||m==='party')drawMode=m}catch(e){}
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=b.dataset.fmood;render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
@@ -351,10 +304,7 @@ $('#list').addEventListener('click',e=>{const f=e.target.closest('button[data-lf
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.hasAttribute('data-xprev')){playExtract(t);return}
-  if(t.dataset.sung){sungNow=t.dataset.sung;sung(t.dataset.sung)}
-  else if(drawMode!=='party'&&(t.hasAttribute('data-redraw')||t.hasAttribute('data-draw')))draw();
-  else if(t.hasAttribute('data-spin'))spinWheel();
-  else if(t.hasAttribute('data-classify')){clsSkip=new Set();openClassify()}
+  if(t.hasAttribute('data-classify')){clsSkip=new Set();openClassify()}
   else if(t.dataset.open)openSheet(t.dataset.open);
   else if(t.dataset.go)setView(t.dataset.go);
 });
@@ -388,8 +338,10 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 $('#sheet').addEventListener('submit',e=>{e.preventDefault();if(edit)saveEdit()});
 
 /* recherche iTunes */
-function stopAudio(){if(audio){audio.pause();audio=null}playing='';document.querySelectorAll('[data-play],[data-splay],[data-xprev]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
-function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio();audio=new Audio(url);playing=url;audio.play().then(()=>{t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=stopAudio}
+// fondu : le son monte en 1,5 s au début, descend sur les 2,5 dernières secondes, et s'éteint en douceur quand on l'arrête
+function fadeTo(a,v,ms,done){const from=a.volume,t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/Math.max(1,ms));try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
+function stopAudio(){if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay],[data-xprev]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
+function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio();const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=stopAudio}
 /* bouton ▶ sur la pochette de la chanson tirée : extrait de 30 s trouvé sur Deezer (les liens d'extrait expirent : on le cherche à la demande, gardé 10 min) */
 const pvCache={};
 function coverHTML(s){return '<div class="cover">'+pic(s)+'<button class="pvbtn" type="button" data-xprev data-xt="'+esc(s.title)+'" data-xa="'+esc(s.artist||'')+'" aria-label="Écouter un extrait">'+IC.play+'</button></div>'}
@@ -1471,7 +1423,7 @@ function partyEnsure(){
   partySave();
 }
 const songKey=s=>norm(stripVersions(s.title))+'|'+norm(s.artist);
-const partyMatch=s=>(!fT.style||s.style===fT.style)&&(!fT.diff||String(s.diff)===fT.diff)&&(!fT.era||era(s.year)===fT.era)&&(!fT.mood||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
+const partyMatch=s=>(!fT.style||s.style===fT.style)&&(!fT.diff||String(s.diff)===fT.diff)&&(!fT.era||era(s.year)===fT.era)&&(!fT.fav||s.fav)&&(!fT.mood||fT.mood==='roue'||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
 function personOf(p){
   if(p.kind==='me')return profile?{...profile,pseudo:p.name}:{pseudo:p.name};
   if(p.kind==='friend')return {...(people[p.uid]||{}),pseudo:p.name};
@@ -1554,7 +1506,7 @@ function plSongs(id){
   if(!c)return [];const dm=diffMap();
   return c.items.map(x=>{const k=songKey(x);return {...x,dz:true,lang:guessTitleLang(x.title)||'',mood:knownMood(x),diff:dm[k]||dzDiff[k]||0}});
 }
-const plMatch=s=>(!fT.style||s.dz||s.style===fT.style)&&(!fT.era||s.dz||era(s.year)===fT.era)&&(!fT.mood||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
+const plMatch=s=>(!fT.style||s.dz||s.style===fT.style)&&(!fT.era||s.dz||era(s.year)===fT.era)&&(!fT.mood||fT.mood==='roue'||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
 // toutes les chansons apportées par la soirée (moi + amis présents), sans doublons
 function commonPool(){const seen=new Set(),out=[];for(const q of party.people)if(q.kind!=='guest')for(const s of (q.kind==='me'?all():partyCats[q.uid]||[])){const k=songKey(s);if(!seen.has(k)){seen.add(k);out.push(s)}}return out}
 const plSource=()=>party&&/^dz:/.test(party.source||'')?party.source:'';
@@ -1580,7 +1532,7 @@ function poolFor(p){
     // difficulté choisie : d'abord les chansons dont on connaît la difficulté ; s'il n'y en a pas, celles pas encore notées
     const known=ok.filter(s=>String(s.diff)===fT.diff);return known.length?known:ok.filter(s=>!s.diff);
   }
-  return (party.shared?commonPool():catalogueOf(p)).filter(s=>partyMatch(s)&&!done.has(songKey(s)));
+  return catalogueOf(p).filter(s=>partyMatch(s)&&!done.has(songKey(s)));
 }
 async function partyFetch(){
   if(!party)return;const fr=party.people.filter(p=>p.kind==='friend'&&!partyCats[p.uid]);
@@ -1595,65 +1547,85 @@ function nextSinger(){
   if(cand.length>1)cand=cand.filter(p=>p.id!==lastP);
   return cand[Math.floor(Math.random()*cand.length)];
 }
-function partyDraw(pid,sameSinger){
-  if(partyBusy||drawBusy)return;stopAudio();partyEnsure();
-  const p=pid?party.people.find(x=>x.id===pid):nextSinger();if(!p)return;
-  let pool=poolFor(p);
-  if(sameSinger&&party.cur&&pool.length>1)pool=pool.filter(s=>songKey(s)!==party.cur.key);
-  if(!pool.length){party.cur={p:p.id,none:true};partySave();showScreen();return}
-  const s=pool[Math.floor(Math.random()*pool.length)];
-  const mine=p.kind==='me'?all().find(x=>songKey(x)===songKey(s)):null,pl=plSource();
-  const pick={p:p.id,key:songKey(s),id:mine?mine.id:null,pl:pl?'Deezer · '+dzName(pl.slice(3)):'',shared:!pl&&!!party.shared,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
-  if(!party.round.includes(p.id))party.round.push(p.id);
-  if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!DZ_MOODS[mkey(pick)])askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
-  const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const finish=()=>{party.cur=pick;partySave();justDrawn=!reduce;partyBusy=false;sc.removeAttribute('aria-busy');showScreen();renderParty();try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}};
-  try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-  if(reduce||pool.length<3){finish();return}
-  // même animation que « Je choisis » : les titres défilent, ralentissent, puis « Et ce sera… »
-  partyBusy=true;sc.className='screen shuffle';sc.setAttribute('aria-busy','true');
-  const who='<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+(p.kind==='me'?'🎤 C\'est à <b>vous</b>&#8239;!':'🎤 Au tour de <b>'+esc(p.name)+'</b>')+'</p></div>';
-  const STEPS=22;let step=0,prev=null;
-  const frame=()=>{
-    const last=step===STEPS;let r=s;
-    if(!last){do{r=pool[Math.floor(Math.random()*pool.length)]}while(pool.length>2&&(r===prev||r===s))}
-    prev=r;
-    sc.innerHTML='<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+(last?'Et ce sera…':step>STEPS-6?'Ça ralentit…':'Tirage…')+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div>';
-    if(last){sc.className='screen shuffle win';setTimeout(finish,1300);return}
-    const t=step/STEPS;step++;setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
-  };
-  frame();
+async function partyDraw(pid,sameSinger){
+  if(partyBusy)return;partyEnsure();stopAudio();
+  const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,many=party.people.length>1;
+  const p=pid?party.people.find(x=>x.id===pid):sameSinger&&party.cur?party.people.find(x=>x.id===party.cur.p):many?nextSinger():party.people[0];if(!p)return;
+  partyBusy=true;sc.setAttribute('aria-busy','true');
+  try{
+    // 1. la roue choisit qui chante (à plusieurs)
+    if(many&&!pid&&!sameSinger&&!reduce)await spinOn(sc,wheelPeople(party.people),party.people.indexOf(p),'Qui va chanter&#8239;?');
+    let pool=poolFor(p),wheelMood='';
+    // 2. « 🎡 Au hasard » : la roue choisit l'ambiance parmi celles présentes
+    if(fT.mood==='roue'){
+      const have=['festif','energie','doux'].filter(m=>pool.some(s=>s.mood===m));
+      if(sameSinger&&party.cur&&MOODL[party.cur.wheel])wheelMood=party.cur.wheel;
+      else if(have.length){wheelMood=have[Math.floor(Math.random()*have.length)];if(!reduce){const sec=[];while(sec.length<6||sec.length%have.length)sec.push(...have);const idx=sec.map((m,i)=>m===wheelMood?i:-1).filter(i=>i>=0);await spinOn(sc,wheelMoods(sec),idx[Math.floor(Math.random()*idx.length)],'La roue choisit l\'ambiance')}}
+      if(wheelMood)pool=pool.filter(s=>s.mood===wheelMood);
+    }
+    if(sameSinger&&party.cur&&pool.length>1)pool=pool.filter(s=>songKey(s)!==party.cur.key);
+    if(!party.round.includes(p.id))party.round.push(p.id);
+    if(!pool.length){party.cur={p:p.id,none:true};partySave();return}
+    // sans répétition : chaque chanson sort une fois avant de pouvoir revenir (party.seen)
+    const seen=new Set(party.seen||[]);let fresh=pool.filter(s=>!seen.has(songKey(s)));
+    if(!fresh.length){const ks=new Set(pool.map(songKey));party.seen=(party.seen||[]).filter(k=>!ks.has(k));fresh=pool}
+    const s=fresh[Math.floor(Math.random()*fresh.length)];
+    const mine=all().find(x=>songKey(x)===songKey(s)),pl=plSource();
+    const pick={p:p.id,key:songKey(s),id:p.kind==='me'&&mine?mine.id:null,pl:pl?'Deezer · '+dzName(pl.slice(3)):'',wheel:wheelMood,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
+    party.seen=[...(party.seen||[]),pick.key].slice(-3000);
+    if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!DZ_MOODS[mkey(pick)])askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
+    // 3. les titres défilent, ralentissent, puis « Et ce sera… » (comme avant dans « Je choisis »)
+    try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+    if(!reduce&&fresh.length>=3){
+      const who=many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+(p.kind==='me'?'🎤 C\'est à <b>vous</b>&#8239;!':'🎤 Au tour de <b>'+esc(p.name)+'</b>')+'</p></div>':'';
+      sc.className='screen shuffle';
+      await new Promise(res=>{const STEPS=22;let step=0,prev=null;
+        const frame=()=>{const last=step===STEPS;let r=s;
+          if(!last){do{r=fresh[Math.floor(Math.random()*fresh.length)]}while(fresh.length>2&&(r===prev||r===s))}
+          prev=r;
+          sc.innerHTML='<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+(last?'Et ce sera…':step>STEPS-6?'Ça ralentit…':'Tirage…')+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div>';
+          if(last){sc.className='screen shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}setTimeout(res,1300);return}
+          const t=step/STEPS;step++;setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380))};
+        frame()});
+    }
+    party.cur=pick;partySave();justDrawn=!reduce;
+  }finally{
+    partyBusy=false;sc.removeAttribute('aria-busy');showScreen();renderParty();
+    const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
+  }
 }
 function partyScreen(sc){
   partyEnsure();
-  const c=party.cur,p=c&&party.people.find(x=>x.id===c.p);
+  const c=party.cur,p=c&&party.people.find(x=>x.id===c.p),many=party.people.length>1,pl=plSource();
   if(!c||!p){
-    const n=party.people.length,tour=Math.max(1,Math.ceil((party.done.length+1)/Math.max(1,n)));
+    const n=poolFor(many?party.people[1]:party.people[0]).length;
     sc.className='screen idle';
-    sc.innerHTML='<p class="slogan">🎉 Soirée karaoké</p><button class="spot" type="button" data-pnext><span>À qui le tour&#8239;?</span><small>'+n+' participant'+(n>1?'s':'')+'</small></button><p class="empty">'+(n<2?'Ajoutez les participants (ligne « Participants » ci-dessous) : l\'appli choisira qui chante, puis une chanson pour cette personne.':'Chacun chante une fois avant que le tour recommence.'+(party.done.length?' '+party.done.length+' chanson'+(party.done.length>1?'s':'')+' ce soir.':''))+'</p>';
+    if(!many&&!pl&&!all().length){sc.innerHTML='<p class="lab">Prochaine chanson</p><h2>Rien à chanter… pour l\'instant</h2><p class="empty">Ajoutez quelques titres, importez votre sauvegarde, ou tirez dans une playlist Deezer.</p><div class="actions" style="justify-content:center"><button class="btn" type="button" data-go="ajouter">Ajouter des chansons</button><button class="btn" type="button" data-psheet="songs">Une playlist Deezer</button></div>';return}
+    sc.innerHTML='<p class="slogan">'+(many?'🎉 Soirée karaoké':'Le karaoké au hasard&#8239;!')+'</p><button class="spot" id="spot" type="button" data-pnext'+(n||many?'':' disabled')+'><span>'+(many?'À qui le tour&#8239;?':'Tirer au sort')+'</span><small>'+(many?party.people.length+' participants':n?plural(n):'aucune chanson')+'</small></button><p class="empty">'+(many?'Chacun chante une fois avant que le tour recommence.'+(party.done.length?' '+party.done.length+' chanson'+(party.done.length>1?'s':'')+' ce soir.':''):n?(fT.mood==='roue'?'La roue choisira l\'ambiance.':'Chaque chanson sort une fois avant de revenir.'):'Aucune chanson ne correspond : élargissez les filtres.')+'</p>';
     return;
   }
-  if(c.none){sc.className='screen idle';sc.innerHTML='<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div><p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson pour '+esc(p.name)+' avec ces filtres : élargissez l\'ambiance ou la difficulté, ou passez son tour.')+'</p><div class="row3"><button class="btn" type="button" data-pskip>Passer son tour</button><button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button></div>';return}
+  if(c.none){sc.className='screen idle';sc.innerHTML=(many?'<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div>':'<h2>Plus rien à tirer</h2>')+'<p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson'+(many?' pour '+esc(p.name):'')+' avec ces filtres : élargissez l\'ambiance ou la difficulté'+(many?', ou passez son tour.':'.'))+'</p><div class="row3"><button class="btn" type="button" data-pskip>'+(many?'Passer son tour':'Retour')+'</button>'+(many?'<button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button>':'')+'</div>';return}
   sc.className='screen'+(justDrawn?' lights':'');
-  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px"><div class="singer">'+avatarHTML(personOf(p),'av-row')+(p.kind==='me'?'<p>🎤 C\'est à <b>vous</b>&#8239;!</p></div>':'<p>🎤 Au tour de <b>'+esc(p.name)+'</b></p></div>')
-   +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+(c.pl?'Playlist '+esc(c.pl):c.shared||p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue')+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
+  const where=c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
+  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+(p.kind==='me'?'<p>🎤 C\'est à <b>vous</b>&#8239;!</p></div>':'<p>🎤 Au tour de <b>'+esc(p.name)+'</b></p></div>'):'')
+   +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
    +'<div class="tags">'+tags(c)+'</div><a class="btn yt big" href="'+esc(ytUrl(c))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
-   +'<div class="row3"><button class="btn main" type="button" data-pdone>'+IC.check+'Chanté !</button><button class="btn" type="button" data-pagain>'+IC.again+'Une autre</button><button class="btn" type="button" data-pskip>Passer</button></div>'
+   +'<div class="row3"><button class="btn main" type="button" data-pdone>'+IC.check+(many?'Chanté !':'J\'ai chanté')+'</button><button class="btn" type="button" data-pagain>'+IC.again+'Une autre</button>'+(!many&&c.id&&songs[c.id]?'<button class="btn" type="button" data-open="'+esc(c.id)+'">Fiche</button>':'<button class="btn" type="button" data-pskip>Passer</button>')+'</div>'
    +(c.pl?'<div class="prate"><span>'+(c.diff?'Difficulté pour moi':'Pas encore notée : c\'était')+'</span>'+[1,2,3].map(d=>'<button type="button" data-prate="'+d+'" aria-pressed="'+(c.diff===d)+'" aria-label="'+DIFF[d]+'">'+dots(d)+'</button>').join('')+'</div>':'')
    +(inCatalogue(c.title,c.artist)?'':'<button class="linkbtn plus" type="button" data-padd>+ Ajouter à mon catalogue</button>')+'</div>';
   justDrawn=false;
 }
 /* panneau de la soirée : trois lignes compactes ; chacune ouvre une fenêtre (comme « Plus de filtres ») */
 function renderParty(){
-  const box=$('#party-tools');if(!box)return;box.hidden=drawMode!=='party';if(box.hidden)return;
+  const box=$('#party-tools');if(!box)return;box.hidden=false;
   partyEnsure();
   const pl=plSource(),dzId=pl?pl.slice(3):'';
   if(dzId&&!dzBusy[dzId]&&!dzErr[dzId]&&!(dzCache[dzId]&&Date.now()-dzCache[dzId].at<7*864e5))setTimeout(()=>loadDz(dzId),0);
   else if(dzId&&dzCache[dzId]&&!partyMoodBusy)setTimeout(partyMoodScan,0);
   const n=poolFor(party.people[0]).length,tot=pl?plSongs(pl).length:0;
-  const src=pl?'Deezer · '+dzName(dzId):party.shared?'Nos catalogues, en commun':'Nos catalogues';
-  let h='<button class="fline" type="button" data-psheet="songs"><span class="fl-t">🎵 Chansons</span><span class="fsum">'+esc(src)+(pl&&dzBusy[dzId]?' · chargement…':pl||party.shared?' · '+plural(n):'')+(pl&&partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
-  h+='<button class="fline" type="button" data-psheet="people"><span class="fl-t">👥 Participants</span><span class="pstack">'+party.people.slice(0,6).map(p=>avatarHTML(personOf(p),'av-mini')).join('')+'</span><span class="badge">'+party.people.length+'</span><span class="chev" aria-hidden="true">›</span></button>';
+  const src=pl?'Deezer · '+dzName(dzId):party.people.length>1?'Nos catalogues':'Mon catalogue';
+  let h='<button class="fline" type="button" data-psheet="songs"><span class="fl-t">🎵 Chansons</span><span class="fsum">'+esc(src)+(pl&&dzBusy[dzId]?' · chargement…':' · '+plural(n))+(pl&&partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
+  h+='<button class="fline" type="button" data-psheet="people"><span class="fl-t">👥 Qui chante&#8239;?</span><span class="pstack">'+party.people.slice(0,6).map(p=>avatarHTML(personOf(p),'av-mini')).join('')+'</span><span class="badge">'+party.people.length+'</span><span class="chev" aria-hidden="true">›</span></button>';
   if(party.done.length)h+='<button class="fline" type="button" data-psheet="hist"><span class="fl-t">📜 Ce soir</span><span class="fsum">'+(party.done.length?party.done.length+' chanson'+(party.done.length>1?'s':''):'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
   box.innerHTML=h;
   const kind=$('#sheet-box').dataset.kind;if(!$('#sheet').hidden&&/^party-/.test(kind||''))renderPartySheet(kind.slice(6));
@@ -1663,11 +1635,11 @@ function renderPartySheet(which){
   if(same)for(const id of ['p-guest','dz-q']){const i=$('#'+id);if(i)keep[id]={v:i.value,f:document.activeElement===i}}
   const top=same?box.scrollTop:0;box.dataset.kind='party-'+which;
   const pl=plSource(),dzId=pl?pl.slice(3):'',n=poolFor(party.people[0]).length;
-  const title={songs:'Chansons de la soirée',people:'Participants',hist:'Ce soir'}[which];
+  const title={songs:'Chansons',people:'Qui chante ?',hist:'Ce soir'}[which];
   let h='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+title+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>';
   if(which==='songs'){
-    h+='<div class="seg2" role="group" aria-label="Chansons de la soirée"><button class="btn small" type="button" data-psrc="cats" aria-pressed="'+!pl+'">Nos catalogues</button><button class="btn small" type="button" data-psrc="pl" aria-pressed="'+!!pl+'">Une playlist Deezer</button></div>';
-    if(!pl)h+='<button class="fswitch" type="button" data-pshare aria-pressed="'+!!party.shared+'"><span>Tout mettre en commun</span><span class="sw" aria-hidden="true"></span></button><p class="hint">'+(party.shared?'Chacun pioche dans l\'ensemble des catalogues de la soirée.':'Chacun chante dans son catalogue ; les invités piochent dans tous les catalogues.')+'</p>';
+    h+='<div class="seg2" role="group" aria-label="Chansons de la soirée"><button class="btn small" type="button" data-psrc="cats" aria-pressed="'+!pl+'">'+(party.people.length>1?'Nos catalogues':'Mon catalogue')+'</button><button class="btn small" type="button" data-psrc="pl" aria-pressed="'+!!pl+'">Une playlist Deezer</button></div>';
+    if(!pl)h+='<p class="hint">Chacun chante dans son catalogue ; les invités piochent dans les catalogues de tous.</p>';
     else{
       loadDzMeta();
       const rows=(dzId&&!DZ_PLAYLISTS.some(p=>p[0]===dzId)?[[dzId,dzName(dzId)]]:[]).concat(DZ_PLAYLISTS);
@@ -1681,7 +1653,7 @@ function renderPartySheet(which){
     h+='<div class="ffoot"><button class="btn main" type="button" data-close>'+(dzId&&dzBusy[dzId]?'Chargement de la playlist…':n?'Voir '+plural(n)+' à chanter':'Aucune chanson avec ces filtres')+'</button></div>';
   }else if(which==='people'){
     const inRound=new Set(party.round);
-    h+='<ul class="results">'+party.people.map(p=>'<li>'+avatarHTML(personOf(p),'av-row')+'<div><div class="t">'+esc(p.name)+(inRound.has(p.id)?' <span class="done">✓ a chanté ce tour</span>':'')+'</div><div class="a">'+(pl||party.shared?(p.kind==='me'?'Vous':p.kind==='friend'?(partyCats[p.uid]?'Ami':'Ami · catalogue en chargement…'):'Invité'):(p.kind==='me'?'Votre catalogue':p.kind==='friend'?(partyCats[p.uid]?'Son catalogue':'Catalogue en chargement…'):'Invité')+' · '+plural(poolFor(p).length))+'</div></div><div class="acts"><button class="btn icon" type="button" data-pfor="'+esc(p.id)+'" aria-label="Tirer une chanson pour '+esc(p.name)+'">🎤</button>'+(p.kind==='me'?'':'<button class="btn icon" type="button" data-prm="'+esc(p.id)+'" aria-label="Retirer '+esc(p.name)+'">'+IC.x+'</button>')+'</div></li>').join('')+'</ul>';
+    h+='<ul class="results">'+party.people.map(p=>'<li>'+avatarHTML(personOf(p),'av-row')+'<div><div class="t">'+esc(p.name)+(inRound.has(p.id)?' <span class="done">✓ a chanté ce tour</span>':'')+'</div><div class="a">'+(pl?(p.kind==='me'?'Vous':p.kind==='friend'?(partyCats[p.uid]?'Ami':'Ami · catalogue en chargement…'):'Invité'):(p.kind==='me'?'Votre catalogue':p.kind==='friend'?(partyCats[p.uid]?'Son catalogue':'Catalogue en chargement…'):'Invité')+' · '+plural(poolFor(p).length))+'</div></div><div class="acts"><button class="btn icon" type="button" data-pfor="'+esc(p.id)+'" aria-label="Tirer une chanson pour '+esc(p.name)+'">🎤</button>'+(p.kind==='me'?'':'<button class="btn icon" type="button" data-prm="'+esc(p.id)+'" aria-label="Retirer '+esc(p.name)+'">'+IC.x+'</button>')+'</div></li>').join('')+'</ul>';
     h+='<div class="ctrow"><label style="flex:1"><span class="sr">Prénom de l\'invité</span><input type="text" id="p-guest" maxlength="20" placeholder="Prénom d\'un invité" autocomplete="off" enterkeyhint="done"></label><button class="btn main" type="button" data-pguest>Ajouter</button></div>';
     const fr=fbUser?friendIds.filter(u=>!party.people.some(p=>p.uid===u)):[];
     if(fr.length)h+='<p class="flabel">Vos amis</p><div class="chips">'+fr.map(u=>'<button class="chip" type="button" data-pfriend="'+esc(u)+'">+ '+esc(people[u]?.pseudo||'Ami')+'</button>').join('')+'</div><p class="hint">Vos amis ajoutés chantent dans leur propre catalogue.</p>';
@@ -1709,7 +1681,6 @@ function partyClick(t){
   else if(d.pdz){partyEnsure();party.source=party.lastPl='dz:'+d.pdz;partySave();closeSheet();renderParty();showScreen()}
   else if(t.hasAttribute('data-pdzq'))searchDz();
   else if(d.pdzf!==undefined){const x=dzFound&&dzFound[+d.pdzf];if(!x)return;partyEnsure();dzErr[x.id]=false;if(!dzCache[x.id])loadDz(x.id,x.name);party.source=party.lastPl='dz:'+x.id;dzFound=null;partySave();closeSheet();renderParty();showScreen()}
-  else if(t.hasAttribute('data-pshare')){partyEnsure();party.shared=!party.shared;partySave();renderParty();showScreen()}
   else if(d.pfriend){partyEnsure();const u=d.pfriend;party.people.push({id:'f:'+u,kind:'friend',uid:u,name:people[u]?.pseudo||'Ami'});partySave();renderParty();partyFetch()}
   else if(t.hasAttribute('data-pend')){
     if(!partyEndArmed){partyEndArmed=true;renderParty();return}
@@ -1721,7 +1692,8 @@ $('#party-tools').addEventListener('click',e=>{const t=e.target.closest('button'
 $('#sheet').addEventListener('click',e=>{const t=e.target.closest('button');if(t&&/^party-/.test($('#sheet-box').dataset.kind||'')&&!t.hasAttribute('data-close'))partyClick(t)});
 $('#sheet').addEventListener('keydown',e=>{if(!/^party-/.test($('#sheet-box').dataset.kind||''))return;if(e.target.id==='p-guest'&&e.key==='Enter'){e.preventDefault();addGuest()}else if(e.target.id==='dz-q'&&e.key==='Enter'){e.preventDefault();searchDz()}});
 $('#screen').addEventListener('click',e=>{
-  const t=e.target.closest('button');if(!t||drawMode!=='party')return;
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.psheet){partyClick(t);return}
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
   else if(t.hasAttribute('data-pskip')){party.cur=null;partySave();showScreen();renderParty()}
