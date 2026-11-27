@@ -12,10 +12,11 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
 
 | Fichier / dossier | À quoi ça sert |
 |---|---|
-| `site/` | L'application (`index.html`, un seul fichier) et son icône pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
+| `site/` | L'application : `index.html` (la structure de la page), `style.css` (l'apparence), `app.js` (le fonctionnement), et ses icônes pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
 | `netlify/functions/catalogue.mjs` | Le petit programme qui garde le catalogue en ligne, protégé par un code secret. |
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
 | `logo/` | Le logo en images à télécharger : icône carrée, icône arrondie, micro-dé seul, logo horizontal (fond magenta ou transparent). Ces fichiers ne sont pas publiés sur le site. |
+| `tests/` | Les vérifications automatiques (voir plus bas). Non publiées. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
 | `netlify.toml`, `package.json` | Les réglages pour Netlify. |
 
@@ -32,7 +33,24 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
    **Deploys** → **Trigger deploy** → **Deploy project**.
 6. Renommer le site si besoin : **Project configuration** → **Change project name**.
 
-Ensuite, chaque modification arrivée sur `main` est mise en ligne automatiquement.
+Ensuite, chaque modification arrivée sur `main` est mise en ligne automatiquement
+(sauf si elle ne touche que la documentation, les tests, les logos ou les sauvegardes : voir plus bas).
+
+## Économiser les crédits Netlify
+
+Le forfait gratuit donne **300 crédits par mois**. Seule la **mise en ligne de la version officielle** (`main`)
+coûte : **15 crédits**, soit 20 mises en ligne par mois au maximum. Les versions d'essai sont gratuites.
+
+- **Travailler sur une branche, jamais directement sur `main`.** Chaque demande de fusion (« pull request ») sur GitHub
+  reçoit de Netlify une **version d'essai gratuite**, avec sa propre adresse : on la teste sur le téléphone.
+  Attention : cette version d'essai a sa propre mémoire dans le navigateur, mais elle partage le **vrai** catalogue en ligne.
+  Si on l'y connecte avec le code, les essais modifient les vraies chansons : faire une sauvegarde avant.
+- **Regrouper** plusieurs améliorations dans une seule fusion vers `main` : une fusion = 15 crédits.
+- **Les changements sans effet sur l'appli ne coûtent rien** : `netlify.toml` demande à Netlify d'annuler la mise en ligne
+  si seuls la documentation, les tests, les logos ou les sauvegardes ont changé.
+- **Revenir à une version précédente est gratuit** (Netlify → **Deploys** → choisir une ancienne version → **Publish deploy**).
+- Les visites et le catalogue en ligne consomment aussi un peu (pages vues, appels du catalogue), mais très peu pour un usage personnel.
+  Le suivi se trouve dans Netlify → **Usage & billing**.
 
 ## Le catalogue en ligne
 
@@ -50,11 +68,18 @@ Si vous changez le code dans Netlify, chaque appareil vous le redemandera.
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :
 **⚙ Réglages** → **Télécharger la sauvegarde complète**, puis rangez le fichier dans `sauvegardes/`.
-Pour la restaurer : **⚙ Réglages** → **Importer une liste** → choisir le fichier.
+Pour la restaurer : **⚙ Réglages** → **Importer un fichier** → choisir le fichier.
+
+## Vérifier que tout marche
+
+`npm test` lance une série de vérifications automatiques dans un navigateur invisible, au format téléphone :
+tirage sans répétition, filtres, favoris, import d'une liste avec les infos iTunes, sauvegarde puis restauration,
+catalogue en ligne partagé entre deux appareils, alerte « mémoire pleine »… Chaque ligne affiche ✓ ou ✗.
+Il faut que Node.js et Playwright soient installés ; c'est le cas dans les sessions Claude Code.
 
 ## Ouvrir l'appli sans Internet
 
-Ouvrir `site/index.html` dans un navigateur suffit, mais le catalogue en ligne n'est alors pas disponible :
+Ouvrir `site/index.html` dans un navigateur suffit (en gardant les fichiers du dossier `site/` ensemble), mais le catalogue en ligne n'est alors pas disponible :
 les chansons restent dans ce navigateur.
 
 ## Installer l'appli sur le téléphone
