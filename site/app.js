@@ -26,7 +26,7 @@ function itunesRaw(term,limit,attr){return new Promise((res,rej)=>{
 })}
 function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.artistName||''),year:parseInt(String(r.releaseDate||'').slice(0,4),10)||null,style:mapGenre(r.primaryGenreName),art:bigArt(r.artworkUrl100),preview:typeof r.previewUrl==='string'&&/^https:\/\//.test(r.previewUrl)?r.previewUrl:''}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const fT={mood:'',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
+const fT={mood:'roue',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
 try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung'||so==='recent')fC.sort=so}catch(e){}
 const MOODL={festif:'Ça danse',energie:'Ça envoie',doux:'Émotion'};
 const cmp=(x,y)=>x.localeCompare(y,'fr',{sensitivity:'base',numeric:true});
@@ -166,7 +166,7 @@ function wheelPersonIcon(p){
   return '<circle cx="0" cy="-100" r="26" fill="#23081d"/><text y="-91" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="26" fill="#ffd23f">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
 function wheelPeople(list){return list.map((p,i)=>({label:p.name.length>11?p.name.slice(0,10)+'…':p.name,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'#23081d',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+(p.kind==='me'?'C\'est à vous&#8239;!':esc(p.name))+'</b>'}))}
-function wheelMoods(list){return list.map(m=>({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>',win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'}))}
+function wheelMoods(list){return list.map(m=>m==='none'?{label:'Surprise',fill:'#d9d4ea',ink:'#23081d',icon:'<text y="-98" text-anchor="middle" font-size="34">🎲</text>',win:'<span class="wemo">🎲</span><b>Surprise</b>'}:({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>',win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'}))}
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (environ 3 s)
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
@@ -293,8 +293,8 @@ function matchStyle(v){v=String(v||'').trim();if(!v)return'';const x=STYLES.find
 /* events */
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b)setView(b.dataset.v)});
 $('#f-open').addEventListener('click',()=>openFilters('T'));
-$('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff]');if(!b)return;fT.diff=b.dataset.fdiff;render()});
-$('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=b.dataset.fmood;render()});
+$('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff]');if(!b)return;fT.diff=fT.diff===b.dataset.fdiff?'':b.dataset.fdiff;render()});
+$('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=fT.mood===b.dataset.fmood?'roue':b.dataset.fmood;render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#app-version').textContent=APP_VERSION;
@@ -1451,6 +1451,7 @@ const DZ_PLAYLISTS=[
 ];
 let dzCache={},dzBusy={},dzErr={},dzFound=null,dzSearching=false,dzSearchErr=false,dzMeta={},dzMetaBusy=false;
 try{dzMeta=JSON.parse(localStorage.getItem('karaoke-dzmeta')||'{}')||{}}catch(e){dzMeta={}}
+for(const [id,m] of Object.entries(window.KARA_DZ_META||{}))if(!dzMeta[id])dzMeta[id]={at:Date.now(),pic:safeImg(m.pic),n:+m.n||0};
 // pochette et nombre de titres des playlists proposées (une demande par playlist, une seule fois par mois)
 async function loadDzMeta(){
   if(dzMetaBusy)return;const todo=DZ_PLAYLISTS.map(p=>p[0]).filter(id=>!dzMeta[id]||Date.now()-dzMeta[id].at>30*864e5);if(!todo.length)return;
@@ -1462,7 +1463,9 @@ async function loadDzMeta(){
 try{dzCache=JSON.parse(localStorage.getItem('karaoke-deezer')||'{}')||{}}catch(e){dzCache={}}
 // si la connexion coupe ou si Deezer demande de ralentir (« Quota limit exceeded »), on patiente puis on réessaie (3 essais)
 async function deezer(path,params){for(let k=0;;k++){try{return await deezerRaw(path,params)}catch(e){if(k>=2||!/network|timeout|quota/i.test(e.message))throw e;await new Promise(r=>setTimeout(r,2000*(k+1)))}}}
-function deezerRaw(path,params){return new Promise((res,rej)=>{
+let dzNext=0;
+async function deezerRaw(path,params){const w=dzNext-Date.now();dzNext=Math.max(Date.now(),dzNext)+170;if(w>0)await pauseMs(w);return deezerCall(path,params)}
+function deezerCall(path,params){return new Promise((res,rej)=>{
   const cb='dzcb'+Date.now()+Math.floor(Math.random()*1e5),s=document.createElement('script');
   const done=()=>{clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()};
   const t=setTimeout(()=>{done();rej(new Error('timeout'))},15000);
@@ -1563,10 +1566,12 @@ async function partyDraw(pid,sameSinger){
     let pool=poolFor(p),wheelMood='';
     // 2. « 🎡 Au hasard » : la roue choisit l'ambiance parmi celles présentes
     if(fT.mood==='roue'){
-      const have=['festif','energie','doux'].filter(m=>pool.some(s=>s.mood===m));
-      if(sameSinger&&party.cur&&MOODL[party.cur.wheel])wheelMood=party.cur.wheel;
+      // la roue ne propose que les ambiances qui ont encore des chansons pas encore tirées (sinon, nouveau tour)
+      const seen0=new Set(party.seen||[]);let base=pool.filter(s=>!seen0.has(songKey(s)));if(!base.length){const ks=new Set(pool.map(songKey));party.seen=(party.seen||[]).filter(k=>!ks.has(k));base=pool}
+      const have=['festif','energie','doux'].filter(m=>base.some(s=>s.mood===m));if(base.some(s=>!MOODL[s.mood]))have.push('none');
+      if(sameSinger&&party.cur&&(MOODL[party.cur.wheel]||party.cur.wheel==='none'))wheelMood=party.cur.wheel;
       else if(have.length){wheelMood=have[Math.floor(Math.random()*have.length)];if(!reduce){const sec=[];while(sec.length<6||sec.length%have.length)sec.push(...have);const idx=sec.map((m,i)=>m===wheelMood?i:-1).filter(i=>i>=0);await spinOn(sc,wheelMoods(sec),idx[Math.floor(Math.random()*idx.length)],'La roue choisit l\'ambiance')}}
-      if(wheelMood)pool=pool.filter(s=>s.mood===wheelMood);
+      if(wheelMood)pool=pool.filter(s=>wheelMood==='none'?!MOODL[s.mood]:s.mood===wheelMood);
     }
     if(sameSinger&&party.cur&&pool.length>1)pool=pool.filter(s=>songKey(s)!==party.cur.key);
     if(!party.round.includes(p.id))party.round.push(p.id);
@@ -1612,13 +1617,14 @@ function partyScreen(sc){
   }
   if(c.none){sc.className='screen idle';sc.innerHTML=(many?'<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div>':'<h2>Plus rien à tirer</h2>')+'<p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson'+(many?' pour '+esc(p.name):'')+' avec ces filtres : élargissez l\'ambiance ou la difficulté'+(many?', ou passez son tour.':'.'))+'</p><div class="row3"><button class="btn" type="button" data-pskip>'+(many?'Passer son tour':'Retour')+'</button>'+(many?'<button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button>':'')+'</div>';return}
   sc.className='screen'+(justDrawn?' lights':'');
-  const where=c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
+  const where=c.wheel==='none'?'La roue a choisi 🎲 Surprise':c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
   sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+(p.kind==='me'?'<p>🎤 C\'est à <b>vous</b>&#8239;!</p></div>':'<p>🎤 Au tour de <b>'+esc(p.name)+'</b></p></div>'):'')
    +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
    +'<div class="tags">'+tags(c)+'</div><a class="btn yt big" href="'+esc(ytUrl(c))+'" target="_blank" rel="noopener">'+IC.yt+'Chanter sur YouTube</a>'
-   +'<div class="row3"><button class="btn main" type="button" data-pdone>'+IC.check+(many?'Chanté !':'J\'ai chanté')+'</button><button class="btn" type="button" data-pagain>'+IC.again+'Une autre</button>'+(!many&&c.id&&songs[c.id]?'<button class="btn" type="button" data-open="'+esc(c.id)+'">Fiche</button>':'<button class="btn" type="button" data-pskip>Passer</button>')+'</div>'
-   +(c.pl?'<div class="prate"><span>'+(c.diff?'Difficulté pour moi':'Pas encore notée : c\'était')+'</span>'+[1,2,3].map(d=>'<button type="button" data-prate="'+d+'" aria-pressed="'+(c.diff===d)+'" aria-label="'+DIFF[d]+'">'+dots(d)+'</button>').join('')+'</div>':'')
-   +(inCatalogue(c.title,c.artist)?'':'<button class="linkbtn plus" type="button" data-padd>+ Ajouter à mon catalogue</button>')+'</div>';
+   +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
+   +'<div class="row2"><button class="btn ghost" type="button" data-pagain>'+IC.again+(many?'Autre chanson pour '+esc(p.kind==='me'?'moi':p.name):'Une autre chanson')+'</button>'
+   +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':!c.id||!songs[c.id]?'':'<button class="btn ghost" type="button" data-open="'+esc(c.id)+'">📄 Voir la fiche</button>')+'</div>'
+   +(inCatalogue(c.title,c.artist)?'':'<button class="btn addcat" type="button" data-padd>'+IC.plus+'Ajouter à mon catalogue</button>')+'</div>';
   justDrawn=false;
 }
 /* panneau de la soirée : trois lignes compactes ; chacune ouvre une fenêtre (comme « Plus de filtres ») */
@@ -1665,13 +1671,11 @@ function renderPartySheet(which){
     h+='<div class="ffoot"><button class="btn main" type="button" data-close>'+(dzId&&dzBusy[dzId]?'Chargement de la playlist…':n?'Voir '+plural(n)+' à chanter':'Aucune chanson avec ces filtres')+'</button></div>';
   }else if(which==='people'){
     const inRound=new Set(party.round),many0=party.people.length>1;
-    h+='<ul class="results">'+party.people.map(p=>'<li>'+avatarHTML(personOf(p),'av-row')+'<div><div class="t">'+esc(p.name)+(inRound.has(p.id)?' <span class="done">✓ a chanté ce tour</span>':'')+'</div><div class="a">'+(pl?(p.kind==='me'?'Vous':p.kind==='friend'?(partyCats[p.uid]?'Ami':'Ami · catalogue en chargement…'):'Invité'):(p.kind==='me'?'Votre catalogue':p.kind==='friend'?(partyCats[p.uid]?'Son catalogue':'Catalogue en chargement…'):'Invité')+' · '+plural(poolFor(p).length))+'</div></div><div class="acts"><button class="btn icon" type="button" data-pfor="'+esc(p.id)+'" aria-label="Tirer une chanson pour '+esc(p.name)+'">🎤</button>'+(p.kind==='me'?'':'<button class="btn icon" type="button" data-prm="'+esc(p.id)+'" aria-label="Retirer '+esc(p.name)+'">'+IC.x+'</button>')+'</div></li>').join('')+'</ul>';
+    h+='<ul class="results">'+party.people.map(p=>'<li>'+avatarHTML(personOf(p),'av-row')+'<div><div class="t">'+esc(p.name)+(inRound.has(p.id)?' <span class="done">✓ a chanté ce tour</span>':'')+'</div><div class="a">'+(pl?(p.kind==='me'?'Vous':p.kind==='friend'?(partyCats[p.uid]?'Ami':'Ami · catalogue en chargement…'):'Invité'):(p.kind==='me'?'Votre catalogue':p.kind==='friend'?(partyCats[p.uid]?'Son catalogue':'Catalogue en chargement…'):'Invité')+' · '+plural(poolFor(p).length))+'</div></div><div class="acts">'+(p.kind==='me'?'':'<button class="btn icon" type="button" data-prm="'+esc(p.id)+'" aria-label="Retirer '+esc(p.name)+'">'+IC.x+'</button>')+'</div></li>').join('')+'</ul>';
     h+='<div class="ctrow"><label style="flex:1"><span class="sr">Prénom de l\'invité</span><input type="text" id="p-guest" maxlength="20" placeholder="Prénom d\'un invité" autocomplete="off" enterkeyhint="done"></label><button class="btn main" type="button" data-pguest>Ajouter</button></div>';
     const fr=fbUser?friendIds.filter(u=>!party.people.some(p=>p.uid===u)):[];
     if(fr.length)h+='<p class="flabel">Vos amis</p><div class="chips">'+fr.map(u=>'<button class="chip" type="button" data-pfriend="'+esc(u)+'">+ '+esc(people[u]?.pseudo||'Ami')+'</button>').join('')+'</div><p class="hint">Vos amis ajoutés chantent dans leur propre catalogue.</p>';
-    h+='<p class="hint">🎤 tire directement une chanson pour cette personne.</p>';
-    if(party.done.length)h+='<p class="flabel">Ce soir · '+party.done.length+' chanson'+(party.done.length>1?'s':'')+'</p><ol class="pdone">'+party.done.slice().reverse().map(d=>'<li><b>'+esc(d.name)+'</b> · '+esc(d.t)+(d.a?' <span>— '+esc(d.a)+'</span>':'')+'</li>').join('')+'</ol>';
-    if(party.done.length||many0)h+='<div class="actions"><button class="btn" type="button" data-pend>'+(partyEndArmed?'Confirmer : terminer la soirée':'Terminer la soirée')+'</button></div>';
+    if(party.done.length||many0)h+='<div class="actions"><button class="btn" type="button" data-pend>'+(partyEndArmed?'Confirmer : tout remettre à zéro':'Terminer la soirée')+'</button></div><p class="hint">Terminer la soirée retire les invités et remet les tours à zéro.</p>';
     h+='<div class="ffoot"><button class="btn main" type="button" data-close>OK</button></div>';
   }else{
     if(party.done.length)h+='<ol class="pdone">'+party.done.slice().reverse().map(d=>'<li><b>'+esc(d.name)+'</b> · '+esc(d.t)+(d.a?' <span>— '+esc(d.a)+'</span>':'')+'</li>').join('')+'</ol>'
@@ -1712,7 +1716,7 @@ $('#screen').addEventListener('click',e=>{
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
   else if(t.hasAttribute('data-pskip')){party.cur=null;partySave();showScreen();renderParty()}
-  else if(t.hasAttribute('data-padd')&&party.cur){const c=party.cur;const nid=addSuggestion({title:c.title,artist:c.artist,year:c.year,style:c.style,lang:c.lang,mood:c.mood,art:c.art});if(DIFF[c.diff]&&songs[nid])put(nid,{...songs[nid],diff:c.diff});catKeys=null;showScreen();renderParty()}
+  else if(t.hasAttribute('data-padd')&&party.cur){const c=party.cur;const nid=addSuggestion({title:c.title,artist:c.artist,year:c.year,style:c.style,lang:c.lang,mood:c.mood,art:c.art});if(DIFF[c.diff]&&songs[nid])put(nid,{...songs[nid],diff:c.diff});catKeys=null;showScreen();renderParty();openEdit(nid,{note:'Ajoutée à votre catalogue ! Choisissez la difficulté, puis « Enregistrer ».'})}
   else if(t.dataset.prate&&party.cur){const d=+t.dataset.prate;party.cur.diff=d;dzDiff[party.cur.key]=d;try{localStorage.setItem('karaoke-dzdiff',JSON.stringify(dzDiff))}catch(e){}partySave();showScreen();renderParty()}
   else if(t.hasAttribute('data-pdone')&&party.cur&&!party.cur.none){
     const c=party.cur,p=party.people.find(x=>x.id===c.p);

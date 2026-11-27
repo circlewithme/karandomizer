@@ -352,3 +352,26 @@ body:has(#sheet:not([hidden])){overflow:hidden}
   .screen .drum h2{font-size:44px}
   .screen .singer .av{width:56px;height:56px}.screen .singer p{font-size:22px}
 }
+/* « Au hasard » mis en avant (ambiance et difficulté) */
+.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tile.hasard{grid-column:1/-1;grid-template-columns:auto 1fr;justify-items:start;align-items:center;gap:14px;min-height:64px;padding:10px 16px;text-align:left;font-size:17px;font-weight:800;background:linear-gradient(135deg,#ffe27a,#ffb02e);border-color:#f2a516;color:#2a1600}
+.tile.hasard small{display:block;font-size:13px;font-weight:600;opacity:.8}.tile.hasard .em{font-size:34px}
+.tile.hasard[aria-pressed=false]{background:var(--card);border-color:var(--line);color:var(--ink)}
+.tile.hasard[aria-pressed=true]{box-shadow:0 0 0 3px rgba(255,210,63,.35)}
+.seg4 button.hasard{font-weight:800}.seg4 button.hasard .em{font-size:20px;line-height:1}
+.seg4 button.hasard[aria-pressed=true]{background:linear-gradient(135deg,#ffe27a,#ffb02e);color:#2a1600}
+/* résultat : un bouton principal, deux secondaires, et « Ajouter à mon catalogue » */
+.screen .btn.next{min-height:54px;font-size:18px;background:#fff;color:#23081d;border:0}
+.screen .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.screen .btn.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.3);color:#fff;font-size:15px;min-height:48px}
+.screen .btn.addcat{justify-self:center;background:rgba(255,210,63,.12);border:1.5px solid #ffd23f;color:#ffd23f;min-height:46px;padding:8px 18px}
+/* ordinateur : page plus large, écran de tirage plus rempli */
+@media(min-width:761px){
+  .wrap,.topbar{max-width:1280px}nav.tabs{max-width:1280px}
+  .draw{grid-template-columns:minmax(340px,420px) minmax(0,1fr)}
+  .draw>#screen{min-height:calc(100vh - 170px);justify-content:center;gap:20px}
+  .screen .res{grid-template-columns:240px minmax(0,1fr)}.screen .res .pic{width:240px;height:240px}
+  .screen .res h2{font-size:clamp(38px,3.6vw,56px)}.screen .res .art{font-size:26px}.screen .res .lab{font-size:17px}
+  .screen .tags{font-size:15px}.screen .btn.yt{min-height:64px;font-size:20px}.screen .btn.next{min-height:58px;font-size:19px}
+  .screen .wheelbox{width:min(100%,560px)}.screen .spot{width:min(30vw,340px)}
+}
