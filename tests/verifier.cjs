@@ -470,13 +470,33 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   // A importe sa propre photo : elle est réduite et remplace le personnage, en haut aussi
   await tab(A.page, "reglages");
   await A.page.click("#acc-prof");
-  const image = await A.page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } });
+  // image de test : moitié gauche rouge, moitié droite bleue (600 × 300)
+  const image = Buffer.from((await A.page.evaluate(() => {
+    const c = document.createElement("canvas"); c.width = 600; c.height = 300; const x = c.getContext("2d");
+    x.fillStyle = "#ff0000"; x.fillRect(0, 0, 300, 300); x.fillStyle = "#0000ff"; x.fillRect(300, 0, 300, 300);
+    return c.toDataURL("image/png");
+  })).split(",")[1], "base64");
   await A.page.setInputFiles("#p-file", { name: "moi.png", mimeType: "image/png", buffer: image });
-  await until(async () => /Photo prête/.test(await A.page.locator("#p-msg").innerText()), 8000, "photo préparée");
+  await until(() => A.page.locator("#p-crop").isVisible(), 8000, "zone de recadrage affichée");
+  // zoom ×2 avec le curseur, puis on fait glisser la photo vers la gauche pour montrer la partie bleue
+  await A.page.locator("#p-zoom").fill("2");
+  const box = await A.page.locator("#p-crop").boundingBox();
+  await A.page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await A.page.mouse.down();
+  await A.page.mouse.move(box.x - box.width * 2, box.y + box.height / 2, { steps: 8 });
+  await A.page.mouse.up();
+  await A.page.click("#sheet-box [data-pcrop-ok]");
+  await until(async () => /Photo prête/.test(await A.page.locator("#p-msg").innerText()), 8000, "photo cadrée");
   await A.page.click("#sheet-box [data-psave]");
   await until(async () => /^data:image\/jpeg;base64,/.test(((await rawDoc(`profils/${uidA}`)) || {}).photo || ""), 8000, "photo enregistrée dans le profil");
   check(((await rawDoc(`profils/${uidA}`)).photo || "").length <= 40000, "la photo devrait être réduite (40 000 caractères au plus)");
   await until(() => A.page.locator("#t-reglages.has-av img").count(), 5000, "la photo s'affiche en haut");
+  const couleur = await A.page.evaluate(async (src) => {
+    const i = new Image(); i.src = src; await i.decode();
+    const c = document.createElement("canvas"); c.width = c.height = 160; const x = c.getContext("2d"); x.drawImage(i, 0, 0);
+    const [r, , b] = x.getImageData(80, 80, 1, 1).data; return b > 150 && r < 100 ? "bleu" : r > 150 && b < 100 ? "rouge" : "autre";
+  }, (await rawDoc(`profils/${uidA}`)).photo);
+  check(couleur === "bleu", "le cadrage choisi n'a pas été respecté (centre de la photo : " + couleur + ")");
   // une « image » SVG (qui peut contenir du code) est refusée par les règles
   const svgPhoto = await A.page.evaluate(async ([ver, uid]) => {
     const F = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`);

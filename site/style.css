@@ -285,3 +285,7 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .swatches button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;padding:0}
 .swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--accent)}
 .me-t label{margin:0}
+.crop{position:relative;width:min(100%,280px);aspect-ratio:1;margin:0 auto;overflow:hidden;border-radius:18px;background:#000;touch-action:none;cursor:grab;user-select:none}
+.crop img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;user-select:none}
+.crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(20,6,16,.55);outline:2px solid rgba(255,255,255,.8);pointer-events:none}
+.zoom{display:flex;align-items:center;gap:12px}.zoom input{flex:1;accent-color:var(--band)}
