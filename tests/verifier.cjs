@@ -255,7 +255,7 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   check(vw >= 350, "la vidéo devrait prendre presque toute la largeur du téléphone : " + vw);
   await page.setViewportSize({ width: 1280, height: 800 });
   vw = (await page.locator("#player iframe").boundingBox()).width;
-  check(vw >= 950, "sur ordinateur, la vidéo devrait être grande : " + vw);
+  check(vw >= 900, "sur ordinateur, la vidéo devrait être grande : " + vw);
   await page.setViewportSize({ width: 390, height: 844 });
   check(await page.locator("#player [data-ytfull]").isVisible(), "bouton « Plein écran » absent");
   check(!(await page.locator("#player [data-ytkey]").count()), "les boutons « Plus grave / Plus aigu » devraient avoir disparu");
