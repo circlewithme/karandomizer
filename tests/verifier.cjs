@@ -335,7 +335,7 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   const { ctx, page } = await newPhone(base, SEED);
   const spot = await page.locator("#screen [data-pnext]").boundingBox();
   check(spot && spot.y + spot.height <= 844 - 70, "« À qui le tour ? » devrait être visible sans faire défiler");
-  check((await page.locator("#party-tools .stepcard").count()) === 2 && (await page.locator(".step").count()) === 4, "sous l'écran : 4 étapes (qui chante, les chansons, l'ambiance, la difficulté)");
+  check((await page.locator("#party-tools .srcbtn").count()) === 2 && (await page.locator(".step").count()) === 4, "sous l'écran : 4 étapes (qui chante, les chansons, l'ambiance, la difficulté)");
   check(!/Ce soir/.test(await page.locator("#party-tools").innerText()), "« Ce soir » ne devrait pas apparaître sous l'écran");
   const sheet = (w) => page.click(`[data-psheet="${w}"]`);
   const close = () => page.click("#sheet-box [data-close]");
@@ -379,15 +379,16 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   check(!/Ce soir/.test(await page.locator("#sheet-box").innerText()) && (await page.locator("#sheet-box [data-pfor]").count()) === 0, "plus de liste « Ce soir » ni de 🎤 dans « Qui chante ? »");
   await close();
   await page.click('[data-fmood="roue"]');
-  // playlist Deezer toute prête (choisir ferme la fenêtre), puis une playlist trouvée par la recherche
+  // étape 2 : deux boutons « Catalogue » / « Playlist » ; « Playlist » ouvre la liste des playlists Deezer
   await page.click("#screen [data-pskip]");
-  await sheet("songs");
-  await page.click('[data-psrc="pl"]');
-  check((await page.locator("[data-ppl]").count()) === 0, "seules les playlists Deezer devraient être proposées");
+  check((await page.locator("[data-pcat]").count()) === 1 && (await page.locator("[data-pplay]").count()) === 1, "l'étape 2 devrait proposer « Catalogue » et « Playlist »");
+  await page.click("[data-pplay]");
+  check(/Playlists/.test(await page.locator("#sheet-box h2").innerText()) && (await page.locator("[data-ppl],[data-psrc]").count()) === 0, "la fenêtre « Playlists » ne devrait proposer que des playlists Deezer");
   await page.click('[data-pdz="7280809544"]');
-  check(await page.locator("#sheet").isHidden(), "choisir une playlist devrait fermer la fenêtre");
+  check(await page.locator('[data-pdz="7280809544"][aria-pressed="true"]').count() === 1 && !(await page.locator("#sheet").isHidden()), "la playlist devrait être cochée, la fenêtre reste ouverte (plusieurs choix possibles)");
   await until(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
-  check(/Karaoke Hits[\s\S]*Playlist Deezer · 2 chansons/.test(await page.locator("#party-tools").innerText()), "l'étape « Les chansons » devrait résumer le choix");
+  await close();
+  check(/Karaoke Hits[\s\S]*2 chansons/.test(await page.locator("#party-tools").innerText()), "l'étape « Les chansons » devrait résumer le choix");
   // ambiance : seules les chansons dont l'ambiance est connue (ou analysée) sortent avec un filtre
   await until(async () => !/ambiances/.test(await page.locator("#party-tools").innerText()), 8000, "fin de l'analyse des ambiances de la playlist");
   await page.click('[data-fmood="doux"]');
@@ -407,17 +408,18 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click("#sheet-box [data-ecancel]");
   await page.click("#screen [data-pskip]");
   await sheet("songs");
+  // une deuxième playlist, trouvée par la recherche : les chansons des deux sont mises en commun
   await page.fill("#dz-q", "disney");
   await page.click("[data-pdzq]");
   await until(async () => (await page.locator("[data-pdzf]").count()) === 1, 8000, "résultat de recherche Deezer (les playlists trop courtes sont écartées)");
   await page.click("[data-pdzf]");
   await until(async () => ((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["555"])) || {}).items?.length === 2, 8000, "playlist Disney chargée");
-  await page.click("#screen [data-pnext]");
-  check(["Libérée, délivrée", "Hakuna Matata"].includes((await party()).cur.title), "la chanson devrait venir de la playlist Disney trouvée");
-  await page.click("#screen [data-pskip]");
-  await sheet("songs");
-  await page.click('[data-psrc="cats"]');
   await close();
+  check(/2 playlists[\s\S]*\d chansons/.test(await page.locator("#party-tools").innerText()), "deux playlists choisies : « 2 playlists »");
+  const titres = new Set();
+  for (let i = 0; i < 4; i++) { await page.click("#screen [data-pnext]"); titres.add((await party()).cur.title); await page.click("#screen [data-pskip]"); }
+  check([...titres].some((t) => ["Libérée, délivrée", "Hakuna Matata"].includes(t)) && [...titres].some((t) => ["Halo", "Take on Me"].includes(t)), "les tirages devraient mélanger les deux playlists : " + [...titres].join(", "));
+  await page.click("[data-pcat]");
   // fin de soirée : gardée dans « Soirées précédentes »
   await sheet("people");
   await page.click("[data-pend]");

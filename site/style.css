@@ -365,13 +365,10 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .screen .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
 .screen .btn.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.3);color:#fff;font-size:15px;min-height:48px}
 .screen .btn.addcat{justify-self:center;background:rgba(255,210,63,.12);border:1.5px solid #ffd23f;color:#ffd23f;min-height:46px;padding:8px 18px}
-/* ordinateur : page plus large, écran de tirage plus rempli */
-@media(min-width:761px){
-  .wrap,.topbar{max-width:1280px}nav.tabs{max-width:1280px}
-  .draw{grid-template-columns:minmax(340px,420px) minmax(0,1fr)}
-  .draw>#screen{min-height:calc(100vh - 170px);justify-content:center;gap:20px}
-  .screen .res{grid-template-columns:240px minmax(0,1fr)}.screen .res .pic{width:240px;height:240px}
-  .screen .res h2{font-size:clamp(38px,3.6vw,56px)}.screen .res .art{font-size:26px}.screen .res .lab{font-size:17px}
-  .screen .tags{font-size:15px}.screen .btn.yt{min-height:64px;font-size:20px}.screen .btn.next{min-height:58px;font-size:19px}
-  .screen .wheelbox{width:min(100%,560px)}.screen .spot{width:min(30vw,340px)}
-}
+/* étape 2 : deux boutons Catalogue / Playlist */
+.srcbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.srcbtn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:64px;border:1.5px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:700 17px Inter,sans-serif;cursor:pointer}
+.srcbtn .em{font-size:28px;line-height:1}
+.srcbtn[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.stepcard.src{padding:10px 12px}
+@media(min-width:761px){.draw>.filters{align-self:start}}
