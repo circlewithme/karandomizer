@@ -452,6 +452,12 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(async () => (await C.page.locator("#fr-list li").count()) === 6, 10000, "C voit les 6 chansons de Julie");
   await C.page.locator("#fr-list [data-borrow]").first().click();
   await until(async () => Object.keys(await songsOf(C.page)).length === 1, 5000, "la chanson empruntée arrive dans le catalogue de C");
+  // la fiche de modification s'ouvre tout de suite ; « Enregistrer » ramène au catalogue de l'ami
+  await until(() => C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "edit"), 5000, "fiche de modification ouverte après l'ajout");
+  await C.page.click('#sheet-box [data-ediff="3"]');
+  await C.page.click("#sheet-box [data-esave]");
+  await until(() => C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "friend"), 5000, "retour au catalogue de l'ami après « Enregistrer »");
+  check(Object.values(await songsOf(C.page))[0].diff === 3, "la difficulté choisie dans la fiche n'a pas été enregistrée");
   check((await C.page.locator("#fr-list .done").count()) === 1, "la chanson empruntée devrait être marquée « Déjà là »");
 
   // A change de pseudo : l'ancien est libéré
