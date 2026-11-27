@@ -70,8 +70,10 @@ async function moodOf(title, artist) {
 (async () => {
   let done = {};
   try { done = JSON.parse(fs.readFileSync(WORK, "utf8")); } catch {}
-  const songs = new Map();
+  const songs = new Map(), meta = {};
   for (const id of DZ) {
+    const m = await getJSON(`https://api.deezer.com/playlist/${id}`);
+    meta[id] = { pic: String((m && m.picture_medium) || ""), n: +(m && m.nb_tracks) || 0 };
     for (let idx = 0, total = 1; idx < total && idx < 400; idx += 100) {
       const d = await getJSON(`https://api.deezer.com/playlist/${id}/tracks?limit=100&index=${idx}`);
       total = +d.total || 0;
@@ -94,7 +96,7 @@ async function moodOf(title, artist) {
   fs.writeFileSync(WORK, JSON.stringify(done));
   // les chansons sans ambiance trouvée sont gardées avec "" : l'appli ne les réanalyse pas
   const keep = Object.fromEntries(Object.entries(done).filter(([k]) => songs.has(k)).sort());
-  fs.writeFileSync(OUT, "/* Ambiances calculées à l'avance pour les chansons des playlists Deezer du mode soirée\n   (outils/ambiances-deezer.cjs, mêmes règles que l'appli). Clé : titre|artiste normalisés. */\nwindow.KARA_DZ_MOODS=" + JSON.stringify(keep) + ";\n");
+  fs.writeFileSync(OUT, "/* Ambiances calculées à l'avance pour les chansons des playlists Deezer du mode soirée\n   (outils/ambiances-deezer.cjs, mêmes règles que l'appli). Clé : titre|artiste normalisés. */\nwindow.KARA_DZ_MOODS=" + JSON.stringify(keep) + ";\n/* pochette et nombre de titres de chaque playlist */\nwindow.KARA_DZ_META=" + JSON.stringify(meta) + ";\n");
   const c = Object.values(keep).filter(Boolean);
   console.log(`Écrit : ${c.length} ambiances (danse ${c.filter((x) => x === "festif").length}, envoie ${c.filter((x) => x === "energie").length}, émotion ${c.filter((x) => x === "doux").length}) ; ${songs.size - c.length} sans ambiance trouvée.`);
 })();
