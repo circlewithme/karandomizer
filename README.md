@@ -18,6 +18,7 @@ Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablett
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
 | `logo/` | Le logo en images à télécharger : icône carrée, icône arrondie, micro-dé seul, logo horizontal (fond magenta ou transparent). Ces fichiers ne sont pas publiés sur le site. |
 | `tests/` | Les vérifications automatiques (voir plus bas). Non publiées. |
+| `outils/` | Petits outils pour Claude (par exemple le cadrage automatique des avatars). Non publiés. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
 | `netlify.toml`, `package.json` | Les réglages pour Netlify. |
 
