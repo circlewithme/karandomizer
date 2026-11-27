@@ -4,14 +4,10 @@
   publish = "site"
   # Rien à construire : l'appli est déjà prête. Cette commande ne fait qu'afficher un message.
   command = "npm run build"
-  # Économie de crédits : si rien n'a changé dans l'appli elle-même (site/, la fonction, ce fichier),
+  # Économie de crédits : si rien n'a changé dans l'appli elle-même (site/ ou ce fichier),
   # Netlify annule la mise en ligne. Une modification de la documentation, des tests, des logos
   # ou des sauvegardes ne coûte donc rien.
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ netlify/ netlify.toml package.json package-lock.json"
-
-[functions]
-  # Le petit programme qui garde le catalogue en ligne.
-  directory = "netlify/functions"
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ netlify.toml"
 
 # Protections supplémentaires envoyées au navigateur avec chaque page.
 # (La liste des sites que l'appli a le droit de contacter est dans site/index.html.)

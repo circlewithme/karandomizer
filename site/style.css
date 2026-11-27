@@ -48,7 +48,7 @@ main{padding:16px max(4vw,16px) calc(var(--navh) + env(safe-area-inset-bottom) +
 
 /* éléments communs */
 label{display:grid;gap:6px;font-weight:600;font-size:14px}
-select,input[type=text],input[type=number],input[type=url],input[type=search],input[type=password],textarea{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+select,input[type=text],input[type=number],input[type=url],input[type=search],input[type=password],input[type=email],textarea{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
 textarea{min-height:120px;resize:vertical}
 .toggle{display:flex;align-items:center;gap:10px;font-weight:500;font-size:16px;min-height:44px}
 .toggle input{width:22px;height:22px;accent-color:var(--band)}
@@ -263,3 +263,5 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 @media(max-width:760px){.draw>#screen{order:-1}.screen.idle{min-height:0;padding:14px 16px;gap:8px}.screen.idle .spot{width:min(46vw,190px)}.screen.idle .slogan{font-size:13px}}
 @media(min-width:761px){.draw{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start;gap:28px}.cfilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.gbtn{background:#fff;color:#1f1f1f;border-color:#dadce0;gap:10px}

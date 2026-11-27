@@ -2,7 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com; media-src https://*.apple.com https://*.mzstatic.com; connect-src 'self' https://api.reccobeats.com https://en.wikipedia.org https://fr.wikipedia.org; object-src 'none'; base-uri 'self'; form-action 'none'">
+<!-- Sites que l'appli a le droit de contacter. 127.0.0.1:9099 et :8080 = simulateur Firebase des tests (npm test). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com; media-src https://*.apple.com https://*.mzstatic.com; connect-src 'self' https://api.reccobeats.com https://en.wikipedia.org https://fr.wikipedia.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com http://127.0.0.1:9099 http://127.0.0.1:8080; frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d4145a" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#8e0e44" media="(prefers-color-scheme: dark)">
@@ -116,17 +117,23 @@
 <section class="view" id="v-reglages" hidden>
   <div class="viewhead"><button class="iconbtn" type="button" id="back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2>Réglages</h2></div>
 
-  <div class="panel" id="sync">
-    <h3>Catalogue en ligne</h3>
-    <p class="hint" id="sync-intro">Un seul catalogue pour tous vos appareils : téléphone, ordinateur, tablette. Chaque changement est envoyé en ligne et retrouvé partout. Le code secret est celui réglé dans Netlify ; il est demandé une seule fois par appareil.</p>
-    <div id="sync-off" class="filters">
-      <label>Code secret<input type="password" id="sync-code" autocomplete="current-password" autocapitalize="off" spellcheck="false"></label>
-      <div class="actions"><button class="btn main" type="button" id="sync-go">Connecter cet appareil</button></div>
+  <div class="panel" id="account">
+    <h3>Mon compte</h3>
+    <p class="hint" id="acc-intro">Avec un compte, votre catalogue est gardé en ligne et vous le retrouvez sur tous vos appareils : téléphone, ordinateur, tablette. Sans compte, les chansons restent seulement sur cet appareil.</p>
+    <div id="acc-off" class="filters">
+      <button class="btn gbtn" type="button" id="acc-google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
+      <p class="flabel">Ou avec votre e-mail</p>
+      <label>E-mail<input type="email" id="acc-email" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email"></label>
+      <label>Mot de passe<input type="password" id="acc-pass" autocomplete="current-password"></label>
+      <div class="actions"><button class="btn main" type="button" id="acc-login">Se connecter</button><button class="btn" type="button" id="acc-create">Créer un compte</button></div>
+      <button class="linkbtn" type="button" id="acc-reset">Mot de passe oublié ?</button>
     </div>
-    <div id="sync-on" hidden>
-      <div class="actions"><button class="btn" type="button" id="sync-now">Synchroniser maintenant</button><button class="btn" type="button" id="sync-out">Déconnecter cet appareil</button></div>
+    <div id="acc-on" class="filters" hidden>
+      <p>Connecté : <b id="acc-who"></b></p>
+      <p class="hint" id="acc-verify" hidden>Pensez à confirmer votre adresse : nous vous avons envoyé un e-mail. <button class="linkbtn" type="button" id="acc-resend">Renvoyer l'e-mail</button></p>
+      <div class="actions"><button class="btn" type="button" id="acc-sync">Synchroniser maintenant</button><button class="btn" type="button" id="acc-out">Se déconnecter</button></div>
     </div>
-    <p class="msg" id="sync-msg" role="status"></p>
+    <p class="msg" id="acc-msg" role="status"></p>
   </div>
 
   <div class="panel">

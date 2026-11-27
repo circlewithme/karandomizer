@@ -1,11 +1,11 @@
 // Vérifications automatiques de Kararoulette.
 //
 // Lancer depuis le dossier du projet :   npm test
-// (il faut avoir fait `npm install` une fois, et avoir Playwright + Chromium sur la machine).
+// Il faut : `npm install` une fois, Playwright + Chromium, Java, et l'outil Firebase (npm install -g firebase-tools).
 //
 // Ce script :
-//  1. démarre un petit serveur local qui sert le dossier site/ et la vraie fonction du catalogue en ligne
-//     (avec un faux stockage Netlify sur le disque, effacé à la fin) ;
+//  1. démarre un petit serveur local qui sert le dossier site/, et le simulateur Firebase
+//     (comptes + catalogue en ligne, avec les vraies règles d'accès de firestore.rules ; rien n'est envoyé à Google) ;
 //  2. ouvre l'appli dans un navigateur invisible, au format téléphone ;
 //  3. simule iTunes, ReccoBeats et Wikipédia (aucun appel réel à Internet) ;
 //  4. joue les scénarios importants et affiche ✓ ou ✗ pour chacun.
@@ -16,6 +16,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { spawn } = require("node:child_process");
 
 let chromium;
 try {
@@ -27,7 +28,12 @@ try {
 
 const ROOT = path.join(__dirname, "..");
 const SITE = path.join(ROOT, "site");
-const CODE = "code-de-test-pour-verifier";
+const PROJECT = "demo-kararoulette"; // « demo- » : le simulateur fonctionne sans aucun vrai projet Firebase
+const FB_DIR = path.join(ROOT, "node_modules", "firebase");
+const FB_VER = require(path.join(FB_DIR, "package.json")).version;
+const KARA_TEST = { emulator: true, config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
+const FS = "http://127.0.0.1:8080";
+const AUTH = "http://127.0.0.1:9099";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
 
 // ---------- Chansons de départ ----------
@@ -40,28 +46,46 @@ const SEED = {
   s6: { title: "Ne me quitte pas", artist: "Jacques Brel", year: 1959, style: "Variété française", diff: 3, lang: "fr", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "https://www.youtube.com/watch?v=exemple", fav: true, sung: 2, added: "2026-01-06" },
 };
 
-// ---------- Petit serveur local ----------
-async function startServer() {
-  const { BlobsServer } = await import("@netlify/blobs/server");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kararoulette-blobs-"));
-  const token = "jeton-local";
-  const blobs = new BlobsServer({ directory: dir, token, port: 0 });
-  const { port: bport } = await blobs.start();
-  const edge = `http://localhost:${bport}`;
-  process.env.NETLIFY_BLOBS_CONTEXT = Buffer.from(JSON.stringify({ edgeURL: edge, uncachedEdgeURL: edge, siteID: "site-de-test", token })).toString("base64");
-  process.env.CATALOGUE_CODE = CODE;
-  const fn = (await import(pathToFileURL(path.join(ROOT, "netlify/functions/catalogue.mjs")).href)).default;
-
-  const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url, "http://localhost");
-    if (url.pathname === "/api/catalogue") {
-      const chunks = [];
-      for await (const c of req) chunks.push(c);
-      const r = await fn(new Request(url, { method: req.method, headers: req.headers, body: req.method === "POST" ? Buffer.concat(chunks) : undefined }));
-      res.writeHead(r.status, Object.fromEntries(r.headers));
-      res.end(Buffer.from(await r.arrayBuffer()));
-      return;
+// ---------- Simulateur Firebase + petit serveur local ----------
+async function startEmulators() {
+  const proc = spawn("firebase", ["emulators:start", "--project", PROJECT], { cwd: ROOT, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  proc.stdout.on("data", (d) => (log += d));
+  proc.stderr.on("data", (d) => (log += d));
+  proc.on("error", (e) => (log += String(e)));
+  const end = Date.now() + 90000;
+  for (;;) {
+    try {
+      await fetch(AUTH + "/");
+      await fetch(FS + "/");
+      break;
+    } catch {}
+    if (proc.exitCode !== null || Date.now() > end) {
+      console.error("Le simulateur Firebase n'a pas démarré (il faut Java et `npm install -g firebase-tools`).\n" + log.slice(-1500));
+      process.exit(2);
     }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return () => {
+    try { process.kill(-proc.pid, "SIGTERM"); } catch {}
+  };
+}
+async function resetEmulators() {
+  await fetch(`${FS}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
+  await fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: "DELETE" });
+}
+// Lit un catalogue directement dans le simulateur (sans passer par les règles) : { id: chanson } ou null.
+async function onlineSongs(uid) {
+  const r = await fetch(`${FS}/v1/projects/${PROJECT}/databases/(default)/documents/catalogues/${uid}`, { headers: { Authorization: "Bearer owner" } });
+  if (r.status === 404) return null;
+  const d = await r.json();
+  const f = (((d.fields || {}).songs || {}).mapValue || {}).fields || {};
+  return Object.fromEntries(Object.entries(f).map(([id, v]) => [id, Object.fromEntries(Object.entries((v.mapValue || {}).fields || {}).map(([k, x]) => [k, Object.values(x)[0]]))]));
+}
+
+async function startServer() {
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://localhost");
     const file = path.join(SITE, url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname));
     if (!file.startsWith(SITE) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
       res.writeHead(404);
@@ -72,15 +96,7 @@ async function startServer() {
     res.end(fs.readFileSync(file));
   });
   await new Promise((ok) => server.listen(0, ok));
-  const base = `http://localhost:${server.address().port}/`;
-  return {
-    base,
-    async stop() {
-      server.close();
-      await blobs.stop();
-      fs.rmSync(dir, { recursive: true, force: true });
-    },
-  };
+  return { base: `http://localhost:${server.address().port}/`, async stop() { server.close(); } };
 }
 
 // ---------- Faux iTunes / ReccoBeats / Wikipédia ----------
@@ -105,6 +121,13 @@ async function newPhone(base, seed) {
   await ctx.route("https://api.reccobeats.com/**", (route) => route.fulfill({ contentType: "application/json", body: '{"content":[]}' }));
   await ctx.route("https://*.wikipedia.org/**", (route) => route.fulfill({ contentType: "application/json", body: '{"query":{"search":[]}}' }));
   await ctx.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ contentType: "text/css", body: "" }));
+  // le kit Firebase est servi depuis node_modules (même version que dans app.js)
+  await ctx.route("https://www.gstatic.com/firebasejs/**", (route) => {
+    const m = new URL(route.request().url()).pathname.match(/firebasejs\/([^/]+)\/(firebase-[a-z-]+\.js)$/) || [];
+    if (m[1] !== FB_VER) return route.fulfill({ status: 404, body: "version " + m[1] + " absente (node_modules a " + FB_VER + ")" });
+    route.fulfill({ contentType: "text/javascript", body: fs.readFileSync(path.join(FB_DIR, m[2])) });
+  });
+  await ctx.addInitScript((t) => (window.KARA_TEST = t), KARA_TEST);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => problems.push("Erreur dans la page : " + e.message));
   page.on("console", (m) => {
@@ -137,17 +160,6 @@ function check(cond, msg) {
 // ---------- Les vérifications ----------
 const TESTS = [];
 const test = (name, fn) => TESTS.push({ name, fn });
-
-test("Le serveur du catalogue refuse les mauvaises demandes", async ({ base }) => {
-  const api = base + "api/catalogue";
-  check((await fetch(api)).status === 405, "une simple lecture de page devrait être refusée (405)");
-  check((await fetch(api, { method: "POST", body: '{"ops":[]}' })).status === 401, "sans code, la réponse devrait être 401");
-  check((await fetch(api, { method: "POST", headers: { "x-code": "mauvais-code" }, body: '{"ops":[]}' })).status === 401, "avec un mauvais code, la réponse devrait être 401");
-  const bad = await fetch(api, { method: "POST", headers: { "x-code": CODE }, body: JSON.stringify({ ops: [{ id: "<script>", song: { title: "x" } }] }) });
-  check(bad.status === 400, "un identifiant bizarre devrait être refusé (400)");
-  const big = await fetch(api, { method: "POST", headers: { "x-code": CODE }, body: JSON.stringify({ ops: [{ id: "sbig", song: { title: "x".repeat(30000) } }] }) });
-  check(big.status === 400, "une chanson trop grosse devrait être refusée (400)");
-});
 
 test("L'appli s'ouvre aussi en fichier, sans serveur", async () => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -282,54 +294,107 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   await ctx.close();
 });
 
-test("Catalogue en ligne partagé entre deux appareils", async ({ base }) => {
+// ---------- Comptes ----------
+const EMAIL = "test@exemple.fr";
+const PASS = "motdepasse-test";
+async function signUp(page, email, pass, create) {
+  await tab(page, "reglages");
+  await page.fill("#acc-email", email);
+  await page.fill("#acc-pass", pass);
+  await page.click(create ? "#acc-create" : "#acc-login");
+}
+const uidOf = (page) => page.evaluate(() => localStorage.getItem("karaoke-account"));
+const statusOf = (page) => page.locator("#status-t").innerText();
+
+test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour en direct", async ({ base }) => {
   const A = await newPhone(base, SEED);
+  await signUp(A.page, EMAIL, "court", true);
+  check(/8 caractères/.test(await A.page.locator("#acc-msg").innerText()), "un mot de passe trop court devrait être refusé");
+  await signUp(A.page, EMAIL, PASS, true);
+  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé et connecté sur A");
+  const uid = await uidOf(A.page);
+  await until(async () => Object.keys((await onlineSongs(uid)) || {}).length === 6, 15000, "les 6 chansons de A arrivent dans le compte");
+  await until(async () => /En ligne/.test(await statusOf(A.page)), 8000, "statut « En ligne » sur A");
+  check(await A.page.locator("#acc-verify").isVisible(), "le rappel « confirmez votre adresse » devrait s'afficher");
+
+  // deuxième appareil, vide : il reçoit le catalogue
   const B = await newPhone(base, null);
-  const connect = async (page, code) => {
-    await tab(page, "reglages");
-    await page.fill("#sync-code", code);
-    await page.click("#sync-go");
-  };
-  await connect(A.page, "pas-le-bon-code");
-  await until(async () => /Code refusé/.test(await A.page.locator("#sync-msg").innerText()), 5000, "message « Code refusé » après un mauvais code");
-  check(await A.page.locator("#sync-on").isHidden(), "un mauvais code a été accepté");
-  await A.page.fill("#sync-code", CODE);
-  await A.page.click("#sync-go");
-  await until(() => A.page.locator("#sync-on").isVisible(), 5000, "connexion de l'appareil A");
-  await until(async () => /En ligne/.test(await A.page.locator("#status-t").innerText()), 5000, "statut « En ligne » sur A");
+  await signUp(B.page, EMAIL, "mauvais-mot-de-passe", false);
+  await until(async () => /incorrect/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe incorrect »");
+  await signUp(B.page, EMAIL, PASS, false);
+  await until(async () => Object.keys(await songsOf(B.page)).length === 6, 15000, "l'appareil B reçoit les 6 chansons");
 
-  const server = () => fetch(base + "api/catalogue", { method: "POST", headers: { "x-code": CODE }, body: '{"ops":[]}' }).then((r) => r.json());
-  await until(async () => Object.keys((await server()).songs).length === 6, 8000, "les 6 chansons de A arrivent en ligne");
-  await connect(B.page, CODE);
-  await until(async () => Object.keys(await songsOf(B.page)).length === 6, 8000, "l'appareil B reçoit les 6 chansons");
-
-  // A met une chanson en favori, B la voit après synchronisation
+  // A met un favori : B le voit tout seul, sans rien toucher
   await A.page.click("#back");
   await tab(A.page, "catalogue");
   await A.page.locator("#list [data-lfav]").first().click();
   const favA = Object.values(await songsOf(A.page)).filter((s) => s.fav).map((s) => s.title).sort().join();
-  await A.page.waitForTimeout(2500); // l'envoi part 1,5 s après le dernier changement
-  await B.page.click("#sync-now");
-  await until(async () => Object.values(await songsOf(B.page)).filter((s) => s.fav).map((s) => s.title).sort().join() === favA, 8000, "le favori arrive sur B");
+  await until(async () => Object.values(await songsOf(B.page)).filter((s) => s.fav).map((s) => s.title).sort().join() === favA, 10000, "le favori arrive en direct sur B");
 
-  // B supprime une chanson, A ne l'a plus après synchronisation
+  // B supprime une chanson : elle disparaît en ligne et sur A
   await B.page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("karaoke-songs"));
-    const id = Object.keys(s).find((k) => s[k].title === "Zombie");
-    delete s[id];
+    delete s[Object.keys(s).find((k) => s[k].title === "Zombie")];
     localStorage.setItem("karaoke-songs", JSON.stringify(s));
   });
   await B.page.reload();
-  await until(async () => !Object.values((await server()).songs).some((s) => s.title === "Zombie"), 8000, "la suppression arrive en ligne");
-  await A.page.click("#t-reglages");
-  await A.page.click("#sync-now");
-  await until(async () => !Object.values(await songsOf(A.page)).some((s) => s.title === "Zombie"), 8000, "la suppression arrive sur A");
+  await until(async () => !Object.values((await onlineSongs(uid)) || {}).some((s) => s.title === "Zombie"), 15000, "la suppression arrive en ligne");
+  await until(async () => !Object.values(await songsOf(A.page)).some((s) => s.title === "Zombie"), 10000, "la suppression arrive sur A");
+
+  // B se déconnecte : l'appareil est vidé, le compte garde tout
+  await tab(B.page, "reglages");
+  await B.page.click("#acc-out");
+  await until(() => B.page.locator("#acc-off").isVisible(), 8000, "déconnexion de B");
+  check(Object.keys(await songsOf(B.page)).length === 0, "l'appareil B devrait être vidé après déconnexion");
+  check(Object.keys((await onlineSongs(uid)) || {}).length === 5, "le compte devrait garder ses 5 chansons");
+  check(/Sur cet appareil/.test(await statusOf(B.page)), "le statut de B devrait revenir à « Sur cet appareil »");
   await A.ctx.close();
   await B.ctx.close();
 });
 
+test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, EMAIL, PASS, true);
+  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await A.page.reload();
+  await until(async () => /En ligne/.test(await statusOf(A.page)), 15000, "toujours connecté après réouverture");
+  const B = await newPhone(base, null);
+  await signUp(B.page, EMAIL, PASS, true);
+  await until(async () => /existe déjà/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « un compte existe déjà »");
+  await B.page.fill("#acc-pass", "");
+  await B.page.click("#acc-reset");
+  await until(async () => /nouveau mot de passe/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe oublié »");
+  await A.ctx.close();
+  await B.ctx.close();
+});
+
+test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, EMAIL, PASS, true);
+  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte A créé");
+  const uidA = await uidOf(A.page);
+  await until(async () => Object.keys((await onlineSongs(uidA)) || {}).length === 6, 15000, "catalogue de A en ligne");
+  const C = await newPhone(base, null);
+  await signUp(C.page, "autre@exemple.fr", PASS, true);
+  await until(() => C.page.locator("#acc-on").isVisible(), 15000, "compte C créé");
+  const res = await C.page.evaluate(async ([ver, uid]) => {
+    const F = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`);
+    const db = F.getFirestore();
+    const out = {};
+    try { await F.getDoc(F.doc(db, "catalogues", uid)); out.read = "autorisé"; } catch (e) { out.read = e.code; }
+    try { await F.setDoc(F.doc(db, "catalogues", uid), { songs: {} }); out.write = "autorisé"; } catch (e) { out.write = e.code; }
+    try { await F.setDoc(F.doc(db, "autre", "x"), { a: 1 }); out.other = "autorisé"; } catch (e) { out.other = e.code; }
+    return out;
+  }, [FB_VER, uidA]);
+  check(res.read === "permission-denied" && res.write === "permission-denied" && res.other === "permission-denied", "accès non bloqué : " + JSON.stringify(res));
+  check(Object.keys((await onlineSongs(uidA)) || {}).length === 6, "le catalogue de A a été modifié par C");
+  await A.ctx.close();
+  await C.ctx.close();
+});
+
 // ---------- Lancement ----------
 (async () => {
+  const stopEmu = await startEmulators();
   const srv = await startServer();
   browser = await chromium.launch();
   let failed = 0;
@@ -338,6 +403,7 @@ test("Catalogue en ligne partagé entre deux appareils", async ({ base }) => {
     const before = problems.length;
     const t0 = Date.now();
     try {
+      if (t.name.startsWith("Compte")) await resetEmulators();
       await t.fn(srv);
       if (problems.length > before) throw new Error(problems.slice(before).join(" | "));
       console.log(`  ✓ ${t.name}  (${((Date.now() - t0) / 1000).toFixed(1)} s)`);
@@ -348,6 +414,7 @@ test("Catalogue en ligne partagé entre deux appareils", async ({ base }) => {
   }
   await browser.close();
   await srv.stop();
+  stopEmu();
   console.log(failed ? `\n${failed} vérification(s) en échec sur ${TESTS.length}.` : `\nTout est bon : ${TESTS.length} vérifications réussies.`);
   process.exit(failed ? 1 : 0);
 })();

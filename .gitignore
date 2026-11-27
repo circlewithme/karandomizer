@@ -16,3 +16,6 @@ playwright-report/
 
 # Réglages locaux de Claude Code
 .claude/settings.local.json
+
+# Journaux du simulateur Firebase (npm test)
+*-debug.log
