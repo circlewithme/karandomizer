@@ -232,6 +232,9 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .mm{display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:600}
 .meta .fav{color:#e0336e}
 .meta .warn{color:light-dark(#8a5a00,#ffcf5c);font-weight:600}
+.list li{position:relative}.favb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--muted);font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}.favb[aria-pressed=true]{color:#e0336e}
+.list.grid .favb{top:6px;right:6px;transform:none;background:rgba(255,255,255,.88);color:#6b5566;width:40px;height:40px}.list.grid .favb[aria-pressed=true]{color:#e0336e}
+.list.rows .card{padding-right:54px!important}
 .list.rows .card{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;align-items:center;padding:6px 12px 6px 6px}
 .list.rows .pic{width:56px;height:56px;border-radius:11px}
 .list.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
@@ -259,6 +262,8 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 
 /* fiche */
 .sheet{position:fixed;inset:0;background:rgba(20,6,16,.55);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+body:has(#sheet:not([hidden])){overflow:hidden}
+.sheet{touch-action:none;overscroll-behavior:contain}.sheet .box{touch-action:pan-y;overscroll-behavior:contain}
 .sheet .box{background:var(--bg);width:min(100%,560px);max-height:92vh;max-height:92dvh;overflow:auto;border-radius:24px 24px 0 0;padding:10px 20px calc(22px + env(safe-area-inset-bottom));display:grid;gap:14px;animation:up .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 @media(min-width:761px){.sheet{align-items:center;padding:16px}.sheet .box{border-radius:22px}}
@@ -556,7 +561,7 @@ function render(){
   $('#count2').textContent=total?plural(list.length):'';
   $('#list').className='list '+viewMode;
   $('#c-view').innerHTML=viewMode==='rows'?IC.grid:IC.rows;$('#c-view').setAttribute('aria-label',viewMode==='rows'?'Afficher en grandes cartes':'Afficher en liste');
-  $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Ajoutez des chansons dans l\'onglet Ajouter.')+'</li>';
+  $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button><button class="favb" type="button" data-lfav="'+esc(s.id)+'" aria-pressed="'+!!s.fav+'" aria-label="'+(s.fav?'Retirer des favoris':'Ajouter aux favoris')+'">'+(s.fav?'♥':'♡')+'</button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Ajoutez des chansons dans l\'onglet Ajouter.')+'</li>';
   if(typeof renderSugg==='function'&&!$('#v-ajouter').hidden)try{renderSugg()}catch(e){}
   {const k=['mood','style','diff','era','lang'].filter(x=>fC[x]).length+(fC.check?1:0);$('#c-active').textContent=k?String(k):'';const f=['style','era','lang'].filter(x=>fT[x]).length+(fT.fav?1:0);$('#f-active').textContent=f?String(f):'';}
   {const n=all().filter(s=>!s.mood).length;$('#cls-row').hidden=!n&&!clsNote;$('#cls-text').textContent=clsNote||plural(n)+' sans ambiance';$('#cls-auto').hidden=!n;}
@@ -648,7 +653,7 @@ function sung(id){const s=songs[id];if(!s)return;put(id,{...s,sung:(s.sung||0)+1
 
 function openSheet(id,keepFold){
   const s=songs[id];if(!s)return;confirmDel=false;
-  const box=$('#sheet-box');box.dataset.kind='song';const wasOpen=!$('#sheet').hidden,foldOpen=keepFold||s.meta==='check'||s.meta==='miss';
+  const box=$('#sheet-box');box.dataset.kind='song';const wasOpen=!$('#sheet').hidden;
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead">'+pic(s)+'<div><h2 id="s-title">'+esc(s.title)+'</h2><p class="art">'+esc(s.artist||'Artiste inconnu')+(s.year?' · '+esc(s.year):'')+'</p></div><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +'<div class="tags soft">'+tags(s)+'</div>'
    +'<p class="hint">'+(s.sung?'Chantée '+esc(s.sung)+' fois · dernière fois le '+esc(new Date(s.lastSung).toLocaleDateString('fr-FR')):'Jamais chantée pour l\'instant')+'</p>'
@@ -656,20 +661,15 @@ function openSheet(id,keepFold){
    +'<div class="row3"><button class="btn" type="button" data-sungs="'+esc(id)+'">'+IC.check+'Chantée</button><button class="btn" type="button" data-fav="'+esc(id)+'" aria-pressed="'+!!s.fav+'">'+(s.fav?'♥ Favori':'♡ Favori')+'</button><button class="btn" type="button" data-edit="'+esc(id)+'">✏️ Modifier</button></div>'
    +'<div><p class="lab2">Ambiance'+(s.moodAuto&&s.mood?' (proposée)':'')+'</p><div class="chips">'+Object.entries(MOODL).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-setmood="'+k+'" data-id="'+esc(id)+'" aria-pressed="'+(s.mood===k)+'">'+moodChip(k)+'</button>').join('')+'</div></div>'
    +'<p class="msg" id="s-msg" role="status"></p>'
-   +'<details class="fold" id="s-fold"'+(foldOpen?' open':'')+'><summary>Modifier les infos</summary>'
-   +(s.meta==='check'?'<p class="hint">Infos iTunes à vérifier'+(s.itunes?' (trouvé : '+esc(s.itunes)+')':'')+'.</p><div class="actions"><button class="btn" type="button" data-okmeta="'+esc(id)+'">'+IC.check+'Les infos sont bonnes</button></div>':s.meta==='miss'?'<p class="hint">Pas trouvée automatiquement sur iTunes.</p>':s.meta==='pending'?'<p class="hint">Infos iTunes en attente.</p>':'')
-   +'<label>Langue'+(s.langAuto&&s.lang?' (devinée)':'')+'<select id="s-lang" data-id="'+esc(id)+'"><option value="">Non précisée</option>'+Object.entries(LANG).map(([k,v])=>'<option value="'+k+'"'+(s.lang===k?' selected':'')+'>'+v+'</option>').join('')+'</select></label>'
-   +'<label>Lien de la version karaoké<input type="url" id="s-link" placeholder="Collez le lien de la bonne version"></label><p class="hint">'+(s.link?'L\'appli utilise votre lien.':'Aucun lien : l\'appli lance une recherche YouTube.')+'</p><div class="actions"><button class="btn" type="button" data-savelink="'+esc(id)+'">Enregistrer le lien</button>'+(s.link?'<button class="btn" type="button" data-autolink="'+esc(id)+'">Revenir à la recherche auto</button>':'')+'</div>'
-   +'<div class="actions"><button class="btn" type="button" data-edit="'+esc(id)+'">✏️ Modifier toute la fiche</button><button class="btn danger" type="button" data-del="'+esc(id)+'">Supprimer</button></div>'
-   +'</details>';
-  $('#s-link').value=s.link||'';
+   +(s.meta==='check'?'<div class="fold-note"><p class="hint">Infos iTunes à vérifier'+(s.itunes?' (trouvé : '+esc(s.itunes)+')':'')+'.</p><div class="actions"><button class="btn" type="button" data-okmeta="'+esc(id)+'">'+IC.check+'Les infos sont bonnes</button></div></div>':s.meta==='miss'?'<p class="hint">Pas trouvée automatiquement sur iTunes.</p>':s.meta==='pending'?'<p class="hint">Infos iTunes en attente.</p>':'')
+   +'<p class="hint">'+(s.link?'L\'appli utilise votre lien karaoké.':'Aucun lien : l\'appli lance une recherche YouTube.')+'</p>';
   $('#sheet').hidden=false;if(!wasOpen)box.querySelector('[data-close]').focus({preventScroll:true});
 }
 /* fiche d'édition : tous les champs dans la même fenêtre (ajout et modification) */
 let edit=null;
 function editFields(s){return {title:s.title||'',artist:s.artist||'',year:s.year?String(s.year):'',style:s.style||'',mood:MOODL[s.mood]?s.mood:'',diff:String(s.diff||2),lang:s.langAuto?'':(s.lang||''),link:s.link||'',fav:!!s.fav}}
 function openEdit(id,o){
-  o=o||{};const s=id&&songs[id]?songs[id]:{title:o.title||'',diff:2};
+  o=o||{};confirmDel=false;const s=id&&songs[id]?songs[id]:{title:o.title||'',diff:2};
   edit={id:id||null,init:editFields(s),cur:editFields(s),art:'',found:null,busy:false,note:o.note||'',back:!!o.back,fromAdd:!!o.fromAdd,moodWait:!!(id&&autoIds.has(id)&&!s.mood),moodProposed:false};
   renderEdit();$('#sheet').hidden=false;
   if(!id)setTimeout(()=>{const t=$('#e-title');if(t)t.focus()},50);
@@ -694,6 +694,7 @@ function renderEdit(){
    +(e.found?(e.found.length?'<ul class="results">'+e.found.map((r,i)=>'<li>'+pic(r)+'<div><div class="t">'+esc(r.title)+'</div><div class="a">'+esc(r.artist)+(r.year?' · '+esc(r.year):'')+(r.style?' · '+esc(r.style):'')+'</div></div><div class="acts"><button class="btn main small" type="button" data-efound="'+i+'">Choisir</button></div></li>').join('')+'</ul>':'<p class="hint">Rien trouvé sur iTunes pour ce titre et cet artiste.</p>'):'')+'</div>'
    +'</form>'
    +'<p class="msg" id="e-msg" role="status"></p>'
+   +(e.id?'<button class="btn danger" type="button" data-del="'+esc(e.id)+'">Supprimer cette chanson</button>':'')
    +'<div class="ffoot"><button class="btn" type="button" data-ecancel>Annuler</button><button class="btn main" type="button" data-esave>Enregistrer</button></div>';
 }
 function readEdit(){
@@ -770,7 +771,7 @@ $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'ro
 $('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim(),fromAdd:true}));
 $('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung','recent'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
 $('#q').addEventListener('input',e=>{fC.q=e.target.value;render()});
-$('#list').addEventListener('click',e=>{const b=e.target.closest('button[data-id]');if(b)openSheet(b.dataset.id)});
+$('#list').addEventListener('click',e=>{const f=e.target.closest('button[data-lfav]');if(f){const o=songs[f.dataset.lfav];if(o)put(f.dataset.lfav,{...o,fav:!o.fav});return}const b=e.target.closest('button[data-id]');if(b)openSheet(b.dataset.id)});
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.sung){sungNow=t.dataset.sung;sung(t.dataset.sung)}
@@ -796,28 +797,18 @@ $('#sheet').addEventListener('click',e=>{
   else if(t.dataset.fk){(filterFor==='T'?fT:fC)[t.dataset.fk]=t.dataset.fv;render();renderFilters()}
   else if(t.dataset.ftog){const F=filterFor==='T'?fT:fC;F[t.dataset.ftog]=!F[t.dataset.ftog];render();renderFilters()}
   else if(t.hasAttribute('data-freset')){if(filterFor==='T')Object.assign(fT,{style:'',era:'',lang:'',fav:false});else Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',check:false});render();renderFilters()}
-  else if(t.dataset.fav){const s=songs[t.dataset.fav];put(t.dataset.fav,{...s,fav:!s.fav});openSheet(t.dataset.fav,$('#s-fold').open);$('#s-msg').textContent=s.fav?'Retirée des favoris.':'Ajoutée aux favoris.'}
-  else if(t.dataset.sungs){const id=t.dataset.sungs;sung(id);if(current===id)sungNow=id;openSheet(id,$('#s-fold').open);$('#s-msg').textContent='Noté ! Bravo 🎤';render()}
-  else if(t.dataset.savelink){const v=$('#s-link').value.trim();if(v&&!/^https:\/\//.test(v)){msg.textContent='Le lien doit commencer par https://';return}const id=t.dataset.savelink;put(id,{...songs[id],link:v});openSheet(id,true);$('#s-msg').textContent='Lien enregistré.'}
-  else if(t.dataset.autolink){const id=t.dataset.autolink;put(id,{...songs[id],link:''});openSheet(id,true);$('#s-msg').textContent='Retour à la recherche automatique.'}
+  else if(t.dataset.fav){const s=songs[t.dataset.fav];put(t.dataset.fav,{...s,fav:!s.fav});openSheet(t.dataset.fav);$('#s-msg').textContent=s.fav?'Retirée des favoris.':'Ajoutée aux favoris.'}
+  else if(t.dataset.sungs){const id=t.dataset.sungs;sung(id);if(current===id)sungNow=id;openSheet(id);$('#s-msg').textContent='Noté ! Bravo 🎤';render()}
   else if(t.dataset.edit)openEdit(t.dataset.edit,{back:true});
-  else if(t.dataset.setmood){const id=t.dataset.id,o=songs[id];put(id,{...o,mood:o.mood===t.dataset.setmood&&!o.moodAuto?'':t.dataset.setmood,moodAuto:false,moodMine:true});openSheet(id,$('#s-fold').open)}
+  else if(t.dataset.setmood){const id=t.dataset.id,o=songs[id];put(id,{...o,mood:o.mood===t.dataset.setmood&&!o.moodAuto?'':t.dataset.setmood,moodAuto:false,moodMine:true});openSheet(id)}
   else if(t.dataset.cls){const id=t.dataset.id;put(id,{...songs[id],mood:t.dataset.cls,moodAuto:false,moodMine:true});openClassify()}
   else if(t.dataset.clsskip){clsSkip.add(t.dataset.clsskip);openClassify()}
   else if(t.dataset.okmeta){const id=t.dataset.okmeta;put(id,{...songs[id],meta:'ok'});openSheet(id,true)}
   else if(t.dataset.research)openEdit(t.dataset.research,{back:true,itunes:true});
-  else if(t.dataset.del){if(!confirmDel){confirmDel=true;t.textContent='Confirmer la suppression';return}remove(t.dataset.del);closeSheet()}
+  else if(t.dataset.del){if(!confirmDel){confirmDel=true;t.textContent='Confirmer la suppression';return}edit=null;remove(t.dataset.del);closeSheet()}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 $('#sheet').addEventListener('submit',e=>{e.preventDefault();if(edit)saveEdit()});
-$('#sheet').addEventListener('change',e=>{
-  if(e.target.id!=='s-lang')return;
-  const id=e.target.dataset.id,v=e.target.value,s=songs[id];if(!s)return;
-  put(id,{...s,lang:v,langAuto:false});
-  let n=0;const a=norm(s.artist);
-  if(v&&a)for(const [oid,o] of Object.entries(songs))if(oid!==id&&norm(o.artist)===a&&o.langAuto&&o.lang!==v){put(oid,{...o,lang:v,langAuto:true});n++}
-  openSheet(id,true);$('#s-msg').textContent='Langue enregistrée'+(n?', et appliquée à '+n+' autre'+(n>1?'s':'')+' chanson'+(n>1?'s':'')+' de cet artiste':'')+'.';
-});
 
 /* recherche iTunes */
 function stopAudio(){if(audio){audio.pause();audio=null}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
