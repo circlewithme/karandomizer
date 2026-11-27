@@ -89,6 +89,24 @@ Onglet **Tirage** : un seul gros bouton, et en dessous quelques lignes.
 
 Sur la chanson tirée : **▶** sur la pochette joue un extrait de 30 secondes (avec un fondu), **Chanter sur YouTube**, **J'ai chanté / Chanté !**, **Une autre**. Une chanson qui plaît peut être gardée avec **+ Ajouter à mon catalogue**.
 
+## Les vidéos karaoké 🎬
+
+Après un tirage (ou depuis la fiche d'une chanson), « Lancer la vidéo karaoké » ouvre la vidéo **dans l'appli**, en grand. Touchez le plein écran de la vidéo, ou tournez le téléphone, pour l'agrandir.
+
+- **La vidéo ne va pas ?** « 🎬 Changer de vidéo » propose d'autres vidéos karaoké : celle que vous choisissez est retenue pour la chanson et revient la prochaine fois (sur tous vos appareils si vous êtes connecté).
+- **Pas de vidéo trouvée ?** « Chercher sur YouTube », copiez le lien de la bonne vidéo (« Partager » puis « Copier le lien »), revenez dans l'appli et touchez « Coller le lien copié ».
+- Quelques chaînes interdisent la lecture en dehors de YouTube : choisissez une autre vidéo, ou « Ouvrir dans YouTube ».
+
+### Recherche automatique des vidéos (facultatif, gratuit)
+
+Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans « clé ») : vous collez le lien une fois par chanson. Pour qu'elle trouve la vidéo toute seule, créez une clé gratuite (environ 100 nouvelles chansons par jour ; une vidéo trouvée est retenue, la rechercher ne coûte qu'une fois) :
+
+1. Ouvrez https://console.cloud.google.com/ avec le compte Google de Firebase, et choisissez en haut le projet **kararoulette**.
+2. Menu ☰ → **API et services** → **Bibliothèque** → cherchez **YouTube Data API v3** → **Activer**.
+3. **API et services** → **Identifiants** → **Créer des identifiants** → **Clé API**.
+4. Sur la clé créée → **Modifier** : *Restrictions relatives aux applications* = **Sites web**, ajoutez `https://karandomizer.netlify.app/*` ; *Restrictions relatives aux API* = **YouTube Data API v3**. Enregistrez.
+5. Envoyez la clé à Claude (elle est faite pour être visible dans une page web, comme celle de Firebase, la restriction de l'étape 4 la protège) : il la colle dans l'appli.
+
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :
