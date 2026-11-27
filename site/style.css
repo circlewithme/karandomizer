@@ -294,3 +294,6 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .singer{display:flex;align-items:center;gap:12px}.singer p{margin:0;font-size:18px}
 .pdone{margin:0;padding-left:22px;display:grid;gap:6px}.pdone span{color:var(--muted)}
 .past summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.past ul{margin:0;padding-left:18px;display:grid;gap:10px}.past small{color:var(--muted)}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.seg2 .btn[aria-pressed=true],.chips .chip[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.chips .chip small{opacity:.75;font-weight:600}
+.screen .linkbtn.plus{color:#ffd23f;justify-self:center}
