@@ -303,3 +303,12 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .prate{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;font-size:13px;color:#f3d9e6}
 .prate button{min-height:36px;min-width:52px;border-radius:10px;border:1.5px solid rgba(255,255,255,.25);background:none;cursor:pointer;padding:0 8px}
 .prate button[aria-pressed=true]{background:rgba(255,210,63,.18);border-color:#ffd23f}
+/* extrait sur la pochette */
+.cover{position:relative;width:max-content}
+.pvbtn{position:absolute;right:-6px;bottom:-6px;width:44px;height:44px;border-radius:50%;border:0;display:grid;place-items:center;background:#ffd23f;color:#23081d;box-shadow:0 4px 12px rgba(0,0,0,.45);cursor:pointer}
+.pvbtn.busy{opacity:.6}.pvbtn.none{opacity:.35}
+/* playlists Deezer en liste */
+.dzlist{display:grid;gap:8px}
+.dzrow{display:grid;grid-template-columns:56px minmax(0,1fr) 28px;gap:12px;align-items:center;width:100%;padding:8px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.dzrow .pic{width:56px;height:56px;border-radius:10px}.dzrow .t{display:block;font-weight:700}.dzrow .a{display:block;color:var(--muted);font-size:14px}
+.dzrow[aria-pressed=true]{border-color:var(--band);box-shadow:0 0 0 1px var(--band)}.dzrow .ok{color:var(--band)}
