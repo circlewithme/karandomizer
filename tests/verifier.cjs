@@ -271,12 +271,16 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   check(/controls=0/.test(await src()) && /enablejsapi=1/.test(await src()), "la barre de commandes de YouTube devrait être masquée : " + (await src()));
   await until(async () => (await page.locator("#player .pl-bar").isVisible()) && /0:00 \/ 3:00/.test(await page.locator("#player .pl-time").innerText()), 6000, "barre de commandes de l'appli reliée au lecteur");
   // en lecture : vitre transparente par-dessus la vidéo ; en pause : notre rideau à la place de l'écran de pause de YouTube
-  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", "la vitre de lecture devrait couvrir la vidéo");
+  // au lancement, notre rideau « C'est parti ! » cache les boutons que YouTube montre quelques secondes, puis la vitre transparente
+  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "go", "le rideau « C'est parti ! » devrait cacher le début");
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 6000, "vitre transparente après le lancement");
   await page.click('#player .pl-bar [data-yc="play"]');
   await until(async () => (await page.locator('#player .pl-bar [data-yc="play"]').getAttribute("aria-label")) === "Lecture", 3000, "pause par le bouton de l'appli");
   await until(async () => /En pause/.test(await page.locator("#player .pl-cover").innerText()), 3000, "rideau « En pause » par-dessus la vidéo");
   await page.click("#player .pl-cover");
-  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 3000, "reprise en touchant le rideau");
+  // après une pause : seulement les bandes du haut et du bas, puis la vitre transparente
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "bands", 3000, "bandes après la reprise");
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 6000, "reprise en touchant le rideau");
   await page.click('#player [data-yc="fwd"]');
   await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "+10 secondes");
   await page.click('#player [data-yc="mute"]');

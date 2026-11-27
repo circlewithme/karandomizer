@@ -1784,8 +1784,8 @@ function ytChoose(id,note){
    par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
-let ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,seeking:false,hello:null,noCover:false,check:null};
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,seeking:false,hello:null,noCover:false,check:null};const b=$('#player .pl-bar');if(b)b.hidden=true}
+let ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,seeking:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null};
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,seeking:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null};const b=$('#player .pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -1808,13 +1808,21 @@ function ytBar(){
    en lecture, une vitre transparente qui laisse voir la vidéo (et le coin du logo YouTube) et met en pause au toucher ;
    au démarrage, en pause et à la fin, un rideau aux couleurs de l'appli à la place du titre et des « Plus de vidéos ».
    Rien tant que le lecteur ne répond pas, et plus rien si une commande n'est pas suivie d'effet (iPhone) : on ne bloque jamais la vidéo. */
+// juste après le lancement, YouTube montre ses boutons quelques secondes : au tout début, notre rideau « C'est parti ! » (l'intro, sans paroles) ;
+// après une pause, seulement deux bandes en haut et en bas (titre, « Plus de vidéos »), pour laisser voir les paroles au milieu
+const YT_HIDE_MS=3500;
 function ytCover(){
   const c=$('#player .pl-cover');if(!c||!yt)return;
+  clearTimeout(ytP.coverT);
   if(!ytP.ready||ytP.noCover){c.hidden=true;return}
-  const st=ytP.state,mode=st===1||st===3?'play':st===0?'end':st===2?'pause':'start';
+  const st=ytP.state,left=ytP.since+YT_HIDE_MS-Date.now();
+  let mode=st===1||st===3?'play':st===0?'end':st===2?'pause':'start';
+  if(mode==='play'&&left>0){mode=ytP.first?'go':'bands';ytP.coverT=setTimeout(ytCover,left+50)}
   c.hidden=false;if(c.dataset.mode===mode)return;c.dataset.mode=mode;
-  c.setAttribute('aria-label',mode==='play'?'Mettre en pause':'Lancer la vidéo');
-  c.innerHTML=mode==='play'?'':'<div class="pl-curtain"><p class="pl-c-big">'+(mode==='end'?'🎉 Bravo&#8239;!':mode==='pause'?'En pause':'🎤 Prêt&#8239;?')+'</p><p class="pl-c-title">'+esc(yt.s.title)+'</p><span class="pl-c-btn">'+(mode==='end'?'↺ Rejouer':'▶ '+(mode==='pause'?'Reprendre':'C\'est parti'))+'</span></div>';
+  c.setAttribute('aria-label',mode==='play'||mode==='bands'||mode==='go'?'Mettre en pause':'Lancer la vidéo');
+  const yt1='<span class="pl-c-yt">Vidéo YouTube</span>';
+  c.innerHTML=mode==='play'?'':mode==='bands'?'<span class="pl-band top"></span><span class="pl-band bot"></span>'
+    :'<div class="pl-curtain"><p class="pl-c-big">'+(mode==='go'?'🎤 C\'est parti&#8239;!':mode==='end'?'🎉 Bravo&#8239;!':mode==='pause'?'En pause':'🎤 Prêt&#8239;?')+'</p><p class="pl-c-title">'+esc(yt.s.title)+'</p>'+(mode==='go'?'':'<span class="pl-c-btn">'+(mode==='end'?'↺ Rejouer':'▶ '+(mode==='pause'?'Reprendre':'C\'est parti'))+'</span>')+yt1+'</div>';
 }
 function ytWatchPlay(){clearTimeout(ytP.check);ytP.check=setTimeout(()=>{if(!(ytP.real===1||ytP.real===3)&&yt){ytP.noCover=true;yt.msg='Touchez la vidéo pour la lancer.';ytCover();renderPlayer()}},2500)}
 window.addEventListener('message',e=>{
@@ -1822,9 +1830,11 @@ window.addEventListener('message',e=>{
   let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(x){return}if(!d||typeof d!=='object')return;
   if(!ytP.ready){ytP.ready=true;clearInterval(ytP.hello)}
   const i=d.info;
+  const prev=ytP.real;
   if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
   else if(d.event==='onError'&&yt){yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisissez-en une autre.';yt.more=true;renderPlayer()}
   else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
+  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played;ytP.played=true}
   ytBar();
 });
 function ytControl(c){
