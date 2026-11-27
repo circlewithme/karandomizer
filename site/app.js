@@ -1810,20 +1810,19 @@ function ytBar(){
    Rien tant que le lecteur ne répond pas, et plus rien si une commande n'est pas suivie d'effet (iPhone) : on ne bloque jamais la vidéo. */
 // juste après le lancement, YouTube montre ses boutons quelques secondes : au tout début, notre rideau « C'est parti ! » (l'intro, sans paroles) ;
 // après une pause, seulement deux bandes en haut et en bas (titre, « Plus de vidéos »), pour laisser voir les paroles au milieu
-const YT_HIDE_MS=5500; // YouTube laisse ses boutons 4 à 5 s après une reprise ou un saut (vu sur les vidéos du propriétaire)
-// avancer, reculer ou recommencer fait aussi réapparaître les boutons de YouTube : on remet les bandeaux
-function ytHide(){if(ytP.state===1||ytP.state===3){ytP.since=Date.now();ytP.first=false;ytCover()}}
+const YT_HIDE_MS=5500; // YouTube laisse ses boutons 4 à 5 s après le lancement (vu sur les vidéos du propriétaire)
 function ytCover(){
   const c=$('#player .pl-cover');if(!c||!yt)return;
   clearTimeout(ytP.coverT);
   if(!ytP.ready||ytP.noCover){c.hidden=true;return}
   const st=ytP.state,left=ytP.since+YT_HIDE_MS-Date.now();
   let mode=st===1||st===3?'play':st===0?'end':st===2?'pause':'start';
-  if(mode==='play'&&left>0){mode=ytP.first?'go':'bands';ytP.coverT=setTimeout(ytCover,left+50)}
+  // seulement au tout début de la chanson ; après une pause ou un saut, la vidéo reste entièrement visible (choix du propriétaire : ne jamais cacher les paroles)
+  if(mode==='play'&&left>0&&ytP.first){mode='go';ytP.coverT=setTimeout(ytCover,left+50)}
   c.hidden=false;if(c.dataset.mode===mode)return;c.dataset.mode=mode;
-  c.setAttribute('aria-label',mode==='play'||mode==='bands'||mode==='go'?'Mettre en pause':'Lancer la vidéo');
+  c.setAttribute('aria-label',mode==='play'||mode==='go'?'Mettre en pause':'Lancer la vidéo');
   const yt1='<span class="pl-c-yt">Vidéo YouTube</span>';
-  c.innerHTML=mode==='play'?'':mode==='bands'?'<span class="pl-band top"><b>'+esc(yt.s.title)+'</b>'+(yt.s.artist?' · '+esc(yt.s.artist):'')+'</span><span class="pl-band mid">♪</span><span class="pl-band bot">🎤 Kararoulette</span>'
+  c.innerHTML=mode==='play'?''
     :'<div class="pl-curtain"><p class="pl-c-big">'+(mode==='go'?'🎤 C\'est parti&#8239;!':mode==='end'?'🎉 Bravo&#8239;!':mode==='pause'?'En pause':'🎤 Prêt&#8239;?')+'</p><p class="pl-c-title">'+esc(yt.s.title)+'</p>'+(mode==='go'?'':'<span class="pl-c-btn">'+(mode==='end'?'↺ Rejouer':'▶ '+(mode==='pause'?'Reprendre':'C\'est parti'))+'</span>')+yt1+'</div>';
 }
 function ytWatchPlay(){clearTimeout(ytP.check);ytP.check=setTimeout(()=>{if(!(ytP.real===1||ytP.real===3)&&yt){ytP.noCover=true;yt.msg='Touchez la vidéo pour la lancer.';ytCover();renderPlayer()}},2500)}
@@ -1841,15 +1840,15 @@ window.addEventListener('message',e=>{
 });
 function ytControl(c){
   if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else if(ytP.state===0){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.state=1;ytWatchPlay()}else{ytCmd('playVideo');ytP.state=1;ytWatchPlay()}}
-  else if(c==='restart'){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay();ytHide()}
-  else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true]);ytHide()}
-  else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true]);ytHide()}
+  else if(c==='restart'){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay()}
+  else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true])}
+  else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='mute'){ytCmd(ytP.muted?'unMute':'mute');ytP.muted=!ytP.muted}
   ytBar();
 }
 {const r=$('#player .pl-seek');
  r.addEventListener('input',()=>{ytP.seeking=true;ytBar()});
- r.addEventListener('change',()=>{ytP.cur=+r.value;ytCmd('seekTo',[ytP.cur,true]);ytP.seeking=false;ytBar();ytHide()});}
+ r.addEventListener('change',()=>{ytP.cur=+r.value;ytCmd('seekTo',[ytP.cur,true]);ytP.seeking=false;ytBar()});}
 function renderPlayer(){
   const y=yt,box=$('#player');if(!y||box.hidden)return;
   const vbox=box.querySelector('.pl-video');

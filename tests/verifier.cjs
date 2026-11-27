@@ -278,12 +278,12 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await until(async () => (await page.locator('#player .pl-bar [data-yc="play"]').getAttribute("aria-label")) === "Lecture", 3000, "pause par le bouton de l'appli");
   await until(async () => /En pause/.test(await page.locator("#player .pl-cover").innerText()), 3000, "rideau « En pause » par-dessus la vidéo");
   await page.click("#player .pl-cover");
-  // après une pause : seulement les bandes du haut et du bas, puis la vitre transparente
-  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "bands", 3000, "bandes après la reprise");
-  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 10000, "reprise en touchant le rideau");
+  // après une pause : la vidéo entièrement visible tout de suite (rien ne cache les paroles)
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 3000, "vidéo entièrement visible après la reprise");
   await page.click('#player [data-yc="fwd"]');
   await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "+10 secondes");
-  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "bands", "après un saut de +10 s, les bandeaux devraient cacher les boutons de YouTube");
+  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", "après un saut de +10 s, la vidéo devrait rester entièrement visible");
+  check(!(await page.locator("#player .pl-band").count()), "aucun bandeau ne devrait cacher la vidéo");
   await page.click('#player [data-yc="mute"]');
   await until(async () => (await page.locator('#player [data-yc="mute"]').getAttribute("aria-label")) === "Remettre le son", 3000, "son coupé");
   // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
