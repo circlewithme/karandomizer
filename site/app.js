@@ -992,59 +992,153 @@ $('#sg-list').addEventListener('click',e=>{
   else if(t.dataset.splay!==undefined){const r=items[+t.dataset.splay];if(r&&r.preview)playPreview(t,r.preview)}
 });
 
-/* catalogue en ligne (fonction Netlify /api/catalogue) */
-const SYNC_URL='/api/catalogue',canSync=/^https?:$/.test(location.protocol);
-let syncCode='',syncBase=null,syncTimer=null,syncBusy=false,syncAgain=false,syncAt='',syncNote='',syncErr=false;
-try{syncCode=localStorage.getItem('karaoke-sync-code')||'';syncBase=JSON.parse(localStorage.getItem('karaoke-sync-base')||'null')}catch(e){}
+/* ===== Comptes et catalogue en ligne (Firebase) =====
+   Chaque compte a un document catalogues/{uid} = {songs:{id: chanson}, updated}.
+   La copie locale (localStorage) reste la référence de l'affichage ; syncBase = dernier état connu en ligne.
+   Les changements locaux = différence entre songs et syncBase, envoyés chanson par chanson (FieldPath),
+   donc deux appareils qui modifient des chansons différentes ne s'écrasent pas.
+   Le kit Firebase n'est chargé que si un compte est utilisé sur cet appareil. */
+const FB_VER='13.2.0';
+const FIREBASE={apiKey:'',authDomain:'',projectId:'',appId:''}; // réglages publics du projet Firebase (pas des secrets)
+const TEST=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&window.KARA_TEST||null; // simulateur, seulement en local
+const FBCONF=TEST?TEST.config:FIREBASE;
+const canSync=/^https?:$/.test(location.protocol)&&!!FBCONF.apiKey;
+let fb=null,fbLoading=null,fbUser=null,fbUnsub=null,fbRef=null,accBusy=false,outArmed=false;
+let syncBase=null,syncTimer=null,syncBusy=false,syncAgain=false,syncAt='',syncNote='',syncErr=false;
+let accUid='';
+try{accUid=localStorage.getItem('karaoke-account')||'';syncBase=JSON.parse(localStorage.getItem('karaoke-fb-base')||'null');localStorage.removeItem('karaoke-sync-code');localStorage.removeItem('karaoke-sync-base')}catch(e){}
 if(!syncBase||typeof syncBase!=='object'||Array.isArray(syncBase))syncBase=null;
-function saveSync(){try{if(syncCode)localStorage.setItem('karaoke-sync-code',syncCode);else localStorage.removeItem('karaoke-sync-code');if(syncBase)localStorage.setItem('karaoke-sync-base',JSON.stringify(syncBase));else localStorage.removeItem('karaoke-sync-base')}catch(e){}}
+function saveSync(){try{if(accUid)localStorage.setItem('karaoke-account',accUid);else localStorage.removeItem('karaoke-account');if(syncBase)localStorage.setItem('karaoke-fb-base',JSON.stringify(syncBase));else localStorage.removeItem('karaoke-fb-base')}catch(e){}}
 const sameSong=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 function diffOps(from,to){const ops=[];for(const id of Object.keys(to))if(!from[id]||!sameSong(from[id],to[id]))ops.push({id,song:to[id]});for(const id of Object.keys(from))if(!Object.prototype.hasOwnProperty.call(to,id))ops.push({id,song:null});return ops}
 function applyOps(base,ops){const r={...base};for(const o of ops){if(o.song===null)delete r[o.id];else r[o.id]=o.song}return r}
 function cleanServer(d){const r={};if(d&&d.songs&&typeof d.songs==='object'&&!Array.isArray(d.songs))for(const [id,s] of Object.entries(d.songs))if(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(id)&&s&&typeof s==='object'&&typeof s.title==='string')r[id]=s.mood==='triste'?{...s,mood:'doux'}:s;return r}
-function scheduleSync(ms){if(!syncCode||!canSync)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,ms===undefined?1500:ms)}
+function scheduleSync(ms){if(!fbUser||!syncBase)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,ms===undefined?1500:ms)}
+const hhmm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
 function showSync(text){
-  $('#sync-off').hidden=!!syncCode||!canSync;$('#sync-on').hidden=!syncCode||!canSync;
-  if(!canSync)$('#sync-intro').textContent='Le catalogue en ligne fonctionne sur le site publié avec Netlify, pas quand le fichier est ouvert directement sur l\'ordinateur.';
-  if(text!==undefined)$('#sync-msg').textContent=text;
+  const on=!!fbUser;
+  $('#acc-off').hidden=on||!canSync;$('#acc-on').hidden=!on;
+  if(!canSync)$('#acc-intro').textContent=location.protocol==='file:'?'Les comptes fonctionnent sur le site publié, pas quand le fichier est ouvert directement sur l\'ordinateur. Les chansons restent sur cet appareil.':'Les comptes ne sont pas encore activés sur ce site. Les chansons restent sur cet appareil.';
+  if(on){$('#acc-who').textContent=fbUser.email||fbUser.displayName||'compte';$('#acc-verify').hidden=fbUser.emailVerified||!(fbUser.providerData||[]).some(p=>p.providerId==='password')}
+  if(text!==undefined)$('#acc-msg').textContent=text;
   if(saveErr){setStatus('Mémoire pleine · faites une sauvegarde','warn');return}
   if(qRun&&pendingList().length)return;
-  setStatus(syncCode&&canSync?(syncErr?'Hors ligne · envoi plus tard':syncAt?'En ligne · à jour à '+syncAt:'En ligne'):'Sur cet appareil',syncCode&&canSync?(syncErr?'warn':'ok'):'local');
+  if(!on){setStatus(accUid&&canSync?'Connexion…':'Sur cet appareil',accUid&&canSync?'busy':'local');return}
+  setStatus(syncErr?'Hors ligne · envoi plus tard':syncAt?'En ligne · à jour à '+syncAt:'Connexion…',syncErr?'warn':syncAt?'ok':'busy');
+}
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(Object.assign(new Error('timeout'),{code:'timeout'})),ms))]);
+function loadFb(){
+  if(fbLoading)return fbLoading;
+  const u='https://www.gstatic.com/firebasejs/'+FB_VER+'/firebase-';
+  fbLoading=Promise.all([import(u+'app.js'),import(u+'auth.js'),import(u+'firestore.js')]).then(([A,U,F])=>{
+    const app=A.initializeApp(FBCONF),auth=U.getAuth(app),db=F.getFirestore(app);auth.languageCode='fr';
+    if(TEST&&TEST.emulator){U.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080)}
+    fb={...U,...F,auth,db};
+    U.onAuthStateChanged(auth,onUser);
+    U.getRedirectResult(auth).catch(e=>showSync(authMsg(e)));
+    return fb;
+  });
+  fbLoading.catch(()=>{fbLoading=null;syncErr=true;showSync('Impossible de joindre le service des comptes pour l\'instant. Vos chansons restent sur cet appareil.')});
+  return fbLoading;
+}
+function authMsg(e){
+  const c=(e&&e.code)||'';
+  return ({'auth/invalid-credential':'E-mail ou mot de passe incorrect.','auth/wrong-password':'E-mail ou mot de passe incorrect.','auth/user-not-found':'Aucun compte avec cet e-mail.',
+    'auth/email-already-in-use':'Un compte existe déjà avec cet e-mail : utilisez « Se connecter » (ou « Continuer avec Google » si vous l\'avez créé ainsi).',
+    'auth/invalid-email':'Cette adresse e-mail n\'est pas valide.','auth/weak-password':'Mot de passe trop court : 8 caractères minimum.','auth/missing-password':'Tapez votre mot de passe.',
+    'auth/too-many-requests':'Trop d\'essais : patientez quelques minutes.','auth/network-request-failed':'Pas de connexion Internet pour l\'instant.',
+    'auth/popup-closed-by-user':'','auth/cancelled-popup-request':'','auth/user-disabled':'Ce compte a été désactivé.',
+    'auth/unauthorized-domain':'Ce site n\'est pas autorisé dans Firebase (Authentication → Settings → Authorized domains).',
+    'auth/operation-not-allowed':'Ce mode de connexion n\'est pas activé dans Firebase.'})[c]??'La connexion a échoué. Réessayez dans un instant.';
+}
+async function onUser(user){
+  if(fbUnsub){fbUnsub();fbUnsub=null}
+  fbUser=user||null;
+  if(!user){if(accUid){accUid='';syncBase=null;syncAt='';saveSync()}showSync();return}
+  if(accUid&&accUid!==user.uid){songs={};syncBase=null;saveLocal(true);render()} // chansons d'un autre compte : on ne les mélange pas
+  accUid=user.uid;saveSync();showSync();
+  fbRef=fb.doc(fb.db,'catalogues',user.uid);
+  fbUnsub=fb.onSnapshot(fbRef,snap=>onRemote(snap,user),e=>{syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':'Pas de connexion pour l\'instant : vos changements sont gardés sur cet appareil et seront envoyés plus tard.')});
+}
+async function onRemote(snap,user){
+  if(snap.metadata.hasPendingWrites||user!==fbUser)return;
+  if(!snap.exists()){try{await fb.setDoc(fbRef,{songs:{},updated:fb.serverTimestamp()})}catch(e){syncErr=true;showSync()}return}
+  const remote=cleanServer(snap.data());let extra,msg;
+  if(!syncBase){ // première connexion de ce compte sur cet appareil : on garde la version en ligne, on ajoute les chansons absentes
+    const keys=new Set(Object.values(remote).map(s=>norm(s.title)+'|'+norm(s.artist)));
+    extra=Object.entries(songs).filter(([id,s])=>!remote[id]&&!keys.has(norm(s.title)+'|'+norm(s.artist))).map(([id,song])=>({id,song}));
+    const n=Object.keys(remote).length;
+    msg=(n?plural(n)+' dans votre compte':'Votre compte était vide')+(extra.length?', '+plural(extra.length)+' ajoutée'+(extra.length>1?'s':'')+' depuis cet appareil.':'.');
+    syncNote=msg;
+  }else extra=diffOps(syncBase,songs);
+  syncBase=remote;songs=applyOps(remote,extra);saveSync();saveLocal(true);render();
+  syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');
+  if(extra.length)scheduleSync(300);else syncNote='';
 }
 async function syncNow(){
-  if(!syncCode||!canSync)return;
+  if(!fbUser||!syncBase||!fbRef)return;
   if(syncBusy){syncAgain=true;return}
-  syncBusy=true;clearTimeout(syncTimer);
-  const first=!syncBase,snap=JSON.parse(JSON.stringify(songs)),ops=first?[]:diffOps(syncBase,snap),body=JSON.stringify({ops});
+  clearTimeout(syncTimer);
+  const ops=diffOps(syncBase,songs);
+  if(!ops.length){syncAt=hhmm();showSync();return}
+  syncBusy=true;
   try{
-    const r=await fetch(SYNC_URL,{method:'POST',headers:{'content-type':'application/json','x-code':syncCode},body,cache:'no-store',keepalive:body.length<60000});
-    if(r.status===401){syncCode='';saveSync();showSync('Code refusé : vérifiez-le, puis reconnectez cet appareil. Vos chansons restent sur cet appareil.');return}
-    if(r.status===503){syncErr=true;showSync('Le catalogue en ligne n\'est pas encore prêt : le code secret n\'est pas réglé dans Netlify (variable CATALOGUE_CODE, 8 caractères minimum).');return}
-    if(r.status===404){syncErr=true;showSync('Le catalogue en ligne n\'est pas disponible sur ce site : il doit être publié depuis GitHub.');return}
-    if(!r.ok)throw new Error('http '+r.status);
-    const server=cleanServer(await r.json());
-    let extra,msg='';
-    if(first){
-      const keys=new Set(Object.values(server).map(s=>norm(s.title)+'|'+norm(s.artist)));
-      extra=Object.entries(songs).filter(([id,s])=>!server[id]&&!keys.has(norm(s.title)+'|'+norm(s.artist))).map(([id,song])=>({id,song}));
-      const n=Object.keys(server).length;
-      msg='Appareil connecté. '+(n?plural(n)+' déjà en ligne':'Le catalogue en ligne était vide')+(extra.length?', '+plural(extra.length)+' envoyée'+(extra.length>1?'s':'')+' depuis cet appareil.':'.');
-    }else extra=diffOps(snap,songs);
-    syncBase=server;songs=applyOps(server,extra);saveSync();saveLocal(true);render();
-    if(extra.length)syncAgain=true;
-    syncAt=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});syncErr=false;
-    if(first)syncNote=msg;
-    showSync(syncNote||'Tout est à jour.');
-    if(!first&&!extra.length)syncNote='';
-  }catch(e){syncErr=true;showSync('Pas de connexion pour l\'instant : vos changements sont gardés sur cet appareil et seront envoyés plus tard.')}
-  finally{syncBusy=false;if(syncAgain&&syncCode){syncAgain=false;scheduleSync(300)}}
+    const args=[];
+    for(const o of ops){args.push(new fb.FieldPath('songs',o.id),o.song===null?fb.deleteField():JSON.parse(JSON.stringify(o.song)))}
+    args.push('updated',fb.serverTimestamp());
+    await withTimeout(fb.updateDoc(fbRef,...args),20000);
+    syncBase=applyOps(syncBase,ops);saveSync();syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');syncNote='';
+  }catch(e){
+    syncErr=true;
+    showSync(e&&e.code==='permission-denied'?'Le catalogue en ligne a refusé ce changement (catalogue trop grand ?). Vos chansons restent sur cet appareil.'
+      :'Pas de connexion pour l\'instant : vos changements sont gardés sur cet appareil et seront envoyés plus tard.');
+    if(e&&e.code==='timeout')syncAgain=true;
+  }finally{syncBusy=false;if(syncAgain&&fbUser){syncAgain=false;scheduleSync(syncErr?30000:300)}}
 }
-$('#sync-go').addEventListener('click',()=>{const c=$('#sync-code').value.trim();if(c.length<8){showSync('Le code fait au moins 8 caractères.');return}syncCode=c;$('#sync-code').value='';saveSync();showSync('Connexion…');syncNow()});
-$('#sync-code').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#sync-go').click()}});
-$('#sync-now').addEventListener('click',()=>{showSync('Synchronisation…');syncNow()});
-$('#sync-out').addEventListener('click',()=>{clearTimeout(syncTimer);syncCode='';syncBase=null;syncAt='';saveSync();showSync('Cet appareil n\'est plus relié au catalogue en ligne. Les chansons restent sur cet appareil.')});
-document.addEventListener('visibilitychange',()=>{if(syncCode)syncNow()});
-addEventListener('online',()=>{if(syncCode)syncNow()});
+async function accRun(fn){
+  if(accBusy)return;accBusy=true;document.querySelectorAll('#account button').forEach(b=>b.disabled=true);
+  try{await fn()}catch(e){showSync(authMsg(e))}
+  finally{accBusy=false;document.querySelectorAll('#account button').forEach(b=>b.disabled=false)}
+}
+const accCreds=()=>{const email=$('#acc-email').value.trim(),pass=$('#acc-pass').value;return{email,pass}};
+$('#acc-google').addEventListener('click',()=>accRun(async()=>{
+  showSync('Connexion avec Google…');const f=await loadFb();const p=new f.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  try{await f.signInWithPopup(f.auth,p)}
+  catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code))await f.signInWithRedirect(f.auth,p);else throw e}
+}));
+$('#acc-login').addEventListener('click',()=>accRun(async()=>{
+  const {email,pass}=accCreds();if(!email||!pass){showSync('Tapez votre e-mail et votre mot de passe.');return}
+  showSync('Connexion…');const f=await loadFb();await f.signInWithEmailAndPassword(f.auth,email,pass);$('#acc-pass').value='';
+}));
+$('#acc-create').addEventListener('click',()=>accRun(async()=>{
+  const {email,pass}=accCreds();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){showSync('Tapez une adresse e-mail valide.');return}
+  if(pass.length<8){showSync('Choisissez un mot de passe d\'au moins 8 caractères.');return}
+  showSync('Création du compte…');const f=await loadFb();const r=await f.createUserWithEmailAndPassword(f.auth,email,pass);$('#acc-pass').value='';
+  try{await f.sendEmailVerification(r.user)}catch(e){}
+  syncNote='Compte créé ! Un e-mail de confirmation vous a été envoyé.';showSync(syncNote);
+}));
+$('#acc-pass').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#acc-login').click()}});
+$('#acc-reset').addEventListener('click',()=>accRun(async()=>{
+  const {email}=accCreds();if(!email){showSync('Tapez d\'abord votre e-mail ci-dessus, puis touchez « Mot de passe oublié ? ».');return}
+  const f=await loadFb();
+  try{await f.sendPasswordResetEmail(f.auth,email)}catch(e){if(e.code!=='auth/user-not-found')throw e}
+  showSync('Si un compte existe pour '+email+', un e-mail pour choisir un nouveau mot de passe vient de partir.');
+}));
+$('#acc-resend').addEventListener('click',()=>accRun(async()=>{await fb.sendEmailVerification(fbUser);showSync('E-mail de confirmation renvoyé.')}));
+$('#acc-sync').addEventListener('click',()=>{showSync('Synchronisation…');syncNow()});
+$('#acc-out').addEventListener('click',()=>accRun(async()=>{
+  const pending=syncBase?diffOps(syncBase,songs).length:0;
+  if(pending){await syncNow();}
+  if(syncBase&&diffOps(syncBase,songs).length&&!outArmed){outArmed=true;$('#acc-out').textContent='Se déconnecter quand même';showSync('Des changements n\'ont pas encore pu être envoyés (pas de connexion). Si vous vous déconnectez maintenant, ils seront perdus.');return}
+  outArmed=false;$('#acc-out').textContent='Se déconnecter';
+  clearTimeout(syncTimer);await fb.signOut(fb.auth);
+  songs={};syncBase=null;accUid='';syncAt='';syncErr=false;current=null;saveSync();saveLocal(true);
+  try{localStorage.removeItem('karaoke-bag')}catch(e){}
+  render();showSync('Vous êtes déconnecté. Vos chansons restent dans votre compte ; cet appareil a été vidé.');
+}));
+document.addEventListener('visibilitychange',()=>{if(fbUser)syncNow()});
+addEventListener('online',()=>{if(fbUser){syncErr=false;syncNow()}});
 
 /* démarrage */
 loadLocal();
@@ -1056,5 +1150,5 @@ $('#cls-go').addEventListener('click',()=>{clsSkip=new Set();openClassify()});
 $('#cls-auto').addEventListener('click',proposeAllMoods);
 $('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
-if(syncCode&&canSync)syncNow();
+if(accUid&&canSync)loadFb();
 }

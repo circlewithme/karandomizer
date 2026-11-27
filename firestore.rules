@@ -1,0 +1,15 @@
+rules_version = '2';
+// Règles d'accès du catalogue en ligne (Firebase → Firestore Database → Règles).
+// Chaque compte ne peut lire et modifier que son propre catalogue : catalogues/{son identifiant}.
+// Tout le reste est interdit.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /catalogues/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['songs', 'updated'])
+        && request.resource.data.songs is map
+        && request.resource.data.songs.size() <= 3000;
+    }
+  }
+}

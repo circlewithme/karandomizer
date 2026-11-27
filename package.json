@@ -1,12 +1,12 @@
 {
   "name": "kararoulette",
   "private": true,
-  "description": "Le catalogue en ligne de l'appli karaoké (fonction Netlify).",
+  "description": "Kararoulette, le karaoké au hasard. Firebase sert seulement aux vérifications automatiques (npm test).",
   "scripts": {
     "build": "echo Rien a construire : l appli est deja prete dans site/",
     "test": "node tests/verifier.cjs"
   },
-  "dependencies": {
-    "@netlify/blobs": "^11.1.12"
+  "devDependencies": {
+    "firebase": "13.2.0"
   }
 }
