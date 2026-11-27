@@ -1512,7 +1512,7 @@ function commonPool(){const seen=new Set(),out=[];for(const q of party.people)if
 const plSource=()=>party&&/^dz:/.test(party.source||'')?party.source:'';
 async function partyMoodScan(){
   if(partyMoodBusy||!party||Date.now()<partyMoodPause)return;const pl=plSource();if(!pl||!ambAvailable())return;
-  const unknown=x=>x.artist&&!(mkey(x) in moodCache)&&!DZ_MOODS[mkey(x)];
+  const unknown=x=>x.artist&&!(mkey(x) in moodCache)&&!(mkey(x) in DZ_MOODS);
   if(!plSongs(pl).some(unknown))return;
   partyMoodBusy=true;
   try{
@@ -1573,7 +1573,7 @@ async function partyDraw(pid,sameSinger){
     const mine=all().find(x=>songKey(x)===songKey(s)),pl=plSource();
     const pick={p:p.id,key:songKey(s),id:p.kind==='me'&&mine?mine.id:null,pl:pl?'Deezer · '+dzName(pl.slice(3)):'',wheel:wheelMood,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
     party.seen=[...(party.seen||[]),pick.key].slice(-3000);
-    if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!DZ_MOODS[mkey(pick)])askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
+    if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!(mkey(pick) in DZ_MOODS))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
     // 3. les titres défilent, ralentissent, puis « Et ce sera… » (comme avant dans « Je choisis »)
     try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
     if(!reduce&&fresh.length>=3){

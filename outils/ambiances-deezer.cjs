@@ -92,8 +92,9 @@ async function moodOf(title, artist) {
     await pause(200);
   }
   fs.writeFileSync(WORK, JSON.stringify(done));
-  const keep = Object.fromEntries(Object.entries(done).filter(([k, v]) => songs.has(k) && v).sort());
+  // les chansons sans ambiance trouvée sont gardées avec "" : l'appli ne les réanalyse pas
+  const keep = Object.fromEntries(Object.entries(done).filter(([k]) => songs.has(k)).sort());
   fs.writeFileSync(OUT, "/* Ambiances calculées à l'avance pour les chansons des playlists Deezer du mode soirée\n   (outils/ambiances-deezer.cjs, mêmes règles que l'appli). Clé : titre|artiste normalisés. */\nwindow.KARA_DZ_MOODS=" + JSON.stringify(keep) + ";\n");
-  const c = Object.values(keep);
+  const c = Object.values(keep).filter(Boolean);
   console.log(`Écrit : ${c.length} ambiances (danse ${c.filter((x) => x === "festif").length}, envoie ${c.filter((x) => x === "energie").length}, émotion ${c.filter((x) => x === "doux").length}) ; ${songs.size - c.length} sans ambiance trouvée.`);
 })();
