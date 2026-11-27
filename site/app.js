@@ -9,7 +9,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 let drawBusy=false,drawMode='pick',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
-function safeImg(u){return typeof u==='string'&&/^https:\/\/[a-z0-9.-]+\.mzstatic\.com\//i.test(u)?u:''}
+function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
 function bigArt(u){return safeImg(u).replace(/\/\d+x\d+bb\./,'/300x300bb.')}
 /* une seule file pour iTunes (1 appel toutes les 3,1 s), par priorité : 0 = recherche tapée par l'utilisateur, 1 = normal, 2 = tubes du karaoké */
 let itQ=[],itRunning=false,itLast=0;
@@ -1160,6 +1160,7 @@ addEventListener('online',async()=>{if(fbUser){syncErr=false;if(!liveOk)await pu
 /* ===== Profil (pseudo unique + avatar) et amis =====
    profils/{uid} = {pseudo, cle (pseudo en minuscules), avatar}, pseudos/{cle} = {uid} (réservation),
    profils/{uid}/amis/{ami} = {depuis}, demandes/{de}_{pour} = {de, pour, le}. Règles : firestore.rules. */
+const SEARCH_IC='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 const AVS=window.KARA_AVATARS||{list:{},colors:{},svg:()=>''},AV=AVS.list;
 const PSEUDO_RE=/^[A-Za-z0-9_.-]{3,20}$/,PHOTO_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/,PHOTO_MAX=40000;
 let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friendIds=[],people={},friendView=null,unfriendArmed=false,pseudoTimer=null,amSearch=[];
@@ -1471,14 +1472,66 @@ const PLAYLISTS=[
   {id:'90',name:'💿 Des années 90 à aujourd\'hui',f:c=>c.year>=1990},
   {id:'hits',name:'🔥 Tubes des karaokés',hits:true},
 ];
+/* playlists Deezer : publiques, sans compte ni clé, lues en JSONP (comme iTunes). Gardées 7 jours dans karaoke-deezer.
+   Sélection faite par les équipes éditoriales de Deezer (identifiants vérifiés en nov. 2026). */
+const DZ_PLAYLISTS=[
+  ['7280809544','🎤 Karaoke Hits'],['1601999415','🚿 Chanter sous la douche'],['700895155','🇫🇷 Essentiels chanson française'],
+  ['1420459465','🇫🇷 Essentiels variété française'],['791349661','🇫🇷 Bleu blanc hits 80'],['713806955','🇫🇷 Bleu blanc hits 2000'],
+  ['1109890291','🇫🇷 Top France'],['1682657281','👫 Duos français'],['8847611602','👫 Duos (international)'],
+  ['867825522','📼 Hits années 80'],['878989033','📀 Hits années 90'],['248297032','💿 Hits années 2000'],
+  ['715215865','🎉 Party hits années 2010'],['13650084141','🔥 Hits années 2020'],['3631248842','🪩 Flashback Party'],
+  ['8403360702','💔 Slows années 80'],['613860315','🏰 Disney, les classiques'],
+];
+let dzCache={},dzBusy={},dzErr={},dzFound=null,dzSearching=false,dzSearchErr=false;
+try{dzCache=JSON.parse(localStorage.getItem('karaoke-deezer')||'{}')||{}}catch(e){dzCache={}}
+// si la connexion coupe ou si Deezer demande de ralentir (« Quota limit exceeded »), on patiente puis on réessaie (3 essais)
+async function deezer(path,params){for(let k=0;;k++){try{return await deezerRaw(path,params)}catch(e){if(k>=2||!/network|timeout|quota/i.test(e.message))throw e;await new Promise(r=>setTimeout(r,2000*(k+1)))}}}
+function deezerRaw(path,params){return new Promise((res,rej)=>{
+  const cb='dzcb'+Date.now()+Math.floor(Math.random()*1e5),s=document.createElement('script');
+  const done=()=>{clearTimeout(t);try{delete window[cb]}catch(e){window[cb]=undefined}s.remove()};
+  const t=setTimeout(()=>{done();rej(new Error('timeout'))},15000);
+  window[cb]=d=>{done();d&&d.error?rej(new Error(String(d.error.message||'deezer'))):res(d||{})};
+  s.onerror=()=>{done();rej(new Error('network'))};
+  s.src='https://api.deezer.com/'+path+'?'+new URLSearchParams({...params,output:'jsonp',callback:cb});
+  document.head.appendChild(s);
+})}
+const dzName=id=>{const x=DZ_PLAYLISTS.find(p=>p[0]===id);return x?x[1]:(dzCache[id]&&dzCache[id].name)||'Playlist Deezer'};
+async function loadDz(id,name){
+  if(dzBusy[id])return;const c=dzCache[id];if(c&&Date.now()-c.at<7*864e5)return;
+  dzBusy[id]=true;dzErr[id]=false;renderParty();
+  try{
+    const seen=new Set(),items=[];let idx=0,total=1;
+    while(idx<total&&idx<400){
+      const d=await deezer('playlist/'+id+'/tracks',{limit:100,index:idx});total=+d.total||0;const list=Array.isArray(d.data)?d.data:[];
+      for(const t of list){if(t.readable===false)continue;const title=stripVersions(String(t.title_short||t.title||'')).trim(),artist=String(t.artist&&t.artist.name||'').trim();
+        const k=norm(title)+'|'+norm(artist);if(!title||seen.has(k))continue;seen.add(k);items.push({title,artist,art:safeImg(t.album&&t.album.cover_medium)})}
+      if(!list.length)break;idx+=100;
+    }
+    dzCache[id]={at:Date.now(),name:name||dzName(id),items};
+    const keep=Object.entries(dzCache).sort((a,b)=>b[1].at-a[1].at).slice(0,12);dzCache=Object.fromEntries(keep);
+    try{localStorage.setItem('karaoke-deezer',JSON.stringify(dzCache))}catch(e){}
+  }catch(e){dzErr[id]=true}
+  finally{dzBusy[id]=false;renderParty();showScreen()}
+}
+async function searchDz(){
+  const q=($('#dz-q').value||'').trim();if(q.length<2)return;
+  dzSearching=true;dzFound=null;dzSearchErr=false;renderParty();
+  try{const d=await deezer('search/playlist',{q,limit:50});
+    const ed=p=>/deezer/i.test(p.user&&p.user.name||'')?1:0;
+    dzFound=(Array.isArray(d.data)?d.data:[]).filter(p=>p&&p.id&&p.nb_tracks>=10).sort((a,b)=>ed(b)-ed(a)||b.nb_tracks-a.nb_tracks).slice(0,8)
+      .map(p=>({id:String(p.id),name:String(p.title||'Playlist'),n:+p.nb_tracks||0,by:String(p.user&&p.user.name||''),pic:safeImg(p.picture_medium)}));
+  }catch(e){dzFound=null;dzSearchErr=true}
+  dzSearching=false;renderParty();const i=$('#dz-q');if(i)i.value=q;
+}
 let classicSongs=null;
 function plSongs(id){
+  if(/^dz:/.test(id)){const c=dzCache[id.slice(3)];return c?c.items.map(x=>({...x,dz:true,lang:guessTitleLang(x.title)||'',mood:knownMood(x)})):[]}
   const pl=PLAYLISTS.find(x=>x.id===id);if(!pl)return [];
   if(pl.hits)return (hits||[]).map(h=>({title:h.title,artist:h.artist,lang:h.lang||'',mood:knownMood(h)}));
   if(!classicSongs)classicSongs=CLASSICS.map(c=>({title:c[0],artist:c[1],year:c[2],style:c[3],lang:c[4],mood:c[5]==='triste'?'doux':c[5]}));
   return classicSongs.filter(pl.f);
 }
-const plMatch=s=>(!fT.style||s.style===fT.style)&&(!fT.era||era(s.year)===fT.era)&&(!fT.mood||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
+const plMatch=s=>(!fT.style||s.dz||s.style===fT.style)&&(!fT.era||s.dz||era(s.year)===fT.era)&&(!fT.mood||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
 // toutes les chansons apportées par la soirée (moi + amis présents), sans doublons
 function commonPool(){const seen=new Set(),out=[];for(const q of party.people)if(q.kind!=='guest')for(const s of (q.kind==='me'?all():partyCats[q.uid]||[])){const k=songKey(s);if(!seen.has(k)){seen.add(k);out.push(s)}}return out}
 const plSource=()=>party&&party.source&&party.source!=='cats'?party.source:'';
@@ -1508,7 +1561,7 @@ function partyDraw(pid,sameSinger){
   if(!pool.length){party.cur={p:p.id,none:true};partySave();showScreen();return}
   const s=pool[Math.floor(Math.random()*pool.length)];
   const mine=p.kind==='me'?all().find(x=>songKey(x)===songKey(s)):null,pl=plSource();
-  const pick={p:p.id,key:songKey(s),id:mine?mine.id:null,pl:pl?(PLAYLISTS.find(x=>x.id===pl)||{}).name:'',shared:!pl&&!!party.shared,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
+  const pick={p:p.id,key:songKey(s),id:mine?mine.id:null,pl:pl?(/^dz:/.test(pl)?'Deezer · '+dzName(pl.slice(3)):(PLAYLISTS.find(x=>x.id===pl)||{}).name):'',shared:!pl&&!!party.shared,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
   if(!party.round.includes(p.id))party.round.push(p.id);
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const finish=()=>{party.cur=pick;partySave();justDrawn=!reduce;partyBusy=false;sc.removeAttribute('aria-busy');showScreen();renderParty();try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}};
@@ -1553,8 +1606,15 @@ function renderParty(){
   if(!pl)h+='<button class="fswitch" type="button" data-pshare aria-pressed="'+!!party.shared+'"><span>Tout mettre en commun</span><span class="sw" aria-hidden="true"></span></button><p class="hint">'+(party.shared?'Chacun pioche dans l\'ensemble des catalogues de la soirée.':'Chacun chante dans son catalogue ; les invités piochent dans tous les catalogues.')+'</p>';
   else{
     if(pl==='hits'&&!hits&&!hitsBusy)loadHits();
+    const dzId=/^dz:/.test(pl)?pl.slice(3):'';if(dzId&&!dzBusy[dzId]&&!dzErr[dzId]&&!(dzCache[dzId]&&Date.now()-dzCache[dzId].at<7*864e5))setTimeout(()=>loadDz(dzId),0);
     h+='<div class="chips">'+PLAYLISTS.map(x=>'<button class="chip" type="button" data-ppl="'+x.id+'" aria-pressed="'+(pl===x.id)+'">'+esc(x.name)+(x.hits&&!hits?'':' <small>'+plSongs(x.id).length+'</small>')+'</button>').join('')+'</div>'
-     +'<p class="hint">'+(pl==='hits'&&!hits?(hitsBusy?esc(hitsNote):'Les tubes des karaokés ne se chargent pas pour l\'instant (connexion ou iTunes).'):'Tout le monde chante dans cette playlist. Ambiance, époque et langue s\'appliquent ; la difficulté, non (c\'est un avis personnel).')+'</p>';
+     +'<p class="flabel">Playlists Deezer</p><div class="chips">'+DZ_PLAYLISTS.map(([id,name])=>'<button class="chip" type="button" data-pdz="'+id+'" aria-pressed="'+(pl==='dz:'+id)+'">'+esc(name)+(dzCache[id]?' <small>'+dzCache[id].items.length+'</small>':'')+'</button>').join('')
+       +(dzId&&!DZ_PLAYLISTS.some(p=>p[0]===dzId)?'<button class="chip" type="button" data-pdz="'+esc(dzId)+'" aria-pressed="true">'+esc(dzName(dzId))+(dzCache[dzId]?' <small>'+dzCache[dzId].items.length+'</small>':'')+'</button>':'')+'</div>'
+     +'<div class="ctrow"><label class="search" style="flex:1"><span class="sr">Chercher une playlist Deezer</span>'+SEARCH_IC+'<input type="search" id="dz-q" placeholder="Autre playlist Deezer (Disney, rock…)" autocomplete="off" enterkeyhint="search"></label><button class="btn" type="button" data-pdzq>Chercher</button></div>'
+     +(dzSearching?'<p class="hint">Recherche sur Deezer…</p>':dzSearchErr?'<p class="hint">Deezer ne répond pas pour l\'instant (connexion ?). Réessayez dans un moment.</p>':dzFound?(dzFound.length?'<ul class="results">'+dzFound.map((x,i)=>'<li>'+pic({title:x.name,art:x.pic})+'<div><div class="t">'+esc(x.name)+'</div><div class="a">'+x.n+' titres · '+esc(x.by)+'</div></div><div class="acts"><button class="btn small main" type="button" data-pdzf="'+i+'">Choisir</button></div></li>').join('')+'</ul>':'<p class="hint">Aucune playlist trouvée.</p>'):'')
+     +'<p class="hint">'+(pl==='hits'&&!hits?(hitsBusy?esc(hitsNote):'Les tubes des karaokés ne se chargent pas pour l\'instant (connexion ou iTunes).')
+        :dzId&&dzBusy[dzId]?'Chargement de la playlist Deezer…':dzId&&dzErr[dzId]&&!dzCache[dzId]?'Cette playlist Deezer ne se charge pas pour l\'instant (connexion ?). Réessayez dans un moment.'
+        :'Tout le monde chante dans cette playlist. Ambiance et langue s\'appliquent ; la difficulté, non (c\'est un avis personnel).'+(dzId?' Playlist et pochettes fournies par <a href="https://www.deezer.com/playlist/'+esc(dzId)+'" target="_blank" rel="noopener">Deezer</a>.':''))+'</p>';
   }
   h+='<p class="flabel">Participants</p><ul class="results">'+party.people.map(p=>'<li>'+avatarHTML(personOf(p),'av-row')+'<div><div class="t">'+esc(p.name)+(inRound.has(p.id)?' <span class="done">✓ a chanté ce tour</span>':'')+'</div><div class="a">'+(pl||party.shared?(p.kind==='me'?'Vous':p.kind==='friend'?(partyCats[p.uid]?'Ami':'Ami · catalogue en chargement…'):'Invité'):(p.kind==='me'?'Votre catalogue':p.kind==='friend'?(partyCats[p.uid]?'Son catalogue':'Catalogue en chargement…'):'Invité')+' · '+plural(cnt(p)))+'</div></div><div class="acts"><button class="btn icon" type="button" data-pfor="'+esc(p.id)+'" aria-label="Tirer une chanson pour '+esc(p.name)+'">🎤</button>'+(p.kind==='me'?'':'<button class="btn icon" type="button" data-prm="'+esc(p.id)+'" aria-label="Retirer '+esc(p.name)+'">'+IC.x+'</button>')+'</div></li>').join('')+'</ul>';
   h+='<div class="ctrow"><label style="flex:1"><span class="sr">Prénom de l\'invité</span><input type="text" id="p-guest" maxlength="20" placeholder="Prénom d\'un invité" autocomplete="off" enterkeyhint="done"></label><button class="btn main" type="button" data-pguest>Ajouter</button></div>';
@@ -1580,6 +1640,9 @@ $('#party-tools').addEventListener('click',e=>{
   else if(t.hasAttribute('data-pguest'))addGuest();
   else if(d.psrc){partyEnsure();party.source=d.psrc==='pl'?(plSource()||party.lastPl||'classiques'):'cats';partySave();renderParty();showScreen()}
   else if(d.ppl){partyEnsure();party.source=party.lastPl=d.ppl;partySave();renderParty();showScreen()}
+  else if(d.pdz){partyEnsure();party.source=party.lastPl='dz:'+d.pdz;partySave();renderParty();showScreen()}
+  else if(t.hasAttribute('data-pdzq'))searchDz();
+  else if(d.pdzf!==undefined){const x=dzFound&&dzFound[+d.pdzf];if(!x)return;partyEnsure();dzErr[x.id]=false;if(!dzCache[x.id])loadDz(x.id,x.name);party.source=party.lastPl='dz:'+x.id;dzFound=null;partySave();renderParty();showScreen()}
   else if(t.hasAttribute('data-pshare')){partyEnsure();party.shared=!party.shared;partySave();renderParty();showScreen()}
   else if(d.pfriend){partyEnsure();const u=d.pfriend;party.people.push({id:'f:'+u,kind:'friend',uid:u,name:people[u]?.pseudo||'Ami'});partySave();renderParty();partyFetch()}
   else if(t.hasAttribute('data-pend')){
@@ -1591,7 +1654,7 @@ $('#party-tools').addEventListener('click',e=>{
     party=null;partySave();renderParty();showScreen();
   }
 });
-$('#party-tools').addEventListener('keydown',e=>{if(e.target.id==='p-guest'&&e.key==='Enter'){e.preventDefault();addGuest()}});
+$('#party-tools').addEventListener('keydown',e=>{if(e.target.id==='p-guest'&&e.key==='Enter'){e.preventDefault();addGuest()}else if(e.target.id==='dz-q'&&e.key==='Enter'){e.preventDefault();searchDz()}});
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||drawMode!=='party')return;
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
