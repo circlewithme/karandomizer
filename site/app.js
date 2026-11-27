@@ -1784,8 +1784,8 @@ function ytChoose(id,note){
    par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
-let ytP={win:null,ready:false,state:-1,cur:0,dur:0,muted:false,seeking:false,hello:null};
-function ytBarReset(){clearInterval(ytP.hello);ytP={win:null,ready:false,state:-1,cur:0,dur:0,muted:false,seeking:false,hello:null};const b=$('#player .pl-bar');if(b)b.hidden=true}
+let ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,seeking:false,hello:null,noCover:false,check:null};
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,seeking:false,hello:null,noCover:false,check:null};const b=$('#player .pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -1802,20 +1802,34 @@ function ytBar(){
   const r=b.querySelector('.pl-seek');if(!ytP.seeking){r.max=String(Math.max(1,Math.floor(ytP.dur)));r.value=String(Math.floor(ytP.cur))}
   r.style.setProperty('--p',(ytP.dur?Math.min(100,(ytP.seeking?+r.value:ytP.cur)/ytP.dur*100):0)+'%');
   b.querySelector('.pl-time').textContent=ytTime(ytP.seeking?+r.value:ytP.cur)+' / '+ytTime(ytP.dur);
+  ytCover();
 }
+/* notre écran par-dessus celui de YouTube (choix du propriétaire, malgré les règles d'affichage de YouTube) :
+   en lecture, une vitre transparente qui laisse voir la vidéo (et le coin du logo YouTube) et met en pause au toucher ;
+   au démarrage, en pause et à la fin, un rideau aux couleurs de l'appli à la place du titre et des « Plus de vidéos ».
+   Rien tant que le lecteur ne répond pas, et plus rien si une commande n'est pas suivie d'effet (iPhone) : on ne bloque jamais la vidéo. */
+function ytCover(){
+  const c=$('#player .pl-cover');if(!c||!yt)return;
+  if(!ytP.ready||ytP.noCover){c.hidden=true;return}
+  const st=ytP.state,mode=st===1||st===3?'play':st===0?'end':st===2?'pause':'start';
+  c.hidden=false;if(c.dataset.mode===mode)return;c.dataset.mode=mode;
+  c.setAttribute('aria-label',mode==='play'?'Mettre en pause':'Lancer la vidéo');
+  c.innerHTML=mode==='play'?'':'<div class="pl-curtain"><p class="pl-c-big">'+(mode==='end'?'🎉 Bravo&#8239;!':mode==='pause'?'En pause':'🎤 Prêt&#8239;?')+'</p><p class="pl-c-title">'+esc(yt.s.title)+'</p><span class="pl-c-btn">'+(mode==='end'?'↺ Rejouer':'▶ '+(mode==='pause'?'Reprendre':'C\'est parti'))+'</span></div>';
+}
+function ytWatchPlay(){clearTimeout(ytP.check);ytP.check=setTimeout(()=>{if(!(ytP.real===1||ytP.real===3)&&yt){ytP.noCover=true;yt.msg='Touchez la vidéo pour la lancer.';ytCover();renderPlayer()}},2500)}
 window.addEventListener('message',e=>{
   if(e.origin!==YT_HOST||!ytP.win||e.source!==ytP.win)return;
   let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(x){return}if(!d||typeof d!=='object')return;
   if(!ytP.ready){ytP.ready=true;clearInterval(ytP.hello)}
   const i=d.info;
-  if(d.event==='onStateChange'&&typeof i==='number')ytP.state=i;
+  if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
   else if(d.event==='onError'&&yt){yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisissez-en une autre.';yt.more=true;renderPlayer()}
-  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
+  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
   ytBar();
 });
 function ytControl(c){
-  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else{ytCmd('playVideo');ytP.state=1}}
-  else if(c==='restart'){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0}
+  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else if(ytP.state===0){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.state=1;ytWatchPlay()}else{ytCmd('playVideo');ytP.state=1;ytWatchPlay()}}
+  else if(c==='restart'){ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay()}
   else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='mute'){ytCmd(ytP.muted?'unMute':'mute');ytP.muted=!ytP.muted}
@@ -1831,7 +1845,7 @@ function renderPlayer(){
   if(ytShown!==vk){
     ytShown=vk;
     ytBarReset();
-    vbox.innerHTML=y.vid?'<iframe src="'+YT_HOST+'/embed/'+y.vid+'?autoplay=1&playsinline=1&rel=0&controls=0&fs=0&iv_load_policy=3&disablekb=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+    vbox.innerHTML=y.vid?'<iframe src="'+YT_HOST+'/embed/'+y.vid+'?autoplay=1&playsinline=1&rel=0&controls=0&fs=0&iv_load_policy=3&disablekb=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="pl-cover" type="button" data-yc="play" hidden></button>'
       :'<div class="pl-empty">'+(y.busy?'<p class="pl-big">Recherche de la vidéo karaoké…</p>':'<p class="pl-big">Pas encore de vidéo pour cette chanson</p><p>'+(ytKey()?'':'Cherchez-la sur YouTube, copiez son lien (« Partager » puis « Copier le lien ») et collez-le ci-dessous.')+'</p>')+'</div>';
   }
   vbox.classList.toggle('on',!!y.vid);box.querySelector('.pl-frame').classList.toggle('on',!!y.vid);
