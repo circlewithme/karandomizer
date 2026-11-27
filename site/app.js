@@ -316,9 +316,10 @@ function closeSheet(){const e=edit;$('#sheet').hidden=true;$('#sheet-box').datas
 
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
-  if(v!=='reglages')lastView=v;
+  if(v!=='reglages'&&v!=='amis')lastView=v;
+  if(v==='amis')renderAmis();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
-  ['tirage','catalogue','ajouter','reglages'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  ['tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
   scrollTo(0,0);
 }
 
@@ -1056,13 +1057,14 @@ function authMsg(e){
 async function onUser(user){
   if(fbUnsub){fbUnsub();fbUnsub=null}
   fbUser=user||null;
-  if(!user){if(accUid){accUid='';syncBase=null;syncAt='';saveSync()}showSync();return}
+  if(!user){if(accUid){accUid='';syncBase=null;syncAt='';saveSync()}stopSocial();profile=null;saveProfileCache();renderSocial();showSync();return}
   if(accUid&&accUid!==user.uid){songs={};syncBase=null;saveLocal(true);render()} // chansons d'un autre compte : on ne les mélange pas
   accUid=user.uid;saveSync();showSync();
   fbRef=fb.doc(fb.db,'catalogues',user.uid);liveOk=false;
   // mise à jour en direct si possible ; on lit aussi le catalogue une fois, pour ne pas dépendre du direct
   if(!(TEST&&TEST.noLive))fbUnsub=fb.onSnapshot(fbRef,snap=>{if(!snap.metadata.fromCache)liveOk=true;onRemote(snap,user)},e=>{liveOk=false;syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':offMsg(e))});
   pullNow();
+  startSocial(user);renderSocial();
 }
 /* lecture directe du catalogue en ligne (au démarrage, sur « Synchroniser maintenant », et quand le direct ne marche pas) */
 function pullNow(){
@@ -1145,12 +1147,213 @@ $('#acc-out').addEventListener('click',()=>accRun(async()=>{
   if(syncBase&&diffOps(syncBase,songs).length&&!outArmed){outArmed=true;$('#acc-out').textContent='Se déconnecter quand même';showSync('Des changements n\'ont pas encore pu être envoyés (pas de connexion). Si vous vous déconnectez maintenant, ils seront perdus.');return}
   outArmed=false;$('#acc-out').textContent='Se déconnecter';
   clearTimeout(syncTimer);await fb.signOut(fb.auth);
-  songs={};syncBase=null;accUid='';syncAt='';syncErr=false;current=null;saveSync();saveLocal(true);
+  songs={};syncBase=null;accUid='';syncAt='';syncErr=false;current=null;saveSync();saveLocal(true);stopSocial();profile=null;profAsked=false;saveProfileCache();renderSocial();
   try{localStorage.removeItem('karaoke-bag')}catch(e){}
   render();showSync('Vous êtes déconnecté. Vos chansons restent dans votre compte ; cet appareil a été vidé.');
 }));
 document.addEventListener('visibilitychange',async()=>{if(!fbUser)return;if(!liveOk&&document.visibilityState==='visible')await pullNow();syncNow()});
 addEventListener('online',async()=>{if(fbUser){syncErr=false;if(!liveOk)await pullNow();syncNow()}});
+
+/* ===== Profil (pseudo unique + avatar) et amis =====
+   profils/{uid} = {pseudo, cle (pseudo en minuscules), avatar}, pseudos/{cle} = {uid} (réservation),
+   profils/{uid}/amis/{ami} = {depuis}, demandes/{de}_{pour} = {de, pour, le}. Règles : firestore.rules. */
+const AV=window.KARA_AVATARS||{};
+const PSEUDO_RE=/^[A-Za-z0-9_.-]{3,20}$/;
+let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friendIds=[],people={},friendView=null,unfriendArmed=false,pseudoTimer=null,amSearch=[];
+try{profile=JSON.parse(localStorage.getItem('karaoke-profile')||'null')}catch(e){}
+function avatarHTML(id,cls,name){
+  const a=AV[id];avN++;
+  if(!a)return '<span class="av av-none'+(cls?' '+cls:'')+'" aria-hidden="true">'+initial(name||'♪')+'</span>';
+  return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true">'+a.svg.replaceAll('av-'+id,'av-'+id+'-'+avN)+'</span>';
+}
+const cleanProfile=d=>d&&typeof d.pseudo==='string'&&PSEUDO_RE.test(d.pseudo)?{pseudo:d.pseudo,cle:d.pseudo.toLowerCase(),avatar:AV[d.avatar]?d.avatar:''}:null;
+function saveProfileCache(){try{if(profile)localStorage.setItem('karaoke-profile',JSON.stringify(profile));else localStorage.removeItem('karaoke-profile')}catch(e){}}
+// lecture une fois + écoute en direct (si le direct ne marche pas, la lecture suffit)
+function watch(target,isQuery,cb){
+  const get=isQuery?fb.getDocs:fb.getDoc;
+  withTimeout(get(target),20000).then(cb).catch(()=>{});
+  if(!(TEST&&TEST.noLive))socialUnsubs.push(fb.onSnapshot(target,cb,()=>{}));
+}
+async function person(uid,force){
+  if(people[uid]&&!force)return people[uid];
+  try{const s=await fb.getDoc(fb.doc(fb.db,'profils',uid));people[uid]=cleanProfile(s.data())||{pseudo:'',avatar:''}}catch(e){people[uid]=people[uid]||{pseudo:'',avatar:''}}
+  return people[uid];
+}
+function startSocial(user){
+  stopSocial();const uid=user.uid,db=fb.db;
+  watch(fb.doc(db,'profils',uid),false,snap=>{
+    if(user!==fbUser)return;
+    profile=snap.exists()?cleanProfile(snap.data()):null;saveProfileCache();renderSocial();
+    let asked='';try{asked=localStorage.getItem('karaoke-welcome')||''}catch(e){}
+    if(!profile&&!snap.metadata.fromCache&&!profAsked&&asked!==uid&&$('#sheet').hidden){profAsked=true;try{localStorage.setItem('karaoke-welcome',uid)}catch(e){}openProfile(true)}
+  });
+  const list=async(snap,key)=>{
+    if(user!==fbUser)return;
+    const ids=snap.docs.map(d=>key==='amis'?d.id:key==='in'?d.data().de:d.data().pour).filter(x=>typeof x==='string');
+    await Promise.all(ids.map(x=>person(x)));
+    if(key==='amis')friendIds=ids;else if(key==='in')reqIn=ids;else reqOut=ids;
+    renderSocial();
+  };
+  watch(fb.collection(db,'profils',uid,'amis'),true,s=>list(s,'amis'));
+  watch(fb.query(fb.collection(db,'demandes'),fb.where('pour','==',uid)),true,s=>list(s,'in'));
+  watch(fb.query(fb.collection(db,'demandes'),fb.where('de','==',uid)),true,s=>list(s,'out'));
+}
+function stopSocial(){socialUnsubs.forEach(u=>{try{u()}catch(e){}});socialUnsubs=[];reqIn=[];reqOut=[];friendIds=[];people={}}
+const GEAR=$('#t-reglages').innerHTML;
+function renderSocial(){
+  const on=!!fbUser;
+  $('#t-reglages').innerHTML=on&&profile?avatarHTML(profile.avatar,'av-top',profile.pseudo):GEAR;
+  $('#t-reglages').classList.toggle('has-av',on&&!!profile);
+  $('#t-reglages').classList.toggle('dot',on&&reqIn.length>0);
+  $('#t-reglages').setAttribute('aria-label',on&&reqIn.length?'Réglages (demande d\'ami en attente)':'Réglages');
+  if(on){
+    $('#acc-av').innerHTML=avatarHTML(profile&&profile.avatar,'av-me',profile?profile.pseudo:'');
+    $('#acc-name').textContent=profile?profile.pseudo:'Choisissez votre pseudo';
+    $('#acc-prof').textContent=profile?'Modifier':'Choisir';
+    $('#acc-req').textContent=reqIn.length?String(reqIn.length):'';
+    $('#acc-fcount').textContent=friendIds.length?'('+friendIds.length+')':'';
+  }
+  if(!$('#v-amis').hidden)renderAmis();
+}
+/* --- fiche « Votre profil » --- */
+let profEdit=null;
+function openProfile(first){
+  if(!fbUser)return;
+  const sugg=(fbUser.displayName||(fbUser.email||'').split('@')[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_.-]+/g,'').slice(0,20);
+  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||''};
+  const box=$('#sheet-box');box.dataset.kind='profile';
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(first?'Bienvenue ! 🎤':'Votre profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +(first?'<p class="hint">Choisissez un pseudo et un avatar : vos amis vous trouveront ainsi, et ils s\'afficheront en soirée.</p>':'')
+   +'<label>Pseudo<input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(profEdit.pseudo)+'"></label>'
+   +'<p class="hint" id="p-check">3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.</p>'
+   +'<p class="flabel">Avatar</p><div class="avgrid" role="group" aria-label="Avatar">'+Object.entries(AV).map(([id,a])=>'<button type="button" data-av="'+id+'" aria-pressed="'+(profEdit.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML(id)+'</button>').join('')+'</div>'
+   +'<p class="msg" id="p-msg" role="status"></p>'
+   +'<div class="ffoot"><button class="btn" type="button" data-close>'+(first?'Plus tard':'Annuler')+'</button><button class="btn main" type="button" data-psave>Enregistrer</button></div>';
+  $('#sheet').hidden=false;
+  if(profEdit.pseudo)checkPseudo();
+}
+async function checkPseudo(){
+  const v=$('#p-pseudo').value.trim(),out=$('#p-check');if(!out)return false;
+  if(!PSEUDO_RE.test(v)){out.textContent='3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.';out.className='hint';return false}
+  if(profile&&profile.cle===v.toLowerCase()){out.textContent='C\'est votre pseudo actuel.';out.className='hint ok';return true}
+  try{const s=await fb.getDoc(fb.doc(fb.db,'pseudos',v.toLowerCase()));if($('#p-pseudo').value.trim()!==v)return false;
+    const free=!s.exists()||s.data().uid===fbUser.uid;out.textContent=free?'✓ Disponible':'✗ Déjà pris, essayez une variante.';out.className='hint '+(free?'ok':'bad');return free}
+  catch(e){out.textContent='';return true}
+}
+async function saveProfile(){
+  const pseudo=$('#p-pseudo').value.trim(),avatar=profEdit.avatar,msg=$('#p-msg');
+  if(!PSEUDO_RE.test(pseudo)){msg.textContent='Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.';$('#p-pseudo').focus();return}
+  if(!avatar){msg.textContent='Choisissez un avatar.';return}
+  const cle=pseudo.toLowerCase(),uid=fbUser.uid,b=fb.writeBatch(fb.db);
+  b.set(fb.doc(fb.db,'profils',uid),{pseudo,cle,avatar,updated:fb.serverTimestamp()});
+  if(!profile||profile.cle!==cle){b.set(fb.doc(fb.db,'pseudos',cle),{uid});if(profile&&profile.cle)b.delete(fb.doc(fb.db,'pseudos',profile.cle))}
+  msg.textContent='Enregistrement…';
+  try{await withTimeout(b.commit(),20000)}
+  catch(e){msg.textContent=e&&e.code==='permission-denied'?'Ce pseudo est déjà pris : essayez une variante.':'Enregistrement impossible pour l\'instant'+errCode(e)+'.';return}
+  profile={pseudo,cle,avatar};saveProfileCache();closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.');
+}
+$('#sheet').addEventListener('input',e=>{if(e.target.id==='p-pseudo'){clearTimeout(pseudoTimer);const c=$('#p-check');c.textContent='Vérification…';c.className='hint';pseudoTimer=setTimeout(checkPseudo,400)}else if(e.target.id==='fr-q')renderFriendSongs()});
+$('#sheet').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t||!profEdit&&!friendView)return;
+  const kind=$('#sheet-box').dataset.kind;
+  if(kind==='profile'&&t.dataset.av){profEdit.avatar=t.dataset.av;document.querySelectorAll('.avgrid [data-av]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.av===profEdit.avatar)))}
+  else if(kind==='profile'&&t.hasAttribute('data-psave'))accRun(saveProfile);
+  else if(kind==='friend'&&t.dataset.borrow!==undefined){const s=friendView.list[+t.dataset.borrow];if(!s||inCatalogue(s.title,s.artist))return;
+    const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
+    if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
+    catKeys=null;renderFriendSongs();$('#fr-msg').textContent='Ajoutée à votre catalogue : '+s.title+'.'}
+  else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid,t);
+});
+/* --- vue « Mes amis » --- */
+function amRow(uid,acts){const p=people[uid]||{};return '<li>'+avatarHTML(p.avatar,'av-row',p.pseudo)+'<div><div class="t">'+esc(p.pseudo||'Profil sans pseudo')+'</div></div><div class="acts">'+acts+'</div></li>'}
+function renderAmis(){
+  const box=$('#am-body');if(!fbUser){box.innerHTML='<p class="hint">Connectez-vous à votre compte (Réglages → Mon compte) pour ajouter des amis.</p>';return}
+  let h='';
+  if(!profile)h+='<div class="panel"><p>Pour que vos amis vous trouvent, choisissez d\'abord votre pseudo.</p><button class="btn main" type="button" data-amprof style="justify-self:start">Choisir mon pseudo</button></div>';
+  if(reqIn.length)h+='<div class="panel"><h3>Demandes reçues</h3><ul class="results">'+reqIn.map(u=>amRow(u,'<button class="btn small main" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('')+'</ul></div>';
+  h+='<div class="panel"><h3>Mes amis'+(friendIds.length?' ('+friendIds.length+')':'')+'</h3>'+(friendIds.length?'<ul class="results">'+[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr')).map(u=>'<li class="tap">'+avatarHTML(people[u]?.avatar,'av-row',people[u]?.pseudo)+'<div><div class="t">'+esc(people[u]?.pseudo||'Profil sans pseudo')+'</div><div class="a">Voir son catalogue</div></div><div class="acts"><button class="btn small" type="button" data-amopen="'+esc(u)+'">Catalogue</button></div></li>').join('')+'</ul>':'<p class="hint">Pas encore d\'amis. Cherchez leur pseudo ci-dessus !</p>')+'</div>';
+  if(reqOut.length)h+='<div class="panel"><h3>Demandes envoyées</h3><ul class="results">'+reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('')+'</ul></div>';
+  box.innerHTML=h;renderAmSearch();
+}
+function amState(uid){return uid===fbUser.uid?'<span class="done">C\'est vous</span>':friendIds.includes(uid)?'<span class="done">✓ Ami</span>':reqOut.includes(uid)?'<span class="done">Demande envoyée</span>':reqIn.includes(uid)?'<button class="btn small main" type="button" data-amacc="'+esc(uid)+'">Accepter</button>':'<button class="btn small main" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>'}
+function renderAmSearch(){const ul=$('#am-res');ul.innerHTML=amSearch.map(u=>amRow(u,amState(u))).join('')}
+let amTimer=null;
+$('#am-q').addEventListener('input',()=>{clearTimeout(amTimer);amTimer=setTimeout(searchFriends,350)});
+async function searchFriends(){
+  const q=$('#am-q').value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,''),msg=$('#am-msg');
+  if(q.length<2){amSearch=[];renderAmSearch();msg.textContent=q?'Tapez au moins 2 caractères.':'';return}
+  if(!fbUser){msg.textContent='Connectez-vous d\'abord.';return}
+  try{
+    const s=await withTimeout(fb.getDocs(fb.query(fb.collection(fb.db,'profils'),fb.where('cle','>=',q),fb.where('cle','<=',q+''),fb.orderBy('cle'),fb.limit(10))),20000);
+    if($('#am-q').value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'')!==q)return;
+    amSearch=s.docs.map(d=>{const p=cleanProfile(d.data());if(p)people[d.id]=p;return p?d.id:null}).filter(Boolean);
+    msg.textContent=amSearch.length?'':'Personne avec ce pseudo.';renderAmSearch();
+  }catch(e){msg.textContent='Recherche impossible pour l\'instant'+errCode(e)+'.'}
+}
+async function addFriend(uid){
+  if(reqIn.includes(uid))return acceptFriend(uid);
+  await withTimeout(fb.setDoc(fb.doc(fb.db,'demandes',fbUser.uid+'_'+uid),{de:fbUser.uid,pour:uid,le:fb.serverTimestamp()}),20000);
+  if(!reqOut.includes(uid))reqOut=[...reqOut,uid];renderSocial();$('#am-msg').textContent='Demande envoyée à '+(people[uid]?.pseudo||'cette personne')+'.';
+}
+async function acceptFriend(uid){
+  const me=fbUser.uid,b=fb.writeBatch(fb.db);
+  b.set(fb.doc(fb.db,'profils',me,'amis',uid),{depuis:fb.serverTimestamp()});
+  b.set(fb.doc(fb.db,'profils',uid,'amis',me),{depuis:fb.serverTimestamp()});
+  b.delete(fb.doc(fb.db,'demandes',uid+'_'+me));
+  if(reqOut.includes(uid))b.delete(fb.doc(fb.db,'demandes',me+'_'+uid));
+  await withTimeout(b.commit(),20000);
+  reqIn=reqIn.filter(x=>x!==uid);reqOut=reqOut.filter(x=>x!==uid);if(!friendIds.includes(uid))friendIds=[...friendIds,uid];
+  renderSocial();$('#am-msg').textContent='Vous êtes maintenant amis avec '+(people[uid]?.pseudo||'cette personne')+' 🎉';
+}
+async function dropRequest(de,pour){
+  await withTimeout(fb.deleteDoc(fb.doc(fb.db,'demandes',de+'_'+pour)),20000);
+  reqIn=reqIn.filter(x=>x!==de);reqOut=reqOut.filter(x=>x!==pour);renderSocial();
+}
+async function unfriend(uid,btn){
+  if(!unfriendArmed){unfriendArmed=true;btn.textContent='Confirmer : retirer des amis';return}
+  unfriendArmed=false;const me=fbUser.uid,b=fb.writeBatch(fb.db);
+  b.delete(fb.doc(fb.db,'profils',me,'amis',uid));b.delete(fb.doc(fb.db,'profils',uid,'amis',me));
+  try{await withTimeout(b.commit(),20000)}catch(e){$('#fr-msg').textContent='Impossible pour l\'instant'+errCode(e)+'.';return}
+  friendIds=friendIds.filter(x=>x!==uid);closeSheet();renderSocial();
+}
+$('#v-amis').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;const d=t.dataset,msg=$('#am-msg');
+  const run=fn=>accRun(async()=>{try{await fn()}catch(err){msg.textContent='Impossible pour l\'instant'+errCode(err)+'.'}});
+  if(d.amadd)run(()=>addFriend(d.amadd));
+  else if(d.amacc)run(()=>acceptFriend(d.amacc));
+  else if(d.amref)run(()=>dropRequest(d.amref,fbUser.uid));
+  else if(d.amcancel)run(()=>dropRequest(fbUser.uid,d.amcancel));
+  else if(d.amopen)openFriend(d.amopen);
+  else if(t.hasAttribute('data-amprof'))openProfile(false);
+});
+/* --- catalogue d'un ami (lecture seule, on peut lui « emprunter » des chansons) --- */
+async function openFriend(uid){
+  const p=people[uid]||{};unfriendArmed=false;
+  friendView={uid,list:null};
+  const box=$('#sheet-box');box.dataset.kind='friend';
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><span class="fr-who">'+avatarHTML(p.avatar,'av-row',p.pseudo)+'<h2 id="s-title">'+esc(p.pseudo||'Ami')+'</h2></span><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +'<label class="search"><span class="sr">Chercher dans son catalogue</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fr-q" placeholder="Titre ou artiste" autocomplete="off"></label>'
+   +'<p class="msg" id="fr-msg" role="status">Chargement de son catalogue…</p><ul class="results" id="fr-list"></ul>'
+   +'<button class="btn" type="button" data-unfriend style="justify-self:start">Retirer des amis</button>';
+  $('#sheet').hidden=false;
+  try{
+    const s=await withTimeout(fb.getDoc(fb.doc(fb.db,'catalogues',uid)),20000);
+    if(!friendView||friendView.uid!==uid)return;
+    friendView.list=Object.values(cleanServer(s.data()||{})).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
+    $('#fr-msg').textContent=friendView.list.length?plural(friendView.list.length)+'. Touchez + pour l\'ajouter à votre catalogue.':'Son catalogue est vide pour l\'instant.';
+    renderFriendSongs();
+  }catch(e){if($('#fr-msg'))$('#fr-msg').textContent='Catalogue inaccessible pour l\'instant'+errCode(e)+'.'}
+}
+function renderFriendSongs(){
+  if(!friendView||!friendView.list||!$('#fr-list'))return;
+  const q=norm($('#fr-q').value);
+  $('#fr-list').innerHTML=friendView.list.map((s,i)=>[s,i]).filter(([s])=>!q||norm(s.title+' '+s.artist).includes(q)).slice(0,200).map(([s,i])=>
+    '<li>'+pic({title:s.title,art:safeImg(s.art)})+'<div><div class="t">'+esc(s.title)+'</div><div class="a">'+esc(s.artist||'')+'</div></div><div class="acts">'
+    +(inCatalogue(s.title,s.artist)?'<span class="done">✓ Déjà là</span>':'<button class="btn main icon" type="button" data-borrow="'+i+'" aria-label="Ajouter '+esc(s.title)+' à mon catalogue">'+IC.plus+'</button>')+'</div></li>').join('');
+}
+$('#acc-prof').addEventListener('click',()=>{if(fbUser)openProfile(false)});
+$('#acc-friends').addEventListener('click',()=>setView('amis'));
+$('#am-back').addEventListener('click',()=>setView('reglages'));
 
 /* démarrage */
 loadLocal();

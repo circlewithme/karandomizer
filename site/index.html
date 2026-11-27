@@ -129,7 +129,8 @@
       <button class="linkbtn" type="button" id="acc-reset">Mot de passe oublié ?</button>
     </div>
     <div id="acc-on" class="filters" hidden>
-      <p>Connecté : <b id="acc-who"></b></p>
+      <div class="me"><span id="acc-av"></span><div class="me-t"><p class="me-name" id="acc-name"></p><p class="hint" id="acc-who"></p></div><button class="btn small" type="button" id="acc-prof">Modifier</button></div>
+      <button class="fline" type="button" id="acc-friends"><span class="fl-t">👥 Mes amis <span id="acc-fcount"></span></span><span class="badge" id="acc-req"></span><span class="chev" aria-hidden="true" style="margin-left:auto">›</span></button>
       <p class="hint" id="acc-verify" hidden>Pensez à confirmer votre adresse : nous vous avons envoyé un e-mail. <button class="linkbtn" type="button" id="acc-resend">Renvoyer l'e-mail</button></p>
       <div class="actions"><button class="btn" type="button" id="acc-sync">Synchroniser maintenant</button><button class="btn" type="button" id="acc-out">Se déconnecter</button></div>
     </div>
@@ -165,10 +166,22 @@
   </div>
 </section>
 
+<section class="view" id="v-amis" hidden>
+  <div class="viewhead"><button class="iconbtn" type="button" id="am-back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2>Mes amis</h2></div>
+  <div class="panel">
+    <h3>Ajouter un ami</h3>
+    <label class="search"><span class="sr">Pseudo de votre ami</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="am-q" placeholder="Pseudo de votre ami" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <p class="msg" id="am-msg" role="status"></p>
+    <ul class="results" id="am-res"></ul>
+  </div>
+  <div id="am-body"></div>
+</section>
+
 </div></main>
 
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="s-title" id="sheet-box"></div></div>
 
+<script src="avatars.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

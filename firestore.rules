@@ -1,15 +1,73 @@
 rules_version = '2';
-// Règles d'accès du catalogue en ligne (Firebase → Firestore Database → Règles).
-// Chaque compte ne peut lire et modifier que son propre catalogue : catalogues/{son identifiant}.
+// Règles d'accès de Kararoulette (Firebase → Firestore Database → Règles : coller tout ce fichier, puis « Publier »).
+//
+//  catalogues/{uid}            le catalogue d'un compte : lu par son propriétaire et par ses amis, modifié par lui seul
+//  profils/{uid}               pseudo + avatar, visibles par toute personne connectée (rien d'autre : pas d'e-mail)
+//  pseudos/{pseudo en minuscules}   réserve un pseudo pour un seul compte (pseudo unique)
+//  profils/{uid}/amis/{ami}    la liste d'amis ; créée seulement en acceptant une demande
+//  demandes/{de}_{pour}        une demande d'ami en attente
 // Tout le reste est interdit.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function connecte() { return request.auth != null; }
+    function moi(uid) { return connecte() && request.auth.uid == uid; }
+    function amis(a, b) { return exists(/databases/$(database)/documents/profils/$(a)/amis/$(b)); }
+    function demande(de, pour) { return exists(/databases/$(database)/documents/demandes/$(de + '_' + pour)); }
+    function cle(k) { return k is string && k.matches('^[a-z0-9_.-]{3,20}$'); }
+
     match /catalogues/{uid} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read: if moi(uid) || (connecte() && amis(uid, request.auth.uid));
+      allow delete: if moi(uid);
+      allow create, update: if moi(uid)
         && request.resource.data.keys().hasOnly(['songs', 'updated'])
         && request.resource.data.songs is map
         && request.resource.data.songs.size() <= 3000;
+    }
+
+    match /profils/{uid} {
+      allow get: if connecte();
+      allow list: if connecte() && request.query.limit <= 10;
+      allow create, update: if moi(uid)
+        && request.resource.data.keys().hasOnly(['pseudo', 'cle', 'avatar', 'updated'])
+        && cle(request.resource.data.cle)
+        && request.resource.data.pseudo is string
+        && request.resource.data.pseudo.lower() == request.resource.data.cle
+        && request.resource.data.avatar is string && request.resource.data.avatar.size() <= 20
+        && getAfter(/databases/$(database)/documents/pseudos/$(request.resource.data.cle)).data.uid == uid;
+      allow delete: if moi(uid);
+
+      match /amis/{ami} {
+        allow read: if moi(uid);
+        // seul celui qui reçoit la demande peut créer l'amitié (des deux côtés), en l'acceptant
+        allow create: if request.resource.data.keys().hasOnly(['depuis'])
+          && ((moi(uid) && demande(ami, uid)) || (moi(ami) && demande(uid, ami)));
+        allow delete: if moi(uid) || moi(ami);
+      }
+    }
+
+    match /pseudos/{k} {
+      allow get: if connecte();
+      // « create » seulement : si le pseudo existe déjà, l'écriture est refusée (pseudo déjà pris)
+      allow create: if connecte() && cle(k)
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(database)/documents/profils/$(request.auth.uid)).data.cle == k;
+      allow delete: if connecte() && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/profils/$(request.auth.uid))
+            || getAfter(/databases/$(database)/documents/profils/$(request.auth.uid)).data.cle != k);
+    }
+
+    match /demandes/{id} {
+      allow read: if connecte() && (resource.data.de == request.auth.uid || resource.data.pour == request.auth.uid);
+      allow create: if connecte()
+        && request.resource.data.keys().hasOnly(['de', 'pour', 'le'])
+        && request.resource.data.de == request.auth.uid
+        && request.resource.data.pour is string
+        && request.resource.data.pour != request.auth.uid
+        && id == request.auth.uid + '_' + request.resource.data.pour
+        && exists(/databases/$(database)/documents/profils/$(request.resource.data.pour))
+        && !amis(request.auth.uid, request.resource.data.pour);
+      allow delete: if connecte() && (resource.data.de == request.auth.uid || resource.data.pour == request.auth.uid);
     }
   }
 }

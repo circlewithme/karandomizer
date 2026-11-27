@@ -265,3 +265,18 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 .gbtn{background:#fff;color:#1f1f1f;border-color:#dadce0;gap:10px}
+
+/* avatars, profil, amis */
+.av{display:inline-grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;overflow:hidden}.av svg{width:100%;height:100%;display:block}
+.av-none{background:var(--soft);color:var(--muted);font:400 18px Bungee,Impact,sans-serif;border:1.5px solid var(--line)}
+.av-me{width:64px;height:64px}.av-row{width:44px;height:44px}.av-top{width:40px;height:40px}
+#t-reglages.has-av{background:none;padding:0;border-radius:50%;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+#t-reglages{position:relative}#t-reglages.dot::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px #d4145a}
+.me{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}.me p{margin:0}.me-name{font-weight:700;font-size:18px;overflow-wrap:anywhere}
+.avgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.avgrid button{border:0;background:none;padding:4px;border-radius:50%;cursor:pointer;aspect-ratio:1;display:grid;place-items:center}
+.avgrid button .av{width:100%;height:100%;max-width:76px;max-height:76px}
+.avgrid button[aria-pressed=true]{box-shadow:0 0 0 3px var(--band),0 0 0 6px var(--accent)}
+.hint.ok{color:light-dark(#15803d,#4ade80)}.hint.bad{color:light-dark(#c2410c,#fb923c)}
+.fr-who{display:flex;align-items:center;gap:12px;min-width:0}.fr-who h2{margin:0;overflow-wrap:anywhere}
+.results li>.av{width:52px;height:52px}

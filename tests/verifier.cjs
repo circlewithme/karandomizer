@@ -83,6 +83,14 @@ async function onlineSongs(uid) {
   return Object.fromEntries(Object.entries(f).map(([id, v]) => [id, Object.fromEntries(Object.entries((v.mapValue || {}).fields || {}).map(([k, x]) => [k, Object.values(x)[0]]))]));
 }
 
+// lit un document brut dans le simulateur (sans passer par les règles) : { champ: valeur } ou null
+async function rawDoc(chemin) {
+  const r = await fetch(`${FS}/v1/projects/${PROJECT}/databases/(default)/documents/${chemin}`, { headers: { Authorization: "Bearer owner" } });
+  if (r.status === 404) return null;
+  const d = await r.json();
+  return Object.fromEntries(Object.entries(d.fields || {}).map(([k, x]) => [k, Object.values(x)[0]]));
+}
+
 async function startServer() {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
@@ -303,6 +311,14 @@ async function signUp(page, email, pass, create) {
   await page.fill("#acc-pass", pass);
   await page.click(create ? "#acc-create" : "#acc-login");
 }
+// après la première connexion d'un compte sans profil, la fenêtre « Bienvenue ! » s'ouvre : on la remplit ou on la ferme
+async function welcome(page, pseudo, avatar) {
+  await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "profile"), 10000, "fenêtre « Bienvenue ! »");
+  if (!pseudo) return page.click('#sheet-box .ffoot [data-close]');
+  await page.fill("#p-pseudo", pseudo);
+  await page.click(`#sheet-box [data-av="${avatar || "disco"}"]`);
+  await page.click("#sheet-box [data-psave]");
+}
 const uidOf = (page) => page.evaluate(() => localStorage.getItem("karaoke-account"));
 const statusOf = (page) => page.locator("#status-t").innerText();
 
@@ -312,6 +328,7 @@ test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour 
   check(/8 caractères/.test(await A.page.locator("#acc-msg").innerText()), "un mot de passe trop court devrait être refusé");
   await signUp(A.page, EMAIL, PASS, true);
   await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé et connecté sur A");
+  await welcome(A.page);
   const uid = await uidOf(A.page);
   await until(async () => Object.keys((await onlineSongs(uid)) || {}).length === 6, 15000, "les 6 chansons de A arrivent dans le compte");
   await until(async () => /En ligne/.test(await statusOf(A.page)), 8000, "statut « En ligne » sur A");
@@ -323,6 +340,7 @@ test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour 
   await until(async () => /incorrect/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe incorrect »");
   await signUp(B.page, EMAIL, PASS, false);
   await until(async () => Object.keys(await songsOf(B.page)).length === 6, 15000, "l'appareil B reçoit les 6 chansons");
+  await welcome(B.page);
 
   // A met un favori : B le voit tout seul, sans rien toucher
   await A.page.click("#back");
@@ -356,6 +374,7 @@ test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris e
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
   await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await welcome(A.page);
   await A.page.reload();
   await until(async () => /En ligne/.test(await statusOf(A.page)), 15000, "toujours connecté après réouverture");
   const B = await newPhone(base, null);
@@ -373,12 +392,14 @@ test("Compte : sans mise à jour en direct, la synchronisation marche quand mêm
   const A = await newPhone(base, SEED, { noLive: true });
   await signUp(A.page, EMAIL, PASS, true);
   await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await welcome(A.page);
   const uid = await uidOf(A.page);
   await until(async () => Object.keys((await onlineSongs(uid)) || {}).length === 6, 15000, "les 6 chansons arrivent en ligne sans le direct");
   await until(async () => /En ligne/.test(await statusOf(A.page)), 8000, "statut « En ligne »");
   const B = await newPhone(base, null, { noLive: true });
   await signUp(B.page, EMAIL, PASS, false);
   await until(async () => Object.keys(await songsOf(B.page)).length === 6, 15000, "B reçoit les 6 chansons sans le direct");
+  await welcome(B.page);
   await A.page.click("#back");
   await tab(A.page, "catalogue");
   await A.page.locator("#list [data-lfav]").first().click();
@@ -391,15 +412,81 @@ test("Compte : sans mise à jour en direct, la synchronisation marche quand mêm
   await B.ctx.close();
 });
 
+test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, EMAIL, PASS, true);
+  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte A créé");
+  await welcome(A.page, "Julie_K", "disco");
+  await until(async () => (await A.page.locator("#acc-name").innerText()) === "Julie_K", 8000, "pseudo affiché dans Mon compte");
+  check(await A.page.locator("#t-reglages.has-av .av svg").count() === 1, "l'avatar devrait remplacer la roue crantée en haut");
+  const uidA = await uidOf(A.page);
+  check(((await rawDoc("pseudos/julie_k")) || {}).uid === uidA, "le pseudo devrait être réservé pour A");
+
+  const C = await newPhone(base, null);
+  await signUp(C.page, "marco@exemple.fr", PASS, true);
+  await until(() => C.page.locator("#acc-on").isVisible(), 15000, "compte C créé");
+  await welcome(C.page, "julie_K", "chat");
+  await until(async () => /déjà pris/.test(await C.page.locator("#p-msg").innerText()), 8000, "« pseudo déjà pris » (même en changeant les majuscules)");
+  await C.page.fill("#p-pseudo", "Marco");
+  await C.page.click("#sheet-box [data-psave]");
+  await until(() => C.page.locator("#sheet").isHidden(), 8000, "profil de C enregistré");
+  const uidC = await uidOf(C.page);
+
+  // C cherche Julie et l'ajoute
+  await C.page.click("#acc-friends");
+  await C.page.fill("#am-q", "jul");
+  await until(async () => (await C.page.locator("#am-res li").count()) === 1, 8000, "recherche par début de pseudo");
+  await C.page.click("#am-res [data-amadd]");
+  await until(async () => /Demande envoyée/.test(await C.page.locator("#am-msg").innerText()), 8000, "demande envoyée");
+
+  // A voit la demande (pastille en haut) et l'accepte
+  await until(() => A.page.locator("#t-reglages.dot").count(), 10000, "pastille « demande d'ami » chez A");
+  await A.page.click("#acc-friends");
+  await A.page.click("#am-body [data-amacc]");
+  await until(async () => /maintenant amis/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
+  check(await A.page.locator("#t-reglages.dot").count() === 0, "la pastille devrait disparaître");
+
+  // C voit Julie dans ses amis, ouvre son catalogue et lui emprunte une chanson
+  await until(async () => (await C.page.locator("#am-body [data-amopen]").count()) === 1, 10000, "Julie apparaît dans les amis de C");
+  await C.page.click("#am-body [data-amopen]");
+  await until(async () => (await C.page.locator("#fr-list li").count()) === 6, 10000, "C voit les 6 chansons de Julie");
+  await C.page.locator("#fr-list [data-borrow]").first().click();
+  await until(async () => Object.keys(await songsOf(C.page)).length === 1, 5000, "la chanson empruntée arrive dans le catalogue de C");
+  check((await C.page.locator("#fr-list .done").count()) === 1, "la chanson empruntée devrait être marquée « Déjà là »");
+
+  // A change de pseudo : l'ancien est libéré
+  await tab(A.page, "reglages");
+  await A.page.click("#acc-prof");
+  await A.page.fill("#p-pseudo", "JulieK2");
+  await A.page.click("#sheet-box [data-psave]");
+  await until(async () => (await A.page.locator("#acc-name").innerText()) === "JulieK2", 8000, "nouveau pseudo enregistré");
+  check((await rawDoc("pseudos/julie_k")) === null && ((await rawDoc("pseudos/juliek2")) || {}).uid === uidA, "l'ancien pseudo devrait être libéré");
+
+  // C retire Julie de ses amis : il ne peut plus lire son catalogue
+  await C.page.click("#sheet-box [data-unfriend]");
+  await C.page.click("#sheet-box [data-unfriend]");
+  await until(() => C.page.locator("#sheet").isHidden(), 8000, "ami retiré");
+  check((await rawDoc(`profils/${uidA}/amis/${uidC}`)) === null && (await rawDoc(`profils/${uidC}/amis/${uidA}`)) === null, "l'amitié devrait être supprimée des deux côtés");
+  const read = await C.page.evaluate(async ([ver, uid]) => {
+    const F = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`);
+    try { await F.getDocFromServer(F.doc(F.getFirestore(), "catalogues", uid)); return "autorisé"; } catch (e) { return e.code; }
+  }, [FB_VER, uidA]);
+  check(read === "permission-denied", "après « retirer des amis », le catalogue devrait être fermé : " + read);
+  await A.ctx.close();
+  await C.ctx.close();
+});
+
 test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
   await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte A créé");
+  await welcome(A.page);
   const uidA = await uidOf(A.page);
   await until(async () => Object.keys((await onlineSongs(uidA)) || {}).length === 6, 15000, "catalogue de A en ligne");
   const C = await newPhone(base, null);
   await signUp(C.page, "autre@exemple.fr", PASS, true);
   await until(() => C.page.locator("#acc-on").isVisible(), 15000, "compte C créé");
+  await welcome(C.page);
   const res = await C.page.evaluate(async ([ver, uid]) => {
     const F = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`);
     const db = F.getFirestore();
@@ -407,9 +494,20 @@ test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) 
     try { await F.getDoc(F.doc(db, "catalogues", uid)); out.read = "autorisé"; } catch (e) { out.read = e.code; }
     try { await F.setDoc(F.doc(db, "catalogues", uid), { songs: {} }); out.write = "autorisé"; } catch (e) { out.write = e.code; }
     try { await F.setDoc(F.doc(db, "autre", "x"), { a: 1 }); out.other = "autorisé"; } catch (e) { out.other = e.code; }
+    const me = F.getFirestore().app && (await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-auth.js`)).getAuth().currentUser.uid;
+    const tries = {
+      amiChezA: () => F.setDoc(F.doc(db, "profils", uid, "amis", me), { depuis: 1 }),
+      amiChezMoiSansDemande: () => F.setDoc(F.doc(db, "profils", me, "amis", uid), { depuis: 1 }),
+      pseudoPourA: () => F.setDoc(F.doc(db, "pseudos", "vole"), { uid }),
+      pseudoSansProfil: () => F.setDoc(F.doc(db, "pseudos", "monpseudo"), { uid: me }),
+      demandeAuNomDeA: () => F.setDoc(F.doc(db, "demandes", uid + "_" + me), { de: uid, pour: me, le: 1 }),
+      profilDeA: () => F.setDoc(F.doc(db, "profils", uid), { pseudo: "pirate", cle: "pirate", avatar: "chat" }),
+      listeSansLimite: () => F.getDocs(F.collection(db, "profils")),
+    };
+    for (const [k, fn] of Object.entries(tries)) { try { await fn(); out[k] = "autorisé"; } catch (e) { out[k] = e.code; } }
     return out;
   }, [FB_VER, uidA]);
-  check(res.read === "permission-denied" && res.write === "permission-denied" && res.other === "permission-denied", "accès non bloqué : " + JSON.stringify(res));
+  check(Object.values(res).every((v) => v === "permission-denied"), "accès non bloqué : " + JSON.stringify(res));
   check(Object.keys((await onlineSongs(uidA)) || {}).length === 6, "le catalogue de A a été modifié par C");
   await A.ctx.close();
   await C.ctx.close();
