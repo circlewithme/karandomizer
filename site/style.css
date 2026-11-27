@@ -101,8 +101,8 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .chip small{font-size:12px;font-weight:700;opacity:.6;margin-left:-2px}
 .chip.sm{min-height:44px;padding:6px 13px;font-size:15px;gap:6px}
 .chip[class*=m-]:not([aria-pressed=true]){background:color-mix(in srgb,var(--m) 13%,var(--card));border-color:color-mix(in srgb,var(--m) 45%,var(--line))}
-.modes{margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1.5px solid var(--line)}
-.modes button{min-height:46px;border:0;border-radius:12px;background:none;color:var(--muted);font:700 16px Inter,sans-serif;cursor:pointer}
+.modes{margin-bottom:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1.5px solid var(--line)}
+.modes button{min-height:46px;border:0;border-radius:12px;background:none;color:var(--muted);font:700 15px Inter,sans-serif;cursor:pointer;padding:0 4px}
 .modes button[aria-selected=true]{background:var(--band);color:#fff;box-shadow:0 4px 12px -4px rgba(212,20,90,.6)}
 .scrollrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1*max(4vw,16px));padding:2px max(4vw,16px);scroll-padding:0 16px}
 .scrollrow::-webkit-scrollbar{display:none}.scrollrow .chip{flex:none}
@@ -289,3 +289,8 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .crop img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none;user-select:none}
 .crop-ring{position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px rgba(20,6,16,.55);outline:2px solid rgba(255,255,255,.8);pointer-events:none}
 .zoom{display:flex;align-items:center;gap:12px}.zoom input{flex:1;accent-color:var(--band)}
+/* mode soirée */
+.av-party{width:96px;height:96px;margin:6px auto}
+.singer{display:flex;align-items:center;gap:12px}.singer p{margin:0;font-size:18px}
+.pdone{margin:0;padding-left:22px;display:grid;gap:6px}.pdone span{color:var(--muted)}
+.past summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}.past ul{margin:0;padding-left:18px;display:grid;gap:10px}.past small{color:var(--muted)}

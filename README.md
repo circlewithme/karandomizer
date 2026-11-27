@@ -78,6 +78,15 @@ coûte : **15 crédits**, soit 20 mises en ligne par mois au maximum. Les versio
 
 L'ancienne variable Netlify `CATALOGUE_CODE` ne sert plus : vous pouvez la supprimer.
 
+## Le mode soirée 🎉
+
+Onglet **Tirage** → **🎉 Soirée**, sur le téléphone ou l'ordinateur qui passe YouTube sur la télé.
+
+1. Ajoutez les participants : des **invités** (juste un prénom) et, si vous avez un compte, vos **amis** (ils chantent dans leur propre catalogue).
+2. Touchez **À qui le tour ?** : l'appli choisit qui chante (chacun passe une fois avant que le tour recommence), puis une chanson pour cette personne. Les invités reçoivent une chanson des catalogues de la soirée.
+3. **Chanté !** passe à la suite. Une chanson chantée ce soir ne ressort pas. L'ambiance et la difficulté choisies en dessous s'appliquent aussi.
+4. **Terminer la soirée** la range dans « Soirées précédentes » (qui a chanté quoi).
+
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :
