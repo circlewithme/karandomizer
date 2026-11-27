@@ -339,14 +339,15 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   const { ctx, page } = await newPhone(base, SEED);
   const spot = await page.locator("#screen [data-pnext]").boundingBox();
   check(spot && spot.y + spot.height <= 844 - 70, "« À qui le tour ? » devrait être visible sans faire défiler");
-  check((await page.locator("#party-tools > *").count()) <= 3, "sous l'écran, la soirée devrait tenir en quelques lignes (le détail s'ouvre dans des fenêtres)");
+  check((await page.locator("#party-tools .stepcard").count()) === 2 && (await page.locator(".step").count()) === 4, "sous l'écran : 4 étapes (qui chante, les chansons, l'ambiance, la difficulté)");
+  check(!/Ce soir/.test(await page.locator("#party-tools").innerText()), "« Ce soir » ne devrait pas apparaître sous l'écran");
   const sheet = (w) => page.click(`[data-psheet="${w}"]`);
   const close = () => page.click("#sheet-box [data-close]");
   await sheet("people");
   for (const n of ["Léa", "Tom"]) { await page.fill("#p-guest", n); await page.click("[data-pguest]"); }
   check((await page.locator("#sheet-box .results li").count()) === 3, "il devrait y avoir 3 participants (moi + 2 invités)");
   await close();
-  check((await page.locator("#party-tools .pstack .av").count()) === 3, "les 3 avatars devraient apparaître sur la ligne « Participants »");
+  check((await page.locator("#party-tools .faces .face .av").count()) === 3, "les 3 avatars devraient apparaître à l'étape « Qui chante ? »");
   const party = () => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")));
   const sungBefore = Object.values(await songsOf(page)).reduce((n, s) => n + (s.sung || 0), 0);
   const singers = [];
@@ -378,7 +379,9 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   // ambiance déjà connue pour « Halo » (comme si l'appli l'avait analysée) ; la soirée survit à une réouverture
   await page.evaluate(() => localStorage.setItem("karaoke-moods2", JSON.stringify({ "halo|beyonce": "doux" })));
   await page.reload();
-  check((await page.locator("#party-tools .pstack .av").count()) === 3 && /Ce soir/i.test(await page.locator("#party-tools").innerText()), "la soirée devrait être gardée après réouverture");
+  await sheet("people");
+  check((await page.locator("#sheet-box .results li").count()) === 3 && /Ce soir/i.test(await page.locator("#sheet-box").innerText()), "la soirée (participants et « Ce soir ») devrait être gardée après réouverture");
+  await close();
   await page.click('[data-fmood=""]');
   // playlist Deezer toute prête (choisir ferme la fenêtre), puis une playlist trouvée par la recherche
   await page.click("#screen [data-pskip]");
@@ -388,7 +391,7 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click('[data-pdz="7280809544"]');
   check(await page.locator("#sheet").isHidden(), "choisir une playlist devrait fermer la fenêtre");
   await until(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
-  check(/Deezer · 🎤 Karaoke Hits · 2 chansons/.test(await page.locator("#party-tools").innerText()), "la ligne « Chansons » devrait résumer le choix");
+  check(/Karaoke Hits[\s\S]*Playlist Deezer · 2 chansons/.test(await page.locator("#party-tools").innerText()), "l'étape « Les chansons » devrait résumer le choix");
   // ambiance : seules les chansons dont l'ambiance est connue (ou analysée) sortent avec un filtre
   await until(async () => !/ambiances/.test(await page.locator("#party-tools").innerText()), 8000, "fin de l'analyse des ambiances de la playlist");
   await page.click('[data-fmood="doux"]');
@@ -431,12 +434,12 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click('[data-psrc="cats"]');
   await close();
   // fin de soirée : gardée dans « Soirées précédentes »
-  await sheet("hist");
+  await sheet("people");
   await page.click("[data-pend]");
   await page.click("[data-pend]");
   const fresh = await party();
   check(!fresh || (fresh.done.length === 0 && fresh.people.length === 1), "la soirée devrait être terminée (une nouvelle soirée vide, avec seulement moi)");
-  check(!/Ce soir|Soirées précédentes/.test(await page.locator("#party-tools").innerText()), "après la fin, plus de ligne « Ce soir » ni « Soirées précédentes »");
+  check((await page.locator("#party-tools .faces .face .av").count()) === 1, "après la fin, il ne reste que vous");
   await ctx.close();
 });
 
