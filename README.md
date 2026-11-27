@@ -93,7 +93,7 @@ Sur la chanson tirée : **▶** sur la pochette joue un extrait de 30 secondes (
 
 Après un tirage (ou depuis la fiche d'une chanson), « Lancer la vidéo karaoké » ouvre la vidéo **dans l'appli**, en grand. Touchez le plein écran de la vidéo, ou tournez le téléphone, pour l'agrandir.
 
-- **La vidéo ne va pas ?** « Voir N autres » propose d'autres vidéos karaoké : celle que vous choisissez est retenue pour la chanson et revient la prochaine fois (sur tous vos appareils si vous êtes connecté).
+- **La vidéo ne va pas ?** « 🎬 Changer de vidéo » propose d'autres vidéos karaoké : celle que vous choisissez est retenue pour la chanson et revient la prochaine fois (sur tous vos appareils si vous êtes connecté).
 - **Pas de vidéo trouvée ?** « Chercher sur YouTube », copiez le lien de la bonne vidéo (« Partager » puis « Copier le lien »), revenez dans l'appli et touchez « Coller le lien copié ».
 - Quelques chaînes interdisent la lecture en dehors de YouTube : choisissez une autre vidéo, ou « Ouvrir dans YouTube ».
 

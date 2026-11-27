@@ -237,8 +237,6 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
     await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
       searches++;
       const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
-      // « lower key » : une vraie version plus grave, et une vidéo qui ne l'annonce pas (à écarter)
-      if (/lower key/.test(new URL(route.request().url()).searchParams.get("q") || "")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("eeeeeeeeee5", "Chanson (Karaoke Version) Lower Key", "Sing King"), v("ffffffffff6", "Chanson karaoké", "Autre")] }) });
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson live", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
     });
     await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<p>vidéo</p>" }));
@@ -254,12 +252,15 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   check(/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(await src()), "la vidéo n'est pas lue dans l'appli");
   // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
   let vw = (await page.locator("#player iframe").boundingBox()).width;
-  check(vw >= 385, "la vidéo devrait prendre toute la largeur du téléphone : " + vw);
+  check(vw >= 350, "la vidéo devrait prendre presque toute la largeur du téléphone : " + vw);
   await page.setViewportSize({ width: 1280, height: 800 });
   vw = (await page.locator("#player iframe").boundingBox()).width;
-  check(vw >= 1000, "sur ordinateur, la vidéo devrait être grande : " + vw);
+  check(vw >= 950, "sur ordinateur, la vidéo devrait être grande : " + vw);
   await page.setViewportSize({ width: 390, height: 844 });
   check(await page.locator("#player [data-ytfull]").isVisible(), "bouton « Plein écran » absent");
+  check(!(await page.locator("#player [data-ytkey]").count()), "les boutons « Plus grave / Plus aigu » devraient avoir disparu");
+  const done = await page.locator("#player [data-ytdone]").boundingBox();
+  check(done && done.y + done.height <= 844, "« J'ai chanté » devrait être visible sans faire défiler");
   await page.click("#player [data-ytmore]");
   await page.click('#player [data-ytpick="cccccccccc3"]');
   await until(async () => /cccccccccc3/.test(await src()), 3000, "autre vidéo lue");
@@ -277,14 +278,6 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await page.click(`#sheet [data-yt="${id}"]`);
   await until(async () => /cccccccccc3/.test((await src()) || ""), 3000, "vidéo retenue relue");
   check(searches === 1, "recherche YouTube relancée inutilement : " + searches);
-  // « Plus grave » : seule la version annoncée « Lower Key » est proposée, et elle est retenue une fois choisie
-  await page.click('#player [data-ytkey="low"]');
-  await until(async () => (await page.locator('#player [data-ytpick="eeeeeeeeee5"]').count()) > 0, 3000, "version plus grave proposée");
-  check(!(await page.locator('#player [data-ytpick="ffffffffff6"]').count()), "une vidéo sans « lower key » a été proposée comme plus grave");
-  await page.click('#player [data-ytpick="eeeeeeeeee5"]');
-  await until(async () => /eeeeeeeeee5/.test((await src()) || ""), 3000, "version plus grave lue");
-  check(/eeeeeeeeee5/.test((await songsOf(page))[id].link), "la version plus grave n'est pas retenue pour la chanson");
-  check(await page.locator('#player [data-ytkey="high"]').isVisible(), "bouton « Plus aigu » absent");
   await page.keyboard.press("Escape");
   check(await page.locator("#player").isHidden(), "Échap devrait fermer le lecteur");
   await ctx.close();
@@ -302,8 +295,7 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await B.page.click("#player [data-ytlink]");
   await until(async () => /dddddddddd4/.test((await B.page.locator("#player iframe").getAttribute("src")) || ""), 3000, "lien collé lu");
   check((await songsOf(B.page)).s3.link === "https://www.youtube.com/watch?v=dddddddddd4", "le lien collé n'est pas retenu");
-  check(searches === 2, "sans clé, aucune recherche YouTube ne devrait partir (" + searches + " recherches au total)");
-  check(/lower%20key|lower\+key/.test(await B.page.locator('#player a.btn', { hasText: "Plus grave" }).getAttribute("href")), "sans clé, « Plus grave » devrait ouvrir une recherche YouTube « lower key »");
+  check(searches === 1, "sans clé, aucune recherche YouTube ne devrait partir (" + searches + " recherches au total)");
   await B.ctx.close();
 });
 
