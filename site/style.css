@@ -280,3 +280,8 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .hint.ok{color:light-dark(#15803d,#4ade80)}.hint.bad{color:light-dark(#c2410c,#fb923c)}
 .fr-who{display:flex;align-items:center;gap:12px;min-width:0}.fr-who h2{margin:0;overflow-wrap:anywhere}
 .results li>.av{width:52px;height:52px}
+.av img{width:100%;height:100%;object-fit:cover;display:block}
+.swatches{display:flex;flex-wrap:wrap;gap:10px}
+.swatches button{width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;padding:0}
+.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--accent)}
+.me-t label{margin:0}

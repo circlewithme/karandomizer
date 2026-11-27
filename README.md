@@ -57,7 +57,7 @@ coûte : **15 crédits**, soit 20 mises en ligne par mois au maximum. Les versio
 - Sans réseau, l'appli continue de marcher : les changements partent au retour de la connexion.
 - **Se déconnecter** vide l'appareil ; vos chansons restent dans votre compte.
 - Sans compte, l'appli marche comme avant : les chansons restent sur l'appareil.
-- **Profil** : à la première connexion, l'appli propose de choisir un **pseudo** (unique) et un **avatar**. Modifiable ensuite dans **Mon compte**.
+- **Profil** : à la première connexion, l'appli propose de choisir un **pseudo** (unique) et un **avatar** : un personnage avec la couleur de fond de votre choix, ou **votre propre photo** (recadrée et réduite automatiquement, visible par les autres utilisateurs). Modifiable ensuite dans **Mon compte**.
 - **Amis** : **Mon compte** → **👥 Mes amis** → taper le début de son pseudo → **Ajouter**. Votre ami accepte (une pastille jaune apparaît sur son avatar en haut). Vous pouvez alors voir son catalogue et lui « emprunter » des chansons avec **+**.
 
 **Important : chaque fois que le fichier `firestore.rules` change, il faut le recoller dans Firebase**
