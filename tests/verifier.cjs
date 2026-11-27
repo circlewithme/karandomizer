@@ -422,10 +422,22 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click("#screen [data-pskip]");
   await page.click("[data-pcat]");
   check(await page.locator("#diff-step").isVisible(), "avec le catalogue, l'étape « La difficulté » devrait revenir");
-  // fin de soirée : gardée dans « Soirées précédentes »
+  // un extrait qui joue s'arrête quand on termine la soirée
+  await page.evaluate(() => {
+    window.__plays = 0;
+    const M = HTMLMediaElement.prototype, play = M.play, pause = M.pause;
+    M.play = function () { window.__plays++; window.__last = this; this.__paused = false; return play.call(this); };
+    M.pause = function () { this.__paused = true; return pause.call(this); };
+  });
+  await page.click("#screen [data-pnext]");
+  await until(() => page.evaluate(() => window.__plays > 0), 8000, "l'extrait devrait se lancer après le tirage");
+  await page.waitForTimeout(800);
+  check(await page.evaluate(() => !window.__last.__paused), "l'extrait devrait encore jouer avant la fin de soirée");
+  // fin de soirée
   await sheet("people");
   await page.click("[data-pend]");
   await page.click("[data-pend]");
+  await until(() => page.evaluate(() => window.__last.__paused), 3000, "l'extrait devrait s'arrêter quand on termine la soirée");
   const fresh = await party();
   check(!fresh || (fresh.done.length === 0 && fresh.people.length === 1), "la soirée devrait être terminée (une nouvelle soirée vide, avec seulement moi)");
   check((await page.locator("#party-tools .faces .face .av").count()) === 1, "après la fin, il ne reste que vous");

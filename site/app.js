@@ -1695,7 +1695,7 @@ function partyClick(t){
   const d=t.dataset;
   if(d.psheet){partyEnsure();partyEndArmed=false;renderPartySheet(d.psheet)}
   else if(d.pfor){party.cur=null;closeSheet();partyDraw(d.pfor)}
-  else if(d.prm){party.people=party.people.filter(p=>p.id!==d.prm);party.round=party.round.filter(x=>x!==d.prm);if(party.cur&&party.cur.p===d.prm)party.cur=null;partySave();renderParty();showScreen()}
+  else if(d.prm){if(party.cur&&party.cur.p===d.prm)stopAudio();party.people=party.people.filter(p=>p.id!==d.prm);party.round=party.round.filter(x=>x!==d.prm);if(party.cur&&party.cur.p===d.prm)party.cur=null;partySave();renderParty();showScreen()}
   else if(t.hasAttribute('data-pguest'))addGuest();
   else if(t.hasAttribute('data-pcat')){partyEnsure();party.source='cats';partySave();renderParty();showScreen()}
   else if(t.hasAttribute('data-pplay')){partyEnsure();party.source='pl';partySave();renderParty();showScreen();renderPartySheet('songs')}
@@ -1706,7 +1706,7 @@ function partyClick(t){
   else if(t.hasAttribute('data-pend')){
     if(!partyEndArmed){partyEndArmed=true;renderParty();return}
     partyEndArmed=false;
-    party=null;partySave();closeSheet();renderParty();showScreen();
+    stopAudio();party=null;partySave();closeSheet();renderParty();showScreen();
   }
 }
 $('#party-tools').addEventListener('click',e=>{const t=e.target.closest('button');if(t)partyClick(t)});
@@ -1717,10 +1717,11 @@ $('#screen').addEventListener('click',e=>{
   if(t.dataset.psheet||t.hasAttribute("data-pplay")){partyClick(t);return}
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
-  else if(t.hasAttribute('data-pskip')){party.cur=null;partySave();showScreen();renderParty()}
+  else if(t.hasAttribute('data-pskip')){stopAudio();party.cur=null;partySave();showScreen();renderParty()}
   else if(t.hasAttribute('data-padd')&&party.cur){const c=party.cur;const nid=addSuggestion({title:c.title,artist:c.artist,year:c.year,style:c.style,lang:c.lang,mood:c.mood,art:c.art});if(DIFF[c.diff]&&songs[nid])put(nid,{...songs[nid],diff:c.diff});catKeys=null;showScreen();renderParty();openEdit(nid,{note:'Ajoutée à votre catalogue ! Choisissez la difficulté, puis « Enregistrer ».'})}
   else if(t.dataset.prate&&party.cur){const d=+t.dataset.prate;party.cur.diff=d;dzDiff[party.cur.key]=d;try{localStorage.setItem('karaoke-dzdiff',JSON.stringify(dzDiff))}catch(e){}partySave();showScreen();renderParty()}
   else if(t.hasAttribute('data-pdone')&&party.cur&&!party.cur.none){
+    stopAudio();
     const c=party.cur,p=party.people.find(x=>x.id===c.p);
     party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
     if(c.id&&songs[c.id])sung(c.id);
