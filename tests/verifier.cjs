@@ -114,7 +114,7 @@ const ITUNES = {
   africa: [{ trackName: "Africa", artistName: "Toto", releaseDate: "1982-04-08T07:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/test/100x100bb.jpg" }],
 };
 
-let browser;
+let browser, dzQuota = 0;
 const problems = []; // erreurs de la page, toutes vérifications confondues
 
 async function newPhone(base, seed, testOptions) {
@@ -131,6 +131,18 @@ async function newPhone(base, seed, testOptions) {
   await ctx.route("https://api.reccobeats.com/**", (route) => route.fulfill({ contentType: "application/json", body: '{"content":[]}' }));
   await ctx.route("https://*.wikipedia.org/**", (route) => route.fulfill({ contentType: "application/json", body: '{"query":{"search":[]}}' }));
   await ctx.route("https://fonts.googleapis.com/**", (route) => route.fulfill({ contentType: "text/css", body: "" }));
+  // faux Deezer (JSONP) : une playlist « Karaoke Hits », et une recherche qui trouve une playlist Disney
+  await ctx.route("https://api.deezer.com/**", (route) => {
+    const u = new URL(route.request().url()), cb = u.searchParams.get("callback");
+    const tr = (t, a) => ({ readable: true, title_short: t, artist: { name: a }, album: { cover_medium: "https://cdn-images.dzcdn.net/images/cover/x/250x250.jpg" } });
+    let d = { data: [], total: 0 };
+    if (u.pathname === "/playlist/7280809544/tracks") d = { data: [tr("Halo", "Beyoncé"), tr("Take on Me", "a-ha"), tr("Halo", "Beyoncé")], total: 3 };
+    // la première demande de la playlist Disney reçoit « Quota limit exceeded » : l'appli doit patienter et réessayer
+    else if (u.pathname === "/playlist/555/tracks") d = (dzQuota = (dzQuota || 0) + 1) === 1 ? { error: { type: "Exception", message: "Quota limit exceeded", code: 4 } } : { data: [tr("Libérée, délivrée", "Anaïs Delva"), tr("Hakuna Matata", "Jimmy Cliff")], total: 2 };
+    else if (u.pathname === "/search/playlist") d = { data: [{ id: 555, title: "Disney Hits", nb_tracks: 40, user: { name: "Deezer Editor" }, picture_medium: "" }, { id: 556, title: "trop courte", nb_tracks: 3, user: { name: "x" } }] };
+    route.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify(d)})` });
+  });
+  await ctx.route("https://*.dzcdn.net/**", (route) => route.fulfill({ status: 404, body: "" }));
   // le kit Firebase est servi depuis node_modules (même version que dans app.js)
   await ctx.route("https://www.gstatic.com/firebasejs/**", (route) => {
     const m = new URL(route.request().url()).pathname.match(/firebasejs\/([^/]+)\/(firebase-[a-z-]+\.js)$/) || [];
@@ -353,6 +365,22 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
     await page.click("#screen [data-padd]");
     check(Object.keys(await songsOf(page)).length === avant + 1, "« + Ajouter à mon catalogue » n'a pas ajouté la chanson");
   }
+  // playlist Deezer toute prête, puis une playlist trouvée par la recherche
+  await page.click("#screen [data-pskip]");
+  await page.click('[data-pdz="7280809544"]');
+  await until(async () => /Karaoke Hits <small>2|Karaoke Hits 2/.test(await page.locator("#party-tools").innerText()) || (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
+  await page.click("#screen [data-pnext]");
+  const cd = (await party()).cur;
+  check(/^Deezer · /.test(cd.pl) && ["Halo", "Take on Me"].includes(cd.title), "la chanson devrait venir de la playlist Deezer : " + JSON.stringify(cd));
+  await page.click("#screen [data-pskip]");
+  await page.fill("#dz-q", "disney");
+  await page.click("[data-pdzq]");
+  await until(async () => (await page.locator("[data-pdzf]").count()) === 1, 8000, "résultat de recherche Deezer (les playlists trop courtes sont écartées)");
+  await page.click("[data-pdzf]");
+  await until(async () => ((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["555"])) || {}).items?.length === 2, 8000, "playlist Disney chargée");
+  await page.click("#screen [data-pnext]");
+  check(["Libérée, délivrée", "Hakuna Matata"].includes((await party()).cur.title), "la chanson devrait venir de la playlist Disney trouvée");
+  await page.click("#screen [data-pskip]");
   await page.click('[data-psrc="cats"]');
 
   // fin de soirée : gardée dans « Soirées précédentes »
