@@ -62,7 +62,9 @@ function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x
 function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.youtube.com/results?search_query='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke')}
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local'}
+// état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
+const APP_VERSION='2026.11.27';
+function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
 var saveErr=false;
@@ -163,8 +165,8 @@ function wheelPersonIcon(p){
   if(AV[q.avatar])return AVS.svg(q.avatar,q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
   return '<circle cx="0" cy="-100" r="26" fill="#23081d"/><text y="-91" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="26" fill="#ffd23f">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
-function wheelPeople(list){return list.map((p,i)=>({label:p.name.length>11?p.name.slice(0,10)+'…':p.name,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'#23081d',icon:wheelPersonIcon(p)}))}
-function wheelMoods(list){return list.map(m=>({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>'}))}
+function wheelPeople(list){return list.map((p,i)=>({label:p.name.length>11?p.name.slice(0,10)+'…':p.name,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'#23081d',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+(p.kind==='me'?'C\'est à vous&#8239;!':esc(p.name))+'</b>'}))}
+function wheelMoods(list){return list.map(m=>({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>',win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'}))}
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (environ 3 s)
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
@@ -172,7 +174,9 @@ function spinOn(sc,sec,i,title){
     sc.className='screen idle';
     sc.innerHTML='<p class="slogan">'+title+'</p><div class="wheelbox spinning"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="#ffd23f" stroke="#23081d" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="#23081d"/></svg><svg class="wheel" viewBox="-200 -200 400 400" role="img" aria-label="'+esc(title)+'">'+wheelSVG(sec)+'</svg>'+WHEEL_HUB+'</div>';
     const w=sc.querySelector('.wheel'),target=360*4+(360-(i*STEP+STEP/2))+(Math.random()-.5)*STEP*.6;
-    let done=false;const end=()=>{if(done)return;done=true;try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}setTimeout(res,650)};
+    let done=false;const end=()=>{if(done)return;done=true;try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
+      const box=sc.querySelector('.wheelbox');if(box&&sec[i].win){box.classList.add('won');box.insertAdjacentHTML('beforeend','<div class="wwin">'+sec[i].win+'</div>')}
+      setTimeout(res,1700)};
     w.addEventListener('transitionend',end,{once:true});setTimeout(end,3600);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.transition='transform 3s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)'}));
   });
@@ -293,7 +297,7 @@ $('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=b.dataset.fmood;render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
-$('#status').addEventListener('click',()=>setView('reglages'));
+$('#app-version').textContent=APP_VERSION;
 $('#back').addEventListener('click',()=>setView(lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
@@ -1547,6 +1551,7 @@ function nextSinger(){
   if(cand.length>1)cand=cand.filter(p=>p.id!==lastP);
   return cand[Math.floor(Math.random()*cand.length)];
 }
+let autoPv=false;
 async function partyDraw(pid,sameSinger){
   if(partyBusy)return;partyEnsure();stopAudio();
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,many=party.people.length>1;
@@ -1588,9 +1593,10 @@ async function partyDraw(pid,sameSinger){
           const t=step/STEPS;step++;setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380))};
         frame()});
     }
-    party.cur=pick;partySave();justDrawn=!reduce;
+    party.cur=pick;partySave();justDrawn=!reduce;autoPv=true;
   }finally{
     partyBusy=false;sc.removeAttribute('aria-busy');showScreen();renderParty();
+    if(autoPv){autoPv=false;const b=sc.querySelector('[data-xprev]');if(b)playExtract(b)}
     const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   }
 }
@@ -1622,11 +1628,17 @@ function renderParty(){
   const pl=plSource(),dzId=pl?pl.slice(3):'';
   if(dzId&&!dzBusy[dzId]&&!dzErr[dzId]&&!(dzCache[dzId]&&Date.now()-dzCache[dzId].at<7*864e5))setTimeout(()=>loadDz(dzId),0);
   else if(dzId&&dzCache[dzId]&&!partyMoodBusy)setTimeout(partyMoodScan,0);
-  const n=poolFor(party.people[0]).length,tot=pl?plSongs(pl).length:0;
-  const src=pl?'Deezer · '+dzName(dzId):party.people.length>1?'Nos catalogues':'Mon catalogue';
-  let h='<button class="fline" type="button" data-psheet="songs"><span class="fl-t">🎵 Chansons</span><span class="fsum">'+esc(src)+(pl&&dzBusy[dzId]?' · chargement…':' · '+plural(n))+(pl&&partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
-  h+='<button class="fline" type="button" data-psheet="people"><span class="fl-t">👥 Qui chante&#8239;?</span><span class="pstack">'+party.people.slice(0,6).map(p=>avatarHTML(personOf(p),'av-mini')).join('')+'</span><span class="badge">'+party.people.length+'</span><span class="chev" aria-hidden="true">›</span></button>';
-  if(party.done.length)h+='<button class="fline" type="button" data-psheet="hist"><span class="fl-t">📜 Ce soir</span><span class="fsum">'+(party.done.length?party.done.length+' chanson'+(party.done.length>1?'s':''):'')+'</span><span class="chev" aria-hidden="true">›</span></button>';
+  const many=party.people.length>1,n=poolFor(many?party.people[1]:party.people[0]).length,tot=pl?plSongs(pl).length:0;
+  // étape 1 : qui chante (grands avatars + bouton « + »)
+  let h='<h3 class="step"><span class="num">1</span>Qui chante&#8239;?</h3><button class="stepcard people" type="button" data-psheet="people"><span class="faces">'
+    +party.people.slice(0,5).map(p=>'<span class="face">'+avatarHTML(personOf(p),'av-row')+'<small>'+esc(p.kind==='me'&&!profile?'Vous':p.name)+'</small></span>').join('')
+    +(party.people.length>5?'<span class="face more">+'+(party.people.length-5)+'</span>':'')
+    +'<span class="face add"><span class="plus" aria-hidden="true">+</span><small>'+(many?'Gérer':'Ajouter')+'</small></span></span></button>';
+  // étape 2 : les chansons (catalogue ou playlist Deezer)
+  const m=dzId?(dzMeta[dzId]||{}):{},name=pl?dzName(dzId):many?'Nos catalogues':'Mon catalogue';
+  h+='<h3 class="step"><span class="num">2</span>Les chansons</h3><button class="stepcard src" type="button" data-psheet="songs">'
+    +(pl?pic({title:name.replace(/^\S+\s/,''),art:m.pic}):'<span class="srcic" aria-hidden="true">🎵</span>')
+    +'<span class="srct"><b>'+esc(name)+'</b><small>'+(pl?'Playlist Deezer · ':'')+(pl&&dzBusy[dzId]?'chargement…':plural(n))+(pl&&partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:'')+'</small></span><span class="chev" aria-hidden="true">›</span></button>';
   box.innerHTML=h;
   const kind=$('#sheet-box').dataset.kind;if(!$('#sheet').hidden&&/^party-/.test(kind||''))renderPartySheet(kind.slice(6));
 }
@@ -1635,7 +1647,7 @@ function renderPartySheet(which){
   if(same)for(const id of ['p-guest','dz-q']){const i=$('#'+id);if(i)keep[id]={v:i.value,f:document.activeElement===i}}
   const top=same?box.scrollTop:0;box.dataset.kind='party-'+which;
   const pl=plSource(),dzId=pl?pl.slice(3):'',n=poolFor(party.people[0]).length;
-  const title={songs:'Chansons',people:'Qui chante ?',hist:'Ce soir'}[which];
+  const title={songs:'Les chansons',people:'Qui chante ?',hist:'Ce soir'}[which];
   let h='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+title+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>';
   if(which==='songs'){
     h+='<div class="seg2" role="group" aria-label="Chansons de la soirée"><button class="btn small" type="button" data-psrc="cats" aria-pressed="'+!pl+'">'+(party.people.length>1?'Nos catalogues':'Mon catalogue')+'</button><button class="btn small" type="button" data-psrc="pl" aria-pressed="'+!!pl+'">Une playlist Deezer</button></div>';
@@ -1652,12 +1664,15 @@ function renderPartySheet(which){
     }
     h+='<div class="ffoot"><button class="btn main" type="button" data-close>'+(dzId&&dzBusy[dzId]?'Chargement de la playlist…':n?'Voir '+plural(n)+' à chanter':'Aucune chanson avec ces filtres')+'</button></div>';
   }else if(which==='people'){
-    const inRound=new Set(party.round);
+    const inRound=new Set(party.round),many0=party.people.length>1;
     h+='<ul class="results">'+party.people.map(p=>'<li>'+avatarHTML(personOf(p),'av-row')+'<div><div class="t">'+esc(p.name)+(inRound.has(p.id)?' <span class="done">✓ a chanté ce tour</span>':'')+'</div><div class="a">'+(pl?(p.kind==='me'?'Vous':p.kind==='friend'?(partyCats[p.uid]?'Ami':'Ami · catalogue en chargement…'):'Invité'):(p.kind==='me'?'Votre catalogue':p.kind==='friend'?(partyCats[p.uid]?'Son catalogue':'Catalogue en chargement…'):'Invité')+' · '+plural(poolFor(p).length))+'</div></div><div class="acts"><button class="btn icon" type="button" data-pfor="'+esc(p.id)+'" aria-label="Tirer une chanson pour '+esc(p.name)+'">🎤</button>'+(p.kind==='me'?'':'<button class="btn icon" type="button" data-prm="'+esc(p.id)+'" aria-label="Retirer '+esc(p.name)+'">'+IC.x+'</button>')+'</div></li>').join('')+'</ul>';
     h+='<div class="ctrow"><label style="flex:1"><span class="sr">Prénom de l\'invité</span><input type="text" id="p-guest" maxlength="20" placeholder="Prénom d\'un invité" autocomplete="off" enterkeyhint="done"></label><button class="btn main" type="button" data-pguest>Ajouter</button></div>';
     const fr=fbUser?friendIds.filter(u=>!party.people.some(p=>p.uid===u)):[];
     if(fr.length)h+='<p class="flabel">Vos amis</p><div class="chips">'+fr.map(u=>'<button class="chip" type="button" data-pfriend="'+esc(u)+'">+ '+esc(people[u]?.pseudo||'Ami')+'</button>').join('')+'</div><p class="hint">Vos amis ajoutés chantent dans leur propre catalogue.</p>';
-    h+='<p class="hint">🎤 tire directement une chanson pour cette personne.</p><div class="ffoot"><button class="btn main" type="button" data-close>OK</button></div>';
+    h+='<p class="hint">🎤 tire directement une chanson pour cette personne.</p>';
+    if(party.done.length)h+='<p class="flabel">Ce soir · '+party.done.length+' chanson'+(party.done.length>1?'s':'')+'</p><ol class="pdone">'+party.done.slice().reverse().map(d=>'<li><b>'+esc(d.name)+'</b> · '+esc(d.t)+(d.a?' <span>— '+esc(d.a)+'</span>':'')+'</li>').join('')+'</ol>';
+    if(party.done.length||many0)h+='<div class="actions"><button class="btn" type="button" data-pend>'+(partyEndArmed?'Confirmer : terminer la soirée':'Terminer la soirée')+'</button></div>';
+    h+='<div class="ffoot"><button class="btn main" type="button" data-close>OK</button></div>';
   }else{
     if(party.done.length)h+='<ol class="pdone">'+party.done.slice().reverse().map(d=>'<li><b>'+esc(d.name)+'</b> · '+esc(d.t)+(d.a?' <span>— '+esc(d.a)+'</span>':'')+'</li>').join('')+'</ol>'
       +'<div class="actions"><button class="btn" type="button" data-pend>'+(partyEndArmed?'Confirmer : terminer la soirée':'Terminer la soirée')+'</button></div>';
