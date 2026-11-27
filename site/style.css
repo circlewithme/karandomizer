@@ -352,14 +352,15 @@ body:has(#sheet:not([hidden])){overflow:hidden}
   .screen .drum h2{font-size:44px}
   .screen .singer .av{width:56px;height:56px}.screen .singer p{font-size:22px}
 }
-/* « Au hasard » mis en avant (ambiance et difficulté) */
-.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
-.tile.hasard{grid-column:1/-1;grid-template-columns:auto 1fr;justify-items:start;align-items:center;gap:14px;min-height:64px;padding:10px 16px;text-align:left;font-size:17px;font-weight:800;background:linear-gradient(135deg,#ffe27a,#ffb02e);border-color:#f2a516;color:#2a1600}
-.tile.hasard small{display:block;font-size:13px;font-weight:600;opacity:.8}.tile.hasard .em{font-size:34px}
-.tile.hasard[aria-pressed=false]{background:var(--card);border-color:var(--line);color:var(--ink)}
-.tile.hasard[aria-pressed=true]{box-shadow:0 0 0 3px rgba(255,210,63,.35)}
-.seg4 button.hasard{font-weight:800}.seg4 button.hasard .em{font-size:20px;line-height:1}
-.seg4 button.hasard[aria-pressed=true]{background:linear-gradient(135deg,#ffe27a,#ffb02e);color:#2a1600}
+/* ambiance et difficulté : 4 cases identiques, « Au hasard » en jaune (même forme dans les deux étapes) */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:8px 4px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:700 14px/1.15 Inter,sans-serif;text-align:center;cursor:pointer}
+.tile .em{display:block;font-size:26px;line-height:1;height:28px}.tile .em.dots{font-size:17px;letter-spacing:1px;line-height:28px}
+.tile .tl{display:block}
+.tile[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
+.tile.m-festif[aria-pressed=true],.tile.m-energie[aria-pressed=true],.tile.m-doux[aria-pressed=true]{background:var(--m);border-color:var(--m);color:#1d0f1a}
+.tile.hasard{border-color:#f2a516;background:rgba(255,210,63,.1)}
+.tile.hasard[aria-pressed=true]{background:linear-gradient(135deg,#ffe27a,#ffb02e);border-color:#f2a516;color:#2a1600}
 /* résultat : un bouton principal, deux secondaires, et « Ajouter à mon catalogue » */
 .screen .btn.next{min-height:54px;font-size:18px;background:#fff;color:#23081d;border:0}
 .screen .row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
@@ -372,3 +373,4 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .srcbtn[aria-pressed=true]{background:var(--band);border-color:var(--band);color:#fff}
 .stepcard.src{padding:10px 12px}
 @media(min-width:761px){.draw>.filters{align-self:start}}
+.wwin small{font-size:15px;color:#fff;opacity:.85}

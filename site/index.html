@@ -45,17 +45,19 @@
       <div id="pick-tools" class="filters">
         <h3 class="step"><span class="num">3</span>L'ambiance</h3>
         <div class="tiles" id="f-moods" role="group" aria-label="Ambiance">
-          <button class="tile hasard" type="button" data-fmood="roue" aria-pressed="true"><span class="em" aria-hidden="true">🎡</span><span>Au hasard<small>la roue choisit l'ambiance</small></span></button>
-          <button class="tile m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🕺</span>Ça danse</button>
-          <button class="tile m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">🎸</span>Ça envoie</button>
-          <button class="tile m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">💔</span>Émotion</button>
+          <button class="tile hasard" type="button" data-fmood="roue" aria-pressed="true"><span class="em" aria-hidden="true">🎡</span><span class="tl">Au hasard</span></button>
+          <button class="tile m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🕺</span><span class="tl">Ça danse</span></button>
+          <button class="tile m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">🎸</span><span class="tl">Ça envoie</span></button>
+          <button class="tile m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">💔</span><span class="tl">Émotion</span></button>
         </div>
+        <div id="diff-step" class="filters">
         <h3 class="step"><span class="num">4</span>La difficulté</h3>
-        <div class="seg4" id="f-diffs" role="group" aria-label="Difficulté">
-          <button class="hasard" type="button" data-fdiff="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span>Au hasard</button>
-          <button type="button" data-fdiff="1" aria-pressed="false"><span class="dots" aria-hidden="true">★<b>★★</b></span>Facile</button>
-          <button type="button" data-fdiff="2" aria-pressed="false"><span class="dots" aria-hidden="true">★★<b>★</b></span>Moyen</button>
-          <button type="button" data-fdiff="3" aria-pressed="false"><span class="dots" aria-hidden="true">★★★</span>Difficile</button>
+        <div class="tiles" id="f-diffs" role="group" aria-label="Difficulté">
+          <button class="tile hasard" type="button" data-fdiff="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span><span class="tl">Au hasard</span></button>
+          <button class="tile" type="button" data-fdiff="1" aria-pressed="false"><span class="em dots" aria-hidden="true">★<b>★★</b></span><span class="tl">Facile</span></button>
+          <button class="tile" type="button" data-fdiff="2" aria-pressed="false"><span class="em dots" aria-hidden="true">★★<b>★</b></span><span class="tl">Moyen</span></button>
+          <button class="tile" type="button" data-fdiff="3" aria-pressed="false"><span class="em dots" aria-hidden="true">★★★</span><span class="tl">Difficile</span></button>
+        </div>
         </div>
         <button class="fline" type="button" id="f-open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="fl-t">Plus de filtres</span><span class="fsum" id="f-sum">Aucun</span><span class="badge" id="f-active"></span><span class="chev" aria-hidden="true">›</span></button>
       </div>

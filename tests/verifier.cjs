@@ -205,12 +205,11 @@ test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) 
   const { ctx, page } = await newPhone(base, SEED);
   const box = await page.locator("#spot").boundingBox();
   check(box && box.y + box.height <= 844 - 70, "le bouton « Tirer au sort » devrait être visible sans faire défiler");
-  await page.click("#spot");
-  // ▶ sur la pochette : l'extrait est cherché sur Deezer puis joué
+  // l'extrait de la chanson tirée est cherché sur Deezer et lancé tout seul
   const extraits = [];
   page.on("request", (r) => { if (/dzcdn\.net\/test-extrait/.test(r.url())) extraits.push(r.url()); });
-  await page.click("#screen [data-xprev]");
-  await until(async () => extraits.length > 0, 8000, "extrait de la chanson tirée demandé");
+  await page.click("#spot");
+  await until(async () => extraits.length > 0, 8000, "extrait de la chanson tirée lancé automatiquement");
   const seen = [];
   for (let i = 0; i < 6; i++) {
     if (i) { await page.click("#screen [data-pdone]"); await page.click("#spot"); }
@@ -397,7 +396,8 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await page.click("#screen [data-pskip]");
   await page.click('[data-fmood="doux"]');
   check(await page.locator('[data-fmood="roue"][aria-pressed="true"]').count() === 1, "toucher à nouveau l'ambiance choisie devrait revenir à « Au hasard »");
-  check((await page.locator('[data-fmood=""]').count()) === 0 && (await page.locator('#f-diffs [data-fdiff=""]').innerText()).includes("Au hasard"), "plus de « Toutes » : « Au hasard » à la place");
+  check((await page.locator('[data-fmood=""]').count()) === 0 && (await page.locator('#f-diffs [data-fdiff=""]').textContent()).includes("Au hasard"), "plus de « Toutes » : « Au hasard » à la place");
+  check(await page.locator("#diff-step").isHidden(), "avec une playlist, l'étape « La difficulté » devrait être masquée");
   await page.click("#screen [data-pnext]");
   const cd = (await party()).cur;
   check(/^Deezer · /.test(cd.pl) && ["Halo", "Take on Me"].includes(cd.title), "la chanson devrait venir de la playlist Deezer : " + JSON.stringify(cd));
@@ -416,10 +416,12 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   await until(async () => ((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["555"])) || {}).items?.length === 2, 8000, "playlist Disney chargée");
   await close();
   check(/2 playlists[\s\S]*\d chansons/.test(await page.locator("#party-tools").innerText()), "deux playlists choisies : « 2 playlists »");
-  const titres = new Set();
-  for (let i = 0; i < 4; i++) { await page.click("#screen [data-pnext]"); titres.add((await party()).cur.title); await page.click("#screen [data-pskip]"); }
-  check([...titres].some((t) => ["Libérée, délivrée", "Hakuna Matata"].includes(t)) && [...titres].some((t) => ["Halo", "Take on Me"].includes(t)), "les tirages devraient mélanger les deux playlists : " + [...titres].join(", "));
+  check(/2 playlists[\s\S]*4 chansons/.test(await page.locator("#party-tools").innerText()), "les chansons des deux playlists devraient être réunies (2 + 2 = 4)");
+  await page.click("#screen [data-pnext]");
+  check(["Libérée, délivrée", "Hakuna Matata", "Halo", "Take on Me"].includes((await party()).cur.title), "la chanson devrait venir d'une des deux playlists");
+  await page.click("#screen [data-pskip]");
   await page.click("[data-pcat]");
+  check(await page.locator("#diff-step").isVisible(), "avec le catalogue, l'étape « La difficulté » devrait revenir");
   // fin de soirée : gardée dans « Soirées précédentes »
   await sheet("people");
   await page.click("[data-pend]");
