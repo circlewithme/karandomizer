@@ -46,6 +46,8 @@ const SEED = {
   s6: { title: "Ne me quitte pas", artist: "Jacques Brel", year: 1959, style: "Variété française", diff: 3, lang: "fr", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "https://www.youtube.com/watch?v=exemple", fav: true, sung: 2, added: "2026-01-06" },
 };
 
+const SEED_TITLES = Object.fromEntries(Object.entries(SEED).map(([k, v]) => [k, v.title]));
+
 // ---------- Simulateur Firebase + petit serveur local ----------
 async function startEmulators() {
   const proc = spawn("firebase", ["emulators:start", "--project", PROJECT], { cwd: ROOT, detached: true, stdio: ["ignore", "pipe", "pipe"] });
@@ -302,6 +304,52 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   await ctx.close();
 });
 
+test("Soirée : participants, chacun son tour, pas de répétition, historique", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await page.click('[data-mode="party"]');
+  const spot = await page.locator("#screen [data-pnext]").boundingBox();
+  check(spot && spot.y + spot.height <= 844 - 70, "« À qui le tour ? » devrait être visible sans faire défiler");
+  for (const n of ["Léa", "Tom"]) { await page.fill("#p-guest", n); await page.click("[data-pguest]"); }
+  check((await page.locator("#party-tools .results li").count()) === 3, "il devrait y avoir 3 participants (moi + 2 invités)");
+  const party = () => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")));
+  const sungBefore = Object.values(await songsOf(page)).reduce((n, s) => n + (s.sung || 0), 0);
+  const singers = [];
+  for (let i = 0; i < 4; i++) {
+    await page.click("#screen [data-pnext]");
+    const st = await party();
+    singers.push(st.cur.p);
+    await page.click("#screen [data-pdone]");
+  }
+  check(new Set(singers.slice(0, 3)).size === 3, "chacun devrait chanter une fois par tour : " + singers.join(", "));
+  check(singers[3] !== singers[2], "la même personne ne devrait pas chanter deux fois de suite");
+  const st = await party();
+  check(new Set(st.done.map((d) => d.key)).size === 4, "une chanson est sortie deux fois dans la soirée");
+  const mine = st.done.filter((d) => d.p === "me").length;
+  const sungAfter = Object.values(await songsOf(page)).reduce((n, s) => n + (s.sung || 0), 0);
+  check(sungAfter - sungBefore === mine, "« Chanté ! » devrait compter mes chansons dans mon catalogue");
+  // filtre d'ambiance : seulement des chansons 💔 Émotion, puis plus rien quand elles sont toutes chantées
+  await page.click('[data-fmood="doux"]');
+  for (let i = 0; i < 3; i++) {
+    await page.click('[data-pfor="me"]');
+    const c = (await party()).cur;
+    if (c.none) break;
+    check(["Hallelujah", "Ne me quitte pas"].includes(c.title), "le filtre d'ambiance n'est pas respecté : " + c.title);
+    await page.click("#screen [data-pdone]");
+  }
+  check((await party()).cur && (await party()).cur.none, "quand tout est chanté, l'appli devrait le dire");
+  check(/Plus aucune chanson/.test(await page.locator("#screen").innerText()), "message « plus aucune chanson » absent");
+  // la soirée survit à une réouverture de l'appli
+  await page.reload();
+  check((await page.locator("#party-tools .results li").count()) === 3 && /Ce soir/i.test(await page.locator("#party-tools").innerText()), "la soirée devrait être gardée après réouverture");
+  // fin de soirée : gardée dans « Soirées précédentes »
+  await page.click("[data-pend]");
+  await page.click("[data-pend]");
+  const fresh = await party();
+  check(!fresh || (fresh.done.length === 0 && fresh.people.length === 1), "la soirée devrait être terminée (une nouvelle soirée vide, avec seulement moi)");
+  check(/Soirées précédentes \(1\)/.test(await page.locator("#party-tools").innerText()), "la soirée devrait apparaître dans « Soirées précédentes »");
+  await ctx.close();
+});
+
 // ---------- Comptes ----------
 const EMAIL = "test@exemple.fr";
 const PASS = "motdepasse-test";
@@ -466,6 +514,19 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(() => C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "friend"), 5000, "retour au catalogue de l'ami après « Enregistrer »");
   check(Object.values(await songsOf(C.page))[0].diff === 3, "la difficulté choisie dans la fiche n'a pas été enregistrée");
   check((await C.page.locator("#fr-list .done").count()) === 1, "la chanson empruntée devrait être marquée « Déjà là »");
+  // soirée : C ajoute Julie, qui chante dans son propre catalogue
+  await C.page.click("#sheet-box [data-close]");
+  await tab(C.page, "tirage");
+  await C.page.click('[data-mode="party"]');
+  await C.page.click(`[data-pfriend="${uidA}"]`);
+  await until(async () => /Julie_K[\s\S]*Son catalogue · 6 chansons/.test(await C.page.locator("#party-tools").innerText()), 10000, "Julie dans la soirée avec ses 6 chansons");
+  await C.page.click(`[data-pfor="f:${uidA}"]`);
+  const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+  check(Object.values(SEED_TITLES).includes(cJ.title), "la chanson de Julie devrait venir de son catalogue : " + cJ.title);
+  await tab(C.page, "reglages");
+  await C.page.click("#acc-friends");
+  await C.page.click("#am-body [data-amopen]");
+  await until(async () => (await C.page.locator("#fr-list li").count()) === 6, 10000, "catalogue de Julie rouvert");
 
   // A importe sa propre photo : elle est réduite et remplace le personnage, en haut aussi
   await tab(A.page, "reglages");
