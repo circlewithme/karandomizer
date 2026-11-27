@@ -31,7 +31,7 @@ const SITE = path.join(ROOT, "site");
 const PROJECT = "demo-kararoulette"; // « demo- » : le simulateur fonctionne sans aucun vrai projet Firebase
 const FB_DIR = path.join(ROOT, "node_modules", "firebase");
 const FB_VER = require(path.join(FB_DIR, "package.json")).version;
-const KARA_TEST = { emulator: true, config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
+const KARA_TEST = { emulator: true, ytKey: "", config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
 const FS = "http://127.0.0.1:8080";
 const AUTH = "http://127.0.0.1:9099";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };
@@ -228,6 +228,111 @@ test("« J'ai chanté » compte la chanson", async ({ base }) => {
   check(s.sung === (SEED[Object.keys(SEED).find((k) => SEED[k].title === t)].sung || 0) + 1, "le compteur « chantée » n'a pas augmenté");
   check(/^\d{4}-\d\d-\d\d$/.test(s.lastSung || ""), "la date « dernière fois » n'a pas été notée");
   await ctx.close();
+});
+
+test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien collé sans clé", async ({ base }) => {
+  // faux YouTube : la recherche renvoie 3 vidéos, le lecteur intégré est une page vide
+  let searches = 0;
+  const fake = async (ctx) => {
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      searches++;
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson live", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
+    });
+    // faux lecteur YouTube : répond à « listening » et aux commandes comme le vrai (messages JSON)
+    const FAKE_PLAYER = `<p>vidéo</p><script>
+      let st = 1, t = 0, mu = false;
+      const send = (o) => parent.postMessage(JSON.stringify(o), "*");
+      addEventListener("message", (e) => {
+        const d = JSON.parse(e.data);
+        if (d.event === "listening") send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: 180, muted: mu } });
+        if (d.event === "command") {
+          if (d.func === "pauseVideo") st = 2;
+          if (d.func === "playVideo") st = 1;
+          if (d.func === "seekTo") t = d.args[0];
+          if (d.func === "mute") mu = true;
+          if (d.func === "unMute") mu = false;
+          send({ event: "infoDelivery", info: { playerState: st, currentTime: t, muted: mu } });
+        }
+      });
+    </script>`;
+    await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: FAKE_PLAYER }));
+    await ctx.route("https://i.ytimg.com/**", (route) => route.fulfill({ status: 404, body: "" }));
+  };
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
+  await fake(ctx);
+  await page.click("#spot");
+  const t = await page.locator("#screen h2").innerText();
+  await page.click("#screen [data-ytdraw]");
+  const src = () => page.locator("#player iframe").getAttribute("src");
+  await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await src()), 8000, "vidéo karaoké de Sing King choisie en premier");
+  check(/^https:\/\/www\.youtube-nocookie\.com\/embed\//.test(await src()), "la vidéo n'est pas lue dans l'appli");
+  // les commandes de YouTube sont masquées, nos boutons pilotent le lecteur
+  check(/controls=0/.test(await src()) && /enablejsapi=1/.test(await src()), "la barre de commandes de YouTube devrait être masquée : " + (await src()));
+  await until(async () => (await page.locator("#player .pl-bar").isVisible()) && /0:00 \/ 3:00/.test(await page.locator("#player .pl-time").innerText()), 6000, "barre de commandes de l'appli reliée au lecteur");
+  // en lecture : vitre transparente par-dessus la vidéo ; en pause : notre rideau à la place de l'écran de pause de YouTube
+  // au lancement, notre rideau « C'est parti ! » cache les boutons que YouTube montre quelques secondes, puis la vitre transparente
+  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "go", "le rideau « C'est parti ! » devrait cacher le début");
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 10000, "vitre transparente après le lancement");
+  await page.click('#player .pl-bar [data-yc="play"]');
+  await until(async () => (await page.locator('#player .pl-bar [data-yc="play"]').getAttribute("aria-label")) === "Lecture", 3000, "pause par le bouton de l'appli");
+  await until(async () => /En pause/.test(await page.locator("#player .pl-cover").innerText()), 3000, "rideau « En pause » par-dessus la vidéo");
+  await page.click("#player .pl-cover");
+  // après une pause : la vidéo entièrement visible tout de suite (rien ne cache les paroles)
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 3000, "vidéo entièrement visible après la reprise");
+  await page.click('#player [data-yc="fwd"]');
+  await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "+10 secondes");
+  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", "après un saut de +10 s, la vidéo devrait rester entièrement visible");
+  check(!(await page.locator("#player .pl-band").count()), "aucun bandeau ne devrait cacher la vidéo");
+  await page.click('#player [data-yc="mute"]');
+  await until(async () => (await page.locator('#player [data-yc="mute"]').getAttribute("aria-label")) === "Remettre le son", 3000, "son coupé");
+  // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
+  let vw = (await page.locator("#player iframe").boundingBox()).width;
+  check(vw >= 350, "la vidéo devrait prendre presque toute la largeur du téléphone : " + vw);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  vw = (await page.locator("#player iframe").boundingBox()).width;
+  check(vw >= 780, "sur ordinateur, la vidéo devrait être grande : " + vw);
+  await page.setViewportSize({ width: 390, height: 844 });
+  check(await page.locator("#player [data-ytfull]").isVisible(), "bouton « Plein écran » absent");
+  check(!(await page.locator("#player [data-ytkey]").count()), "les boutons « Plus grave / Plus aigu » devraient avoir disparu");
+  const done = await page.locator("#player [data-ytdone]").boundingBox();
+  check(done && done.y + done.height <= 844, "« J'ai chanté » devrait être visible sans faire défiler");
+  await page.click("#player [data-ytmore]");
+  await page.click('#player [data-ytpick="cccccccccc3"]');
+  await until(async () => /cccccccccc3/.test(await src()), 3000, "autre vidéo lue");
+  let s = Object.values(await songsOf(page)).find((x) => x.title === t);
+  check(/cccccccccc3/.test(s.link), "la vidéo choisie n'est pas retenue pour la chanson : " + s.link);
+  await page.click("#player [data-ytdone]");
+  check(await page.locator("#player").isHidden(), "le lecteur devrait se fermer après « J'ai chanté »");
+  s = Object.values(await songsOf(page)).find((x) => x.title === t);
+  const seedSung = Object.values(SEED).find((x) => x.title === t).sung || 0;
+  check(s.sung === seedSung + 1, "« J'ai chanté » dans le lecteur n'a pas compté la chanson");
+  // la même chanson rouverte : la vidéo retenue revient, sans nouvelle recherche
+  const id = Object.keys(await songsOf(page)).find((k) => SEED[k] && SEED[k].title === t);
+  await tab(page, "catalogue");
+  await page.click(`#list button[data-id="${id}"]`);
+  await page.click(`#sheet [data-yt="${id}"]`);
+  await until(async () => /cccccccccc3/.test((await src()) || ""), 3000, "vidéo retenue relue");
+  check(searches === 1, "recherche YouTube relancée inutilement : " + searches);
+  await page.keyboard.press("Escape");
+  check(await page.locator("#player").isHidden(), "Échap devrait fermer le lecteur");
+  await ctx.close();
+  // sans clé : on colle le lien
+  const B = await newPhone(base, SEED);
+  await fake(B.ctx);
+  await tab(B.page, "catalogue");
+  await B.page.click('#list button[data-id="s3"]');
+  await B.page.click('#sheet [data-yt="s3"]');
+  check(await B.page.locator("#player .pl-empty").isVisible(), "sans clé, le lecteur devrait proposer de coller un lien");
+  await B.page.fill("#pl-url", "pas un lien");
+  await B.page.click("#player [data-ytlink]");
+  check(/pas une vidéo YouTube/.test(await B.page.locator("#player .msg").innerText()), "un mauvais lien devrait être refusé");
+  await B.page.fill("#pl-url", "https://youtu.be/dddddddddd4?si=abc");
+  await B.page.click("#player [data-ytlink]");
+  await until(async () => /dddddddddd4/.test((await B.page.locator("#player iframe").getAttribute("src")) || ""), 3000, "lien collé lu");
+  check((await songsOf(B.page)).s3.link === "https://www.youtube.com/watch?v=dddddddddd4", "le lien collé n'est pas retenu");
+  check(searches === 1, "sans clé, aucune recherche YouTube ne devrait partir (" + searches + " recherches au total)");
+  await B.ctx.close();
 });
 
 test("Filtres du tirage et du catalogue indépendants", async ({ base }) => {
