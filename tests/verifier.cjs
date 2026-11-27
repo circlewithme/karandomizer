@@ -283,6 +283,7 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "play", 10000, "reprise en touchant le rideau");
   await page.click('#player [data-yc="fwd"]');
   await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "+10 secondes");
+  check((await page.locator("#player .pl-cover").getAttribute("data-mode")) === "bands", "après un saut de +10 s, les bandeaux devraient cacher les boutons de YouTube");
   await page.click('#player [data-yc="mute"]');
   await until(async () => (await page.locator('#player [data-yc="mute"]').getAttribute("aria-label")) === "Remettre le son", 3000, "son coupé");
   // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
