@@ -31,7 +31,7 @@ const SITE = path.join(ROOT, "site");
 const PROJECT = "demo-kararoulette"; // « demo- » : le simulateur fonctionne sans aucun vrai projet Firebase
 const FB_DIR = path.join(ROOT, "node_modules", "firebase");
 const FB_VER = require(path.join(FB_DIR, "package.json")).version;
-const KARA_TEST = { emulator: true, config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
+const KARA_TEST = { emulator: true, ytKey: "", config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
 const FS = "http://127.0.0.1:8080";
 const AUTH = "http://127.0.0.1:9099";
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".webmanifest": "application/manifest+json" };

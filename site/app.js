@@ -1736,7 +1736,7 @@ $('#screen').addEventListener('click',e=>{
    sinon celle trouvée par la recherche YouTube (seulement si YOUTUBE_KEY est remplie : clé gratuite,
    environ 100 recherches par jour), mémorisée sur cet appareil dans karaoke-yt pour ne pas rechercher deux fois.
    Sans clé : bouton « Chercher sur YouTube » + coller le lien. Choisir une vidéo la retient pour la chanson du catalogue. */
-const YOUTUBE_KEY=''; // clé « YouTube Data API v3 » (publique, limitée au site dans la console Google) ; vide = pas de recherche automatique
+const YOUTUBE_KEY='AIzaSyD4guLFgb45GiQD7PrR4m2QFlfSFu7Tygs'; // clé « YouTube Data API v3 » (publique, limitée au site dans la console Google) ; vide = pas de recherche automatique
 const ytKey=()=>TEST&&typeof TEST.ytKey==='string'?TEST.ytKey:YOUTUBE_KEY;
 const YT_ID=/^[A-Za-z0-9_-]{11}$/;
 function ytId(u){if(typeof u!=='string')return'';const m=u.trim().match(/^(?:https?:\/\/)?(?:(?:www|m|music)\.)?(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i);return m?m[1]:''}
