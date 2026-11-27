@@ -1,10 +1,24 @@
 # Réglages Netlify, utilisés quand le site est relié à ce dépôt GitHub.
 [build]
-  # Le dossier publié sur Internet : seulement l'appli (pas les sauvegardes ni la documentation).
+  # Le dossier publié sur Internet : seulement l'appli (pas les sauvegardes, les tests ni la documentation).
   publish = "site"
-  # Rien à construire : l'appli est un seul fichier. Cette commande ne fait qu'afficher un message.
+  # Rien à construire : l'appli est déjà prête. Cette commande ne fait qu'afficher un message.
   command = "npm run build"
+  # Économie de crédits : si rien n'a changé dans l'appli elle-même (site/ ou ce fichier),
+  # Netlify annule la mise en ligne. Une modification de la documentation, des tests, des logos
+  # ou des sauvegardes ne coûte donc rien.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- site/ netlify.toml"
 
-[functions]
-  # Le petit programme qui garde le catalogue en ligne.
-  directory = "netlify/functions"
+# Protections supplémentaires envoyées au navigateur avec chaque page.
+# (La liste des sites que l'appli a le droit de contacter est dans site/index.html.)
+[[headers]]
+  for = "/*"
+  [headers.values]
+    # Interdit d'afficher l'appli à l'intérieur d'un autre site (piège au clic).
+    X-Frame-Options = "DENY"
+    # Le navigateur ne devine pas le type d'un fichier : il suit ce que dit le serveur.
+    X-Content-Type-Options = "nosniff"
+    # Les autres sites ne voient pas l'adresse exacte de la page d'où l'on vient.
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    # L'appli n'a jamais besoin de la caméra, du micro ni de la position.
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
