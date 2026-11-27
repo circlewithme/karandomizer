@@ -432,6 +432,13 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(() => C.page.locator("#sheet").isHidden(), 8000, "profil de C enregistré");
   const uidC = await uidOf(C.page);
 
+  // C choisit une autre couleur de fond
+  await tab(C.page, "reglages");
+  await C.page.click("#acc-prof");
+  await C.page.click('#sheet-box [data-fond="vert"]');
+  await C.page.click("#sheet-box [data-psave]");
+  await until(async () => ((await rawDoc(`profils/${uidC}`)) || {}).fond === "vert", 8000, "couleur de fond enregistrée");
+
   // C cherche Julie et l'ajoute
   await C.page.click("#acc-friends");
   await C.page.fill("#am-q", "jul");
@@ -459,6 +466,23 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(() => C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "friend"), 5000, "retour au catalogue de l'ami après « Enregistrer »");
   check(Object.values(await songsOf(C.page))[0].diff === 3, "la difficulté choisie dans la fiche n'a pas été enregistrée");
   check((await C.page.locator("#fr-list .done").count()) === 1, "la chanson empruntée devrait être marquée « Déjà là »");
+
+  // A importe sa propre photo : elle est réduite et remplace le personnage, en haut aussi
+  await tab(A.page, "reglages");
+  await A.page.click("#acc-prof");
+  const image = await A.page.screenshot({ clip: { x: 0, y: 0, width: 300, height: 200 } });
+  await A.page.setInputFiles("#p-file", { name: "moi.png", mimeType: "image/png", buffer: image });
+  await until(async () => /Photo prête/.test(await A.page.locator("#p-msg").innerText()), 8000, "photo préparée");
+  await A.page.click("#sheet-box [data-psave]");
+  await until(async () => /^data:image\/jpeg;base64,/.test(((await rawDoc(`profils/${uidA}`)) || {}).photo || ""), 8000, "photo enregistrée dans le profil");
+  check(((await rawDoc(`profils/${uidA}`)).photo || "").length <= 40000, "la photo devrait être réduite (40 000 caractères au plus)");
+  await until(() => A.page.locator("#t-reglages.has-av img").count(), 5000, "la photo s'affiche en haut");
+  // une « image » SVG (qui peut contenir du code) est refusée par les règles
+  const svgPhoto = await A.page.evaluate(async ([ver, uid]) => {
+    const F = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`);
+    try { await F.setDoc(F.doc(F.getFirestore(), "profils", uid), { pseudo: "Julie_K", cle: "julie_k", avatar: "", photo: "data:image/svg+xml;base64,PHN2Zz4=" }); return "autorisé"; } catch (e) { return e.code; }
+  }, [FB_VER, uidA]);
+  check(svgPhoto === "permission-denied", "une photo SVG devrait être refusée : " + svgPhoto);
 
   // A change de pseudo : l'ancien est libéré
   await tab(A.page, "reglages");

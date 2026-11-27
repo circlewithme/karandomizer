@@ -1158,16 +1158,19 @@ addEventListener('online',async()=>{if(fbUser){syncErr=false;if(!liveOk)await pu
 /* ===== Profil (pseudo unique + avatar) et amis =====
    profils/{uid} = {pseudo, cle (pseudo en minuscules), avatar}, pseudos/{cle} = {uid} (réservation),
    profils/{uid}/amis/{ami} = {depuis}, demandes/{de}_{pour} = {de, pour, le}. Règles : firestore.rules. */
-const AV=window.KARA_AVATARS||{};
-const PSEUDO_RE=/^[A-Za-z0-9_.-]{3,20}$/;
+const AVS=window.KARA_AVATARS||{list:{},colors:{},svg:()=>''},AV=AVS.list;
+const PSEUDO_RE=/^[A-Za-z0-9_.-]{3,20}$/,PHOTO_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/,PHOTO_MAX=40000;
 let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friendIds=[],people={},friendView=null,unfriendArmed=false,pseudoTimer=null,amSearch=[];
 try{profile=JSON.parse(localStorage.getItem('karaoke-profile')||'null')}catch(e){}
-function avatarHTML(id,cls,name){
-  const a=AV[id];avN++;
-  if(!a)return '<span class="av av-none'+(cls?' '+cls:'')+'" aria-hidden="true">'+initial(name||'♪')+'</span>';
-  return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true">'+a.svg.replaceAll('av-'+id,'av-'+id+'-'+avN)+'</span>';
+const goodPhoto=v=>typeof v==='string'&&v.length<=PHOTO_MAX&&PHOTO_RE.test(v);
+// p = {avatar, fond, photo, pseudo} : photo importée, sinon personnage dessiné sur sa couleur de fond, sinon l'initiale
+function avatarHTML(p,cls){
+  p=p||{};avN++;
+  if(goodPhoto(p.photo))return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true"><img alt="" src="'+esc(p.photo)+'"></span>';
+  if(!AV[p.avatar])return '<span class="av av-none'+(cls?' '+cls:'')+'" aria-hidden="true">'+initial(p.pseudo||'♪')+'</span>';
+  return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true">'+AVS.svg(p.avatar,AVS.colors[p.fond]?p.fond:'',avN)+'</span>';
 }
-const cleanProfile=d=>d&&typeof d.pseudo==='string'&&PSEUDO_RE.test(d.pseudo)?{pseudo:d.pseudo,cle:d.pseudo.toLowerCase(),avatar:AV[d.avatar]?d.avatar:''}:null;
+const cleanProfile=d=>d&&typeof d.pseudo==='string'&&PSEUDO_RE.test(d.pseudo)?{pseudo:d.pseudo,cle:d.pseudo.toLowerCase(),avatar:AV[d.avatar]?d.avatar:'',fond:AVS.colors[d.fond]?d.fond:'',photo:goodPhoto(d.photo)?d.photo:''}:null;
 function saveProfileCache(){try{if(profile)localStorage.setItem('karaoke-profile',JSON.stringify(profile));else localStorage.removeItem('karaoke-profile')}catch(e){}}
 // lecture une fois + écoute en direct (si le direct ne marche pas, la lecture suffit)
 function watch(target,isQuery,cb){
@@ -1203,12 +1206,12 @@ function stopSocial(){socialUnsubs.forEach(u=>{try{u()}catch(e){}});socialUnsubs
 const GEAR=$('#t-reglages').innerHTML;
 function renderSocial(){
   const on=!!fbUser;
-  $('#t-reglages').innerHTML=on&&profile?avatarHTML(profile.avatar,'av-top',profile.pseudo):GEAR;
+  $('#t-reglages').innerHTML=on&&profile?avatarHTML(profile,'av-top'):GEAR;
   $('#t-reglages').classList.toggle('has-av',on&&!!profile);
   $('#t-reglages').classList.toggle('dot',on&&reqIn.length>0);
   $('#t-reglages').setAttribute('aria-label',on&&reqIn.length?'Réglages (demande d\'ami en attente)':'Réglages');
   if(on){
-    $('#acc-av').innerHTML=avatarHTML(profile&&profile.avatar,'av-me',profile?profile.pseudo:'');
+    $('#acc-av').innerHTML=avatarHTML(profile,'av-me');
     $('#acc-name').textContent=profile?profile.pseudo:'Choisissez votre pseudo';
     $('#acc-prof').textContent=profile?'Modifier':'Choisir';
     $('#acc-req').textContent=reqIn.length?String(reqIn.length):'';
@@ -1221,18 +1224,48 @@ let profEdit=null;
 function openProfile(first){
   if(!fbUser)return;
   const sugg=(fbUser.displayName||(fbUser.email||'').split('@')[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_.-]+/g,'').slice(0,20);
-  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||''};
-  const box=$('#sheet-box');box.dataset.kind='profile';
-  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(first?'Bienvenue ! 🎤':'Votre profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
-   +(first?'<p class="hint">Choisissez un pseudo et un avatar : vos amis vous trouveront ainsi, et ils s\'afficheront en soirée.</p>':'')
-   +'<label>Pseudo<input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(profEdit.pseudo)+'"></label>'
-   +'<p class="hint" id="p-check">3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.</p>'
-   +'<p class="flabel">Avatar</p><div class="avgrid" role="group" aria-label="Avatar">'+Object.entries(AV).map(([id,a])=>'<button type="button" data-av="'+id+'" aria-pressed="'+(profEdit.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML(id)+'</button>').join('')+'</div>'
-   +'<p class="msg" id="p-msg" role="status"></p>'
-   +'<div class="ffoot"><button class="btn" type="button" data-close>'+(first?'Plus tard':'Annuler')+'</button><button class="btn main" type="button" data-psave>Enregistrer</button></div>';
-  $('#sheet').hidden=false;
+  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||'',fond:profile&&profile.fond||'',photo:profile&&profile.photo||''};
+  renderProfile();$('#sheet').hidden=false;
   if(profEdit.pseudo)checkPseudo();
 }
+function renderProfile(){
+  const box=$('#sheet-box'),e=profEdit,keep=$('#p-pseudo')&&box.dataset.kind==='profile';
+  if(keep)e.pseudo=$('#p-pseudo').value;
+  const chk=keep?$('#p-check').outerHTML:'<p class="hint" id="p-check">3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.</p>',msg=keep?$('#p-msg').textContent:'';
+  const top=box.scrollTop;box.dataset.kind='profile';
+  const fond=e.fond||(AV[e.avatar]&&AV[e.avatar].color)||'magenta';
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(e.first?'Bienvenue ! 🎤':'Votre profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +(e.first?'<p class="hint">Choisissez un pseudo et un avatar : vos amis vous trouveront ainsi, et ils s\'afficheront en soirée.</p>':'')
+   +'<div class="me">'+avatarHTML({...e,pseudo:e.pseudo||'?'},'av-me')+'<div class="me-t"><label>Pseudo<input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(e.pseudo)+'"></label></div></div>'
+   +chk
+   +'<div class="actions"><label class="btn" for="p-file">📷 Importer une photo</label>'+(e.photo?'<button class="btn" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div>'
+   +'<input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>'
+   +'<p class="flabel">'+(e.photo?'Ou un personnage':'Avatar')+'</p><div class="avgrid" role="group" aria-label="Avatar">'+Object.entries(AV).map(([id,a])=>'<button type="button" data-av="'+id+'" aria-pressed="'+(!e.photo&&e.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML({avatar:id,fond:e.fond||a.color})+'</button>').join('')+'</div>'
+   +'<p class="flabel">Couleur du fond</p><div class="swatches" role="group" aria-label="Couleur du fond">'+Object.entries(AVS.colors).map(([k,c])=>'<button type="button" data-fond="'+k+'" aria-pressed="'+(!e.photo&&fond===k)+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'" style="background:radial-gradient(circle at 50% 38%,'+c.c1+','+c.c2+')"></button>').join('')+'</div>'
+   +'<p class="msg" id="p-msg" role="status">'+esc(msg)+'</p>'
+   +'<div class="ffoot"><button class="btn" type="button" data-close>'+(e.first?'Plus tard':'Annuler')+'</button><button class="btn main" type="button" data-psave>Enregistrer</button></div>';
+  box.scrollTop=top;
+}
+// photo importée : recadrée en carré au centre, réduite à 160 px, en JPEG (environ 10 Ko), gardée dans le profil
+function photoFrom(file){
+  return new Promise((ok,ko)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{try{
+      const n=Math.min(img.naturalWidth,img.naturalHeight);if(!n)throw new Error('vide');
+      const c=document.createElement('canvas');c.width=c.height=160;
+      c.getContext('2d').drawImage(img,(img.naturalWidth-n)/2,(img.naturalHeight-n)/2,n,n,0,0,160,160);
+      let d='';for(const q of [.82,.7,.55,.4]){d=c.toDataURL('image/jpeg',q);if(d.length<=PHOTO_MAX)break}
+      URL.revokeObjectURL(url);goodPhoto(d)?ok(d):ko(new Error('trop lourde'))}catch(e){URL.revokeObjectURL(url);ko(e)}};
+    img.onerror=()=>{URL.revokeObjectURL(url);ko(new Error('illisible'))};
+    img.src=url;
+  });
+}
+$('#sheet').addEventListener('change',async e=>{
+  if(e.target.id!=='p-file'||!profEdit)return;const f=e.target.files&&e.target.files[0];if(!f)return;
+  $('#p-msg').textContent='Préparation de la photo…';
+  try{profEdit.photo=await photoFrom(f);renderProfile();$('#p-msg').textContent='Photo prête : touchez « Enregistrer ».'}
+  catch(err){$('#p-msg').textContent='Cette image ne peut pas être utilisée. Essayez une photo JPEG ou PNG.'}
+});
 async function checkPseudo(){
   const v=$('#p-pseudo').value.trim(),out=$('#p-check');if(!out)return false;
   if(!PSEUDO_RE.test(v)){out.textContent='3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.';out.className='hint';return false}
@@ -1242,22 +1275,25 @@ async function checkPseudo(){
   catch(e){out.textContent='';return true}
 }
 async function saveProfile(){
-  const pseudo=$('#p-pseudo').value.trim(),avatar=profEdit.avatar,msg=$('#p-msg');
+  const pseudo=$('#p-pseudo').value.trim(),{avatar,fond,photo}=profEdit,msg=$('#p-msg');
   if(!PSEUDO_RE.test(pseudo)){msg.textContent='Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.';$('#p-pseudo').focus();return}
-  if(!avatar){msg.textContent='Choisissez un avatar.';return}
+  if(!avatar&&!photo){msg.textContent='Choisissez un avatar ou importez une photo.';return}
   const cle=pseudo.toLowerCase(),uid=fbUser.uid,b=fb.writeBatch(fb.db);
-  b.set(fb.doc(fb.db,'profils',uid),{pseudo,cle,avatar,updated:fb.serverTimestamp()});
+  const data={pseudo,cle,avatar:avatar||'',fond:fond||'',updated:fb.serverTimestamp()};if(photo)data.photo=photo;
+  b.set(fb.doc(fb.db,'profils',uid),data);
   if(!profile||profile.cle!==cle){b.set(fb.doc(fb.db,'pseudos',cle),{uid});if(profile&&profile.cle)b.delete(fb.doc(fb.db,'pseudos',profile.cle))}
   msg.textContent='Enregistrement…';
   try{await withTimeout(b.commit(),20000)}
   catch(e){msg.textContent=e&&e.code==='permission-denied'?'Ce pseudo est déjà pris : essayez une variante.':'Enregistrement impossible pour l\'instant'+errCode(e)+'.';return}
-  profile={pseudo,cle,avatar};saveProfileCache();closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.');
+  profile={pseudo,cle,avatar:avatar||'',fond:fond||'',photo:photo||''};saveProfileCache();closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.');
 }
 $('#sheet').addEventListener('input',e=>{if(e.target.id==='p-pseudo'){clearTimeout(pseudoTimer);const c=$('#p-check');c.textContent='Vérification…';c.className='hint';pseudoTimer=setTimeout(checkPseudo,400)}else if(e.target.id==='fr-q')renderFriendSongs()});
 $('#sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!profEdit&&!friendView)return;
   const kind=$('#sheet-box').dataset.kind;
-  if(kind==='profile'&&t.dataset.av){profEdit.avatar=t.dataset.av;document.querySelectorAll('.avgrid [data-av]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.av===profEdit.avatar)))}
+  if(kind==='profile'&&t.dataset.av){profEdit.avatar=t.dataset.av;profEdit.photo='';renderProfile()}
+  else if(kind==='profile'&&t.dataset.fond){profEdit.fond=t.dataset.fond;profEdit.photo='';if(!profEdit.avatar)profEdit.avatar=Object.keys(AV)[0];renderProfile()}
+  else if(kind==='profile'&&t.hasAttribute('data-pnophoto')){profEdit.photo='';renderProfile()}
   else if(kind==='profile'&&t.hasAttribute('data-psave'))accRun(saveProfile);
   else if(kind==='friend'&&t.dataset.borrow!==undefined){const s=friendView.list[+t.dataset.borrow];if(!s||inCatalogue(s.title,s.artist))return;
     const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
@@ -1266,13 +1302,13 @@ $('#sheet').addEventListener('click',e=>{
   else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid,t);
 });
 /* --- vue « Mes amis » --- */
-function amRow(uid,acts){const p=people[uid]||{};return '<li>'+avatarHTML(p.avatar,'av-row',p.pseudo)+'<div><div class="t">'+esc(p.pseudo||'Profil sans pseudo')+'</div></div><div class="acts">'+acts+'</div></li>'}
+function amRow(uid,acts){const p=people[uid]||{};return '<li>'+avatarHTML(p,'av-row')+'<div><div class="t">'+esc(p.pseudo||'Profil sans pseudo')+'</div></div><div class="acts">'+acts+'</div></li>'}
 function renderAmis(){
   const box=$('#am-body');if(!fbUser){box.innerHTML='<p class="hint">Connectez-vous à votre compte (Réglages → Mon compte) pour ajouter des amis.</p>';return}
   let h='';
   if(!profile)h+='<div class="panel"><p>Pour que vos amis vous trouvent, choisissez d\'abord votre pseudo.</p><button class="btn main" type="button" data-amprof style="justify-self:start">Choisir mon pseudo</button></div>';
   if(reqIn.length)h+='<div class="panel"><h3>Demandes reçues</h3><ul class="results">'+reqIn.map(u=>amRow(u,'<button class="btn small main" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('')+'</ul></div>';
-  h+='<div class="panel"><h3>Mes amis'+(friendIds.length?' ('+friendIds.length+')':'')+'</h3>'+(friendIds.length?'<ul class="results">'+[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr')).map(u=>'<li class="tap">'+avatarHTML(people[u]?.avatar,'av-row',people[u]?.pseudo)+'<div><div class="t">'+esc(people[u]?.pseudo||'Profil sans pseudo')+'</div><div class="a">Voir son catalogue</div></div><div class="acts"><button class="btn small" type="button" data-amopen="'+esc(u)+'">Catalogue</button></div></li>').join('')+'</ul>':'<p class="hint">Pas encore d\'amis. Cherchez leur pseudo ci-dessus !</p>')+'</div>';
+  h+='<div class="panel"><h3>Mes amis'+(friendIds.length?' ('+friendIds.length+')':'')+'</h3>'+(friendIds.length?'<ul class="results">'+[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr')).map(u=>'<li class="tap">'+avatarHTML(people[u],'av-row')+'<div><div class="t">'+esc(people[u]?.pseudo||'Profil sans pseudo')+'</div><div class="a">Voir son catalogue</div></div><div class="acts"><button class="btn small" type="button" data-amopen="'+esc(u)+'">Catalogue</button></div></li>').join('')+'</ul>':'<p class="hint">Pas encore d\'amis. Cherchez leur pseudo ci-dessus !</p>')+'</div>';
   if(reqOut.length)h+='<div class="panel"><h3>Demandes envoyées</h3><ul class="results">'+reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('')+'</ul></div>';
   box.innerHTML=h;renderAmSearch();
 }
@@ -1333,7 +1369,7 @@ async function openFriend(uid,keep,note){
   const cached=keep&&friendView&&friendView.uid===uid&&friendView.list;
   if(!cached)friendView={uid,list:null};
   const box=$('#sheet-box');box.dataset.kind='friend';
-  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><span class="fr-who">'+avatarHTML(p.avatar,'av-row',p.pseudo)+'<h2 id="s-title">'+esc(p.pseudo||'Ami')+'</h2></span><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><span class="fr-who">'+avatarHTML(p,'av-row')+'<h2 id="s-title">'+esc(p.pseudo||'Ami')+'</h2></span><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +'<label class="search"><span class="sr">Chercher dans son catalogue</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="fr-q" placeholder="Titre ou artiste" autocomplete="off"></label>'
    +'<p class="msg" id="fr-msg" role="status">Chargement de son catalogue…</p><ul class="results" id="fr-list"></ul>'
    +'<button class="btn" type="button" data-unfriend style="justify-self:start">Retirer des amis</button>';
