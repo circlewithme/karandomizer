@@ -194,5 +194,90 @@ window.KaraEngine = (() => {
     close() { this.token++; this.stopSrc(); this.orig = this.buf = this.cache = null; this.pos = 0; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend() }
   }
 
-  return { store, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  /* ---------- calage automatique des paroles ---------- */
+  // la chanson pour l'oreille de l'IA : 16 kHz, mono, centre du stéréo (là où est la voix), sans graves ni aigus extrêmes
+  async function voice16k(blob) {
+    const AC = window.AudioContext || window.webkitAudioContext, c = new AC();
+    let buf;
+    try { const data = await blob.arrayBuffer(); buf = await new Promise((ok, ko) => { const p = c.decodeAudioData(data, ok, ko); if (p && p.then) p.then(ok, ko) }) } finally { c.close && c.close() }
+    const n = Math.ceil(buf.duration * 16000), o = new OfflineAudioContext(1, n, 16000);
+    const s = o.createBufferSource(); s.buffer = buf;
+    const hp = o.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 120;
+    const lp = o.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+    s.connect(hp); hp.connect(lp); lp.connect(o.destination); s.start();
+    return (await o.startRendering()).getChannelData(0);
+  }
+  const wnorm = (w) => String(w || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, '');
+  const words = (x) => String(x || '').split(/[\s\-–—]+/).map(wnorm).filter(Boolean);
+  function lev(a, b) {
+    if (a === b) return 0; const m = a.length, n = b.length; if (!m || !n) return m || n;
+    let prev = Array.from({ length: n + 1 }, (_, j) => j);
+    for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur }
+    return prev[n];
+  }
+  const sim = (a, b) => a === b ? 3 : (Math.max(a.length, b.length) >= 3 && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.6) ? 1 : -1;
+  // aligne les mots des paroles (lignes) sur les mots entendus (avec leur heure) ; renvoie [{t, x}] + combien de lignes ont été entendues
+  function align(lines, heard) {
+    const L = [], H = [];
+    lines.forEach((x, li) => words(x).forEach((w, p) => L.push({ w, li, p })));
+    heard.forEach((h) => words(h.w).forEach((w) => H.push({ w, t: h.t })));
+    const m = L.length, n = H.length, G = -1;
+    // tableau de scores : les mots entendus avant le début et après la fin ne coûtent rien (intro, applaudissements, erreurs de l'IA)
+    const S = Array.from({ length: m + 1 }, () => new Float32Array(n + 1)), B = Array.from({ length: m + 1 }, () => new Uint8Array(n + 1));
+    for (let i = 1; i <= m; i++) { S[i][0] = i * G; B[i][0] = 1 }
+    for (let j = 1; j <= n; j++) { S[0][j] = 0; B[0][j] = 2 }
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const d = S[i - 1][j - 1] + sim(L[i - 1].w, H[j - 1].w), u = S[i - 1][j] + G, l = S[i][j - 1] + G;
+      if (d >= u && d >= l) { S[i][j] = d; B[i][j] = 0 } else if (u >= l) { S[i][j] = u; B[i][j] = 1 } else { S[i][j] = l; B[i][j] = 2 }
+    }
+    let j = 0; for (let k = 1; k <= n; k++) if (S[m][k] > S[m][j]) j = k;
+    let i = m; const at = new Array(m).fill(null);
+    while (i > 0 && j > 0) { const b = B[i][j]; if (b === 0) { if (sim(L[i - 1].w, H[j - 1].w) > 0) at[i - 1] = H[j - 1].t; i--; j-- } else if (b === 1) i--; else j-- }
+    // heure de chaque ligne : son premier mot reconnu, moins le temps des mots d'avant (≈ 0,35 s par mot)
+    const per = 0.35, t = lines.map(() => null), cnt = lines.map((x) => Math.max(1, words(x).length));
+    L.forEach((x, k) => { if (at[k] != null && t[x.li] == null) t[x.li] = Math.max(0, at[k] - x.p * per) });
+    // les heures doivent avancer : une ligne reconnue « en arrière » est oubliée et estimée
+    let last = -1; for (let k = 0; k < t.length; k++) { if (t[k] == null) continue; if (t[k] <= last) t[k] = null; else last = t[k] }
+    const found = t.filter((x) => x != null).length;
+    // lignes pas entendues : placées entre leurs voisines, selon leur nombre de mots
+    const idx = t.map((x, k) => x != null ? k : -1).filter((k) => k >= 0);
+    if (!idx.length) return { lines: [], found: 0 };
+    for (let k = idx[0] - 1; k >= 0; k--) t[k] = Math.max(0, t[k + 1] - cnt[k] * 0.45);
+    for (let a = 0; a < idx.length - 1; a++) {
+      const p = idx[a], q = idx[a + 1]; if (q - p < 2) continue;
+      let tot = 0; for (let k = p; k < q; k++) tot += cnt[k];
+      let acc = 0; for (let k = p + 1; k < q; k++) { acc += cnt[k - 1]; t[k] = t[p] + (t[q] - t[p]) * acc / tot }
+    }
+    for (let k = idx[idx.length - 1] + 1; k < t.length; k++) t[k] = t[k - 1] + cnt[k - 1] * 0.45;
+    return { lines: lines.map((x, k) => ({ t: Math.round(t[k] * 100) / 100, x })), found };
+  }
+  // tout le calage : écoute (travailleur caleur.js) puis alignement ; onProg(texte, 0-1)
+  let worker = null;
+  async function autoSync(blob, text, lang, onProg) {
+    const lines = plainLines(text);
+    if (!lines.length) throw new Error('pas de paroles');
+    onProg && onProg('Préparation de la chanson…', 0);
+    const audio = await voice16k(blob);
+    let heard;
+    const fake = window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.asr;
+    if (fake) heard = await fake(audio, lang);
+    else {
+      if (!window.Worker || !/^https?:$/.test(location.protocol)) throw new Error('Le calage automatique a besoin de la version en ligne de l\'appli.');
+      heard = await new Promise((ok, ko) => {
+        if (!worker) worker = new Worker('caleur.js', { type: 'module' });
+        worker.onmessage = (e) => {
+          const d = e.data || {};
+          if (d.type === 'load') onProg && onProg('Téléchargement de l\'IA (une seule fois)… ' + Math.round(d.p * 100) + ' %', d.p * 0.3);
+          else if (d.type === 'step') onProg && onProg('L\'IA écoute la chanson… ' + Math.round(d.i / d.n * 100) + ' %', 0.3 + 0.7 * d.i / d.n);
+          else if (d.type === 'done') ok(d.words || []);
+          else if (d.type === 'error') { worker.terminate(); worker = null; ko(new Error(d.msg)) }
+        };
+        worker.onerror = (e) => { worker.terminate(); worker = null; ko(new Error(e.message || 'IA indisponible')) };
+        worker.postMessage({ audio, lang }, [audio.buffer]);
+      });
+    }
+    return { ...align(lines, heard), total: lines.length, heard: heard.length };
+  }
+
+  return { store, align, autoSync, voice16k, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
 })();

@@ -1942,7 +1942,7 @@ $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='p
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){e.stopImmediatePropagation();closePlayer()}},true);
 
 /* --- Karaoké maison : votre musique (gardée sur cet appareil), voix retirée, tonalité, vitesse, paroles qui défilent (moteur : karaoke.js) --- */
-const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null;
+const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null,kAuto='';
 const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioContext));
 function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
 const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
@@ -1985,7 +1985,10 @@ async function openLyrics(id,note){
    +'<label><span class="sr">Paroles</span><textarea id="k-text" rows="9" placeholder="Collez les paroles ici">'+esc(r.lrc||r.text||'')+'</textarea></label>'
    +'<label class="btn ghost" for="k-lrc">📄 Importer un fichier .lrc</label><input type="file" id="k-lrc" accept=".lrc,.txt,text/plain" hidden>'
    +'<p class="msg" id="k-msg" role="status">'+esc(note||(n?n+' lignes calées.':r.text?'Paroles pas encore calées : touchez « Caler en écoutant ».':''))+'</p>'
-   +'<div class="row2"><button class="btn" type="button" data-ksavel="'+esc(id)+'">Enregistrer</button><button class="btn main" type="button" data-ksync="'+esc(id)+'">⏱ Caler en écoutant</button></div>'
+   +(kAuto===id?'<div class="bar"><i id="k-bar" style="width:0%"></i></div>':'')
+   +'<button class="btn main big" type="button" data-kauto="'+esc(id)+'"'+(kAuto?' disabled':'')+'>'+(kAuto===id?'L\'IA travaille…':'✨ Caler automatiquement')+'</button>'
+   +'<p class="hint">L\'IA écoute la chanson et place chaque ligne au bon moment. Rien n\'est envoyé : tout se passe dans l\'appareil. Le premier calage télécharge l\'IA (environ 80 Mo), ensuite 1 à 3 minutes par chanson ; plus rapide sur ordinateur.</p>'
+   +'<div class="row2"><button class="btn" type="button" data-ksavel="'+esc(id)+'">Enregistrer</button><button class="btn ghost" type="button" data-ksync="'+esc(id)+'">⏱ Caler à la main</button></div>'
    +'<button class="btn ghost" type="button" data-kback="'+esc(id)+'">Retour à la fiche</button>';
   $('#sheet').hidden=false;
 }
@@ -1994,6 +1997,28 @@ async function karaSaveText(id,txt){
   txt=String(txt||'').slice(0,40000);
   if(KE.hasTimes(txt)){r.lrc=txt;r.text=''}else{r.text=txt;if(KE.plainLines(txt).join('\n')!==KE.parseLRC(r.lrc).map(l=>l.x).join('\n'))r.lrc=''}
   await KE.store.put(r);return r;
+}
+// calage automatique : l'IA (caleur.js) écoute la chanson et place chaque ligne
+async function karaAuto(id){
+  const s=songs[id],txt=$('#k-text')?$('#k-text').value:'';if(!s)return;
+  if(!KE.plainLines(txt).length){$('#k-msg').textContent='Collez d\'abord les paroles.';return}
+  let r=null;try{r=await karaSaveText(id,txt)}catch(x){}
+  if(!r){$('#k-msg').textContent='Enregistrement impossible sur cet appareil.';return}
+  kAuto=id;await openLyrics(id,'Préparation…');
+  const here=()=>$('#sheet-box').dataset.kind==='kly'&&$('#sheet-box').dataset.id===id&&!$('#sheet').hidden;
+  const show=(m,p)=>{if(!here())return;const e=$('#k-msg'),b=$('#k-bar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
+  let note;
+  try{
+    const res=await KE.autoSync(r.audio,r.text||KE.parseLRC(r.lrc).map(l=>l.x).join('\n'),s.lang||'',show);
+    if(!res.found){note='L\'IA n\'a reconnu aucune ligne. Vérifiez que les paroles correspondent à la chanson, ou calez à la main.'}
+    else{
+      const r2=await KE.store.get(songKey(s));r2.lrc=KE.toLRC(res.lines);r2.text='';r2.off=0;await KE.store.put(r2);
+      const est=res.total-res.found;
+      note='✨ Paroles calées : '+res.found+' ligne'+(res.found>1?'s':'')+' entendue'+(res.found>1?'s':'')+(est?', '+est+' placée'+(est>1?'s':'')+' à peu près':'')+'. Lancez le karaoké pour vérifier ; un petit décalage se corrige avec « Paroles − / + ».';
+    }
+  }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':'Le calage automatique n\'a pas marché ('+e.message+'). Réessayez sur ordinateur, ou calez à la main.'}
+  kAuto='';
+  if(here())openLyrics(id,note);else if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
 }
 // lecteur plein écran
 async function openKara(id,o){
@@ -2123,6 +2148,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(t.dataset.klyr){kDel='';openLyrics(t.dataset.klyr)}
   else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
   else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);
+  else if(kind==='kly'&&t.dataset.kauto&&!kAuto)karaAuto(t.dataset.kauto);
   else if(kind==='kly'&&(t.dataset.ksavel||t.dataset.ksync)){
     const id=t.dataset.ksavel||t.dataset.ksync,txt=$('#k-text').value;let r=null;
     try{r=await karaSaveText(id,txt)}catch(x){}
