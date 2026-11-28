@@ -640,6 +640,24 @@ test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour 
   await B.ctx.close();
 });
 
+test("Compte : connexion Google native dans l'appli Android", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  // fausse enveloppe Android avec un faux plugin Google qui renvoie un jeton (le simulateur Firebase accepte un jeton JSON)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener() {}, exitApp() {} },
+      FirebaseAuthentication: { signInWithGoogle: async () => ({ credential: { idToken: JSON.stringify({ sub: "g-12345", email: "chanteur@exemple.fr", email_verified: true, provider_id: "google.com" }) } }) } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  check(await page.locator("#acc-google").isVisible(), "le bouton Google doit rester visible quand la connexion native existe");
+  await page.click("#acc-google");
+  await until(() => page.locator("#acc-on").isVisible(), 15000, "connecté avec Google via le jeton natif");
+  check(/chanteur@exemple\.fr/.test(await page.locator("#acc-on").innerText()), "l'e-mail Google devrait s'afficher");
+  await ctx.close();
+});
+
 test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
