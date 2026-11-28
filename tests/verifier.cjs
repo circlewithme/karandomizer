@@ -366,6 +366,29 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await ctx.close();
 });
 
+test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  // on fait croire à la page qu'elle tourne dans l'enveloppe Android (fausse extension « App » de Capacitor)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode TV (sans écran tactile) n'est pas activé");
+  check(await page.locator("#acc-google").isHidden(), "le bouton Google reste visible dans l'appli");
+  await tab(page, "catalogue");
+  await page.locator("#list [data-open], #list .row, #list li").first().click();
+  await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  await page.evaluate(() => window.__back());
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "« retour » ne ferme pas la fiche");
+  await page.evaluate(() => window.__back());
+  check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage");
+  await page.evaluate(() => window.__back());
+  check(await page.evaluate(() => window.__exited === true), "« retour » sur le tirage ne quitte pas l'appli");
+  await ctx.close();
+});
+
 test("Mémoire pleine : l'appli prévient au lieu de perdre en silence", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "catalogue");

@@ -1,0 +1,12 @@
+{
+  "appId": "app.kararoulette",
+  "appName": "Kararoulette",
+  "webDir": "www",
+  "server": {
+    "url": "https://karandomizer.netlify.app",
+    "cleartext": false
+  },
+  "android": {
+    "appendUserAgent": "KararouletteApp"
+  }
+}

@@ -1,0 +1,55 @@
+name: Appli Android (APK)
+
+# Fabrique le fichier APK (téléphone + Android TV).
+# Se lance tout seul quand le dossier android-app/ change, ou à la main :
+# GitHub > onglet Actions > « Appli Android (APK) » > Run workflow.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: android-app/package-lock.json
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Construire l'APK
+        working-directory: android-app/android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: 1.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../../Kararoulette.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kararoulette-apk
+          path: Kararoulette.apk
+      - name: Publier dans « Releases » (lien de téléchargement simple)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-${{ github.run_number }}
+          name: Appli Android ${{ github.run_number }}
+          body: "Fichier APK pour téléphone et Android TV. Ouvrez-le sur l'appareil pour l'installer."
+          files: Kararoulette.apk

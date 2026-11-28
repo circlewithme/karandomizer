@@ -137,3 +137,13 @@ Trois ambiances : 🕺 **Ça danse**, 🎸 **Ça envoie**, 💔 **Émotion**. L'
 (énergie de la musique mesurée par ReccoBeats, ballades repérées sur Wikipédia), sans compte ni clé.
 **⚙ Réglages → Ambiances → « ✨ Reclasser avec la musique »** range tout le catalogue d'un coup.
 Une ambiance choisie à la main n'est jamais modifiée par l'appli.
+
+## Appli Android (téléphone et Android TV)
+
+L'appli Android est une « enveloppe » qui affiche le site Kararoulette (`android-app/`). Les mises à jour du site arrivent donc toutes seules dans l'appli, sans réinstaller.
+
+**Obtenir le fichier APK** : sur GitHub, onglet **Releases** (à droite de la page du dépôt) → dernière « Appli Android » → télécharger `Kararoulette.apk`. Pour en refaire un : onglet **Actions** → « Appli Android (APK) » → **Run workflow**.
+
+**Installer** : ouvrir le fichier sur le téléphone (autoriser « sources inconnues » si Android le demande). Sur Android TV : copier l'APK sur une clé USB ou utiliser l'appli « Send Files to TV », puis l'ouvrir avec un gestionnaire de fichiers. L'icône apparaît dans les applications de la TV.
+
+Dans l'appli : connexion par e-mail + mot de passe (Google refuse les applis intégrées), le bouton « retour » ferme la fenêtre ouverte puis quitte, et sur TV la télécommande (flèches + OK) déplace un grand halo jaune.

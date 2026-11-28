@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.27-2';
+const APP_VERSION='2026.11.28';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1911,4 +1911,21 @@ $('#cls-auto').addEventListener('click',proposeAllMoods);
 $('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
 if(accUid&&canSync)loadFb();
+
+// --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
+{const app=/KararouletteApp/.test(navigator.userAgent);
+if(app){
+  // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
+  if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
+  // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
+  const g=$('#acc-google');if(g){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
+  // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
+  const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
+  if(A)A.addListener('backButton',()=>{
+    if(!$('#player').hidden)closePlayer();
+    else if(!$('#sheet').hidden)closeSheet();
+    else if($('#v-tirage').hidden)setView('tirage');
+    else A.exitApp();
+  });
+}}
 }
