@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.28';
+const APP_VERSION='2026.11.28-2';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1638,8 +1638,8 @@ function partyScreen(sc){
    +'<div class="tags">'+tags(c)+'</div><button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
    +'<div class="row2"><button class="btn ghost" type="button" data-pagain>'+IC.again+(many?'Autre chanson pour '+esc(p.kind==='me'?'moi':p.name):'Une autre chanson')+'</button>'
-   +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':!c.id||!songs[c.id]?'':'<button class="btn ghost" type="button" data-open="'+esc(c.id)+'">📄 Voir la fiche</button>')+'</div>'
-   +(inCatalogue(c.title,c.artist)?'':'<button class="btn addcat" type="button" data-padd>'+IC.plus+'Ajouter à mon catalogue</button>')+'</div>';
+   +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':'')+'</div>'
+   +((c.id&&songs[c.id])||(catKeys=null,inCatalogue(c.title,c.artist))?'':'<button class="btn addcat" type="button" data-padd>'+IC.plus+'Ajouter à mon catalogue</button>')+'</div>';
   justDrawn=false;
 }
 /* panneau de la soirée : trois lignes compactes ; chacune ouvre une fenêtre (comme « Plus de filtres ») */
@@ -1927,6 +1927,18 @@ if(accUid&&canSync)loadFb();
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
   if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
+  // à la télé, le focus de la télécommande doit tomber tout de suite sur le bouton principal (Tirer au sort, puis Lancer la vidéo)
+  if(document.documentElement.classList.contains('tv')){
+    const fo=()=>{
+      const a=document.activeElement;if(a&&a!==document.body)return;
+      if(!$('#player').hidden||!$('#sheet').hidden||$('#v-tirage').hidden)return;
+      const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)b.focus();
+    };
+    new MutationObserver(fo).observe($('#screen'),{childList:true});setTimeout(fo,600);
+    // dans le lecteur, le focus va sur « J'ai chanté » (une fois par vidéo), pas sur la croix
+    let fdone=null;
+    new MutationObserver(()=>{if($('#player').hidden){fdone=null;return}const a=document.activeElement;if(a&&a!==document.body&&(fdone===ytShown||(a.closest&&a.closest('.pl-body'))))return;const d=$('#player .pl-done')||$('#player [data-ytfull]');if(d){d.focus();fdone=ytShown}}).observe($('#player .pl-body'),{childList:true});
+  }
   // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
   // si la connexion Google native n'est pas disponible, on garde seulement e-mail + mot de passe
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
