@@ -617,3 +617,7 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 .tv .pl-body .msg:empty{display:none}
 .tv .player .pl-done{min-height:62px;min-width:260px;font-size:19px;padding:0 24px}
 .tv .pl-body .msg{max-width:300px;text-align:right;overflow-wrap:anywhere}
+
+/* fin de chanson sur la télé : pas de bouton (inatteignable), un simple message */
+.tv .pl-curtain .pl-c-btn{display:none}
+.tv .pl-cover[data-mode=end]::after{content:"La roue arrive…";position:absolute;left:0;right:0;bottom:12%;text-align:center;font:700 clamp(18px,3vw,30px) Inter,sans-serif;color:#fff}
