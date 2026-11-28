@@ -40,6 +40,11 @@ public class MainActivity extends BridgeActivity {
                 return true;
             }
         });
-        vue.loadUrl(SITE);
+        // Capacitor charge déjà le site (server.url) : le recharger ici faisait démarrer la page deux fois.
+        // On ne le fait qu'en secours, si rien ne s'est affiché au bout de 5 secondes.
+        vue.postDelayed(() -> {
+            String u = vue.getUrl();
+            if (u == null || u.startsWith("about:")) vue.loadUrl(SITE);
+        }, 5000);
     }
 }
