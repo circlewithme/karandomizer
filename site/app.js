@@ -173,12 +173,17 @@ function spinOn(sc,sec,i,title){
     const N=sec.length,STEP=360/N;
     sc.className='screen idle';
     sc.innerHTML='<p class="slogan">'+title+'</p><div class="wheelbox spinning"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="#ffd23f" stroke="#23081d" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="#23081d"/></svg><svg class="wheel" viewBox="-200 -200 400 400" role="img" aria-label="'+esc(title)+'">'+wheelSVG(sec)+'</svg>'+WHEEL_HUB+'</div>';
-    const w=sc.querySelector('.wheel'),target=360*4+(360-(i*STEP+STEP/2))+(Math.random()-.5)*STEP*.6;
+    const w=sc.querySelector('.wheel'),target=360*6+(360-(i*STEP+STEP/2))+(Math.random()-.5)*STEP*.6;
     let done=false;const end=()=>{if(done)return;done=true;try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
       const box=sc.querySelector('.wheelbox');if(box&&sec[i].win){box.classList.add('won');box.insertAdjacentHTML('beforeend','<div class="wwin">'+sec[i].win+'</div>')}
       setTimeout(res,1700)};
-    w.addEventListener('transitionend',end,{once:true});setTimeout(end,3600);
-    requestAnimationFrame(()=>requestAnimationFrame(()=>{w.style.transition='transform 3s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)'}));
+    // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonce plus le résultat avant la fin) ; filet de sécurité à 9 s
+    setTimeout(end,9000);
+    requestAnimationFrame(()=>{
+      if(!w.animate){w.style.transition='transform 4.5s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)';w.addEventListener('transitionend',end,{once:true});return}
+      const a=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
+      a.finished.then(end,end);
+    });
   });
 }
 function showScreen(){const sc=$('#screen');if(!partyBusy)partyScreen(sc)}
@@ -1430,6 +1435,21 @@ var party=null,partyCats={},partyBusy=false,partyEndArmed=false;
 try{party=JSON.parse(localStorage.getItem('karaoke-party')||'null')}catch(e){}
 if(!party||!Array.isArray(party.people))party=null;
 function partySave(){try{if(party)localStorage.setItem('karaoke-party',JSON.stringify(party));else localStorage.removeItem('karaoke-party')}catch(e){}}
+// remet le tirage et les personnes à zéro (invités retirés, tours, chansons déjà tirées)
+function partyReset(){if(partyBusy)return;stopAudio();party=null;partySave();closePlayer();closeSheet();renderParty();showScreen()}
+// petite fenêtre « Oui / Non » (à la place de l'ancien double appui « Confirmer »)
+let askNo=null;
+function askYesNo(text){return new Promise(res=>{
+  const d=document.createElement('div');d.className='ask';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div class="ask-box"><p>'+esc(text)+'</p><div class="ask-row"><button class="btn" type="button" data-ask="0">Non</button><button class="btn main" type="button" data-ask="1">Oui</button></div></div>';
+  const prev=document.activeElement;
+  const end=v=>{d.remove();document.removeEventListener('keydown',key,true);askNo=null;try{prev&&prev.focus&&prev.focus()}catch(e){}res(v)};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false)}};
+  askNo=()=>end(false);
+  d.addEventListener('click',e=>{const b=e.target.closest('button');if(b)end(b.dataset.ask==='1')});
+  document.addEventListener('keydown',key,true);
+  document.body.appendChild(d);d.querySelector('[data-ask="0"]').focus();
+})}
 function partyEnsure(){
   if(!party)party={people:[],round:[],done:[],cur:null,started:new Date().toISOString()};
   if(/^dz:\d/.test(party.source||'')){party.pls=[party.source.slice(3)];party.source='pl'}
@@ -1449,7 +1469,7 @@ function personOf(p){
 // les chansons possibles pour une personne (sans les filtres ni les chansons déjà chantées)
 function catalogueOf(p){
   if(p.kind==='me')return all();
-  if(p.kind==='friend')return partyCats[p.uid]||[];
+  if(p.kind==='friend'&&(partyCats[p.uid]||[]).length)return partyCats[p.uid];
   return commonPool();
 }
 /* playlists Deezer : publiques, sans compte ni clé, lues en JSONP (comme iTunes). Gardées 7 jours dans karaoke-deezer.
@@ -1687,11 +1707,11 @@ function renderPartySheet(which){
     h+='<div class="ctrow"><label style="flex:1"><span class="sr">Prénom de l\'invité</span><input type="text" id="p-guest" maxlength="20" placeholder="Prénom d\'un invité" autocomplete="off" enterkeyhint="done"></label><button class="btn main" type="button" data-pguest>Ajouter</button></div>';
     const fr=fbUser?friendIds.filter(u=>!party.people.some(p=>p.uid===u)):[];
     if(fr.length)h+='<p class="flabel">Vos amis</p><div class="chips">'+fr.map(u=>'<button class="chip" type="button" data-pfriend="'+esc(u)+'">+ '+esc(people[u]?.pseudo||'Ami')+'</button>').join('')+'</div><p class="hint">Vos amis ajoutés chantent dans leur propre catalogue.</p>';
-    if(party.done.length||many0)h+='<div class="actions"><button class="btn" type="button" data-pend>'+(partyEndArmed?'Confirmer : tout remettre à zéro':'Terminer la soirée')+'</button></div><p class="hint">Terminer la soirée retire les invités et remet les tours à zéro.</p>';
+    if(party.done.length||many0)h+='<div class="actions"><button class="btn" type="button" data-pend>'+'Terminer la soirée'+'</button></div><p class="hint">Terminer la soirée retire les invités et remet les tours à zéro.</p>';
     h+='<div class="ffoot"><button class="btn main" type="button" data-close>OK</button></div>';
   }else{
     if(party.done.length)h+='<ol class="pdone">'+party.done.slice().reverse().map(d=>'<li><b>'+esc(d.name)+'</b> · '+esc(d.t)+(d.a?' <span>— '+esc(d.a)+'</span>':'')+'</li>').join('')+'</ol>'
-      +'<div class="actions"><button class="btn" type="button" data-pend>'+(partyEndArmed?'Confirmer : terminer la soirée':'Terminer la soirée')+'</button></div>';
+      +'<div class="actions"><button class="btn" type="button" data-pend>'+'Terminer la soirée'+'</button></div>';
   }
   box.innerHTML=h;box.scrollTop=top;$('#sheet').hidden=false;
   for(const [id,k] of Object.entries(keep)){const i=$('#'+id);if(i){i.value=k.v;if(k.f)i.focus()}}
@@ -1704,7 +1724,7 @@ function addGuest(){
 }
 function partyClick(t){
   const d=t.dataset;
-  if(d.psheet){partyEnsure();partyEndArmed=false;renderPartySheet(d.psheet)}
+  if(d.psheet){partyEnsure();renderPartySheet(d.psheet)}
   else if(d.pfor){party.cur=null;closeSheet();partyDraw(d.pfor)}
   else if(d.prm){if(party.cur&&party.cur.p===d.prm)stopAudio();party.people=party.people.filter(p=>p.id!==d.prm);party.round=party.round.filter(x=>x!==d.prm);if(party.cur&&party.cur.p===d.prm)party.cur=null;partySave();renderParty();showScreen()}
   else if(t.hasAttribute('data-pguest'))addGuest();
@@ -1715,9 +1735,7 @@ function partyClick(t){
   else if(d.pdzf!==undefined){const x=dzFound&&dzFound[+d.pdzf];if(!x)return;partyEnsure();dzErr[x.id]=false;if(!dzCache[x.id])loadDz(x.id,x.name);party.source='pl';if(!party.pls.includes(x.id))party.pls=[...party.pls,x.id];partySave();renderParty();showScreen()}
   else if(d.pfriend){partyEnsure();const u=d.pfriend;party.people.push({id:'f:'+u,kind:'friend',uid:u,name:people[u]?.pseudo||'Ami'});partySave();renderParty();partyFetch()}
   else if(t.hasAttribute('data-pend')){
-    if(!partyEndArmed){partyEndArmed=true;renderParty();return}
-    partyEndArmed=false;
-    stopAudio();party=null;partySave();closeSheet();renderParty();showScreen();
+    askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(ok)partyReset()});
   }
 }
 $('#party-tools').addEventListener('click',e=>{const t=e.target.closest('button');if(t)partyClick(t)});
@@ -1923,7 +1941,7 @@ loadQ();showQueue();if(pendingList().length)runQueue();
 if(accUid&&canSync)loadFb();
 
 // --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
-{const app=/KararouletteApp/.test(navigator.userAgent);
+{const app=/KararouletteApp/.test(navigator.userAgent);let tvBack=null;
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
   if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
@@ -1946,20 +1964,50 @@ if(app){
     document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.keyCode===23)&&openIn(e))e.preventDefault()},true);
     document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.matches&&t.matches(TXT)&&t.dataset.tvl&&!t._tvo)t.readOnly=true},true);
     new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});lock();
-    // dans le lecteur, le focus va sur « J'ai chanté » (une fois par vidéo), pas sur la croix
-    let fdone=null;
-    new MutationObserver(()=>{if($('#player').hidden){fdone=null;return}const a=document.activeElement;if(a&&a!==document.body&&(fdone===ytShown||(a.closest&&a.closest('.pl-body'))))return;const d=$('#player .pl-done')||$('#player [data-ytfull]');if(d){d.focus();fdone=ytShown}}).observe($('#player .pl-body'),{childList:true});
+    // lecteur : la vidéo prend tout l'écran ; titre, commandes et boutons sont dans un menu que la télécommande fait apparaître
+    const P=$('#player');P.tabIndex=-1;let mt=null,mvid=null;
+    const menuOn=()=>P.classList.contains('menu');
+    const menu=(on,focus)=>{
+      P.classList.toggle('menu',on);clearTimeout(mt);
+      if(on){
+        if(focus){const b=[...P.querySelectorAll('.pl-play,.pl-done,.pl-toggle,.pl-body button,.pl-body input')].find(x=>x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
+        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},7000);
+      }else{const a=document.activeElement;if(a&&P.contains(a)&&a!==P)a.blur();try{P.focus({preventScroll:true})}catch(e){}}
+    };
+    // sur la télé, la barre d'avancement ne prend pas le focus (les flèches servent à naviguer entre les boutons)
+    new MutationObserver(()=>{
+      if(P.hidden){mvid=null;P.classList.remove('menu');clearTimeout(mt);return}
+      P.querySelectorAll('.pl-seek').forEach(e=>{e.tabIndex=-1});
+      if(!yt)return;
+      if(!yt.vid){if(!menuOn())menu(true,true);return}      // pas de vidéo : le menu reste ouvert (coller un lien, choisir une vidéo)
+      if(mvid!==ytShown){mvid=ytShown;menu(true,false)}      // nouvelle vidéo : titre et boutons visibles quelques secondes
+    }).observe(P,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
+    document.addEventListener('keydown',e=>{
+      if(P.hidden||!yt||!yt.vid)return;
+      if(e.key==='Escape')return;
+      if(!menuOn()){e.preventDefault();e.stopPropagation();menu(true,true)}   // menu caché : n'importe quelle touche l'ouvre
+      else if(!yt.more){menu(true,false)}                                      // menu ouvert : on repousse la fermeture automatique
+    },true);
+    // bouton « retour » : d'abord la liste des vidéos, puis le menu, puis le lecteur
+    tvBack=()=>{
+      if(!yt)return false;
+      if(yt.more){yt.more=false;renderPlayer();return true}
+      if(yt.vid&&menuOn()){menu(false);return true}
+      closePlayer();return true;
+    };
   }
   // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
   // si la connexion Google native n'est pas disponible, on garde seulement e-mail + mot de passe
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
   // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
+  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
   if(A)A.addListener('backButton',()=>{
-    if(!$('#player').hidden)closePlayer();
+    if(askNo)askNo();
+    else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
     else if(!$('#sheet').hidden)closeSheet();
     else if($('#v-tirage').hidden)setView('tirage');
-    else A.exitApp();
+    else{partyReset();A.exitApp()}
   });
 }}
 }
