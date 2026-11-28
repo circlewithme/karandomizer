@@ -1638,8 +1638,8 @@ function partyScreen(sc){
    +'<div class="tags">'+tags(c)+'</div><button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
    +'<div class="row2"><button class="btn ghost" type="button" data-pagain>'+IC.again+(many?'Autre chanson pour '+esc(p.kind==='me'?'moi':p.name):'Une autre chanson')+'</button>'
-   +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':!c.id||!songs[c.id]?'':'<button class="btn ghost" type="button" data-open="'+esc(c.id)+'">📄 Voir la fiche</button>')+'</div>'
-   +(inCatalogue(c.title,c.artist)?'':'<button class="btn addcat" type="button" data-padd>'+IC.plus+'Ajouter à mon catalogue</button>')+'</div>';
+   +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':'')+'</div>'
+   +((c.id&&songs[c.id])||(catKeys=null,inCatalogue(c.title,c.artist))?'':'<button class="btn addcat" type="button" data-padd>'+IC.plus+'Ajouter à mon catalogue</button>')+'</div>';
   justDrawn=false;
 }
 /* panneau de la soirée : trois lignes compactes ; chacune ouvre une fenêtre (comme « Plus de filtres ») */
