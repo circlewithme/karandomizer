@@ -397,6 +397,21 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   check(Math.abs(eng.len - 1.25) < 0.01, "étirement de la mauvaise durée : " + eng.len);
   check(eng.lrc.length === 3 && eng.lrc[0].t === 0.5 && eng.lrc[1].t === 3 && eng.lrc[2].x === "Fin mot", "lecture LRC fausse : " + JSON.stringify(eng.lrc));
   check(eng.back === "[01:02.25]Fin", "écriture LRC fausse : " + eng.back);
+  // calage automatique : l'IA est simulée (elle entend un mot parasite au début et rate la 3e ligne)
+  const al = await page.evaluate(() => window.KaraEngine.align(["Première ligne", "Deuxième ligne", "Troisième ligne là", "Dernière ligne"],
+    [{ w: "Sous-titres", t: 0.1 }, { w: "première", t: 1 }, { w: "ligne", t: 1.4 }, { w: "deuxième", t: 4 }, { w: "ligne,", t: 4.3 }, { w: "Dernière", t: 12 }, { w: "lignes", t: 12.4 }]));
+  check(al.found === 3 && JSON.stringify(al.lines.map((l) => l.t)) === "[1,4,7.2,12]", "alignement faux : " + JSON.stringify(al));
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window.KARA_TEST.asr = async (audio) => audio.length > 16000 * 29 ? [{ w: "Première", t: 2 }, { w: "ligne", t: 2.4 }, { w: "Deuxième", t: 6 }, { w: "ligne", t: 6.5 }, { w: "Dernière", t: 20 }, { w: "ligne", t: 20.4 }] : []));
+  await page.click('#sheet [data-klyr="s5"]');
+  await page.fill("#k-text", "Première ligne\nDeuxième ligne\nDernière ligne");
+  await page.click('#sheet [data-kauto="s5"]');
+  await until(async () => /Paroles calées : 3 lignes entendues/.test(await page.locator("#k-msg").innerText()), 8000, "calage automatique terminé");
+  const auto = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
+  check(auto === "[00:02.00]Première ligne\n[00:06.00]Deuxième ligne\n[00:20.00]Dernière ligne", "calage automatique mal enregistré : " + auto);
+  await page.click("#sheet [data-kback]");
+  await page.click('#sheet [data-kopen="s5"]');
+  await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
   // recaler les paroles en écoutant
   await page.click("#kara [data-kresync]");
   await page.waitForSelector("#kara [data-ktap]");
