@@ -1946,7 +1946,7 @@ loadQ();showQueue();if(pendingList().length)runQueue();
 if(accUid&&canSync)loadFb();
 
 // --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
-{const app=/KararouletteApp/.test(navigator.userAgent);let tvBack=null,tvAux=null;
+{const app=/KararouletteApp/.test(navigator.userAgent)||document.documentElement.classList.contains('tv');let tvBack=null,tvAux=null;
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
   if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
@@ -2043,5 +2043,18 @@ if(app){
     else if($('#v-tirage').hidden)setView('tirage');
     else{partyReset();A.exitApp()}
   });
+}}
+
+// --- Aperçu : une adresse Netlify autre que la vraie (karandomizer.netlify.app) est une version d'essai, jamais publiée ---
+{const PROD='karandomizer.netlify.app',h=location.hostname,essai=/\.netlify\.app$/.test(h)&&h!==PROD;
+const bar=$('#preview-bar');
+if(bar&&essai){bar.hidden=false;bar.querySelector('a').href='https://'+PROD+(document.documentElement.classList.contains('tv')?'/?tv=1':'/')}
+// dans Réglages : ouvrir l'aperçu d'une demande de fusion (numéro) ; sur la télé, le retour se fait par le bandeau
+const pv=$('#pv-open'),pn=$('#pv-num');
+if(pv&&pn){
+  let n='';try{n=localStorage.getItem('karaoke-preview')||''}catch(e){}
+  pn.value=n||'8';
+  pv.addEventListener('click',()=>{const v=(pn.value||'').replace(/\D/g,'');if(!v)return;try{localStorage.setItem('karaoke-preview',v)}catch(e){}
+    location.href='https://deploy-preview-'+v+'--karandomizer.netlify.app/'+(document.documentElement.classList.contains('tv')?'?tv=1':'')});
 }}
 }
