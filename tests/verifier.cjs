@@ -378,8 +378,7 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await until(async () => /Deuxième ligne/.test(await page.locator("#kara .k-cur").innerText().catch(() => "")), 6000, "la deuxième ligne s'affiche en rythme");
   check(/Dernière ligne/.test(await page.locator("#kara .k-next").innerText()), "la ligne suivante n'est pas annoncée");
   // longue pause musicale : ♪ et compte à rebours
-  await page.evaluate(() => document.querySelector('#kara .k-seek').value = 15);
-  await page.dispatchEvent("#kara .k-seek", "change");
+  await page.evaluate(() => { const k = document.querySelector("#kara .k-seek"); k.value = 15; k.dispatchEvent(new Event("change")) });
   await until(async () => /♪/.test(await page.locator("#kara .k-cur").innerText()), 3000, "pause musicale affichée");
   // voix retirée, tonalité +1, vitesse 90 %
   await page.click('#kara [data-kvoice="0"]');
@@ -421,6 +420,12 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
     return { segs, r: E.align(["Bonjour tout le monde", "Encore une phrase", "Et voici la fin"],
       [{ w: "Bonjour", t: 5 }, { w: "monde", t: 5.9 }, { w: "Encore une phrase", t: 20 }, { w: "voici", t: 30.4 }, { w: "fin", t: 31 }], segs) };
   });
+  // l'IA qui tourne en boucle (4 mots à la même seconde) est ignorée ; la vitesse du chant est mesurée (0,2 s par mot) ;
+  // une ligne répétée du refrain prend ce qui a été entendu dans la première des deux
+  const al3 = await page.evaluate(() => window.KaraEngine.align(["Un deux trois quatre", "Le refrain magique", "Autre chose ici", "Le refrain magique", "Fin du morceau"],
+    [{ w: "Un", t: 1 }, { w: "deux", t: 1.2 }, { w: "trois", t: 1.4 }, { w: "quatre", t: 1.6 }, { w: "refrain", t: 5 }, { w: "magique", t: 5.4 },
+     { w: "fin", t: 7 }, { w: "du", t: 7 }, { w: "morceau", t: 7.01 }, { w: "fin", t: 7.02 }, { w: "fin", t: 20 }, { w: "morceau", t: 20.5 }]));
+  check(JSON.stringify(al3.lines.map((l) => l.t)) === "[1,4.8,9.87,14.93,20]", "calage avec boucle de l'IA / refrain faux : " + JSON.stringify(al3.lines));
   check(JSON.stringify(al2.segs) === '[{"a":5,"b":8},{"a":10,"b":13},{"a":30,"b":33}]', "passages chantés mal repérés : " + JSON.stringify(al2.segs));
   check(JSON.stringify(al2.r.lines) === '[{"t":5,"x":"Bonjour tout le monde"},{"t":10,"x":"Encore une phrase"},{"t":13.3,"x":""},{"t":30,"x":"Et voici la fin"},{"t":33.3,"x":""}]',
     "calage avec les passages chantés faux : " + JSON.stringify(al2.r.lines));

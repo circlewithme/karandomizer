@@ -277,7 +277,10 @@ window.KaraEngine = (() => {
     for (let i = 1; i <= m; i++) { const cur = [i]; for (let j = 1; j <= n; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = cur }
     return prev[n];
   }
-  const sim = (a, b) => a === b ? 3 : (Math.max(a.length, b.length) >= 3 && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.6) ? 1 : -1;
+  // mots trop courants pour situer une ligne à eux seuls
+  const COMMON = new Set('that this with just what your like have from they them then when will were been dont cant wont into only some more much very feel make know want wanna gonna yeah dans avec pour mais tout tous elle elles nous vous suis sont etre fait comme plus moins quand cette mon ton son'.split(' '));
+  // les petits mots (« I », « a », « je ») comptent moins : ils sont partout et feraient choisir la mauvaise ligne
+  const sim = (a, b) => a === b ? (a.length <= 2 ? 1.5 : 3) : (Math.max(a.length, b.length) >= 3 && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.6) ? 1 : -1;
   // où l'on chante : passages où la voix seule (séparée par l'IA) a du volume ; renvoie [{a, b}] en secondes
   function vad(audio, sr) {
     sr = sr || 16000;
@@ -304,26 +307,56 @@ window.KaraEngine = (() => {
     const near = (t, m) => !segs || segs.some((g) => t >= g.a - m && t <= g.b + m);
     // les mots « entendus » pendant la musique seule sont des inventions de l'IA : on les écarte
     if (segs) heard = heard.filter((h) => near(h.t, 0.6));
+    // l'IA qui « tourne en boucle » donne plusieurs mots à la même heure (3 ou plus en moins de 0,06 s) : on les écarte
+    heard = heard.filter((h, k) => { let a = k, b = k; while (a > 0 && heard[a].t - heard[a - 1].t < 0.06) a--; while (b < heard.length - 1 && heard[b + 1].t - heard[b].t < 0.06) b++; return b - a < 2 });
+    // vitesse du chant de cette chanson : écart habituel entre deux mots (entre 0,15 et 0,45 s)
+    const gaps = []; for (let k = 1; k < heard.length; k++) { const d = heard[k].t - heard[k - 1].t; if (d > 0.04 && d < 1) gaps.push(d) }
+    gaps.sort((a, b) => a - b);
+    const rate = Math.max(0.15, Math.min(0.45, gaps.length ? gaps[(gaps.length - 1) >> 1] : 0.35));
     const L = [], H = [];
     lines.forEach((x, li) => words(x).forEach((w, p) => L.push({ w, li, p })));
     heard.forEach((h) => words(h.w).forEach((w) => H.push({ w, t: h.t })));
     const m = L.length, n = H.length, G = -1;
     // tableau de scores : les mots entendus avant le début et après la fin ne coûtent rien (intro, applaudissements, erreurs de l'IA)
     const S = Array.from({ length: m + 1 }, () => new Float32Array(n + 1)), B = Array.from({ length: m + 1 }, () => new Uint8Array(n + 1));
-    for (let i = 1; i <= m; i++) { S[i][0] = i * G; B[i][0] = 1 }
+    // sauter un mot des paroles coûte un tout petit peu moins à la fin qu'au début : à égalité, les mots entendus
+    // vont aux premières lignes possibles (refrains aux lignes identiques), les lignes suivantes restent à placer après
+    const gl = (i) => G + 0.01 * i / Math.max(1, m);
+    for (let i = 1; i <= m; i++) { S[i][0] = S[i - 1][0] + gl(i); B[i][0] = 1 }
     for (let j = 1; j <= n; j++) { S[0][j] = 0; B[0][j] = 2 }
     for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
-      const d = S[i - 1][j - 1] + sim(L[i - 1].w, H[j - 1].w), u = S[i - 1][j] + G, l = S[i][j - 1] + G;
+      const d = S[i - 1][j - 1] + sim(L[i - 1].w, H[j - 1].w), u = S[i - 1][j] + gl(i), l = S[i][j - 1] + G;
       if (d >= u && d >= l) { S[i][j] = d; B[i][j] = 0 } else if (u >= l) { S[i][j] = u; B[i][j] = 1 } else { S[i][j] = l; B[i][j] = 2 }
     }
     let j = 0; for (let k = 1; k <= n; k++) if (S[m][k] > S[m][j]) j = k;
     let i = m; const at = new Array(m).fill(null), sc = new Array(m).fill(0);
     while (i > 0 && j > 0) { const b = B[i][j]; if (b === 0) { const v = sim(L[i - 1].w, H[j - 1].w); if (v > 0) { at[i - 1] = H[j - 1].t; sc[i - 1] = v } i--; j-- } else if (b === 1) i--; else j-- }
-    // heure de chaque ligne : la médiane des débuts indiqués par ses mots reconnus (≈ 0,35 s par mot qui précède) ;
-    // une ligne n'est retenue que si elle a 2 mots reconnus, ou un mot exact d'au moins 4 lettres (évite « je », « the »…)
-    const per = 0.35, cnt = lines.map((x) => Math.max(1, words(x).length)), byLine = lines.map(() => []), strong = lines.map(() => false);
-    L.forEach((x, k) => { if (at[k] == null) return; byLine[x.li].push(at[k] - x.p * per); if (sc[k] === 3 && x.w.length >= 4) strong[x.li] = true });
-    let t = byLine.map((v, k) => { if (!(v.length >= 2 || strong[k])) return null; const s2 = v.slice().sort((a, b) => a - b); return Math.max(0, s2[(s2.length - 1) >> 1]) });
+    // heure de chaque ligne : on part du mot reconnu le plus proche du début de la ligne, en reculant à la vitesse du chant ;
+    // une ligne n'est retenue que si elle a 2 mots exacts d'au moins 3 lettres, ou 1 mot rare : exact d'au moins 4 lettres
+    // (hors mots courants) ou presque exact d'au moins 7 lettres (« wandering » pour « wondering »)
+    // (les petits mots « I », « a », « je » se retrouvent partout et faisaient accrocher des lignes au mauvais endroit)
+    const cnt = lines.map((x) => Math.max(1, words(x).length)), byLine = lines.map(() => []);
+    L.forEach((x, k) => {
+      if (at[k] == null) return;
+      const n = x.w.length, rare = !COMMON.has(x.w);
+      if (sc[k] === 3 && n >= 3) byLine[x.li].push({ e: at[k] - x.p * rate, p: x.p, key: rare && n >= 4 });
+      else if (sc[k] === 1 && n >= 7) byLine[x.li].push({ e: at[k] - x.p * rate, p: x.p, key: true, fuzzy: true });
+    });
+    let t = byLine.map((v) => {
+      if (!(v.filter((m) => !m.fuzzy).length >= 2 || v.some((m) => m.key))) return null;
+      const es = v.map((m) => m.e).sort((a, b) => a - b), med = es[(es.length - 1) >> 1];
+      const ok = v.filter((m) => Math.abs(m.e - med) <= 1.5).sort((a, b) => a.p - b.p);
+      return Math.max(0, (ok[0] || { e: med }).e);
+    });
+    // deux lignes identiques proches (refrain) : ce qui a été entendu va à la première, les suivantes seront placées après
+    const same = lines.map((x) => words(x).join(' '));
+    for (let q = 0; q < t.length; q++) {
+      if (t[q] == null) continue;
+      for (let p = Math.max(0, q - 3); p < q; p++) {
+        let free = true; for (let k = p; k < q; k++) if (t[k] != null) free = false;
+        if (free && same[p] === same[q]) { t[p] = t[q]; t[q] = null; break }
+      }
+    }
     // les heures doivent avancer : on garde la plus longue suite cohérente (une erreur isolée ne fait plus tout dérailler)
     const ids = t.map((x, k) => x != null ? k : -1).filter((k) => k >= 0), len = [], prv = [];
     ids.forEach((k, a) => { len[a] = 1; prv[a] = -1; for (let b = 0; b < a; b++) if (t[ids[b]] < t[k] - 0.2 && len[b] + 1 > len[a]) { len[a] = len[b] + 1; prv[a] = b } });
