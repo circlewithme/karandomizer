@@ -453,3 +453,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 @media(max-width:760px){.pl-cover[data-mode=play]{clip-path:polygon(0 0,100% 0,100% calc(100% - 44px),calc(100% - 100px) calc(100% - 44px),calc(100% - 100px) 100%,0 100%)}.pl-curtain{gap:4px}.pl-c-btn{padding:8px 16px}}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.55);letter-spacing:.02em}
 @media(max-width:760px){.pl-c-yt{right:10px;bottom:6px;font-size:11px}}
+
+/* Android TV (appli) : le halo de sélection doit se voir de loin */
+.tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:5px solid #ffd23f;outline-offset:3px;box-shadow:0 0 0 9px rgba(255,210,63,.35)}
+.tv{scroll-padding:80px}
