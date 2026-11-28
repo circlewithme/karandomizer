@@ -146,4 +146,4 @@ L'appli Android est une « enveloppe » qui affiche le site Kararoulette (`andro
 
 **Installer** : ouvrir le fichier sur le téléphone (autoriser « sources inconnues » si Android le demande). Sur Android TV : copier l'APK sur une clé USB ou utiliser l'appli « Send Files to TV », puis l'ouvrir avec un gestionnaire de fichiers. L'icône apparaît dans les applications de la TV.
 
-Dans l'appli : connexion par e-mail + mot de passe (Google refuse les applis intégrées), le bouton « retour » ferme la fenêtre ouverte puis quitte, et sur TV la télécommande (flèches + OK) déplace un grand halo jaune.
+Dans l'appli : connexion par e-mail + mot de passe, ou avec Google (fenêtre Google d'Android ; demande le fichier `google-services.json`, voir ci-dessous), le bouton « retour » ferme la fenêtre ouverte puis quitte, et sur TV la télécommande (flèches + OK) déplace un grand halo jaune.

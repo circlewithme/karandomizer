@@ -15,5 +15,13 @@
   },
   "android": {
     "appendUserAgent": "KararouletteApp"
+  },
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
   }
 }
