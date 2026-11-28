@@ -621,3 +621,49 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 /* fin de chanson sur la télé : pas de bouton (inatteignable), un simple message */
 .tv .pl-curtain .pl-c-btn{display:none}
 .tv .pl-cover[data-mode=end]::after{content:"La roue arrive…";position:absolute;left:0;right:0;bottom:12%;text-align:center;font:700 clamp(18px,3vw,30px) Inter,sans-serif;color:#fff}
+
+/* ===== Karaoké maison (#kara) : paroles qui défilent, voix, tonalité, vitesse ===== */
+body:has(#kara:not([hidden])){overflow:hidden}
+.kbox{display:grid;gap:10px;padding:12px;border-radius:16px;background:var(--soft)}
+.kbox .lab2{margin:0}
+.btn.kara{background:linear-gradient(135deg,#d4145a,#8e0e44);border-color:transparent;color:#fff}
+.screen .btn.kara{background:linear-gradient(135deg,#ff3d8b,#d4145a);border:0;color:#fff;box-shadow:0 0 0 2px rgba(255,210,63,.55)}
+#k-text{width:100%;min-height:180px;font:16px/1.45 Inter,sans-serif;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}
+.k-lyrics{position:relative;flex:1 0 auto;width:100%;max-width:1000px;min-height:min(46vh,360px);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px;padding:10px 18px;text-align:center}
+.k-lyrics p{margin:0;overflow-wrap:anywhere}
+.k-prev{min-height:1.3em;font:600 clamp(16px,3.6vw,24px)/1.3 Inter,sans-serif;color:rgba(255,255,255,.38)}
+.k-cur{font:400 clamp(26px,7vw,54px)/1.2 Bungee,Impact,sans-serif;letter-spacing:.01em;
+  background:linear-gradient(90deg,var(--accent) calc(var(--p,0)*100%),#fff calc(var(--p,0)*100%));-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 3px 0 #8e0e44) drop-shadow(0 0 16px rgba(255,210,63,.35))}
+.k-cur.k-wait{color:#fff;background:none;-webkit-background-clip:border-box;background-clip:border-box}
+.k-cur.k-gap,.k-cur.k-none{color:var(--accent);background:none;-webkit-background-clip:border-box;background-clip:border-box;letter-spacing:.2em}
+.k-dots{letter-spacing:.3em}
+.k-next{min-height:1.3em;font:700 clamp(18px,4.4vw,30px)/1.3 Inter,sans-serif;color:rgba(255,255,255,.85)}
+.k-next2{font:600 clamp(15px,3.4vw,22px)/1.3 Inter,sans-serif;color:rgba(255,255,255,.45)}
+.k-static{max-height:46vh;overflow:auto;font:600 18px/1.5 Inter,sans-serif;color:#fff}
+.k-bar{width:100%;max-width:640px;display:grid;gap:6px;padding:8px 16px 0}
+.k-bar[hidden]{display:none}
+.k-time{text-align:center;font:600 14px Inter,sans-serif;font-variant-numeric:tabular-nums;color:#f3d9e6}
+.k-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.k-opt{display:grid;gap:6px;justify-items:center;padding:8px;border-radius:14px;background:rgba(255,255,255,.06);border:1px solid rgba(255,210,63,.22)}
+.k-opt:first-child{grid-column:1/-1}
+.k-lab{font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#ffe9a6}
+.k-seg{display:flex;gap:6px;width:100%}
+.k-seg button{flex:1;min-height:44px;border-radius:12px;border:1.5px solid rgba(255,255,255,.25);background:transparent;color:#fff;font:700 15px Inter,sans-serif;cursor:pointer}
+.k-seg button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#2a1600}
+.k-step{display:flex;align-items:center;gap:10px}
+.k-step button{width:44px;height:44px;border-radius:50%;border:1.5px solid rgba(255,210,63,.45);background:rgba(255,255,255,.07);color:#fff;font:700 22px Inter,sans-serif;cursor:pointer}
+.k-step button:disabled{opacity:.35;cursor:default}
+.k-step b{min-width:64px;text-align:center;font:700 17px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.k-busy{margin:0;min-height:1.2em;text-align:center;color:var(--accent);font-weight:600}
+.k-busy:empty{display:none}
+.k-hint{margin:0;text-align:center;font-size:14px;color:#f3d9e6}
+.kara [data-ktap]{min-height:72px;font-size:20px}
+@media(min-width:900px){.k-opts{grid-template-columns:repeat(4,1fr)}.k-opt:first-child{grid-column:auto}.kara .pl-body{max-width:900px}}
+/* télé : pas de menu caché pour le karaoké maison, tout reste visible */
+.tv .player.kara{display:flex;flex-direction:column;overflow:auto}
+.tv .player.kara:not(.menu) .pl-top,.tv .player.kara:not(.menu) .pl-body{position:static;opacity:1;visibility:visible;background:none;box-shadow:none;width:100%;max-width:1100px;max-height:none;overflow:visible}
+.tv .kara .pl-body{padding:6px 24px 16px}
+.tv .kara .k-lyrics{min-height:40vh}.tv .kara .pl-top{padding:10px 24px 0}.tv .kara .pl-title{text-align:center;justify-items:center}
+.tv .kara .k-opts{grid-template-columns:repeat(4,1fr)}.tv .kara .k-opt:first-child{grid-column:auto}
+.tv .kara .pl-ctrl [data-kc=restart]{display:none}

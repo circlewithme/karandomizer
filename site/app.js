@@ -200,7 +200,9 @@ function openSheet(id,keepFold){
    +'<div><p class="lab2">Ambiance'+(s.moodAuto&&s.mood?' (proposée)':'')+'</p><div class="chips">'+Object.entries(MOODL).map(([k,v])=>'<button class="chip m-'+k+'" type="button" data-setmood="'+k+'" data-id="'+esc(id)+'" aria-pressed="'+(s.mood===k)+'">'+moodChip(k)+'</button>').join('')+'</div></div>'
    +'<p class="msg" id="s-msg" role="status"></p>'
    +(s.meta==='check'?'<div class="fold-note"><p class="hint">Infos iTunes à vérifier'+(s.itunes?' (trouvé : '+esc(s.itunes)+')':'')+'.</p><div class="actions"><button class="btn" type="button" data-okmeta="'+esc(id)+'">'+IC.check+'Les infos sont bonnes</button></div></div>':s.meta==='miss'?'<p class="hint">Pas trouvée automatiquement sur iTunes.</p>':s.meta==='pending'?'<p class="hint">Infos iTunes en attente.</p>':'')
-   +'<p class="hint">'+(s.link?'Vidéo karaoké retenue pour cette chanson.':'Pas encore de vidéo retenue : vous la choisirez en lançant la vidéo.')+'</p>';
+   +'<p class="hint">'+(s.link?'Vidéo karaoké retenue pour cette chanson.':'Pas encore de vidéo retenue : vous la choisirez en lançant la vidéo.')+'</p>'
+   +karaSection(id);
+  box.dataset.id=id;karaInfo(id);
   $('#sheet').hidden=false;if(!wasOpen)box.querySelector('[data-close]').focus({preventScroll:true});
 }
 /* fiche d'édition : tous les champs dans la même fenêtre (ajout et modification) */
@@ -1655,7 +1657,7 @@ function partyScreen(sc){
   const where=c.wheel==='none'?'La roue a choisi 🎲 Surprise':c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
   sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
    +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
-   +'<div class="tags">'+tags(c)+'</div><button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
+   +'<div class="tags">'+tags(c)+'</div>'+(kKeys.has(songKey(c))?'<button class="btn kara big" type="button" data-kdraw>🎤 Karaoké maison</button>':'')+'<button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
    +'<div class="row2"><button class="btn ghost" type="button" data-pagain>'+IC.again+(many?'Autre chanson pour '+esc(p.kind==='me'?'moi':p.name):'Une autre chanson')+'</button>'
    +(many?'<button class="btn ghost" type="button" data-pskip>⏭ Passer son tour</button>':'')+'</div>'
@@ -1745,6 +1747,7 @@ $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.psheet||t.hasAttribute("data-pplay")){partyClick(t);return}
   if(t.hasAttribute('data-ytdraw')){if(party.cur&&!party.cur.none)openPlayer(party.cur,true);return}
+  if(t.hasAttribute('data-kdraw')){const c=party.cur;if(c&&!c.none){const mid=c.id&&songs[c.id]?c.id:ytMine(c);openKara(mid&&songs[mid]&&songKey(songs[mid])===songKey(c)?mid:null,{song:c,fromDraw:true})}return}
   if(t.hasAttribute('data-pnext')){party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
   else if(t.hasAttribute('data-pskip')){stopAudio();party.cur=null;partySave();showScreen();renderParty()}
@@ -1756,7 +1759,7 @@ $('#screen').addEventListener('click',e=>{
     party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
     if(c.id&&songs[c.id])sung(c.id);
     party.cur=null;partySave();showScreen();renderParty();
-    if(document.documentElement.classList.contains('tv'))setTimeout(()=>{if(!partyBusy&&party&&!party.cur&&$('#player').hidden)partyDraw()},400);   // télé : la roue repart pour la chanson suivante
+    if(document.documentElement.classList.contains('tv'))setTimeout(()=>{if(!partyBusy&&party&&!party.cur&&$('#player').hidden&&$('#kara').hidden)partyDraw()},400);   // télé : la roue repart pour la chanson suivante
   }
 });
 
@@ -1938,6 +1941,198 @@ $('#player').addEventListener('click',async e=>{
 $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pl-url'){e.preventDefault();$('#player [data-ytlink]').click()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){e.stopImmediatePropagation();closePlayer()}},true);
 
+/* --- Karaoké maison : votre musique (gardée sur cet appareil), voix retirée, tonalité, vitesse, paroles qui défilent (moteur : karaoke.js) --- */
+const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null;
+const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioContext));
+function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
+const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
+// bloc « Karaoké maison » de la fiche d'une chanson
+function karaSection(id){
+  if(!kOk())return '';
+  const s=songs[id],k=songKey(s),has=kKeys.has(k);
+  return '<div class="kbox"><p class="lab2">🎤 Karaoké maison</p>'
+   +(has?'<button class="btn kara big" type="button" data-kopen="'+esc(id)+'">🎤 Lancer le karaoké maison</button><p class="hint" id="k-info">Musique enregistrée sur cet appareil.</p><div class="row2"><button class="btn" type="button" data-klyr="'+esc(id)+'">📝 Paroles</button><button class="btn" type="button" data-kdel="'+esc(id)+'">'+(kDel===id?'Confirmer : retirer':'🗑 Retirer la musique')+'</button></div>'
+    :'<p class="hint">Avec votre propre fichier de la chanson (MP3…), l\'appli peut retirer la voix, changer la tonalité et la vitesse, et faire défiler les paroles. Le fichier reste sur cet appareil.</p><label class="btn" for="k-file">🎵 Ajouter la musique de la chanson</label>')
+   +'<input type="file" id="k-file" data-id="'+esc(id)+'" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden></div>';
+}
+async function karaInfo(id){
+  const s=songs[id];if(!s||!kKeys.has(songKey(s)))return;
+  let r=null;try{r=await KE.store.get(songKey(s))}catch(e){}
+  const el=$('#k-info');if(!el||!r)return;
+  const n=r.lrc?KE.parseLRC(r.lrc).length:0,txt=!n&&r.text?KE.plainLines(r.text).length:0;
+  el.textContent='Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées ('+n+' lignes)':txt?'paroles pas encore calées':'pas encore de paroles');
+}
+async function karaAddFile(id,file){
+  const s=songs[id],m=$('#s-msg');if(!s||!file)return;
+  if(file.size>80e6){if(m)m.textContent='Fichier trop gros (80 Mo au plus).';return}
+  if(m)m.textContent='Lecture du fichier…';
+  try{
+    // on vérifie que le navigateur sait le lire avant de le garder
+    const AC=window.AudioContext||window.webkitAudioContext,c=new AC(),data=await file.arrayBuffer();
+    await new Promise((ok,ko)=>{const p=c.decodeAudioData(data,ok,ko);if(p&&p.then)p.then(ok,ko)});c.close&&c.close();
+    const k=songKey(s);let old=null;try{old=await KE.store.get(k)}catch(e){}
+    await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:file.name||'musique',type:file.type||'',size:file.size,audio:file,lrc:old&&old.lrc||'',text:old&&old.text||'',off:old&&old.off||0,added:new Date().toISOString()});
+    kKeys.add(k);openSheet(id,true);const m2=$('#s-msg');if(m2)m2.textContent='Musique ajoutée ! Ajoutez les paroles avec « 📝 Paroles ».';
+  }catch(e){const m2=$('#s-msg');if(m2)m2.textContent='Ce fichier n\'a pas pu être lu ou enregistré ('+(e&&e.name||'erreur')+'). Essayez un MP3.'}
+}
+// fenêtre « Paroles » : coller le texte, importer un .lrc, puis caler en écoutant
+async function openLyrics(id,note){
+  const s=songs[id];if(!s)return;let r=null;try{r=await KE.store.get(songKey(s))}catch(e){}if(!r)return;
+  const box=$('#sheet-box');box.dataset.kind='kly';box.dataset.id=id;
+  const n=r.lrc?KE.parseLRC(r.lrc).length:0;
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead"><div><h2 id="s-title">Paroles</h2><p class="art">'+esc(s.title)+' · '+esc(s.artist||'Artiste inconnu')+'</p></div><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +'<p class="hint">Collez les paroles (une ligne par phrase), ou importez un fichier .lrc. Elles restent sur cet appareil et ne sont jamais publiées.</p>'
+   +'<label><span class="sr">Paroles</span><textarea id="k-text" rows="9" placeholder="Collez les paroles ici">'+esc(r.lrc||r.text||'')+'</textarea></label>'
+   +'<label class="btn ghost" for="k-lrc">📄 Importer un fichier .lrc</label><input type="file" id="k-lrc" accept=".lrc,.txt,text/plain" hidden>'
+   +'<p class="msg" id="k-msg" role="status">'+esc(note||(n?n+' lignes calées.':r.text?'Paroles pas encore calées : touchez « Caler en écoutant ».':''))+'</p>'
+   +'<div class="row2"><button class="btn" type="button" data-ksavel="'+esc(id)+'">Enregistrer</button><button class="btn main" type="button" data-ksync="'+esc(id)+'">⏱ Caler en écoutant</button></div>'
+   +'<button class="btn ghost" type="button" data-kback="'+esc(id)+'">Retour à la fiche</button>';
+  $('#sheet').hidden=false;
+}
+async function karaSaveText(id,txt){
+  const s=songs[id];if(!s)return null;const k=songKey(s);const r=await KE.store.get(k);if(!r)return null;
+  txt=String(txt||'').slice(0,40000);
+  if(KE.hasTimes(txt)){r.lrc=txt;r.text=''}else{r.text=txt;if(KE.plainLines(txt).join('\n')!==KE.parseLRC(r.lrc).map(l=>l.x).join('\n'))r.lrc=''}
+  await KE.store.put(r);return r;
+}
+// lecteur plein écran
+async function openKara(id,o){
+  o=o||{};const s=id&&songs[id]||o.song;if(!s)return;
+  const k=songKey(s);let r=null;try{r=await KE.store.get(k)}catch(e){}
+  if(!r){if(o.song)openPlayer(o.song,o.fromDraw);return}
+  stopAudio();
+  const box=$('#kara');box.hidden=false;keepAwake(true);
+  kara={id,key:k,s:{title:s.title,artist:s.artist||''},rec:r,fromDraw:!!o.fromDraw,yt:o.song||{...s,id},sync:o.sync?{lines:KE.plainLines(r.text||KE.parseLRC(r.lrc).map(l=>l.x).join('\n')),taps:[]}:null,
+    lines:KE.parseLRC(r.lrc),text:r.text?KE.plainLines(r.text):[],off:+r.off||0,pitch:0,speed:100,voice:1,busy:'',msg:'Chargement de la musique…',ready:false,idx:-2,seeking:false,pl:kPlayer||(kPlayer=new KE.Player())};
+  renderKara();box.querySelector('[data-kclose]').focus({preventScroll:true});
+  const me=kara;
+  try{await me.pl.load(r.audio)}catch(e){if(kara===me){me.msg='Impossible de lire cette musique sur cet appareil.';renderKara()}return}
+  if(kara!==me)return;
+  me.ready=true;me.msg=me.sync?'Touchez « Ligne suivante » au moment où chaque ligne commence.':'';
+  me.pl.onend=()=>{if(kara===me){if(me.sync&&me.sync.taps.length)karaSyncSave();renderKara()}};
+  if(me.sync)me.pl.seek(0);
+  me.pl.play();renderKara();karaLoop();
+}
+function closeKara(){const b=$('#kara');if(b.hidden)return;b.hidden=true;keepAwake(false);const k=kara;kara=null;clearTimeout(kTune);if(k&&k.pl)k.pl.close();if(k&&k.id&&!$('#sheet').hidden&&/^(song|kly)$/.test($('#sheet-box').dataset.kind))openSheet(k.id,true)}
+let kTune=0;
+function karaTune(){
+  const k=kara;if(!k||!k.ready)return;clearTimeout(kTune);
+  kTune=setTimeout(async()=>{
+    if(kara!==k)return;
+    k.busy='Préparation…';renderKara();
+    const ok=await k.pl.setTune(k.pitch,k.speed/100,p=>{if(kara===k){k.busy='Préparation… '+Math.round(p*100)+' %';const e=$('#kara .k-busy');if(e)e.textContent=k.busy}});
+    if(kara!==k||!ok)return;k.busy='';renderKara();
+  },500);
+}
+function karaSyncSave(){
+  const k=kara;if(!k||!k.sync)return;const sy=k.sync;
+  const lines=sy.taps.map((t,i)=>({t,x:sy.lines[i]}));
+  KE.store.get(k.key).then(r=>{if(!r)return;r.lrc=KE.toLRC(lines);r.text=sy.taps.length<sy.lines.length?sy.lines.join('\n'):'';r.off=0;return KE.store.put(r)}).catch(()=>{});
+  k.lines=lines;k.off=0;k.text=[];k.sync=null;k.idx=-2;
+  k.msg=lines.length+' ligne'+(lines.length>1?'s':'')+' calée'+(lines.length>1?'s':'')+(lines.length<sy.lines.length?' sur '+sy.lines.length:'')+'. Les paroles défilent maintenant toutes seules.';
+}
+function karaLyricsHTML(k,t){
+  if(k.sync){
+    const sy=k.sync,i=sy.taps.length;
+    return '<p class="k-prev">'+esc(sy.lines[i-1]||'')+'</p><p class="k-cur k-wait">'+(i<sy.lines.length?esc(sy.lines[i]):'C\'est fini !')+'</p><p class="k-next">'+esc(sy.lines[i+1]||'')+'</p>';
+  }
+  const L=k.lines;
+  if(!L.length)return k.text.length?'<div class="k-static">'+k.text.map(x=>'<p>'+esc(x)+'</p>').join('')+'</div>':'<p class="k-cur k-none">♪ Pas encore de paroles ♪</p><p class="k-next">Ajoutez-les avec « 📝 Paroles » dans la fiche.</p>';
+  const i=KE.lineAt(L,t),cur=L[i],nx=L[i+1];
+  // longue pause musicale : on montre ♪ puis le compte à rebours avant la ligne suivante
+  const gap=i<0||(cur&&!cur.x)||(cur&&nx&&t-cur.t>7&&nx.t-t>2.5);
+  return '<p class="k-prev">'+(i>0&&!gap?esc(L[i-1].x):'')+'</p>'
+   +(gap?'<p class="k-cur k-gap">♪ <span class="k-dots"></span> ♪</p><p class="k-next">'+esc((nx||{}).x||'')+'</p>'
+    :'<p class="k-cur" style="--p:0">'+esc(cur.x)+'</p><p class="k-next">'+esc((nx||{}).x||'')+'</p><p class="k-next2">'+esc((L[i+2]||{}).x||'')+'</p>');
+}
+function karaLoop(){
+  const k=kara;if(!k)return;
+  const t=k.pl.time(),lt=t+k.off,box=$('#kara');
+  const L=k.lines,i=k.sync?-3-k.sync.taps.length:KE.lineAt(L,lt),cur=L[i],nx=L[i+1];
+  const gap=!k.sync&&L.length&&(i<0||(cur&&!cur.x)||(cur&&nx&&lt-cur.t>7&&nx.t-lt>2.5));
+  const key=i+(gap?'g':'');
+  if(key!==k.idx){k.idx=key;box.querySelector('.k-lyrics').innerHTML=karaLyricsHTML(k,lt)}
+  if(!k.sync&&L.length){
+    const c=box.querySelector('.k-cur:not(.k-gap)');
+    if(c&&cur){const end=nx?Math.min(nx.t,cur.t+Math.max(2,(nx.t-cur.t)*0.9)):cur.t+4;c.style.setProperty('--p',Math.max(0,Math.min(1,(lt-cur.t)/Math.max(.5,end-cur.t))).toFixed(3))}
+    const d=box.querySelector('.k-dots');if(d&&nx){const w=nx.t-lt;d.textContent=w<=3.2?'●'.repeat(Math.max(1,Math.ceil(w))):'…'}
+  }
+  const sk=box.querySelector('.k-seek'),dur=k.pl.duration();
+  if(sk&&!k.seeking){sk.max=Math.max(1,Math.round(dur));sk.value=Math.round(t);sk.style.setProperty('--p',dur?(t/dur*100).toFixed(1)+'%':'0%')}
+  const tm=box.querySelector('.k-time');if(tm)tm.textContent=kTime(t)+' / '+kTime(dur);
+  const pb=box.querySelector('[data-kc="play"]');if(pb){const on=k.pl.playing;if(pb.dataset.on!==String(on)){pb.dataset.on=on;pb.textContent=on?'❚❚':'▶';pb.setAttribute('aria-label',on?'Pause':'Lecture')}}
+  requestAnimationFrame(karaLoop);
+}
+function renderKara(){
+  const k=kara,box=$('#kara');if(!k||box.hidden)return;
+  const c=k.fromDraw&&party&&party.cur,p=c&&party.people.find(x=>x.id===c.p),many=party&&party.people.length>1;
+  const who=p&&many?'<p class="pl-who">'+avatarHTML(personOf(p),'av-mini')+'<span>'+singerLine(p)+'</span></p>':'<p class="pl-who"><span>🎤 '+(k.sync?'Calage des paroles':k.fromDraw?'À vous de chanter&#8239;!':'Karaoké maison')+'</span></p>';
+  box.querySelector('.pl-title').innerHTML=who+'<h2 id="k-h">'+esc(k.s.title)+'</h2><p class="pl-art">'+esc(k.s.artist||'Artiste inconnu')+'</p>';
+  k.idx=-2;box.querySelector('.k-lyrics').innerHTML=k.ready?karaLyricsHTML(k,k.pl.time()+k.off):'<p class="k-cur k-none">♪</p>';
+  box.querySelector('.k-bar').hidden=!k.ready;
+  const seg=(v,lab)=>'<button type="button" data-kvoice="'+v+'" aria-pressed="'+(k.voice===v)+'">'+lab+'</button>';
+  box.querySelector('.k-body').innerHTML=
+    '<p class="msg" role="status">'+esc(k.msg)+'</p>'
+    +(!k.ready?'':k.sync?'<button class="btn pl-done" type="button" data-ktap'+(k.sync.taps.length>=k.sync.lines.length?' disabled':'')+'>⏎ Ligne suivante</button><div class="row2"><button class="btn" type="button" data-kundo'+(k.sync.taps.length?'':' disabled')+'>↶ Annuler la dernière</button><button class="btn" type="button" data-kfin>Terminer et enregistrer</button></div><p class="k-hint">Ligne '+Math.min(k.sync.taps.length+1,k.sync.lines.length)+' sur '+k.sync.lines.length+'. Touchez juste au moment où la ligne commence (ou la touche Entrée).</p>'
+    :(k.fromDraw?'<button class="btn pl-done" type="button" data-kdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>':'')
+     +'<div class="k-opts">'
+     +'<div class="k-opt"><span class="k-lab">Voix</span><div class="k-seg">'+seg(1,'Avec')+seg(0.35,'Guide')+seg(0,'Sans')+'</div></div>'
+     +'<div class="k-opt"><span class="k-lab">Tonalité</span><div class="k-step"><button type="button" data-kpitch="-1" aria-label="Plus grave"'+(k.pitch<=-6?' disabled':'')+'>−</button><b>'+(k.pitch>0?'+':'')+k.pitch+'</b><button type="button" data-kpitch="1" aria-label="Plus aigu"'+(k.pitch>=6?' disabled':'')+'>+</button></div></div>'
+     +'<div class="k-opt"><span class="k-lab">Vitesse</span><div class="k-step"><button type="button" data-kspeed="-5" aria-label="Plus lent"'+(k.speed<=70?' disabled':'')+'>−</button><b>'+k.speed+' %</b><button type="button" data-kspeed="5" aria-label="Plus rapide"'+(k.speed>=130?' disabled':'')+'>+</button></div></div>'
+     +(k.lines.length?'<div class="k-opt"><span class="k-lab">Paroles</span><div class="k-step"><button type="button" data-koff="-0.25" aria-label="Paroles plus tard">−</button><b>'+(k.off>0?'+':'')+k.off.toFixed(2).replace('.',',')+' s</b><button type="button" data-koff="0.25" aria-label="Paroles plus tôt">+</button></div></div>':'')
+     +'</div>'
+     +'<p class="k-busy" role="status">'+esc(k.busy)+'</p>'
+     +(k.pl.mono&&k.voice<1?'<p class="k-hint">Ce fichier est en mono : la voix ne peut pas être retirée.</p>':k.voice<1?'<p class="k-hint">Méthode rapide : la voix au centre est retirée, avec parfois un peu d\'instruments.</p>':'')
+     +'<div class="row2">'+(k.id?'<button class="btn ghost" type="button" data-kresync>⏱ Recaler les paroles</button>':'')+'<button class="btn ghost" type="button" data-kyt>'+IC.yt+'Vidéo YouTube</button></div>');
+}
+$('#kara').addEventListener('click',e=>{
+  const t=e.target.closest('button');const k=kara;if(!t||!k)return;
+  if(t.hasAttribute('data-kclose'))closeKara();
+  else if(!k.ready)return;
+  else if(t.dataset.kc){const c=t.dataset.kc;if(c==='play')k.pl.toggle();else if(c==='back')k.pl.seek(k.pl.time()-10);else if(c==='fwd')k.pl.seek(k.pl.time()+10);else if(c==='restart')k.pl.seek(0)}
+  else if(t.dataset.kvoice){k.voice=+t.dataset.kvoice;k.pl.setVoice(k.voice);renderKara()}
+  else if(t.dataset.kpitch){k.pitch=Math.max(-6,Math.min(6,k.pitch+ +t.dataset.kpitch));renderKara();karaTune()}
+  else if(t.dataset.kspeed){k.speed=Math.max(70,Math.min(130,k.speed+ +t.dataset.kspeed));renderKara();karaTune()}
+  else if(t.dataset.koff){k.off=Math.round((k.off+ +t.dataset.koff)*100)/100;const o=k.off;KE.store.get(k.key).then(r=>{if(r){r.off=o;return KE.store.put(r)}}).catch(()=>{});renderKara()}
+  else if(t.hasAttribute('data-ktap')&&k.sync){const sy=k.sync;if(sy.taps.length<sy.lines.length){sy.taps.push(Math.max(0,k.pl.time()-0.2));if(!k.pl.playing)k.pl.play();if(sy.taps.length===sy.lines.length){karaSyncSave()}renderKara()}}
+  else if(t.hasAttribute('data-kundo')&&k.sync){const v=k.sync.taps.pop();k.pl.seek(Math.max(0,(v||0)-3));renderKara()}
+  else if(t.hasAttribute('data-kfin')&&k.sync){if(k.sync.taps.length)karaSyncSave();else{k.sync=null;k.msg=''}renderKara()}
+  else if(t.hasAttribute('data-kresync')){const id=k.id;closeKara();openKara(id,{sync:true})}
+  else if(t.hasAttribute('data-kyt')){const s=k.yt,fd=k.fromDraw;closeKara();openPlayer(s,fd)}
+  else if(t.hasAttribute('data-kdone')){closeKara();const b=$('#screen [data-pdone]');if(b)b.click()}
+});
+{const sk=$('#kara .k-seek');
+sk.addEventListener('input',()=>{if(kara){kara.seeking=true;sk.style.setProperty('--p',(sk.value/Math.max(1,sk.max)*100).toFixed(1)+'%')}});
+sk.addEventListener('change',()=>{if(kara){kara.seeking=false;kara.pl.seek(+sk.value)}});}
+document.addEventListener('keydown',e=>{
+  if($('#kara').hidden||!kara)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeKara();return}
+  const tag=(e.target.tagName||'');if(/INPUT|TEXTAREA/.test(tag)&&e.target.type!=='range')return;
+  if(kara.sync&&(e.key==='Enter'||e.key===' ')&&!(e.target.closest&&e.target.closest('button:not([data-ktap])'))){e.preventDefault();const b=$('#kara [data-ktap]');if(b&&!b.disabled)b.click()}
+  else if(!kara.sync&&e.key===' '&&!(e.target.closest&&e.target.closest('button'))&&kara.ready){e.preventDefault();kara.pl.toggle()}
+},true);
+$('#sheet').addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='k-file'&&t.files&&t.files[0])karaAddFile(t.dataset.id,t.files[0]);
+  else if(t.id==='k-lrc'&&t.files&&t.files[0]){const f=t.files[0];if(f.size>200000){$('#k-msg').textContent='Fichier trop gros pour des paroles.';return}f.text().then(x=>{$('#k-text').value=x;$('#k-msg').textContent=KE.hasTimes(x)?KE.parseLRC(x).length+' lignes calées trouvées. Touchez « Enregistrer ».':'Pas d\'horodatage dans ce fichier : enregistrez puis « Caler en écoutant ».'})}
+});
+$('#sheet').addEventListener('click',async e=>{
+  const t=e.target.closest('button');if(!t||!kOk())return;
+  const kind=$('#sheet-box').dataset.kind;
+  if(t.dataset.kopen)openKara(t.dataset.kopen);
+  else if(t.dataset.klyr){kDel='';openLyrics(t.dataset.klyr)}
+  else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
+  else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);
+  else if(kind==='kly'&&(t.dataset.ksavel||t.dataset.ksync)){
+    const id=t.dataset.ksavel||t.dataset.ksync,txt=$('#k-text').value;let r=null;
+    try{r=await karaSaveText(id,txt)}catch(x){}
+    if(!r){$('#k-msg').textContent='Enregistrement impossible sur cet appareil.';return}
+    if(t.dataset.ksync){if(!KE.plainLines(txt).length){$('#k-msg').textContent='Collez d\'abord les paroles.';return}openKara(id,{sync:true})}
+    else{const n=r.lrc?KE.parseLRC(r.lrc).length:0;openLyrics(id,n?'Enregistré : '+n+' lignes calées.':'Enregistré. Touchez « Caler en écoutant » pour les faire défiler en rythme.')}
+  }
+});
+kLoadKeys();
+
 /* démarrage */
 loadLocal();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
@@ -1959,8 +2154,8 @@ if(app){
   if(document.documentElement.classList.contains('tv')){
     const fo=()=>{
       const a=document.activeElement;if(a&&a!==document.body)return;
-      if(!$('#player').hidden||!$('#sheet').hidden||$('#v-tirage').hidden)return;
-      const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)b.focus();
+      if(!$('#player').hidden||!$('#kara').hidden||!$('#sheet').hidden||$('#v-tirage').hidden)return;
+      const b=$('#screen #spot:not([disabled])')||$('#screen [data-kdraw]')||$('#screen [data-ytdraw]');if(b)b.focus();
     };
     new MutationObserver(fo).observe($('#screen'),{childList:true});setTimeout(fo,600);
     // réglages du tirage : rangés dans un panneau (bouton « ⚙ Réglages du tirage »), l'écran de tirage reste simple
@@ -1969,7 +2164,7 @@ if(app){
       V.classList.toggle('opts',on);
       ['#screen','#tv-opts','header.top'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=on});   // derrière le panneau, rien ne prend le focus
       if(on){const b=[...V.querySelectorAll('.draw>.filters button')].find(x=>x.id!=='tv-close'&&x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
-      else{const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#tv-opts');if(b)b.focus({preventScroll:true})}
+      else{const b=$('#screen #spot:not([disabled])')||$('#screen [data-kdraw]')||$('#screen [data-ytdraw]')||$('#tv-opts');if(b)b.focus({preventScroll:true})}
     };
     $('#tv-opts').addEventListener('click',()=>opts(true));$('#tv-close').addEventListener('click',()=>opts(false));
     tvAux=()=>{if(!$('#sheet').hidden)return false;if(optsOpen()){opts(false);return true}return false};
@@ -2043,6 +2238,7 @@ if(app){
   if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
   if(A)A.addListener('backButton',()=>{
     if(askNo)askNo();
+    else if(!$('#kara').hidden)closeKara();
     else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
     else if(!$('#sheet').hidden)closeSheet();
     else if(tvAux&&tvAux()){}
