@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.28-2';
+const APP_VERSION='2026.11.28-3';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1935,6 +1935,17 @@ if(app){
       const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)b.focus();
     };
     new MutationObserver(fo).observe($('#screen'),{childList:true});setTimeout(fo,600);
+    // champs de saisie : fermés tant qu'on n'appuie pas sur OK, pour que le clavier ne surgisse pas en passant dessus avec les flèches
+    const TXT='input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],input[type=number],textarea';
+    const lock=()=>{
+      document.querySelectorAll(TXT).forEach(e=>{if(!e.dataset.tvl){e.dataset.tvl='1';e.readOnly=true}});
+      document.querySelectorAll('.favb:not([inert])').forEach(b=>{b.inert=true}); // le ♥ ne prend pas le focus : une seule étape par chanson
+    };
+    const openIn=e=>{const t=e.target.closest&&e.target.closest(TXT);if(!t||!t.readOnly)return false;t.readOnly=false;t._tvo=true;t.blur();t.focus();t._tvo=false;return true};
+    document.addEventListener('click',openIn,true);
+    document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.keyCode===23)&&openIn(e))e.preventDefault()},true);
+    document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.matches&&t.matches(TXT)&&t.dataset.tvl&&!t._tvo)t.readOnly=true},true);
+    new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});lock();
     // dans le lecteur, le focus va sur « J'ai chanté » (une fois par vidéo), pas sur la croix
     let fdone=null;
     new MutationObserver(()=>{if($('#player').hidden){fdone=null;return}const a=document.activeElement;if(a&&a!==document.body&&(fdone===ytShown||(a.closest&&a.closest('.pl-body'))))return;const d=$('#player .pl-done')||$('#player [data-ytfull]');if(d){d.focus();fdone=ytShown}}).observe($('#player .pl-body'),{childList:true});
