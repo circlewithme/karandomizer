@@ -557,7 +557,7 @@ body:has(#player:not([hidden])){overflow:hidden}
   background:radial-gradient(ellipse 55% 50% at 50% 42%,rgba(255,210,63,.32),transparent 70%),radial-gradient(ellipse 80% 60% at 50% 120%,rgba(212,20,90,.6),transparent 70%),#1a0616;
   animation:splashOut .5s ease-in 2.7s forwards}
 .sp-logo{width:min(34vh,220px);height:min(34vh,220px);border-radius:26%;box-shadow:0 0 0 4px rgba(255,210,63,.55),0 0 60px rgba(255,210,63,.45);animation:spPop .8s cubic-bezier(.2,1.5,.4,1) .15s both}
-.sp-name{margin:0;font:400 clamp(30px,7vh,54px)/1 Bungee,Impact,sans-serif;color:#fff;letter-spacing:.02em;display:flex;justify-content:center;gap:.02em}
+.sp-name{margin:0;font:400 min(7vh,8.5vw,54px)/1 Bungee,Impact,sans-serif;color:#fff;letter-spacing:.02em;display:flex;justify-content:center;gap:.02em}
 .sp-name span{display:inline-block;animation:spLetter .45s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(.7s + var(--i)*.06s);text-shadow:0 4px 0 #8e0e44}
 .sp-tag{margin:0;font:600 clamp(14px,2.8vh,20px) Inter,sans-serif;color:var(--accent);animation:spFade .5s ease 1.7s both}
 .sp-bulbs{width:min(60vw,380px);height:12px;margin-top:6px;background:radial-gradient(circle,#ffe27a 0 3px,rgba(255,210,63,.3) 4px,transparent 6px) 0 0/22px 12px;animation:spFade .4s ease 1.8s both,spBulbs .5s steps(1) 1.8s infinite}
