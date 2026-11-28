@@ -356,6 +356,17 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.setInputFiles("#k-file", { name: "hallelujah.wav", mimeType: "audio/wav", buffer: wavStereo(30, 440, 220, 330) });
   await until(async () => /Musique ajoutée/.test(await page.locator("#s-msg").innerText()), 8000, "musique ajoutée");
   check(await page.locator('#sheet [data-kopen="s5"]').isVisible(), "pas de bouton « Lancer le karaoké maison »");
+  // séparation de la voix par l'IA (simulée : la « voix » est le centre, la musique les côtés)
+  await page.evaluate(() => (window.KARA_TEST.sep = async (l, r) => {
+    const n = l.length, v = new Float32Array(n), a = new Float32Array(n), b = new Float32Array(n);
+    for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2; b[i] = -a[i] }
+    return { voice: { left: v, right: v }, instru: { left: a, right: b } };
+  }));
+  await page.click('#sheet [data-ksep="s5"]');
+  await until(async () => /Voix séparée/.test(await page.locator("#s-msg").innerText()), 15000, "voix séparée");
+  const stems = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => ({ i: r.instru && r.instru.size, v: r.voix && r.voix.size })));
+  check(stems.i > 30 * 44100 * 4 && stems.v > 30 * 44100 * 2, "musique et voix séparées non enregistrées : " + JSON.stringify(stems));
+  check(/Voix séparée par l'IA/.test(await page.locator("#k-sep").innerText()), "la fiche n'indique pas la voix séparée");
   // paroles : un .lrc collé
   await page.click('#sheet [data-klyr="s5"]');
   await page.fill("#k-text", "[ti:Hallelujah]\n[00:00.30]Première ligne\n[00:01.80]Deuxième ligne\n[00:25.00]Dernière ligne");
@@ -373,6 +384,7 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   // voix retirée, tonalité +1, vitesse 90 %
   await page.click('#kara [data-kvoice="0"]');
   check((await page.getAttribute('#kara [data-kvoice="0"]', "aria-pressed")) === "true", "« Sans » la voix non choisi");
+  check(/Voix séparée par l'IA/.test(await page.locator("#kara .k-body").innerText()), "le lecteur n'utilise pas la voix séparée");
   await page.click('#kara [data-kpitch="1"]');
   await page.click('#kara [data-kspeed="-5"]');
   await page.click('#kara [data-kspeed="-5"]');
