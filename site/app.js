@@ -1927,6 +1927,18 @@ if(accUid&&canSync)loadFb();
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
   if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
+  // à la télé, le focus de la télécommande doit tomber tout de suite sur le bouton principal (Tirer au sort, puis Lancer la vidéo)
+  if(document.documentElement.classList.contains('tv')){
+    const fo=()=>{
+      const a=document.activeElement;if(a&&a!==document.body)return;
+      if(!$('#player').hidden||!$('#sheet').hidden||$('#v-tirage').hidden)return;
+      const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)b.focus();
+    };
+    new MutationObserver(fo).observe($('#screen'),{childList:true});setTimeout(fo,600);
+    // dans le lecteur, le focus va sur « J'ai chanté » (une fois par vidéo), pas sur la croix
+    let fdone=null;
+    new MutationObserver(()=>{if($('#player').hidden){fdone=null;return}const a=document.activeElement;if(a&&a!==document.body&&(fdone===ytShown||(a.closest&&a.closest('.pl-body'))))return;const d=$('#player .pl-done')||$('#player [data-ytfull]');if(d){d.focus();fdone=ytShown}}).observe($('#player .pl-body'),{childList:true});
+  }
   // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
   // si la connexion Google native n'est pas disponible, on garde seulement e-mail + mot de passe
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
