@@ -1,0 +1,14 @@
+{
+  "name": "kararoulette-android",
+  "private": true,
+  "description": "Enveloppe Android (téléphone + Android TV) du site Kararoulette.",
+  "dependencies": {
+    "@capacitor-firebase/authentication": "^7.5.0",
+    "@capacitor/android": "7.4.3",
+    "@capacitor/app": "7.0.2",
+    "@capacitor/core": "7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.4.3"
+  }
+}

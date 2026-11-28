@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "1087881384201",
+    "project_id": "kararoulette",
+    "storage_bucket": "kararoulette.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1087881384201:android:34ad995d0736d8672383d8",
+        "android_client_info": {
+          "package_name": "app.kararoulette"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1087881384201-hbt3d521m1is39q0ifsg2dle0mv6h380.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.kararoulette",
+            "certificate_hash": "08f1bf14283ac11f333dcad7a1453ec5ef46a27a"
+          }
+        },
+        {
+          "client_id": "1087881384201-kpmsu5r30fg0u92nnrvgikp5vta51rhk.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCT1cNPIfKVCQSYi4rAAkrCvsKyQdHwilA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1087881384201-kpmsu5r30fg0u92nnrvgikp5vta51rhk.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
