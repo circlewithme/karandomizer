@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "1087881384201-hbt3d521m1is39q0ifsg2dle0mv6h380.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.kararoulette",
+            "certificate_hash": "08f1bf14283ac11f333dcad7a1453ec5ef46a27a"
+          }
+        },
+        {
           "client_id": "1087881384201-kpmsu5r30fg0u92nnrvgikp5vta51rhk.apps.googleusercontent.com",
           "client_type": 3
         }
