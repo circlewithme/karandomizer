@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.28-4';
+const APP_VERSION='2026.11.28-5';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1962,6 +1962,7 @@ if(app){
     const V=$('#v-tirage'),optsOpen=()=>V.classList.contains('opts');
     const opts=on=>{
       V.classList.toggle('opts',on);
+      ['#screen','#tv-opts','header.top'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=on});   // derrière le panneau, rien ne prend le focus
       if(on){const b=[...V.querySelectorAll('.draw>.filters button')].find(x=>x.id!=='tv-close'&&x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
       else{const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#tv-opts');if(b)b.focus({preventScroll:true})}
     };
@@ -2001,7 +2002,7 @@ if(app){
       P.classList.toggle('menu',on);clearTimeout(mt);
       if(on){
         if(focus){const b=[...P.querySelectorAll('.pl-play,.pl-done,.pl-toggle,.pl-body button,.pl-body input')].find(x=>x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
-        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},7000);
+        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},12000);
       }else{const a=document.activeElement;if(a&&P.contains(a)&&a!==P)a.blur();try{P.focus({preventScroll:true})}catch(e){}}
     };
     // sur la télé, la barre d'avancement ne prend pas le focus (les flèches servent à naviguer entre les boutons)

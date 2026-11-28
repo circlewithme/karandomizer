@@ -598,3 +598,22 @@ body:has(#player:not([hidden])){overflow:hidden}
 #preview-bar{position:sticky;top:0;z-index:50;padding:6px 12px;background:#ff9a1f;color:#2a1600;font:700 13px Inter,sans-serif;text-align:center}
 #preview-bar a{color:#2a1600;text-decoration:underline;margin-left:6px}
 body:has(#preview-bar:not([hidden])) header.top{top:30px}
+
+/* ===== Mode télé, 5e passe : résultat plus gros, lecteur allégé (menu en une seule rangée) ===== */
+.tv .draw>#screen>*{max-width:900px}
+.tv .screen .res{grid-template-columns:200px minmax(0,1fr);gap:26px}
+.tv .screen .res .pic{width:200px;height:200px;border-radius:18px}.tv .screen .res .pic b{font-size:84px}
+.tv .screen h2{font-size:clamp(28px,4.2vw,48px)}
+.tv .screen .art{font-size:26px}
+.tv .screen .lab{font-size:15px}
+/* lecteur : plus de croix, plus de barre d'avancement ni de temps, plus de « Changer de vidéo » (sauf s'il n'y a aucune vidéo) */
+.tv .pl-top .iconbtn,.tv .pl-seek,.tv .pl-time,.tv .pl-toggle{display:none}
+.tv .player:has(.pl-frame.on) .pl-more{display:none}
+.tv .pl-top,.tv .pl-bar,.tv .pl-body{transition:none}
+.tv .pl-frame{animation-duration:1.2s}
+/* une seule rangée en bas : −10  ▶❚❚  +10 à gauche, « J'ai chanté » à droite */
+.tv .pl-bar{left:22px;right:auto;width:auto;padding:8px 12px}
+.tv .pl-body{right:22px;bottom:22px;width:auto;max-width:46vw;padding:0;background:none;box-shadow:none;max-height:calc(100dvh - 120px)}
+.tv .pl-body .msg:empty{display:none}
+.tv .player .pl-done{min-height:62px;min-width:260px;font-size:19px;padding:0 24px}
+.tv .pl-body .msg{max-width:300px;text-align:right;overflow-wrap:anywhere}
