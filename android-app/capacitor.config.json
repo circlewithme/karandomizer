@@ -4,7 +4,14 @@
   "webDir": "www",
   "server": {
     "url": "https://karandomizer.netlify.app",
-    "cleartext": false
+    "cleartext": false,
+    "allowNavigation": [
+      "karandomizer.netlify.app",
+      "*.netlify.app",
+      "*.firebaseapp.com",
+      "www.youtube-nocookie.com",
+      "accounts.google.com"
+    ]
   },
   "android": {
     "appendUserAgent": "KararouletteApp"
