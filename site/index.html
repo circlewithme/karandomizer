@@ -43,6 +43,7 @@
 <section class="view" id="v-tirage">
   <div class="draw">
     <div class="filters">
+      <button class="btn main tv-only" type="button" id="tv-close">OK, c'est réglé</button>
       <div id="party-tools" class="filters" hidden></div>
       <div id="pick-tools" class="filters">
         <h3 class="step"><span class="num">3</span>L'ambiance</h3>
@@ -66,6 +67,7 @@
     </div>
     <div class="screen idle" id="screen" aria-live="polite"></div>
   </div>
+  <button class="btn tv-only" type="button" id="tv-opts">⚙ Réglages du tirage</button>
 </section>
 
 <section class="view" id="v-catalogue" hidden>
@@ -78,6 +80,7 @@
     </div>
   </div>
   <p class="count" id="count2" style="margin-top:10px"></p>
+  <p class="hint tv-only" id="tv-hint">◀ ▶ : lettre précédente / suivante (tri par titre ou artiste)</p>
   <div class="classify" id="cls-row" hidden><span id="cls-text"></span><span class="actions"><button class="btn small" type="button" id="cls-auto">✨ Proposer</button><button class="btn small" type="button" id="cls-go">Classer moi-même</button></span></div>
   <ul class="list rows" id="list"></ul>
 </section>

@@ -1756,6 +1756,7 @@ $('#screen').addEventListener('click',e=>{
     party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
     if(c.id&&songs[c.id])sung(c.id);
     party.cur=null;partySave();showScreen();renderParty();
+    if(document.documentElement.classList.contains('tv'))setTimeout(()=>{if(!partyBusy&&party&&!party.cur&&$('#player').hidden)partyDraw()},400);   // télé : la roue repart pour la chanson suivante
   }
 });
 
@@ -1787,11 +1788,15 @@ async function ytSearch(s){
 }
 let yt=null,ytShown=null;
 function ytMine(s){if(s.id&&songs[s.id])return s.id;const k=songKey(s),m=all().find(x=>songKey(x)===k);return m?m.id:''}
+// l'écran (la télé) ne se met pas en veille pendant une chanson
+let wakeLock=null;
+async function keepAwake(on){try{if(on){if(!wakeLock&&navigator.wakeLock){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}}else if(wakeLock){const w=wakeLock;wakeLock=null;await w.release()}}catch(e){wakeLock=null}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!$('#player').hidden)keepAwake(true)});
 function openPlayer(s,fromDraw){
   if(!s||!s.title)return;stopAudio();
   const key=songKey(s),mid=ytMine(s),own=ytId(mid?songs[mid].link:s.link)||ytId(s.link),c=ytCache[key]||{};
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false};
-  ytShown=null;$('#player').hidden=false;renderPlayer();
+  ytShown=null;$('#player').hidden=false;keepAwake(true);renderPlayer();
   $('#player').querySelector('[data-ytclose]').focus({preventScroll:true});
   if(!yt.list&&ytKey())ytFind();
 }
@@ -1912,7 +1917,7 @@ async function ytFull(){
   if(req){try{await req.call(v);try{await screen.orientation.lock('landscape')}catch(e){}return}catch(e){}}
   if(yt){yt.msg='Tournez le téléphone à l\'horizontale : la vidéo prend tout l\'écran. ';renderPlayer()}
 }
-function closePlayer(){const b=$('#player');if(b.hidden)return;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}b.hidden=true;b.querySelector('.pl-video').innerHTML='';ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden)openSheet(y.mid)}
+function closePlayer(){const b=$('#player');if(b.hidden)return;try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden)openSheet(y.mid)}
 $('#player').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t||!yt)return;
   if(t.hasAttribute('data-ytclose'))closePlayer();
@@ -1941,7 +1946,7 @@ loadQ();showQueue();if(pendingList().length)runQueue();
 if(accUid&&canSync)loadFb();
 
 // --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
-{const app=/KararouletteApp/.test(navigator.userAgent);let tvBack=null;
+{const app=/KararouletteApp/.test(navigator.userAgent);let tvBack=null,tvAux=null;
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
   if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
@@ -1953,6 +1958,31 @@ if(app){
       const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)b.focus();
     };
     new MutationObserver(fo).observe($('#screen'),{childList:true});setTimeout(fo,600);
+    // réglages du tirage : rangés dans un panneau (bouton « ⚙ Réglages du tirage »), l'écran de tirage reste simple
+    const V=$('#v-tirage'),optsOpen=()=>V.classList.contains('opts');
+    const opts=on=>{
+      V.classList.toggle('opts',on);
+      if(on){const b=[...V.querySelectorAll('.draw>.filters button')].find(x=>x.id!=='tv-close'&&x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
+      else{const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#tv-opts');if(b)b.focus({preventScroll:true})}
+    };
+    $('#tv-opts').addEventListener('click',()=>opts(true));$('#tv-close').addEventListener('click',()=>opts(false));
+    tvAux=()=>{if(!$('#sheet').hidden)return false;if(optsOpen()){opts(false);return true}return false};
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&optsOpen()&&$('#sheet').hidden&&$('#player').hidden&&!askNo){e.preventDefault();opts(false)}});
+    // catalogue : ◀ ▶ sautent à la lettre précédente / suivante (tri par titre ou artiste)
+    const letterOf=c=>{const t=c.querySelector($('#c-sort').value==='artist'?'.a':'.t');const ch=((t&&t.textContent)||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return /[A-Z]/.test(ch)?ch:'#'};
+    let lt=null;
+    const badge=l=>{let d=$('#tv-letter');if(!d){d=document.createElement('div');d.id='tv-letter';document.body.appendChild(d)}d.textContent=l;clearTimeout(lt);lt=setTimeout(()=>{const x=$('#tv-letter');if(x)x.remove()},900)};
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+      const a=document.activeElement;if(!a||!a.classList||!a.classList.contains('card')||!a.closest('#list'))return;
+      if(!['title','artist'].includes($('#c-sort').value))return;
+      const cards=[...document.querySelectorAll('#list .card')],i=cards.indexOf(a);if(i<0)return;
+      const cur=letterOf(a);let j=i;
+      if(e.key==='ArrowRight'){while(j<cards.length&&letterOf(cards[j])===cur)j++;if(j>=cards.length)return}
+      else if(i>0&&letterOf(cards[i-1])===cur){while(j>0&&letterOf(cards[j-1])===cur)j--}
+      else{if(i===0)return;const pl=letterOf(cards[i-1]);j=i-1;while(j>0&&letterOf(cards[j-1])===pl)j--}
+      e.preventDefault();cards[j].focus();cards[j].scrollIntoView({block:'center'});badge(letterOf(cards[j]));
+    },true);
     // champs de saisie : fermés tant qu'on n'appuie pas sur OK, pour que le clavier ne surgisse pas en passant dessus avec les flèches
     const TXT='input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],input[type=number],textarea';
     const lock=()=>{
@@ -1985,6 +2015,9 @@ if(app){
     document.addEventListener('keydown',e=>{
       if(P.hidden||!yt||!yt.vid)return;
       if(e.key==='Escape')return;
+      // touches multimédia de la télécommande (si elle en a) : lecture/pause et ±10 s sans ouvrir le menu
+      const mk={MediaPlayPause:'play',MediaPlay:'play',MediaPause:'play',MediaFastForward:'fwd',MediaTrackNext:'fwd',MediaRewind:'back',MediaTrackPrevious:'back'}[e.key];
+      if(mk){e.preventDefault();ytControl(mk);return}
       if(!menuOn()){e.preventDefault();e.stopPropagation();menu(true,true)}   // menu caché : n'importe quelle touche l'ouvre
       else if(!yt.more){menu(true,false)}                                      // menu ouvert : on repousse la fermeture automatique
     },true);
@@ -2006,6 +2039,7 @@ if(app){
     if(askNo)askNo();
     else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
     else if(!$('#sheet').hidden)closeSheet();
+    else if(tvAux&&tvAux()){}
     else if($('#v-tirage').hidden)setView('tirage');
     else{partyReset();A.exitApp()}
   });
