@@ -366,6 +366,29 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await ctx.close();
 });
 
+test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  // on fait croire à la page qu'elle tourne dans l'enveloppe Android (fausse extension « App » de Capacitor)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode TV (sans écran tactile) n'est pas activé");
+  check(await page.locator("#acc-google").isHidden(), "le bouton Google reste visible dans l'appli");
+  await tab(page, "catalogue");
+  await page.locator("#list [data-open], #list .row, #list li").first().click();
+  await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  await page.evaluate(() => window.__back());
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "« retour » ne ferme pas la fiche");
+  await page.evaluate(() => window.__back());
+  check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage");
+  await page.evaluate(() => window.__back());
+  check(await page.evaluate(() => window.__exited === true), "« retour » sur le tirage ne quitte pas l'appli");
+  await ctx.close();
+});
+
 test("Mémoire pleine : l'appli prévient au lieu de perdre en silence", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "catalogue");
@@ -615,6 +638,24 @@ test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour 
   check(/Sur cet appareil/.test(await statusOf(B.page)), "le statut de B devrait revenir à « Sur cet appareil »");
   await A.ctx.close();
   await B.ctx.close();
+});
+
+test("Compte : connexion Google native dans l'appli Android", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  // fausse enveloppe Android avec un faux plugin Google qui renvoie un jeton (le simulateur Firebase accepte un jeton JSON)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener() {}, exitApp() {} },
+      FirebaseAuthentication: { signInWithGoogle: async () => ({ credential: { idToken: JSON.stringify({ sub: "g-12345", email: "chanteur@exemple.fr", email_verified: true, provider_id: "google.com" }) } }) } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  check(await page.locator("#acc-google").isVisible(), "le bouton Google doit rester visible quand la connexion native existe");
+  await page.click("#acc-google");
+  await until(() => page.locator("#acc-on").isVisible(), 15000, "connecté avec Google via le jeton natif");
+  check(/chanteur@exemple\.fr/.test(await page.locator("#acc-on").innerText()), "l'e-mail Google devrait s'afficher");
+  await ctx.close();
 });
 
 test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé", async ({ base }) => {

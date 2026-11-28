@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.27-2';
+const APP_VERSION='2026.11.28';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1096,7 +1096,17 @@ async function accRun(fn){
   finally{accBusy=false;document.querySelectorAll('#account button').forEach(b=>b.disabled=false)}
 }
 const accCreds=()=>{const email=$('#acc-email').value.trim(),pass=$('#acc-pass').value;return{email,pass}};
+// Appli Android : fenêtre Google native (plugin Capacitor), car Google refuse la connexion dans une page intégrée
+const nativeGoogle=()=>/KararouletteApp/.test(navigator.userAgent)&&window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.FirebaseAuthentication||null;
 $('#acc-google').addEventListener('click',()=>accRun(async()=>{
+  const NG=nativeGoogle();
+  if(NG){
+    showSync('Connexion avec Google…');let r;
+    try{r=await NG.signInWithGoogle({skipNativeAuth:true})}
+    catch(e){if(/cancel|annul|dismiss/i.test(String(e&&(e.code||e.message))))showSync('Connexion annulée.');else showSync('Google n\'a pas pu ouvrir la connexion ('+String(e&&(e.code||e.message)||'erreur').slice(0,80)+'). Utilisez votre e-mail et votre mot de passe.');return}
+    const t=r&&r.credential&&r.credential.idToken;if(!t){showSync('Google n\'a pas renvoyé de jeton de connexion. Utilisez votre e-mail et votre mot de passe.');return}
+    const f=await loadFb();await f.signInWithCredential(f.auth,f.GoogleAuthProvider.credential(t));return;
+  }
   showSync('Connexion avec Google…');const f=await loadFb();const p=new f.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
   try{await f.signInWithPopup(f.auth,p)}
   catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code))await f.signInWithRedirect(f.auth,p);else throw e}
@@ -1911,4 +1921,22 @@ $('#cls-auto').addEventListener('click',proposeAllMoods);
 $('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
 if(accUid&&canSync)loadFb();
+
+// --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
+{const app=/KararouletteApp/.test(navigator.userAgent);
+if(app){
+  // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
+  if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
+  // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
+  // si la connexion Google native n'est pas disponible, on garde seulement e-mail + mot de passe
+  const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
+  // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
+  const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
+  if(A)A.addListener('backButton',()=>{
+    if(!$('#player').hidden)closePlayer();
+    else if(!$('#sheet').hidden)closeSheet();
+    else if($('#v-tirage').hidden)setView('tirage');
+    else A.exitApp();
+  });
+}}
 }
