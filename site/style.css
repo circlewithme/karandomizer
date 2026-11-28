@@ -420,7 +420,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 @media(max-width:760px){.pl-frame{padding:8px;border-radius:18px;background-size:16px 16px,auto}.pl-title{padding-left:0}@keyframes bulbs{50%{background-position:8px 8px,0 0}}}
 @media(prefers-reduced-motion:reduce){.pl-frame{animation:none}}
 /* téléphone couché : la vidéo seule prend tout l'écran, le reste en dessous en faisant défiler */
-@media (orientation:landscape) and (max-height:500px){.pl-frame.on{order:-1;width:100%;padding:0;border-radius:0;background:#000;box-shadow:none;animation:none}.pl-frame.on .pl-video{height:100vh;height:100dvh;aspect-ratio:auto;border-radius:0}}
+@media (orientation:landscape) and (max-height:500px){html:not(.tv) .pl-frame.on{order:-1;width:100%;padding:0;border-radius:0;background:#000;box-shadow:none;animation:none}html:not(.tv) .pl-frame.on .pl-video{height:100vh;height:100dvh;aspect-ratio:auto;border-radius:0}}
 .pl-video:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;background:#000;border-radius:0}
 /* notre barre de commandes, sous la vidéo, dans le cadre à ampoules */
 .pl-bar{display:grid;gap:6px;margin-top:10px;padding:8px 12px 10px;border-radius:12px;background:linear-gradient(180deg,#2e0b27,#1f0619);box-shadow:inset 0 0 0 1px rgba(255,210,63,.18)}
@@ -439,7 +439,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 /* plein écran : la vidéo et notre barre, sur fond noir */
 .pl-frame:fullscreen{width:100vw;height:100vh;padding:12px;border-radius:0;display:flex;flex-direction:column;background:#000;box-shadow:none;animation:none}
 .pl-frame:fullscreen .pl-video{flex:1;aspect-ratio:auto;border-radius:0}
-@media (orientation:landscape) and (max-height:500px){.pl-frame.on{display:flex;flex-direction:column;height:100vh;height:100dvh}.pl-frame.on .pl-video{flex:1;height:auto}.pl-bar{padding:4px 8px}}
+@media (orientation:landscape) and (max-height:500px){html:not(.tv) .pl-frame.on{display:flex;flex-direction:column;height:100vh;height:100dvh}html:not(.tv) .pl-frame.on .pl-video{flex:1;height:auto}.pl-bar{padding:4px 8px}}
 /* notre écran par-dessus la vidéo : vitre transparente en lecture (le coin du logo YouTube reste libre), rideau en pause */
 .pl-video{position:relative}
 .pl-cover{position:absolute;inset:0;border:0;padding:0;margin:0;background:transparent;cursor:pointer;color:#fff;font:inherit;display:block}
@@ -485,19 +485,6 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .screen .btn.yt.big{min-height:66px;font-size:21px}
 .tv .screen .btn.next{min-height:60px;font-size:20px}
 .tv .screen .btn.ghost{min-height:54px;font-size:17px}
-/* lecteur : la vidéo à gauche, aussi grande que possible ; titre et boutons à droite */
-.tv .player{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,28vw,420px);grid-template-rows:auto 1fr;grid-template-areas:"frame top" "frame body";column-gap:20px;align-items:start;align-content:center;justify-items:stretch;overflow:hidden;padding:16px 24px}
-.tv .pl-frame,.tv .pl-frame:not(.on){grid-area:frame;align-self:center;justify-self:center;width:min(100%,calc((100vh - 140px) * 16 / 9));width:min(100%,calc((100dvh - 140px) * 16 / 9))}
-.tv .pl-top{grid-area:top;padding:0;max-width:none;align-items:flex-start;flex-direction:row-reverse}
-.tv .pl-title{padding-left:0;text-align:left}
-.tv .pl-title h2{font-size:clamp(20px,2.6vw,30px)}
-.tv .pl-art{font-size:18px}
-.tv .pl-who{justify-self:start}
-.tv .pl-body{grid-area:body;max-width:none;padding:12px 0 0;max-height:calc(100dvh - 170px);overflow:auto}
-.tv .pl-actions{flex-direction:column}
-.tv .player .pl-done{min-height:66px;font-size:19px}
-.tv .player .pl-full{min-height:54px}
-.tv .pl-ctrl button{min-width:54px;height:54px;font-size:17px}.tv .pl-ctrl .pl-play{min-width:66px;height:66px}
 
 /* ===== Mode télé, 2e passe : boutons plus petits, tout tient à l'écran, lecteur léger ===== */
 .tv header.top{padding:5px 24px}
@@ -532,28 +519,33 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .screen .btn.ghost{min-height:42px;font-size:14px}
 .tv .screen .singer .av{width:40px;height:40px}.tv .screen .singer p{font-size:17px}
 .tv .screen .drum h2{font-size:34px}
-/* lecteur : tous les effets de la scène sont gardés (projecteurs, ampoules qui clignotent, lueurs) ; vidéo grande à gauche, colonne de boutons fine à droite */
-.tv .player{grid-template-columns:minmax(0,1fr) clamp(170px,17vw,220px);column-gap:14px;padding:8px 14px}
-.tv .pl-frame,.tv .pl-frame:not(.on){width:min(100%,calc((100vh - 118px) * 16 / 9));width:min(100%,calc((100dvh - 118px) * 16 / 9));padding:10px;border-radius:18px}
+/* lecteur télé : la vidéo en (presque) plein écran dans son cadre d'ampoules, sur la scène ; titre, commandes et boutons n'apparaissent
+   que dans un menu appelé par la télécommande (classe .menu posée sur #player par app.js) */
+.tv .player{display:grid;place-items:center;overflow:hidden;padding:0}
+.tv .pl-frame,.tv .pl-frame:not(.on){position:relative;grid-area:auto;width:min(calc(100vw - 24px),calc((100vh - 40px) * 16 / 9 + 20px));width:min(calc(100vw - 24px),calc((100dvh - 40px) * 16 / 9 + 20px));padding:10px;border-radius:18px}
+.tv .pl-frame:not(.on){width:min(560px,calc(100vw - 24px))}
 .tv .pl-video{border-radius:10px}
-.tv .pl-bar{margin-top:6px;padding:4px 8px;gap:10px}
-.tv .pl-ctrl{gap:4px}
-.tv .pl-ctrl button{min-width:40px;height:40px;font-size:14px}.tv .pl-ctrl .pl-play{min-width:48px;height:48px;font-size:18px}
-.tv .pl-time{min-width:74px;font-size:13px}
-.tv .pl-seek{height:22px}
-.tv .pl-top{gap:6px}
-.tv .pl-title h2{font-size:clamp(15px,1.6vw,20px)}.tv .pl-art{font-size:13px}
-.tv .pl-who{font-size:11px;padding:2px 8px 2px 2px}
-/* les boutons de droite : petits, avec de la marge pour que le halo de sélection ne soit pas rogné */
-.tv .pl-body{padding:8px 8px 6px;gap:8px;max-height:calc(100dvh - 120px);overflow-y:auto;overflow-x:hidden}
-.tv .pl-actions{gap:6px}
-.tv .player .btn{font-size:12px;min-height:34px;padding:4px 8px}
-.tv .player .pl-done{min-height:38px;font:400 13px/1.1 Bungee,Impact,sans-serif}
-.tv .player .pl-full{min-height:32px;min-width:0;font-size:16px;padding:0 10px}
-.tv .player .pl-toggle{min-height:32px}
-.tv .player .msg{font-size:11px;margin:0}
-.tv .player .iconbtn{width:34px;height:34px}
-.tv .player button:focus-visible,.tv .player a:focus-visible{outline-width:3px;outline-offset:1px;box-shadow:0 0 0 5px rgba(255,210,63,.35)}
+.tv .pl-top,.tv .pl-bar,.tv .pl-body{transition:opacity .2s}
+.tv .player:not(.menu) .pl-top,.tv .player:not(.menu) .pl-bar,.tv .player:not(.menu) .pl-body{opacity:0;visibility:hidden}
+.tv .pl-top{position:absolute;top:0;left:0;right:0;z-index:4;max-width:none;width:auto;padding:12px 18px 34px;background:linear-gradient(180deg,rgba(10,2,8,.85),transparent);align-items:flex-start}
+.tv .pl-title{padding-left:0;text-align:left;justify-items:start}
+.tv .pl-title h2{font-size:clamp(18px,2.2vw,28px)}.tv .pl-art{font-size:15px}
+.tv .pl-who{justify-self:start;font-size:12px}
+.tv .player .iconbtn{width:42px;height:42px}
+.tv .pl-bar{position:absolute;left:22px;right:22px;bottom:22px;z-index:4;margin:0;padding:8px 14px;gap:12px;background:rgba(26,6,22,.93);box-shadow:0 0 0 1px rgba(255,210,63,.4),0 10px 30px rgba(0,0,0,.6)}
+.tv .pl-ctrl{gap:8px}
+.tv .pl-ctrl button{min-width:48px;height:48px;font-size:16px}.tv .pl-ctrl .pl-play{min-width:62px;height:62px;font-size:22px}
+.tv .pl-ctrl [data-yc=restart],.tv .pl-ctrl [data-yc=mute]{display:none}
+.tv .pl-time{font-size:14px}
+.tv .pl-body{position:absolute;right:26px;bottom:116px;z-index:4;width:clamp(190px,21vw,270px);max-width:none;max-height:calc(100dvh - 240px);overflow-y:auto;overflow-x:hidden;padding:10px;gap:8px;border-radius:16px;background:rgba(26,6,22,.93);box-shadow:0 0 0 1px rgba(255,210,63,.4),0 10px 30px rgba(0,0,0,.6)}
+.tv .pl-body:empty{display:none}
+.tv .pl-actions{flex-direction:column}
+.tv .pl-full{display:none}
+.tv .player .btn{font-size:14px;min-height:40px;padding:4px 10px}
+.tv .player .pl-done{min-height:46px;font:400 15px/1.1 Bungee,Impact,sans-serif}
+.tv .player .pl-toggle{min-height:38px}
+.tv .player .msg{font-size:12px;margin:0}
+.tv .player button:focus-visible,.tv .player a:focus-visible{outline-width:3px;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,210,63,.35)}
 /* catalogue : une seule étape par chanson (le ♥ ne prend pas le focus), pas de bascule liste/grille */
 .tv #c-view{display:none}
 .tv .card .t{font-size:17px}
@@ -565,7 +557,7 @@ body:has(#player:not([hidden])){overflow:hidden}
   background:radial-gradient(ellipse 55% 50% at 50% 42%,rgba(255,210,63,.32),transparent 70%),radial-gradient(ellipse 80% 60% at 50% 120%,rgba(212,20,90,.6),transparent 70%),#1a0616;
   animation:splashOut .5s ease-in 2.7s forwards}
 .sp-logo{width:min(34vh,220px);height:min(34vh,220px);border-radius:26%;box-shadow:0 0 0 4px rgba(255,210,63,.55),0 0 60px rgba(255,210,63,.45);animation:spPop .8s cubic-bezier(.2,1.5,.4,1) .15s both}
-.sp-name{margin:0;font:400 clamp(30px,7vh,54px)/1 Bungee,Impact,sans-serif;color:#fff;letter-spacing:.02em;display:flex;justify-content:center;gap:.02em}
+.sp-name{margin:0;font:400 min(7vh,8.5vw,54px)/1 Bungee,Impact,sans-serif;color:#fff;letter-spacing:.02em;display:flex;justify-content:center;gap:.02em}
 .sp-name span{display:inline-block;animation:spLetter .45s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(.7s + var(--i)*.06s);text-shadow:0 4px 0 #8e0e44}
 .sp-tag{margin:0;font:600 clamp(14px,2.8vh,20px) Inter,sans-serif;color:var(--accent);animation:spFade .5s ease 1.7s both}
 .sp-bulbs{width:min(60vw,380px);height:12px;margin-top:6px;background:radial-gradient(circle,#ffe27a 0 3px,rgba(255,210,63,.3) 4px,transparent 6px) 0 0/22px 12px;animation:spFade .4s ease 1.8s both,spBulbs .5s steps(1) 1.8s infinite}
@@ -575,3 +567,34 @@ body:has(#player:not([hidden])){overflow:hidden}
 @keyframes spBulbs{50%{background-position:11px 0}}
 @keyframes splashOut{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.app #splash{display:none}}
+
+/* fenêtre « Oui / Non » */
+.ask{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:rgba(20,6,16,.7)}
+.ask-box{width:min(100%,420px);display:grid;gap:16px;padding:22px;border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
+.ask-box p{margin:0;font:700 18px/1.3 Inter,sans-serif}
+.ask-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ask-row .btn{min-height:52px;font-size:17px}
+/* « + Ajouter / Gérer » de la ligne « Qui chante ? » : même taille que les avatars */
+.face .plus,.face.more{width:52px;height:52px}
+.tv .face .plus,.tv .face.more{width:34px;height:34px;font-size:20px;border-width:1.5px}
+.tv .face .av{width:34px;height:34px}
+
+/* ===== Mode télé, 4e passe : réglages du tirage rangés dans un panneau, saut de lettre dans le catalogue ===== */
+.tv-only{display:none}
+.tv .tv-only{display:inline-flex}
+.tv p.tv-only{display:block}
+.tv .draw{grid-template-columns:minmax(0,1fr)}
+.tv .draw>.filters{position:fixed;top:0;right:0;bottom:0;width:min(400px,46vw);z-index:9;overflow-y:auto;padding:14px 18px 24px;background:var(--bg);box-shadow:-20px 0 60px rgba(0,0,0,.65);transform:translateX(105%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
+.tv #v-tirage.opts .draw>.filters{transform:none;visibility:visible;transition:transform .2s}
+.tv #tv-close{width:100%;min-height:46px;font-size:16px;justify-content:center}
+.tv #tv-opts{position:fixed;left:24px;bottom:14px;z-index:5;min-height:40px;padding:0 16px;font-size:14px;border-radius:999px}
+.tv #v-tirage.opts #tv-opts{display:none}
+.tv .draw>#screen>*{width:100%;max-width:780px;margin-left:auto;margin-right:auto}
+.tv .draw>#screen>.spot{width:min(26vw,320px,calc(100dvh - 190px))}
+.tv .draw>#screen>.wheelbox{width:min(100%,calc(100dvh - 150px))}
+#tv-letter{position:fixed;right:40px;top:50%;transform:translateY(-50%);z-index:30;display:grid;place-items:center;width:110px;height:110px;border-radius:50%;background:var(--accent);color:#2a1600;font:400 60px/1 Bungee,Impact,sans-serif;box-shadow:0 0 40px rgba(255,210,63,.6);pointer-events:none}
+
+/* bandeau « version d'essai » (adresses Netlify autres que la vraie) */
+#preview-bar{position:sticky;top:0;z-index:50;padding:6px 12px;background:#ff9a1f;color:#2a1600;font:700 13px Inter,sans-serif;text-align:center}
+#preview-bar a{color:#2a1600;text-decoration:underline;margin-left:6px}
+body:has(#preview-bar:not([hidden])) header.top{top:30px}
