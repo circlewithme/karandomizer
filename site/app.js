@@ -1942,7 +1942,7 @@ $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='p
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){e.stopImmediatePropagation();closePlayer()}},true);
 
 /* --- Karaoké maison : votre musique (gardée sur cet appareil), voix retirée, tonalité, vitesse, paroles qui défilent (moteur : karaoke.js) --- */
-const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null,kAuto='';
+const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null,kAuto='',kSep='';
 const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioContext));
 function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
 const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
@@ -1951,7 +1951,7 @@ function karaSection(id){
   if(!kOk())return '';
   const s=songs[id],k=songKey(s),has=kKeys.has(k);
   return '<div class="kbox"><p class="lab2">🎤 Karaoké maison</p>'
-   +(has?'<button class="btn kara big" type="button" data-kopen="'+esc(id)+'">🎤 Lancer le karaoké maison</button><p class="hint" id="k-info">Musique enregistrée sur cet appareil.</p><div class="row2"><button class="btn" type="button" data-klyr="'+esc(id)+'">📝 Paroles</button><button class="btn" type="button" data-kdel="'+esc(id)+'">'+(kDel===id?'Confirmer : retirer':'🗑 Retirer la musique')+'</button></div>'
+   +(has?'<button class="btn kara big" type="button" data-kopen="'+esc(id)+'">🎤 Lancer le karaoké maison</button><p class="hint" id="k-info">Musique enregistrée sur cet appareil.</p><div id="k-sep"></div><div class="row2"><button class="btn" type="button" data-klyr="'+esc(id)+'">📝 Paroles</button><button class="btn" type="button" data-kdel="'+esc(id)+'">'+(kDel===id?'Confirmer : retirer':'🗑 Retirer la musique')+'</button></div>'
     :'<p class="hint">Avec votre propre fichier de la chanson (MP3…), l\'appli peut retirer la voix, changer la tonalité et la vitesse, et faire défiler les paroles. Le fichier reste sur cet appareil.</p><label class="btn" for="k-file">🎵 Ajouter la musique de la chanson</label>')
    +'<input type="file" id="k-file" data-id="'+esc(id)+'" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac" hidden></div>';
 }
@@ -1961,6 +1961,27 @@ async function karaInfo(id){
   const el=$('#k-info');if(!el||!r)return;
   const n=r.lrc?KE.parseLRC(r.lrc).length:0,txt=!n&&r.text?KE.plainLines(r.text).length:0;
   el.textContent='Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées ('+n+' lignes)':txt?'paroles pas encore calées':'pas encore de paroles');
+  const sp=$('#k-sep');if(!sp)return;
+  sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
+    :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
+    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ 170 Mo), puis quelques minutes. À faire plutôt sur ordinateur.</p>';
+}
+// séparation de la voix par l'IA (separeur.js), une fois par chanson ; le résultat est gardé avec la musique
+async function karaSep(id){
+  const s=songs[id];if(!s||kSep)return;const k=songKey(s);
+  let r=null;try{r=await KE.store.get(k)}catch(x){}if(!r)return;
+  kSep=id;await karaInfo(id);
+  const here=()=>!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id;
+  const show=(m,p)=>{if(!here())return;const e=$('#s-msg'),b=$('#k-sbar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
+  let note;
+  try{
+    const st=await KE.separate(r.audio,show);
+    const r2=await KE.store.get(k);if(!r2)throw new Error('musique retirée entre-temps');
+    r2.instru=st.instru;r2.voix=st.voix;await KE.store.put(r2);
+    note='🤖 Voix séparée ! Dans le karaoké, « Sans » donne la musique seule.'+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
+  }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
+  kSep='';
+  if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
 }
 async function karaAddFile(id,file){
   const s=songs[id],m=$('#s-msg');if(!s||!file)return;
@@ -2009,7 +2030,7 @@ async function karaAuto(id){
   const show=(m,p)=>{if(!here())return;const e=$('#k-msg'),b=$('#k-bar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
   let note;
   try{
-    const res=await KE.autoSync(r.audio,r.text||KE.parseLRC(r.lrc).map(l=>l.x).join('\n'),s.lang||'',show);
+    const res=await KE.autoSync(r.voix||r.audio,r.text||KE.parseLRC(r.lrc).map(l=>l.x).join('\n'),s.lang||'',show);
     if(!res.found){note='L\'IA n\'a reconnu aucune ligne. Vérifiez que les paroles correspondent à la chanson, ou calez à la main.'}
     else{
       const r2=await KE.store.get(songKey(s));r2.lrc=KE.toLRC(res.lines);r2.text='';r2.off=0;await KE.store.put(r2);
@@ -2031,7 +2052,7 @@ async function openKara(id,o){
     lines:KE.parseLRC(r.lrc),text:r.text?KE.plainLines(r.text):[],off:+r.off||0,pitch:0,speed:100,voice:1,busy:'',msg:'Chargement de la musique…',ready:false,idx:-2,seeking:false,pl:kPlayer||(kPlayer=new KE.Player())};
   renderKara();box.querySelector('[data-kclose]').focus({preventScroll:true});
   const me=kara;
-  try{await me.pl.load(r.audio)}catch(e){if(kara===me){me.msg='Impossible de lire cette musique sur cet appareil.';renderKara()}return}
+  try{await me.pl.load(r.instru||r.audio,r.voix||null)}catch(e){if(kara===me){me.msg='Impossible de lire cette musique sur cet appareil.';renderKara()}return}
   if(kara!==me)return;
   me.ready=true;me.msg=me.sync?'Touchez « Ligne suivante » au moment où chaque ligne commence.':'';
   me.pl.onend=()=>{if(kara===me){if(me.sync&&me.sync.taps.length)karaSyncSave();renderKara()}};
@@ -2107,7 +2128,7 @@ function renderKara(){
      +(k.lines.length?'<div class="k-opt"><span class="k-lab">Paroles</span><div class="k-step"><button type="button" data-koff="-0.25" aria-label="Paroles plus tard">−</button><b>'+(k.off>0?'+':'')+k.off.toFixed(2).replace('.',',')+' s</b><button type="button" data-koff="0.25" aria-label="Paroles plus tôt">+</button></div></div>':'')
      +'</div>'
      +'<p class="k-busy" role="status">'+esc(k.busy)+'</p>'
-     +(k.pl.mono&&k.voice<1?'<p class="k-hint">Ce fichier est en mono : la voix ne peut pas être retirée.</p>':k.voice<1?'<p class="k-hint">Méthode rapide : la voix au centre est retirée, avec parfois un peu d\'instruments.</p>':'')
+     +(k.pl.stems&&k.voice<1?'<p class="k-hint">🤖 Voix séparée par l\'IA.</p>':k.pl.mono&&k.voice<1?'<p class="k-hint">Ce fichier est en mono : la voix ne peut pas être retirée. Utilisez « Séparer la voix avec l\'IA » dans la fiche.</p>':k.voice<1?'<p class="k-hint">Méthode rapide : la voix au centre est retirée, avec parfois un peu d\'instruments.</p>':'')
      +'<div class="row2">'+(k.id?'<button class="btn ghost" type="button" data-kresync>⏱ Recaler les paroles</button>':'')+'<button class="btn ghost" type="button" data-kyt>'+IC.yt+'Vidéo YouTube</button></div>');
 }
 $('#kara').addEventListener('click',e=>{
@@ -2145,6 +2166,7 @@ $('#sheet').addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t||!kOk())return;
   const kind=$('#sheet-box').dataset.kind;
   if(t.dataset.kopen)openKara(t.dataset.kopen);
+  else if(t.dataset.ksep)karaSep(t.dataset.ksep);
   else if(t.dataset.klyr){kDel='';openLyrics(t.dataset.klyr)}
   else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
   else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);

@@ -111,18 +111,71 @@ window.KaraEngine = (() => {
     return s === 0 || d / s < 0.02;
   }
 
+  /* ---------- séparation de la voix par l'IA (travailleur separeur.js) ---------- */
+  const dec = (ctx, blob) => blob.arrayBuffer().then((data) => new Promise((ok, ko) => { const p = ctx.decodeAudioData(data, ok, ko); if (p && p.then) p.then(ok, ko) }));
+  // la chanson en stéréo 44,1 kHz (ce que le modèle attend)
+  async function decode44(blob) {
+    const AC = window.AudioContext || window.webkitAudioContext, c = new AC();
+    let buf; try { buf = await dec(c, blob) } finally { c.close && c.close() }
+    const o = new OfflineAudioContext(2, Math.ceil(buf.duration * 44100), 44100), s = o.createBufferSource();
+    s.buffer = buf; s.connect(o.destination); s.start();
+    const r = await o.startRendering();
+    return [r.getChannelData(0), r.getChannelData(1)];
+  }
+  // fichier WAV 16 bits (compact, lu partout)
+  function wav16(chs, sr) {
+    const n = chs[0].length, k = chs.length, b = new ArrayBuffer(44 + n * k * 2), v = new DataView(b);
+    const w = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)) };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * k * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, k, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * k * 2, true); v.setUint16(32, k * 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * k * 2, true);
+    let o = 44;
+    for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) { const x = Math.max(-1, Math.min(1, chs[c][i])); v.setInt16(o, x < 0 ? x * 32768 : x * 32767, true); o += 2 }
+    return new Blob([b], { type: 'audio/wav' });
+  }
+  let sepWorker = null;
+  // renvoie {instru, voix} : deux fichiers WAV (musique seule en stéréo, voix seule en mono) ; onProg(texte, 0-1)
+  async function separate(blob, onProg) {
+    onProg && onProg('Préparation de la chanson…', 0);
+    const [left, right] = await decode44(blob);
+    let r;
+    const fake = window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.sep;
+    if (fake) r = await fake(left, right);
+    else {
+      if (!window.Worker || !/^https?:$/.test(location.protocol)) throw new Error('La séparation par l\'IA a besoin de la version en ligne de l\'appli.');
+      r = await new Promise((ok, ko) => {
+        if (!sepWorker) sepWorker = new Worker('separeur.js', { type: 'module' });
+        const W = sepWorker;
+        W.onmessage = (e) => {
+          const d = e.data || {};
+          if (d.type === 'load') onProg && onProg('Téléchargement de l\'IA (une seule fois)… ' + Math.round(d.p * 100) + ' %', d.p * 0.2);
+          else if (d.type === 'step') onProg && onProg('L\'IA sépare la voix de la musique… ' + Math.round(d.p * 100) + ' %', 0.2 + 0.75 * d.p);
+          else if (d.type === 'done') ok(d);
+          else if (d.type === 'error') { W.terminate(); sepWorker = null; ko(new Error(d.msg)) }
+        };
+        W.onerror = (e) => { W.terminate(); sepWorker = null; ko(new Error(e.message || 'IA indisponible')) };
+        W.postMessage({ left, right }, [left.buffer, right.buffer]);
+      });
+    }
+    onProg && onProg('Enregistrement…', 0.97);
+    const v = r.voice, n = v.left.length, mono = new Float32Array(n);
+    for (let i = 0; i < n; i++) mono[i] = (v.left[i] + v.right[i]) / 2;
+    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100) };
+  }
+
   /* ---------- lecteur ---------- */
   class Player {
     constructor() { this.ctx = null; this.orig = null; this.buf = null; this.f = 1; this.r = 1; this.pitch = 0; this.speed = 1; this.voice = 1; this.pos = 0; this.playing = false; this.src = null; this.token = 0; this.cache = null; this.onend = null }
-    async load(blob) {
+    // blob = la musique (ou la musique seule séparée par l'IA) ; vblob = la voix seule séparée par l'IA (facultatif)
+    async load(blob, vblob) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) throw new Error('Ce navigateur ne sait pas lire la musique ici.');
       if (!this.ctx) { this.ctx = new AC(); this.graph() }
       this.stopSrc();
-      const data = await blob.arrayBuffer();
-      this.orig = await new Promise((ok, ko) => { const p = this.ctx.decodeAudioData(data, ok, ko); if (p && p.then) p.then(ok, ko) });
+      this.orig = await dec(this.ctx, blob);
+      this.vorig = vblob ? await dec(this.ctx, vblob) : null;
+      this.vbuf = this.vorig; this.stems = !!this.vorig;
       this.buf = this.orig; this.f = 1; this.r = 1; this.pitch = 0; this.speed = 1; this.pos = 0; this.cache = null;
-      this.mono = isMono(this.orig);
+      this.mono = !this.stems && isMono(this.orig);
       this.setVoice(1);
       return this.orig.duration;
     }
@@ -142,7 +195,8 @@ window.KaraEngine = (() => {
       const mg = c.createChannelMerger(2), neg = g(-1);
       mix.connect(mg, 0, 0); mix.connect(mg, 0, 1); S.connect(mg, 0, 0); S.connect(neg); neg.connect(mg, 0, 1);
       const master = g(1); mg.connect(master); master.connect(c.destination);
-      this.inp = inp; this.gv = gv; this.gk = gk; this.master = master;
+      const vs = g(0); vs.connect(master);   // la voix séparée par l'IA, jouée à part
+      this.inp = inp; this.gv = gv; this.gk = gk; this.vs = vs; this.master = master;
     }
     duration() { return this.orig ? this.orig.duration : 0 }
     time() {
@@ -158,40 +212,48 @@ window.KaraEngine = (() => {
       s.buffer = this.buf; s.playbackRate.value = this.r; s.connect(this.inp);
       this.b0 = this.pos * this.f; this.t0 = this.ctx.currentTime;
       s.start(0, Math.min(this.b0, this.buf.duration));
+      if (this.vbuf) { const v = this.ctx.createBufferSource(); v.buffer = this.vbuf; v.playbackRate.value = this.r; v.connect(this.vs); v.start(0, Math.min(this.b0, this.vbuf.duration)); this.vsrc = v }
       s.onended = () => { if (this.src !== s) return; this.src = null; this.playing = false; this.pos = this.duration(); if (this.onend) this.onend() };
       this.src = s; this.playing = true;
     }
-    stopSrc() { const s = this.src; this.src = null; this.playing = false; if (s) { s.onended = null; try { s.stop() } catch (e) {} s.disconnect() } }
+    stopSrc() {
+      const s = this.src, v = this.vsrc; this.src = this.vsrc = null; this.playing = false;
+      if (s) { s.onended = null; try { s.stop() } catch (e) {} s.disconnect() }
+      if (v) { try { v.stop() } catch (e) {} v.disconnect() }
+    }
     pause() { if (!this.playing) return; this.pos = this.time(); this.stopSrc() }
     toggle() { this.playing ? this.pause() : this.play() }
     seek(t) { const was = this.playing; this.pos = this.time(); this.stopSrc(); this.pos = Math.max(0, Math.min(this.duration(), t)); if (was) this.play() }
     // v = 1 : voix d'origine ; v = 0 : voix retirée
     setVoice(v) {
       this.voice = v; if (!this.ctx) return;
-      const now = this.ctx.currentTime;
-      this.gv.gain.setTargetAtTime(v, now, 0.03); this.gk.gain.setTargetAtTime(1 - v, now, 0.03);
+      const now = this.ctx.currentTime, st = !!this.vorig;
+      // avec la voix séparée par l'IA, la musique passe telle quelle et seul le volume de la voix change
+      this.gv.gain.setTargetAtTime(st ? 1 : v, now, 0.03); this.gk.gain.setTargetAtTime(st ? 0 : 1 - v, now, 0.03); this.vs.gain.setTargetAtTime(st ? v : 0, now, 0.03);
     }
     // pitch en demi-tons, speed en rapport (1 = normal) ; renvoie une promesse terminée quand le son est prêt
     async setTune(pitch, speed, onProg) {
       if (!this.orig) return false;
       const tok = ++this.token, r = Math.pow(2, pitch / 12), f = r / speed;
-      let buf = this.orig;
+      let buf = this.orig, vbuf = this.vorig;
       if (Math.abs(f - 1) > 1e-3) {
-        if (this.cache && Math.abs(this.cache.f - f) < 1e-6) buf = this.cache.buf;
+        if (this.cache && Math.abs(this.cache.f - f) < 1e-6) { buf = this.cache.buf; vbuf = this.cache.vbuf }
         else {
-          buf = await stretch(this.ctx, this.orig, f, onProg, () => tok === this.token);
+          const alive = () => tok === this.token, two = !!this.vorig;
+          buf = await stretch(this.ctx, this.orig, f, onProg && ((p) => onProg(two ? p / 2 : p)), alive);
           if (!buf) return false;
-          this.cache = { f, buf };
+          if (two) { vbuf = await stretch(this.ctx, this.vorig, f, onProg && ((p) => onProg(0.5 + p / 2)), alive); if (!vbuf) return false }
+          this.cache = { f, buf, vbuf };
         }
       }
       if (tok !== this.token) return false;
       const was = this.playing, t = this.time();
       this.stopSrc();
-      this.buf = buf; this.f = f; this.r = r; this.pitch = pitch; this.speed = speed; this.pos = t;
+      this.buf = buf; this.vbuf = vbuf; this.f = f; this.r = r; this.pitch = pitch; this.speed = speed; this.pos = t;
       if (was) this.play();
       return true;
     }
-    close() { this.token++; this.stopSrc(); this.orig = this.buf = this.cache = null; this.pos = 0; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend() }
+    close() { this.token++; this.stopSrc(); this.orig = this.buf = this.vorig = this.vbuf = this.cache = null; this.pos = 0; if (this.ctx && this.ctx.state === 'running') this.ctx.suspend() }
   }
 
   /* ---------- calage automatique des paroles ---------- */
@@ -279,5 +341,5 @@ window.KaraEngine = (() => {
     return { ...align(lines, heard), total: lines.length, heard: heard.length };
   }
 
-  return { store, align, autoSync, voice16k, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  return { store, align, autoSync, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
 })();
