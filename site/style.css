@@ -457,3 +457,44 @@ body:has(#player:not([hidden])){overflow:hidden}
 /* Android TV (appli) : le halo de sélection doit se voir de loin */
 .tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:5px solid #ffd23f;outline-offset:3px;box-shadow:0 0 0 9px rgba(255,210,63,.35)}
 .tv{scroll-padding:80px}
+
+/* ===== Mode télé (appli Android TV, classe .tv) : écran de salon, vu de loin, télécommande =====
+   Sombre, un seul écran sans défilement, un gros bouton « Tirer au sort », une vidéo qui remplit l'écran. */
+.tv{color-scheme:dark}
+.tv header.top{display:flex;align-items:center;gap:18px;padding:8px 28px}
+.tv .topbar{display:contents}
+.tv .tagline{display:none}
+.tv nav.tabs{position:static;display:flex;order:1;margin:0 auto 0 0;padding:0;gap:8px;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tv nav.tabs button{flex-direction:row;gap:8px;min-height:46px;padding:0 18px;color:#fff;font-size:17px;opacity:.85;border-radius:999px}
+.tv nav.tabs svg{width:22px;height:22px;padding:0;background:none!important}
+.tv nav.tabs button[aria-selected=true]{background:rgba(255,255,255,.22);color:#fff;opacity:1}
+.tv #t-reglages{order:2}
+.tv main{padding:14px 28px 24px}
+.tv .wrap{max-width:none}
+/* tirage : l'écran à droite, grand, toujours en vue ; les choix à gauche */
+.tv .draw{grid-template-columns:minmax(250px,340px) minmax(0,1fr);gap:22px}
+.tv .draw>#screen{position:sticky;top:78px;min-height:calc(100vh - 106px);min-height:calc(100dvh - 106px);padding:20px 30px}
+.tv .step{font-size:16px}
+.tv .tile{min-height:66px}.tv .tile .em{font-size:22px;height:24px}.tv .tile .em.dots{font-size:15px;line-height:24px}.tv .tile .tl{font-size:13px}
+.tv .screen .spot{width:min(26vw,300px,calc(100dvh - 190px));font-size:28px}
+.tv .screen .res{grid-template-columns:140px minmax(0,1fr);gap:20px}
+.tv .screen .res .pic{width:140px;height:140px}
+.tv .screen h2{font-size:clamp(22px,3vw,34px);overflow-wrap:break-word}
+.tv .screen .art{font-size:20px}
+.tv .screen .tags,.tv .screen .btn.addcat{display:none}
+.tv .screen .btn.yt.big{min-height:66px;font-size:21px}
+.tv .screen .btn.next{min-height:60px;font-size:20px}
+.tv .screen .btn.ghost{min-height:54px;font-size:17px}
+/* lecteur : la vidéo à gauche, aussi grande que possible ; titre et boutons à droite */
+.tv .player{display:grid;grid-template-columns:minmax(0,1fr) clamp(260px,28vw,420px);grid-template-rows:auto 1fr;grid-template-areas:"frame top" "frame body";column-gap:20px;align-items:start;align-content:center;justify-items:stretch;overflow:hidden;padding:16px 24px}
+.tv .pl-frame,.tv .pl-frame:not(.on){grid-area:frame;align-self:center;justify-self:center;width:min(100%,calc((100vh - 140px) * 16 / 9));width:min(100%,calc((100dvh - 140px) * 16 / 9))}
+.tv .pl-top{grid-area:top;padding:0;max-width:none;align-items:flex-start;flex-direction:row-reverse}
+.tv .pl-title{padding-left:0;text-align:left}
+.tv .pl-title h2{font-size:clamp(20px,2.6vw,30px)}
+.tv .pl-art{font-size:18px}
+.tv .pl-who{justify-self:start}
+.tv .pl-body{grid-area:body;max-width:none;padding:12px 0 0;max-height:calc(100dvh - 170px);overflow:auto}
+.tv .pl-actions{flex-direction:column}
+.tv .player .pl-done{min-height:66px;font-size:19px}
+.tv .player .pl-full{min-height:54px}
+.tv .pl-ctrl button{min-width:54px;height:54px;font-size:17px}.tv .pl-ctrl .pl-play{min-width:66px;height:66px}
