@@ -22,6 +22,7 @@
 <script src="boot.js"></script>
 </head>
 <body>
+<div id="preview-bar" hidden>🧪 Version d'essai : rien n'est publié. <a href="https://karandomizer.netlify.app/">Revenir à la vraie version</a></div>
 <div id="splash" aria-hidden="true"><img class="sp-logo" src="icon-512.png" alt=""><p class="sp-name"><span style="--i:0">K</span><span style="--i:1">A</span><span style="--i:2">R</span><span style="--i:3">A</span><span style="--i:4">R</span><span style="--i:5">O</span><span style="--i:6">U</span><span style="--i:7">L</span><span style="--i:8">E</span><span style="--i:9">T</span><span style="--i:10">T</span><span style="--i:11">E</span></p><p class="sp-tag">Le karaoké au hasard&#8239;!</p><div class="sp-bulbs"></div></div>
 <header class="top">
   <div class="topbar">
@@ -43,6 +44,7 @@
 <section class="view" id="v-tirage">
   <div class="draw">
     <div class="filters">
+      <button class="btn main tv-only" type="button" id="tv-close">OK, c'est réglé</button>
       <div id="party-tools" class="filters" hidden></div>
       <div id="pick-tools" class="filters">
         <h3 class="step"><span class="num">3</span>L'ambiance</h3>
@@ -66,6 +68,7 @@
     </div>
     <div class="screen idle" id="screen" aria-live="polite"></div>
   </div>
+  <button class="btn tv-only" type="button" id="tv-opts">⚙ Réglages du tirage</button>
 </section>
 
 <section class="view" id="v-catalogue" hidden>
@@ -78,6 +81,7 @@
     </div>
   </div>
   <p class="count" id="count2" style="margin-top:10px"></p>
+  <p class="hint tv-only" id="tv-hint">◀ ▶ : lettre précédente / suivante (tri par titre ou artiste)</p>
   <div class="classify" id="cls-row" hidden><span id="cls-text"></span><span class="actions"><button class="btn small" type="button" id="cls-auto">✨ Proposer</button><button class="btn small" type="button" id="cls-go">Classer moi-même</button></span></div>
   <ul class="list rows" id="list"></ul>
 </section>
@@ -168,6 +172,11 @@
     <h3>À propos</h3>
     <p class="status" id="status" data-state="local"><i class="dot" aria-hidden="true"></i><span id="status-t">Sur cet appareil</span></p>
     <p class="hint">Kararoulette, version <b id="app-version"></b>. Playlists et extraits : Deezer. Infos des chansons : iTunes. Ambiances : ReccoBeats et Wikipédia.</p>
+  </div>
+  <div class="panel" id="preview">
+    <h3>Tester une version avant de la publier</h3>
+    <p class="hint">Ouvre l'aperçu d'une demande de fusion (son numéro est dans l'adresse GitHub). Vous devrez peut-être vous reconnecter : l'aperçu a sa propre mémoire. Pour revenir, touchez « Revenir à la vraie version » en haut.</p>
+    <div class="ctrow"><label style="flex:1"><span class="sr">Numéro de la demande de fusion</span><input type="text" id="pv-num" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="btn main" type="button" id="pv-open">Ouvrir l'aperçu</button></div>
   </div>
 </section>
 
