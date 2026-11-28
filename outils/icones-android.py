@@ -26,8 +26,29 @@ for root, _, files in os.walk(R):
             path = os.path.join(root, fn); w, h = Image.open(path).size
             im = Image.new('RGB', (w, h), PLUM); k = int(min(w, h) * .38)
             m = marque.resize((k, k), Image.LANCZOS); im.paste(m, ((w - k) // 2, (h - k) // 2), m); im.save(path)
-# bannière Android TV (320x180 dp, xhdpi = 640x360)
+# bannière Android TV (320x180 dp, xhdpi = 640x360) : fond dégradé plein cadre (comme l'icône),
+# logo horizontal dont le texte sombre devient blanc et le slogan jaune
 os.makedirs(f'{R}/drawable-xhdpi', exist_ok=True)
-b = Image.new('RGB', (640, 360), MAG); h = horiz.resize((560, int(560 * horiz.height / horiz.width)), Image.LANCZOS)
-b.paste(h, (40, (360 - h.height) // 2)); b.save(f'{R}/drawable-xhdpi/banner.png')
+W, H = 640, 360
+bg = Image.new('RGB', (W, H)); px = bg.load()
+for y in range(H):
+    for x in range(W):
+        t = (x / W * .55 + y / H * .45)                     # dégradé diagonal magenta -> prune
+        r = int(233 + (142 - 233) * t); g = int(30 + (14 - 30) * t); bl = int(110 + (68 - 110) * t)
+        d = ((x - W * .5) ** 2 + (y - H * .5) ** 2) ** .5 / (W * .6)   # halo doré léger au centre
+        k = max(0, 1 - d) ** 2 * .22
+        px[x, y] = (int(r + (255 - r) * k), int(g + (210 - g) * k), int(bl + (63 - bl) * k))
+lg = Image.open('logo/kararoulette-logo-horizontal-transparent.png').convert('RGBA')
+pl = lg.load()
+for y in range(lg.height):
+    for x in range(650, lg.width):                          # seulement le texte, pas le micro
+        r, g, bl, a = pl[x, y]
+        if a == 0: continue
+        if r < 110 and g < 60: pl[x, y] = (255, 255, 255, a)          # titre sombre -> blanc
+        elif r > 150 and g < 90: pl[x, y] = (255, 210, 63, a)         # slogan magenta -> jaune
+lg = lg.crop(lg.getbbox())
+k = 560 / lg.width
+lg = lg.resize((560, int(lg.height * k)), Image.LANCZOS)
+bg.paste(lg, ((W - lg.width) // 2, (H - lg.height) // 2), lg)
+bg.save(f'{R}/drawable-xhdpi/banner.png')
 print('ok')

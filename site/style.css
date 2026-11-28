@@ -498,3 +498,80 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .player .pl-done{min-height:66px;font-size:19px}
 .tv .player .pl-full{min-height:54px}
 .tv .pl-ctrl button{min-width:54px;height:54px;font-size:17px}.tv .pl-ctrl .pl-play{min-width:66px;height:66px}
+
+/* ===== Mode télé, 2e passe : boutons plus petits, tout tient à l'écran, lecteur léger ===== */
+.tv header.top{padding:5px 24px}
+.tv nav.tabs button{min-height:40px;padding:0 15px;font-size:15px}
+.tv nav.tabs svg{width:19px;height:19px}
+.tv .top .iconbtn{width:42px;height:42px}
+.tv .brand h1{font-size:24px}
+.tv main{padding:10px 24px 12px}
+.tv .draw{grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:18px}
+.tv .draw>#screen{top:62px;min-height:calc(100vh - 84px);min-height:calc(100dvh - 84px);max-height:calc(100dvh - 84px);padding:12px 22px;gap:10px;overflow:hidden}
+.tv .filters{gap:8px}
+.tv .step{font-size:14px;margin:2px 0 -2px}.tv .step .num{width:24px;height:24px;font-size:13px}
+/* « Qui chante ? » sur une seule ligne basse */
+.tv .stepcard{padding:6px 10px;border-radius:12px}
+.tv .stepcard .av-row{width:34px;height:34px}.tv .faces{gap:10px}.tv .face small{font-size:11px}
+.tv .srcbtn{min-height:44px;font-size:15px;padding:0 10px}.tv .srcbtn .em{font-size:20px}
+.tv .tiles{gap:6px}
+.tv .tile{min-height:50px;padding:5px 2px;gap:2px;font-size:12px;border-radius:12px}
+.tv .tile .em{font-size:18px;height:20px}.tv .tile .em.dots{font-size:13px;line-height:20px}.tv .tile .tl{font-size:12px}
+.tv .fline{min-height:40px;font-size:14px;border-radius:12px}
+.tv .screen .spot{width:min(22vw,250px,calc(100dvh - 210px));font-size:24px}
+.tv .screen .spot small{font-size:12px;margin-top:4px}
+.tv .screen .wheelbox{width:min(100%,calc(100dvh - 150px))}
+.tv .screen .wwin{transform:translate(-50%,-50%) scale(.8)}
+.tv .screen .res{grid-template-columns:104px minmax(0,1fr);gap:14px}
+.tv .screen .res .pic{width:104px;height:104px}.tv .screen .res .pic b{font-size:40px}
+.tv .screen h2{font-size:clamp(20px,2.6vw,28px)}
+.tv .screen .art{font-size:17px}
+.tv .screen .lab{font-size:12px}
+.tv .screen .btn.yt.big{min-height:52px;font-size:17px}
+.tv .screen .btn.next{min-height:46px;font-size:17px}
+.tv .screen .btn.ghost{min-height:42px;font-size:14px}
+.tv .screen .singer .av{width:40px;height:40px}.tv .screen .singer p{font-size:17px}
+.tv .screen .drum h2{font-size:34px}
+/* lecteur : tous les effets de la scène sont gardés (projecteurs, ampoules qui clignotent, lueurs) ; vidéo grande à gauche, colonne de boutons fine à droite */
+.tv .player{grid-template-columns:minmax(0,1fr) clamp(170px,17vw,220px);column-gap:14px;padding:8px 14px}
+.tv .pl-frame,.tv .pl-frame:not(.on){width:min(100%,calc((100vh - 118px) * 16 / 9));width:min(100%,calc((100dvh - 118px) * 16 / 9));padding:10px;border-radius:18px}
+.tv .pl-video{border-radius:10px}
+.tv .pl-bar{margin-top:6px;padding:4px 8px;gap:10px}
+.tv .pl-ctrl{gap:4px}
+.tv .pl-ctrl button{min-width:40px;height:40px;font-size:14px}.tv .pl-ctrl .pl-play{min-width:48px;height:48px;font-size:18px}
+.tv .pl-time{min-width:74px;font-size:13px}
+.tv .pl-seek{height:22px}
+.tv .pl-top{gap:6px}
+.tv .pl-title h2{font-size:clamp(15px,1.6vw,20px)}.tv .pl-art{font-size:13px}
+.tv .pl-who{font-size:11px;padding:2px 8px 2px 2px}
+/* les boutons de droite : petits, avec de la marge pour que le halo de sélection ne soit pas rogné */
+.tv .pl-body{padding:8px 8px 6px;gap:8px;max-height:calc(100dvh - 120px);overflow-y:auto;overflow-x:hidden}
+.tv .pl-actions{gap:6px}
+.tv .player .btn{font-size:12px;min-height:34px;padding:4px 8px}
+.tv .player .pl-done{min-height:38px;font:400 13px/1.1 Bungee,Impact,sans-serif}
+.tv .player .pl-full{min-height:32px;min-width:0;font-size:16px;padding:0 10px}
+.tv .player .pl-toggle{min-height:32px}
+.tv .player .msg{font-size:11px;margin:0}
+.tv .player .iconbtn{width:34px;height:34px}
+.tv .player button:focus-visible,.tv .player a:focus-visible{outline-width:3px;outline-offset:1px;box-shadow:0 0 0 5px rgba(255,210,63,.35)}
+/* catalogue : une seule étape par chanson (le ♥ ne prend pas le focus), pas de bascule liste/grille */
+.tv #c-view{display:none}
+.tv .card .t{font-size:17px}
+.tv main .search input{font-size:16px}
+
+/* ===== Écran de démarrage de l'appli (classe .app posée par boot.js) ===== */
+#splash{display:none}
+.app #splash{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;
+  background:radial-gradient(ellipse 55% 50% at 50% 42%,rgba(255,210,63,.32),transparent 70%),radial-gradient(ellipse 80% 60% at 50% 120%,rgba(212,20,90,.6),transparent 70%),#1a0616;
+  animation:splashOut .5s ease-in 2.7s forwards}
+.sp-logo{width:min(34vh,220px);height:min(34vh,220px);border-radius:26%;box-shadow:0 0 0 4px rgba(255,210,63,.55),0 0 60px rgba(255,210,63,.45);animation:spPop .8s cubic-bezier(.2,1.5,.4,1) .15s both}
+.sp-name{margin:0;font:400 clamp(30px,7vh,54px)/1 Bungee,Impact,sans-serif;color:#fff;letter-spacing:.02em;display:flex;justify-content:center;gap:.02em}
+.sp-name span{display:inline-block;animation:spLetter .45s cubic-bezier(.2,1.4,.4,1) both;animation-delay:calc(.7s + var(--i)*.06s);text-shadow:0 4px 0 #8e0e44}
+.sp-tag{margin:0;font:600 clamp(14px,2.8vh,20px) Inter,sans-serif;color:var(--accent);animation:spFade .5s ease 1.7s both}
+.sp-bulbs{width:min(60vw,380px);height:12px;margin-top:6px;background:radial-gradient(circle,#ffe27a 0 3px,rgba(255,210,63,.3) 4px,transparent 6px) 0 0/22px 12px;animation:spFade .4s ease 1.8s both,spBulbs .5s steps(1) 1.8s infinite}
+@keyframes spPop{from{transform:scale(.2) rotate(-18deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes spLetter{from{transform:translateY(40px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+@keyframes spFade{from{opacity:0}to{opacity:1}}
+@keyframes spBulbs{50%{background-position:11px 0}}
+@keyframes splashOut{to{opacity:0;visibility:hidden}}
+@media(prefers-reduced-motion:reduce){.app #splash{display:none}}
