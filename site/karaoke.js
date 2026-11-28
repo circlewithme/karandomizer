@@ -278,8 +278,32 @@ window.KaraEngine = (() => {
     return prev[n];
   }
   const sim = (a, b) => a === b ? 3 : (Math.max(a.length, b.length) >= 3 && 1 - lev(a, b) / Math.max(a.length, b.length) >= 0.6) ? 1 : -1;
-  // aligne les mots des paroles (lignes) sur les mots entendus (avec leur heure) ; renvoie [{t, x}] + combien de lignes ont été entendues
-  function align(lines, heard) {
+  // où l'on chante : passages où la voix seule (séparée par l'IA) a du volume ; renvoie [{a, b}] en secondes
+  function vad(audio, sr) {
+    sr = sr || 16000;
+    const F = Math.round(sr * 0.02), n = Math.floor(audio.length / F), e = new Float32Array(n);
+    for (let k = 0; k < n; k++) { let s = 0; for (let i = k * F, j = i + F; i < j; i++) s += audio[i] * audio[i]; e[k] = Math.sqrt(s / F) }
+    const sorted = Array.from(e).sort((a, b) => a - b), hi = sorted[Math.floor(n * 0.95)] || 0;
+    if (hi < 1e-4) return [];
+    const thr = Math.max(hi * 0.1, 3e-4), segs = [];
+    let a = -1;
+    for (let k = 0; k <= n; k++) {
+      const on = k < n && e[k] > thr;
+      if (on && a < 0) a = k;
+      else if (!on && a >= 0) { segs.push({ a: a * 0.02, b: k * 0.02 }); a = -1 }
+    }
+    // on recolle les petits trous (respirations) et on oublie les bruits très courts
+    const out = [];
+    for (const g of segs) { const l = out[out.length - 1]; if (l && g.a - l.b < 0.35) l.b = g.b; else out.push({ ...g }) }
+    return out.filter((g) => g.b - g.a >= 0.25).map((g) => ({ a: Math.round(g.a * 100) / 100, b: Math.round(g.b * 100) / 100 }));
+  }
+  // aligne les mots des paroles (lignes) sur les mots entendus (avec leur heure) ; segs = passages chantés (facultatif)
+  // renvoie {lines: [{t, x}] (x vide = fin d'une phrase avant un passage instrumental), found: lignes vraiment entendues}
+  function align(lines, heard, segs) {
+    segs = Array.isArray(segs) && segs.length ? segs : null;
+    const near = (t, m) => !segs || segs.some((g) => t >= g.a - m && t <= g.b + m);
+    // les mots « entendus » pendant la musique seule sont des inventions de l'IA : on les écarte
+    if (segs) heard = heard.filter((h) => near(h.t, 0.6));
     const L = [], H = [];
     lines.forEach((x, li) => words(x).forEach((w, p) => L.push({ w, li, p })));
     heard.forEach((h) => words(h.w).forEach((w) => H.push({ w, t: h.t })));
@@ -293,33 +317,68 @@ window.KaraEngine = (() => {
       if (d >= u && d >= l) { S[i][j] = d; B[i][j] = 0 } else if (u >= l) { S[i][j] = u; B[i][j] = 1 } else { S[i][j] = l; B[i][j] = 2 }
     }
     let j = 0; for (let k = 1; k <= n; k++) if (S[m][k] > S[m][j]) j = k;
-    let i = m; const at = new Array(m).fill(null);
-    while (i > 0 && j > 0) { const b = B[i][j]; if (b === 0) { if (sim(L[i - 1].w, H[j - 1].w) > 0) at[i - 1] = H[j - 1].t; i--; j-- } else if (b === 1) i--; else j-- }
-    // heure de chaque ligne : son premier mot reconnu, moins le temps des mots d'avant (≈ 0,35 s par mot)
-    const per = 0.35, t = lines.map(() => null), cnt = lines.map((x) => Math.max(1, words(x).length));
-    L.forEach((x, k) => { if (at[k] != null && t[x.li] == null) t[x.li] = Math.max(0, at[k] - x.p * per) });
-    // les heures doivent avancer : une ligne reconnue « en arrière » est oubliée et estimée
-    let last = -1; for (let k = 0; k < t.length; k++) { if (t[k] == null) continue; if (t[k] <= last) t[k] = null; else last = t[k] }
-    const found = t.filter((x) => x != null).length;
-    // lignes pas entendues : placées entre leurs voisines, selon leur nombre de mots
-    const idx = t.map((x, k) => x != null ? k : -1).filter((k) => k >= 0);
+    let i = m; const at = new Array(m).fill(null), sc = new Array(m).fill(0);
+    while (i > 0 && j > 0) { const b = B[i][j]; if (b === 0) { const v = sim(L[i - 1].w, H[j - 1].w); if (v > 0) { at[i - 1] = H[j - 1].t; sc[i - 1] = v } i--; j-- } else if (b === 1) i--; else j-- }
+    // heure de chaque ligne : la médiane des débuts indiqués par ses mots reconnus (≈ 0,35 s par mot qui précède) ;
+    // une ligne n'est retenue que si elle a 2 mots reconnus, ou un mot exact d'au moins 4 lettres (évite « je », « the »…)
+    const per = 0.35, cnt = lines.map((x) => Math.max(1, words(x).length)), byLine = lines.map(() => []), strong = lines.map(() => false);
+    L.forEach((x, k) => { if (at[k] == null) return; byLine[x.li].push(at[k] - x.p * per); if (sc[k] === 3 && x.w.length >= 4) strong[x.li] = true });
+    let t = byLine.map((v, k) => { if (!(v.length >= 2 || strong[k])) return null; const s2 = v.slice().sort((a, b) => a - b); return Math.max(0, s2[(s2.length - 1) >> 1]) });
+    // les heures doivent avancer : on garde la plus longue suite cohérente (une erreur isolée ne fait plus tout dérailler)
+    const ids = t.map((x, k) => x != null ? k : -1).filter((k) => k >= 0), len = [], prv = [];
+    ids.forEach((k, a) => { len[a] = 1; prv[a] = -1; for (let b = 0; b < a; b++) if (t[ids[b]] < t[k] - 0.2 && len[b] + 1 > len[a]) { len[a] = len[b] + 1; prv[a] = b } });
+    const keep = new Set(); let best = -1; len.forEach((v, a) => { if (best < 0 || v > len[best]) best = a });
+    for (let a = best; a >= 0; a = prv[a]) keep.add(ids[a]);
+    t = t.map((x, k) => keep.has(k) ? x : null);
+    const found = keep.size;
+    let idx = t.map((x, k) => x != null ? k : -1).filter((k) => k >= 0);
+    // l'IA n'a rien reconnu mais on sait où l'on chante : les lignes sont réparties sur les passages chantés
+    if (!idx.length && segs) {
+      t[0] = segs[0].a; idx = [0];
+      if (t.length > 1) { let tot = 0; for (const g of segs) tot += g.b - g.a; let acc = 0, v = tot - cnt[t.length - 1] * 0.45; for (const g of segs) { const d = g.b - g.a; if (acc + d >= v) { t[t.length - 1] = g.a + Math.max(0, v - acc); break } acc += d } if (t[t.length - 1] > t[0]) idx.push(t.length - 1); else t[t.length - 1] = null }
+    }
     if (!idx.length) return { lines: [], found: 0 };
-    for (let k = idx[0] - 1; k >= 0; k--) t[k] = Math.max(0, t[k + 1] - cnt[k] * 0.45);
+    // temps « chanté » : les lignes pas entendues sont placées dans les passages où l'on chante, jamais pendant la musique seule
+    const dur = Math.max(t[idx[idx.length - 1]] + 60, segs ? segs[segs.length - 1].b + 5 : 0);
+    const V = (x) => { if (!segs) return x; let v = 0; for (const g of segs) { if (x <= g.a) break; v += Math.min(x, g.b) - g.a } return v };
+    const Vi = (v) => { if (!segs) return v; let acc = 0; for (const g of segs) { const d = g.b - g.a; if (acc + d >= v) return g.a + (v - acc); acc += d } return segs[segs.length - 1].b + (v - acc) };
+    const ps = 0.45;
+    for (let k = idx[0] - 1; k >= 0; k--) t[k] = Math.max(0, Vi(Math.max(0, V(t[k + 1]) - cnt[k] * ps)));
     for (let a = 0; a < idx.length - 1; a++) {
       const p = idx[a], q = idx[a + 1]; if (q - p < 2) continue;
-      let tot = 0; for (let k = p; k < q; k++) tot += cnt[k];
-      let acc = 0; for (let k = p + 1; k < q; k++) { acc += cnt[k - 1]; t[k] = t[p] + (t[q] - t[p]) * acc / tot }
+      const vp = V(t[p]), vq = V(t[q]); let tot = 0; for (let k = p; k < q; k++) tot += cnt[k];
+      let acc = 0; for (let k = p + 1; k < q; k++) { acc += cnt[k - 1]; t[k] = Vi(vp + (vq - vp) * acc / tot) }
     }
-    for (let k = idx[idx.length - 1] + 1; k < t.length; k++) t[k] = t[k - 1] + cnt[k - 1] * 0.45;
-    return { lines: lines.map((x, k) => ({ t: Math.round(t[k] * 100) / 100, x })), found };
+    for (let k = idx[idx.length - 1] + 1; k < t.length; k++) t[k] = Math.min(dur, Vi(V(t[k - 1]) + cnt[k - 1] * ps));
+    if (segs) {
+      // une ligne qui tomberait juste avant une reprise du chant (ou dans un silence) commence à la reprise
+      for (let k = 0; k < t.length; k++) {
+        const o = segs.find((g) => g.a >= t[k] - 0.8 && g.a <= t[k] + (near(t[k], 0) ? 0.8 : 2.5));
+        if (o && (k === 0 || o.a > t[k - 1] + 0.3) && (k === t.length - 1 || o.a < t[k + 1] - 0.3)) t[k] = o.a;
+      }
+    }
+    for (let k = 1; k < t.length; k++) if (t[k] < t[k - 1] + 0.3) t[k] = t[k - 1] + 0.3;
+    const out = [];
+    lines.forEach((x, k) => {
+      out.push({ t: Math.round(t[k] * 100) / 100, x });
+      // fin de phrase avant un passage instrumental (≥ 3 s sans voix) : ligne vide, l'écran affiche ♪ et le compte à rebours
+      if (segs) {
+        const nt = k + 1 < t.length ? t[k + 1] : Infinity;
+        const g = segs.filter((s) => s.a < nt && s.b > t[k]).pop();
+        const e = g ? g.b : null;
+        if (e != null && e > t[k] + 0.5 && nt - e >= 3) out.push({ t: Math.round((e + 0.3) * 100) / 100, x: '' });
+      }
+    });
+    return { lines: out, found };
   }
   // tout le calage : écoute (travailleur caleur.js) puis alignement ; onProg(texte, 0-1)
   let worker = null;
-  async function autoSync(blob, text, lang, onProg) {
+  // isVoice : blob est la voix seule séparée par l'IA (on peut alors repérer les passages chantés)
+  async function autoSync(blob, text, lang, onProg, isVoice) {
     const lines = plainLines(text);
     if (!lines.length) throw new Error('pas de paroles');
     onProg && onProg('Préparation de la chanson…', 0);
-    const audio = await voice16k(blob);
+    const audio = await voice16k(blob), segs = isVoice ? vad(audio) : [];
     let heard;
     const fake = window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.asr;
     if (fake) heard = await fake(audio, lang);
@@ -338,8 +397,15 @@ window.KaraEngine = (() => {
         worker.postMessage({ audio, lang }, [audio.buffer]);
       });
     }
-    return { ...align(lines, heard), total: lines.length, heard: heard.length };
+    const res = align(lines, heard, segs);
+    // rapport pour comprendre un mauvais calage (gardé avec la chanson, copiable depuis la fenêtre Paroles)
+    const r2 = (x) => Math.round(x * 10) / 10;
+    const report = 'Calage Kararoulette ' + new Date().toISOString().slice(0, 16) + ' · langue ' + (lang || '?') + ' · voix séparée ' + (isVoice ? 'oui' : 'non') + ' · ' + res.found + '/' + lines.length + ' lignes entendues\n'
+      + 'CHANT : ' + segs.map((g) => r2(g.a) + '-' + r2(g.b)).join(' ') + '\n'
+      + 'ENTENDU : ' + heard.map((h) => r2(h.t) + ' ' + String(h.w).trim()).join(' | ') + '\n'
+      + 'RÉSULTAT :\n' + toLRC(res.lines);
+    return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, align, autoSync, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  return { store, align, vad, autoSync, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
 })();

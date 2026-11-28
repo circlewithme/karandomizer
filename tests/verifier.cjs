@@ -378,7 +378,7 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await until(async () => /Deuxième ligne/.test(await page.locator("#kara .k-cur").innerText().catch(() => "")), 6000, "la deuxième ligne s'affiche en rythme");
   check(/Dernière ligne/.test(await page.locator("#kara .k-next").innerText()), "la ligne suivante n'est pas annoncée");
   // longue pause musicale : ♪ et compte à rebours
-  await page.evaluate(() => document.querySelector('#kara .k-seek').value = 22);
+  await page.evaluate(() => document.querySelector('#kara .k-seek').value = 15);
   await page.dispatchEvent("#kara .k-seek", "change");
   await until(async () => /♪/.test(await page.locator("#kara .k-cur").innerText()), 3000, "pause musicale affichée");
   // voix retirée, tonalité +1, vitesse 90 %
@@ -413,6 +413,17 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   const al = await page.evaluate(() => window.KaraEngine.align(["Première ligne", "Deuxième ligne", "Troisième ligne là", "Dernière ligne"],
     [{ w: "Sous-titres", t: 0.1 }, { w: "première", t: 1 }, { w: "ligne", t: 1.4 }, { w: "deuxième", t: 4 }, { w: "ligne,", t: 4.3 }, { w: "Dernière", t: 12 }, { w: "lignes", t: 12.4 }]));
   check(al.found === 3 && JSON.stringify(al.lines.map((l) => l.t)) === "[1,4,7.2,12]", "alignement faux : " + JSON.stringify(al));
+  // avec la voix séparée : on chante de 5 à 8 s, de 10 à 13 s et de 30 à 33 s ; l'IA « entend » une ligne à 20 s, pendant la musique seule
+  const al2 = await page.evaluate(() => {
+    const E = window.KaraEngine, sr = 16000, a = new Float32Array(sr * 40);
+    for (const [x, y] of [[5, 8], [10, 13], [30, 33]]) for (let i = x * sr; i < y * sr; i++) a[i] = 0.3 * Math.sin(2 * Math.PI * 220 * i / sr);
+    const segs = E.vad(a);
+    return { segs, r: E.align(["Bonjour tout le monde", "Encore une phrase", "Et voici la fin"],
+      [{ w: "Bonjour", t: 5 }, { w: "monde", t: 5.9 }, { w: "Encore une phrase", t: 20 }, { w: "voici", t: 30.4 }, { w: "fin", t: 31 }], segs) };
+  });
+  check(JSON.stringify(al2.segs) === '[{"a":5,"b":8},{"a":10,"b":13},{"a":30,"b":33}]', "passages chantés mal repérés : " + JSON.stringify(al2.segs));
+  check(JSON.stringify(al2.r.lines) === '[{"t":5,"x":"Bonjour tout le monde"},{"t":10,"x":"Encore une phrase"},{"t":13.3,"x":""},{"t":30,"x":"Et voici la fin"},{"t":33.3,"x":""}]',
+    "calage avec les passages chantés faux : " + JSON.stringify(al2.r.lines));
   await page.keyboard.press("Escape");
   await page.evaluate(() => (window.KARA_TEST.asr = async (audio) => audio.length > 16000 * 29 ? [{ w: "Première", t: 2 }, { w: "ligne", t: 2.4 }, { w: "Deuxième", t: 6 }, { w: "ligne", t: 6.5 }, { w: "Dernière", t: 20 }, { w: "ligne", t: 20.4 }] : []));
   await page.click('#sheet [data-klyr="s5"]');
@@ -420,7 +431,8 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.click('#sheet [data-kauto="s5"]');
   await until(async () => /Paroles calées : 3 lignes entendues/.test(await page.locator("#k-msg").innerText()), 8000, "calage automatique terminé");
   const auto = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
-  check(auto === "[00:02.00]Première ligne\n[00:06.00]Deuxième ligne\n[00:20.00]Dernière ligne", "calage automatique mal enregistré : " + auto);
+  check(auto === "[00:02.00]Première ligne\n[00:06.00]Deuxième ligne\n[00:20.00]Dernière ligne\n[00:30.30]", "calage automatique mal enregistré : " + auto);
+  await until(async () => await page.locator("#sheet [data-kreport]").isVisible(), 3000, "bouton du rapport de calage");
   await page.click("#sheet [data-kback]");
   await page.click('#sheet [data-kopen="s5"]');
   await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
