@@ -564,7 +564,7 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   // fin de soirée
   await sheet("people");
   await page.click("[data-pend]");
-  await page.click("[data-pend]");
+  await page.click("[data-ask=\"1\"]");
   await until(() => page.evaluate(() => window.__last.__paused), 3000, "l'extrait devrait s'arrêter quand on termine la soirée");
   const fresh = await party();
   check(!fresh || (fresh.done.length === 0 && fresh.people.length === 1), "la soirée devrait être terminée (une nouvelle soirée vide, avec seulement moi)");

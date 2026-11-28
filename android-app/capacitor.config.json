@@ -14,7 +14,8 @@
     ]
   },
   "android": {
-    "appendUserAgent": "KararouletteApp"
+    "appendUserAgent": "KararouletteApp",
+    "backgroundColor": "#1a0616"
   },
   "plugins": {
     "FirebaseAuthentication": {
@@ -23,5 +24,6 @@
         "google.com"
       ]
     }
-  }
+  },
+  "backgroundColor": "#1a0616"
 }

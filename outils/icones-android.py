@@ -38,17 +38,19 @@ for y in range(H):
         d = ((x - W * .5) ** 2 + (y - H * .5) ** 2) ** .5 / (W * .6)   # halo doré léger au centre
         k = max(0, 1 - d) ** 2 * .22
         px[x, y] = (int(r + (255 - r) * k), int(g + (210 - g) * k), int(bl + (63 - bl) * k))
+# micro-dé au-dessus, « KARAROULETTE » en blanc dessous, sans slogan (illisible en petit) : lisible de loin comme les autres vignettes
 lg = Image.open('logo/kararoulette-logo-horizontal-transparent.png').convert('RGBA')
-pl = lg.load()
-for y in range(lg.height):
-    for x in range(650, lg.width):                          # seulement le texte, pas le micro
-        r, g, bl, a = pl[x, y]
-        if a == 0: continue
-        if r < 110 and g < 60: pl[x, y] = (255, 255, 255, a)          # titre sombre -> blanc
-        elif r > 150 and g < 90: pl[x, y] = (255, 210, 63, a)         # slogan magenta -> jaune
-lg = lg.crop(lg.getbbox())
-k = 560 / lg.width
-lg = lg.resize((560, int(lg.height * k)), Image.LANCZOS)
-bg.paste(lg, ((W - lg.width) // 2, (H - lg.height) // 2), lg)
+titre = lg.crop((650, 250, lg.width, 420)); pt = titre.load()
+for y in range(titre.height):
+    for x in range(titre.width):
+        r, g, bl, a = pt[x, y]
+        if a and r < 110 and g < 60: pt[x, y] = (255, 255, 255, a)
+titre = titre.crop(titre.getbbox())
+titre = titre.resize((520, int(titre.height * 520 / titre.width)), Image.LANCZOS)
+mic = marque.crop(marque.getbbox()); mh = 205
+mic = mic.resize((int(mic.width * mh / mic.height), mh), Image.LANCZOS)
+total = mh + 22 + titre.height; top = (H - total) // 2
+bg.paste(mic, ((W - mic.width) // 2, top), mic)
+bg.paste(titre, ((W - titre.width) // 2, top + mh + 22), titre)
 bg.save(f'{R}/drawable-xhdpi/banner.png')
 print('ok')
