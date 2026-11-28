@@ -2100,7 +2100,7 @@ function karaLyricsHTML(k,t){
   const gap=kGap(i,cur,nx,t);
   return '<p class="k-prev">'+(i>0&&!gap?esc(L[i-1].x):'')+'</p>'
    +(gap?'<p class="k-cur k-gap">♪ <span class="k-dots"></span> ♪</p><p class="k-next">'+esc((nx||{}).x||'')+'</p>'
-    :'<p class="k-cur" style="--p:0">'+esc(cur.x)+'</p><p class="k-next">'+esc((nx||{}).x||'')+'</p><p class="k-next2">'+esc((L[i+2]||{}).x||'')+'</p>');
+    :'<p class="k-cur">'+cur.x.split(/\s+/).filter(Boolean).map(w=>'<span class="kw">'+esc(w)+'</span>').join(' ')+'</p><p class="k-next">'+esc((nx||{}).x||'')+'</p><p class="k-next2">'+esc((L[i+2]||{}).x||'')+'</p>');
 }
 function karaLoop(){
   const k=kara;if(!k)return;
@@ -2111,7 +2111,12 @@ function karaLoop(){
   if(key!==k.idx){k.idx=key;box.querySelector('.k-lyrics').innerHTML=karaLyricsHTML(k,lt)}
   if(!k.sync&&L.length){
     const c=box.querySelector('.k-cur:not(.k-gap)');
-    if(c&&cur&&cur.x){const end=kEnd(cur,nx);c.style.setProperty('--p',Math.max(0,Math.min(1,(lt-cur.t)/Math.max(.5,end-cur.t))).toFixed(3))}
+    if(c&&cur&&cur.x){
+      // le jaune avance mot par mot, dans l'ordre de lecture (rangée après rangée quand la ligne en prend plusieurs)
+      const p=Math.max(0,Math.min(1,(lt-cur.t)/Math.max(.5,kEnd(cur,nx)-cur.t))),ws=c.querySelectorAll('.kw');
+      let tot=0;ws.forEach(w=>{tot+=w.textContent.length+1});let left=p*tot;
+      ws.forEach(w=>{const n=w.textContent.length+1,v=Math.max(0,Math.min(1,left/n)).toFixed(3);left-=n;if(w.dataset.v!==v){w.dataset.v=v;w.style.setProperty('--w',v)}});
+    }
     const d=box.querySelector('.k-dots');if(d&&nx){const w=nx.t-lt;d.textContent=w<=3.2?'●'.repeat(Math.max(1,Math.ceil(w))):'…'}
   }
   const sk=box.querySelector('.k-seek'),dur=k.pl.duration();

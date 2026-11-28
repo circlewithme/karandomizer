@@ -377,6 +377,10 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
   await until(async () => /Deuxième ligne/.test(await page.locator("#kara .k-cur").innerText().catch(() => "")), 6000, "la deuxième ligne s'affiche en rythme");
   check(/Dernière ligne/.test(await page.locator("#kara .k-next").innerText()), "la ligne suivante n'est pas annoncée");
+  // le jaune avance mot par mot dans l'ordre de lecture (jamais un mot plus loin coloré avant un mot plus haut)
+  await page.waitForTimeout(300);
+  const ws = await page.$$eval("#kara .k-cur .kw", (e) => e.map((x) => +(x.style.getPropertyValue("--w") || 0)));
+  check(ws.length === 2 && ws.every((v, k) => k === 0 || v <= ws[k - 1]) && ws[0] > 0, "le jaune n'avance pas mot par mot : " + JSON.stringify(ws));
   // longue pause musicale : ♪ et compte à rebours
   await page.evaluate(() => { const k = document.querySelector("#kara .k-seek"); k.value = 15; k.dispatchEvent(new Event("change")) });
   await until(async () => /♪/.test(await page.locator("#kara .k-cur").innerText()), 3000, "pause musicale affichée");
