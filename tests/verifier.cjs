@@ -335,6 +335,103 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await B.ctx.close();
 });
 
+// petit fichier WAV stéréo : une « voix » au centre (440 Hz, identique à gauche et à droite) et des instruments sur les côtés
+function wavStereo(sec, center, left, right) {
+  const sr = 44100, n = Math.round(sec * sr), b = Buffer.alloc(44 + n * 4);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 4, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 4, 40);
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, c = center ? 0.3 * Math.sin(2 * Math.PI * center * t) : 0;
+    const l = c + (left ? 0.2 * Math.sin(2 * Math.PI * left * t) : 0), r = c + (right ? 0.2 * Math.sin(2 * Math.PI * right * t) : 0);
+    b.writeInt16LE(Math.round(l * 32000), 44 + i * 4); b.writeInt16LE(Math.round(r * 32000), 46 + i * 4);
+  }
+  return b;
+}
+
+test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité, calage, tirage", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, { s5: SEED.s5 });
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s5"]');
+  await page.waitForSelector('#sheet label[for="k-file"]');
+  await page.setInputFiles("#k-file", { name: "hallelujah.wav", mimeType: "audio/wav", buffer: wavStereo(30, 440, 220, 330) });
+  await until(async () => /Musique ajoutée/.test(await page.locator("#s-msg").innerText()), 8000, "musique ajoutée");
+  check(await page.locator('#sheet [data-kopen="s5"]').isVisible(), "pas de bouton « Lancer le karaoké maison »");
+  // paroles : un .lrc collé
+  await page.click('#sheet [data-klyr="s5"]');
+  await page.fill("#k-text", "[ti:Hallelujah]\n[00:00.30]Première ligne\n[00:01.80]Deuxième ligne\n[00:25.00]Dernière ligne");
+  await page.click("#sheet [data-ksavel]");
+  await until(async () => /3 lignes calées/.test(await page.locator("#k-msg").innerText()), 3000, "paroles enregistrées");
+  await page.click("#sheet [data-kback]");
+  await page.click('#sheet [data-kopen="s5"]');
+  await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
+  await until(async () => /Deuxième ligne/.test(await page.locator("#kara .k-cur").innerText().catch(() => "")), 6000, "la deuxième ligne s'affiche en rythme");
+  check(/Dernière ligne/.test(await page.locator("#kara .k-next").innerText()), "la ligne suivante n'est pas annoncée");
+  // longue pause musicale : ♪ et compte à rebours
+  await page.evaluate(() => document.querySelector('#kara .k-seek').value = 22);
+  await page.dispatchEvent("#kara .k-seek", "change");
+  await until(async () => /♪/.test(await page.locator("#kara .k-cur").innerText()), 3000, "pause musicale affichée");
+  // voix retirée, tonalité +1, vitesse 90 %
+  await page.click('#kara [data-kvoice="0"]');
+  check((await page.getAttribute('#kara [data-kvoice="0"]', "aria-pressed")) === "true", "« Sans » la voix non choisi");
+  await page.click('#kara [data-kpitch="1"]');
+  await page.click('#kara [data-kspeed="-5"]');
+  await page.click('#kara [data-kspeed="-5"]');
+  await until(async () => /\+1/.test(await page.locator("#kara .k-opt").nth(1).innerText()) && /90 %/.test(await page.locator("#kara .k-opt").nth(2).innerText()), 2000, "réglages affichés");
+  await until(async () => (await page.locator("#kara .k-busy").innerText()) === "" && (await page.evaluate(() => document.querySelector("#kara .k-busy") !== null)), 15000, "tonalité prête");
+  // le moteur lui-même : la voix au centre disparaît, l'étirement garde la bonne durée
+  const eng = await page.evaluate(async () => {
+    const E = window.KaraEngine, sr = 44100, n = sr * 2, energy = async (voice, center) => {
+      const pl = new E.Player(); pl.ctx = new OfflineAudioContext(2, n, sr); pl.graph(); pl.setVoice(voice);
+      const b = pl.ctx.createBuffer(2, n, sr);
+      for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = 0.3 * Math.sin(2 * Math.PI * 440 * i / sr) + (center ? 0 : (c ? 0.2 : -0.2) * Math.sin(2 * Math.PI * 300 * i / sr)) }
+      const s = pl.ctx.createBufferSource(); s.buffer = b; s.connect(pl.inp); s.start();
+      const out = await pl.ctx.startRendering(); let e = 0; for (let c = 0; c < 2; c++) { const d = out.getChannelData(c); for (let i = sr; i < n; i++) e += d[i] * d[i] } return e;
+    };
+    const withV = await energy(1, true), without = await energy(0, true), sides = await energy(0, false);
+    const ctx = new OfflineAudioContext(2, 10, sr), b = ctx.createBuffer(2, sr * 3, sr);
+    const st = await E.stretch(ctx, b, 1.25), lrc = E.parseLRC("[offset:500]\n[00:01.00][00:03.50]Refrain\n[01:02.25]Fin <00:01.00>mot");
+    return { ratio: without / withV, sides: sides / withV, len: st.length / b.length, lrc, back: E.toLRC([{ t: 62.25, x: "Fin" }]) };
+  });
+  check(eng.ratio < 0.05, "la voix au centre n'est pas retirée (reste " + (eng.ratio * 100).toFixed(1) + " %)");
+  check(eng.sides > 0.1, "les instruments sur les côtés ont disparu avec la voix");
+  check(Math.abs(eng.len - 1.25) < 0.01, "étirement de la mauvaise durée : " + eng.len);
+  check(eng.lrc.length === 3 && eng.lrc[0].t === 0.5 && eng.lrc[1].t === 3 && eng.lrc[2].x === "Fin mot", "lecture LRC fausse : " + JSON.stringify(eng.lrc));
+  check(eng.back === "[01:02.25]Fin", "écriture LRC fausse : " + eng.back);
+  // recaler les paroles en écoutant
+  await page.click("#kara [data-kresync]");
+  await page.waitForSelector("#kara [data-ktap]");
+  check(/Première ligne/.test(await page.locator("#kara .k-cur").innerText()), "le calage ne montre pas la première ligne");
+  await page.waitForTimeout(400);
+  await page.click("#kara [data-ktap]");
+  await page.waitForTimeout(500);
+  await page.keyboard.press("Enter");
+  await page.click("#kara [data-kfin]");
+  const getRec = () => page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r && { lrc: r.lrc, text: r.text, name: r.name }));
+  await until(async () => /Dernière ligne/.test((await getRec()).text || ""), 3000, "calage enregistré");
+  const rec = await getRec();
+  check(rec && rec.lrc.split("\n").length === 2 && /Deuxième ligne/.test(rec.lrc), "calage non enregistré : " + JSON.stringify(rec));
+  check(/Dernière ligne/.test(rec.text), "les lignes pas encore calées sont perdues");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#kara").isHidden(), "Échap ne ferme pas le karaoké");
+  await page.click("#sheet [data-close]");
+  // depuis le tirage : bouton « Karaoké maison », « J'ai chanté » compte la chanson
+  await tab(page, "tirage");
+  await page.click("#spot");
+  await page.waitForSelector("#screen [data-kdraw]");
+  await page.click("#screen [data-kdraw]");
+  await page.waitForSelector("#kara:not([hidden]) [data-kdone]");
+  await page.click("#kara [data-kdone]");
+  check(await page.locator("#kara").isHidden(), "le karaoké reste ouvert après « J'ai chanté »");
+  check((await songsOf(page)).s5.sung === 1, "« J'ai chanté » dans le karaoké n'a pas compté la chanson");
+  // retirer la musique : deux appuis
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s5"]');
+  await page.click('#sheet [data-kdel="s5"]');
+  await page.click('#sheet [data-kdel="s5"]');
+  await until(async () => await page.locator('#sheet label[for="k-file"]').isVisible(), 3000, "musique retirée");
+  await ctx.close();
+});
+
 test("Filtres du tirage et du catalogue indépendants", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click('[data-fmood="festif"]');
@@ -371,6 +468,9 @@ test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ ba
   // on fait croire à la page qu'elle tourne dans l'enveloppe Android (fausse extension « App » de Capacitor)
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    // un écran de télé (le plus petit côté doit faire au moins 500 px pour le mode télé)
+    Object.defineProperty(screen, "width", { get: () => 960 });
+    Object.defineProperty(screen, "height", { get: () => 540 });
     window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
   });
   await page.reload();
@@ -874,7 +974,9 @@ test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) 
 
 // ---------- Lancement ----------
 (async () => {
-  const stopEmu = await startEmulators();
+  // SEULEMENT="mot" : ne lance que les vérifications dont le nom contient ce mot (plus rapide pendant le travail)
+  if (process.env.SEULEMENT) TESTS.splice(0, TESTS.length, ...TESTS.filter((t) => t.name.includes(process.env.SEULEMENT)));
+  const stopEmu = TESTS.some((t) => t.name.startsWith("Compte")) ? await startEmulators() : () => {};
   const srv = await startServer();
   browser = await chromium.launch();
   let failed = 0;
