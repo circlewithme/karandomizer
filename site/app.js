@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.28-4';
+const APP_VERSION='2026.11.28-6';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1853,6 +1853,11 @@ function ytCover(){
   // seulement au tout début de la chanson ; après une pause ou un saut, la vidéo reste entièrement visible (choix du propriétaire : ne jamais cacher les paroles)
   if(mode==='play'&&left>0&&ytP.first){mode='go';ytP.coverT=setTimeout(ytCover,left+50)}
   c.hidden=false;if(c.dataset.mode===mode)return;c.dataset.mode=mode;
+  // télé : à la fin de la chanson, « Bravo ! » quelques secondes, puis la chanson est comptée chantée et la roue repart (le bouton « Rejouer » n'était pas atteignable à la télécommande)
+  if(mode==='end'&&document.documentElement.classList.contains('tv')&&yt&&yt.fromDraw){
+    const k=ytShown;clearTimeout(ytP.endT);
+    ytP.endT=setTimeout(()=>{if(yt&&ytShown===k&&ytP.state===0){closePlayer();const b=$('#screen [data-pdone]');if(b)b.click()}},3500);
+  }
   c.setAttribute('aria-label',mode==='play'||mode==='go'?'Mettre en pause':'Lancer la vidéo');
   const yt1='<span class="pl-c-yt">Vidéo YouTube</span>';
   c.innerHTML=mode==='play'?''
@@ -1949,7 +1954,7 @@ if(accUid&&canSync)loadFb();
 {const app=/KararouletteApp/.test(navigator.userAgent)||document.documentElement.classList.contains('tv');let tvBack=null,tvAux=null;
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
-  if(navigator.maxTouchPoints===0)document.documentElement.classList.add('tv');
+  if(navigator.maxTouchPoints===0&&Math.min(screen.width,screen.height)>=500)document.documentElement.classList.add('tv');
   // à la télé, le focus de la télécommande doit tomber tout de suite sur le bouton principal (Tirer au sort, puis Lancer la vidéo)
   if(document.documentElement.classList.contains('tv')){
     const fo=()=>{
@@ -1962,6 +1967,7 @@ if(app){
     const V=$('#v-tirage'),optsOpen=()=>V.classList.contains('opts');
     const opts=on=>{
       V.classList.toggle('opts',on);
+      ['#screen','#tv-opts','header.top'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=on});   // derrière le panneau, rien ne prend le focus
       if(on){const b=[...V.querySelectorAll('.draw>.filters button')].find(x=>x.id!=='tv-close'&&x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
       else{const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#tv-opts');if(b)b.focus({preventScroll:true})}
     };
@@ -2001,7 +2007,7 @@ if(app){
       P.classList.toggle('menu',on);clearTimeout(mt);
       if(on){
         if(focus){const b=[...P.querySelectorAll('.pl-play,.pl-done,.pl-toggle,.pl-body button,.pl-body input')].find(x=>x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
-        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},7000);
+        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},12000);
       }else{const a=document.activeElement;if(a&&P.contains(a)&&a!==P)a.blur();try{P.focus({preventScroll:true})}catch(e){}}
     };
     // sur la télé, la barre d'avancement ne prend pas le focus (les flèches servent à naviguer entre les boutons)
