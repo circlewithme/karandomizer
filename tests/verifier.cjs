@@ -463,13 +463,19 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.keyboard.press("Escape");
   check(await page.locator("#kara").isHidden(), "Échap ne ferme pas le karaoké");
   // LRCLIB (simulé) : paroles calées mot par mot, enregistrées, et le jaune suit l'heure de chaque mot
-  const LF = "version: '1.0'\nmetadata:\n  title: Hallelujah\n  artist: Leonard Cohen\n  instrumental: false\nlines:\n  - text: Hello world\n    start_ms: 1000\n    words:\n      - text: 'Hello '\n        start_ms: 1000\n      - text: world\n        start_ms: 2500\n  - text: \"It's me\"\n    start_ms: 6000\n";
+  // comme l'écrit LRCLIB : listes non décalées sous leur titre, et un mot en deux syllabes (« Hel » + « lo »)
+  const LF = "version: '1.0'\nmetadata:\n  title: Hallelujah\n  artist: Leonard Cohen\n  instrumental: false\nlines:\n- text: Hello world\n  start_ms: 1000\n  end_ms: 5000\n  words:\n  - text: Hel\n    start_ms: 1000\n  - text: 'lo '\n    start_ms: 1300\n  - text: world\n    start_ms: 2500\n- text: \"It's me\"\n  start_ms: 6000\n  words: []\nplain: |\n  Hello world\n  It's me\n";
   let lrcAsked = "";
   await ctx.route("https://lrclib.net/**", (route) => {
     const req = route.request(), cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "lrclib-client, content-type" };
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
-    lrcAsked = req.url();
-    route.fulfill({ contentType: "application/json", headers: cors, body: JSON.stringify({ id: 7, trackName: "Hallelujah", artistName: "Leonard Cohen", duration: 30, instrumental: false, hasWordSync: true, syncedLyrics: "[00:01.00]Hello world\n[00:06.00]It's me", lyricsfile: LF }) });
+    const u = new URL(req.url());
+    if (u.pathname === "/api/get") lrcAsked = req.url();
+    // la version trouvée d'abord n'est calée que ligne par ligne ; une autre (id 7) l'est mot par mot
+    const body = u.pathname === "/api/get" ? { id: 3, trackName: "Hallelujah", artistName: "Leonard Cohen", duration: 31, instrumental: false, hasWordSync: false, syncedLyrics: "[00:01.00]Hello world\n[00:06.00]It's me" }
+      : u.pathname === "/api/v2/search" ? [{ id: 3, duration: 31, hasWordSync: false }, { id: 7, duration: 30, hasWordSync: true, instrumental: false }]
+      : u.pathname === "/api/get/7" ? { id: 7, trackName: "Hallelujah", artistName: "Leonard Cohen", duration: 30, instrumental: false, hasWordSync: true, syncedLyrics: "[00:01.00]Hello world\n[00:06.00]It's me", lyricsfile: LF } : null;
+    route.fulfill(body ? { contentType: "application/json", headers: cors, body: JSON.stringify(body) } : { status: 404, headers: cors, body: "" });
   });
   await page.click('#sheet [data-klyr="s5"]');
   await page.click('#sheet [data-klrclib="s5"]');
