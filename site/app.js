@@ -2069,7 +2069,7 @@ async function karaLrclib(id){
       if(r.voix){const segs=KE.vad(await KE.voice16k(r.voix));shift=KE.fitShift(lines,segs);if(shift)lines=KE.shiftLines(lines,shift)}
       const r2=await KE.store.get(k);r2.lrc=KE.toLRC(lines);r2.text='';r2.off=0;r2.src='lrclib';await KE.store.put(r2);
       const n=lines.filter(l=>l.x).length;
-      note='🌐 Paroles trouvées sur LRCLIB : '+n+' lignes, '+(res.word?'calées mot par mot':'calées ligne par ligne')+(shift?' · décalées de '+(shift>0?'+':'')+String(shift).replace('.',',')+' s pour coller à votre fichier':'')+'.'+(r.voix?'':' Astuce : séparez la voix avec l\'IA, l\'appli pourra alors recaler ces paroles sur votre fichier.');
+      note='🌐 Paroles trouvées sur LRCLIB : '+n+' lignes, '+(res.word?'calées mot par mot':'calées ligne par ligne')+(shift?' · décalées de '+(shift>0?'+':'')+String(shift).replace('.',',')+' s pour coller à votre fichier':'')+(res.id?' (version n° '+res.id+')':'')+'.'+(r.voix?'':' Astuce : séparez la voix avec l\'IA, l\'appli pourra alors recaler ces paroles sur votre fichier.');
     }
   }catch(e){note='LRCLIB ne répond pas ('+e.message+'). Vérifiez la connexion, ou collez les paroles et utilisez l\'IA.'}
   kAuto='';

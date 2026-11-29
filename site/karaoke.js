@@ -79,25 +79,35 @@ window.KaraEngine = (() => {
   // le « Lyricsfile » de LRCLIB (YAML) : lines: - text / start_ms / words: - text / start_ms ; lu ici sans bibliothèque
   function parseLyricsfile(yaml) {
     const val = (v) => { v = v.trim(); if (/^"/.test(v)) { try { return JSON.parse(v) } catch (e) { return v.slice(1, -1) } } if (/^'/.test(v)) return v.slice(1, -1).replace(/''/g, "'"); return v };
-    const out = []; let inLines = false, lineInd = -1, wordInd = -1, line = null, word = null, inWords = false;
+    // les listes peuvent être décalées sous leur titre (« lines:\n  - text ») ou pas (« lines:\n- text », ce qu'écrit LRCLIB)
+    const out = []; let inLines = false, lineInd = -1, wordKeyInd = -1, line = null, word = null, inWords = false;
     for (const raw of String(yaml || '').split(/\r?\n/)) {
       if (!raw.trim() || /^\s*#/.test(raw)) continue;
-      const ind = raw.match(/^ */)[0].length, txt = raw.slice(ind);
-      if (ind === 0) { inLines = /^lines:\s*$/.test(txt); continue }
+      const ind = raw.match(/^ */)[0].length, txt = raw.slice(ind), isItem = /^-( |$)/.test(txt);
+      if (ind === 0 && !isItem) { inLines = /^lines:\s*$/.test(txt); line = null; inWords = false; lineInd = -1; continue }
       if (!inLines) continue;
-      const item = txt.match(/^- (.*)$/), body = item ? item[1] : txt, kv = body.match(/^([a-z_]+):\s*(.*)$/);
-      if (item && (lineInd < 0 || ind === lineInd)) { lineInd = ind; line = { text: '', words: [] }; out.push(line); inWords = false; word = null }
-      else if (item && inWords) { wordInd = ind; word = {}; line.words.push(word) }
+      const body = isItem ? txt.slice(2) : txt, keyInd = isItem ? ind + 2 : ind;
+      if (isItem && (lineInd < 0 || ind === lineInd)) { lineInd = ind; line = { text: '', words: [] }; out.push(line); inWords = false; word = null }
+      else if (isItem && inWords && line) { word = {}; line.words.push(word); wordKeyInd = ind + 2 }
+      const kv = body.match(/^([a-z_]+):\s*(.*)$/);
       if (!kv || !line) continue;
-      const [, key, v] = kv, target = inWords && word && ind >= wordInd ? word : line;
-      if (target === line && key === 'words') { inWords = true; word = null; continue }
-      if (target === line && ind <= lineInd + 2 && key !== 'words') inWords = inWords && ind > lineInd + 2;
-      if (key === 'text') target.text = val(v); else if (key === 'start_ms' || key === 'end_ms') target[key] = +v;
+      const key = kv[1], v = kv[2];
+      if (inWords && word && keyInd >= wordKeyInd) { if (key === 'text') word.text = val(v); else if (key === 'start_ms' || key === 'end_ms') word[key] = +v; continue }
+      if (key === 'words') { inWords = true; word = null; continue }
+      inWords = false;
+      if (key === 'text') line.text = val(v); else if (key === 'start_ms' || key === 'end_ms') line[key] = +v;
     }
     return out.filter((l) => isFinite(l.start_ms)).map((l) => {
       const x = String(l.text || l.words.map((w) => w.text || '').join('')).replace(/\s+/g, ' ').trim(), t = l.start_ms / 1000;
-      const ws = l.words.filter((w) => isFinite(w.start_ms) && String(w.text || '').trim());
-      const w = ws.length ? ws.map((w) => ({ t: w.start_ms / 1000, x: String(w.text).trim() })) : null;
+      // un mot peut être découpé en syllabes (« Hel », « lo ») : on les recolle, l'heure du mot est celle de sa 1re syllabe
+      let w = [], sp = true;
+      for (const p of l.words) {
+        const raw = String(p.text || '');
+        if (!isFinite(p.start_ms) || !raw.trim()) { w = null; break }
+        if (sp || /^\s/.test(raw) || !w.length) w.push({ t: p.start_ms / 1000, x: raw.trim() }); else w[w.length - 1].x += raw.trim();
+        sp = /\s$/.test(raw);
+      }
+      if (w && !w.length) w = null;
       return w && w.map((v) => v.x).join(' ').replace(/\s+/g, ' ') === x ? { t, x, w } : { t, x };
     }).sort((a, b) => a.t - b.t);
   }
@@ -123,12 +133,21 @@ window.KaraEngine = (() => {
       const score = (x) => (x.syncedLyrics || x.hasWordSync ? 0 : 100) + (x.hasWordSync ? -5 : 0) + (dur && x.duration ? Math.abs(x.duration - dur) : 30);
       best = list.filter((x) => x.syncedLyrics || x.plainLyrics || x.hasWordSync).sort((a, b) => score(a) - score(b))[0] || best;
     }
+    // pas calée mot par mot ? une autre version de la même chanson l'est peut-être (résumé v2 : sans les paroles, avec hasWordSync)
+    if (!best || !best.hasWordSync) {
+      try {
+        const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
+        const ws = ((await lrclibGet('v2/search?' + q)) || []).filter((x) => x && x.hasWordSync && !x.instrumental && (!dur || !x.duration || Math.abs(x.duration - dur) <= 15));
+        ws.sort((a, b) => (dur && a.duration ? Math.abs(a.duration - dur) : 0) - (dur && b.duration ? Math.abs(b.duration - dur) : 0));
+        if (ws[0] && ws[0].id) { const g = await lrclibGet('get/' + ws[0].id); if (g && g.lyricsfile) best = g }
+      } catch (e) {}
+    }
     if (!best) return null;
     if (best.hasWordSync && !best.lyricsfile && best.id) best = (await lrclibGet('get/' + best.id)) || best;
     if (best.instrumental) return { instrumental: true };
     let lines = best.lyricsfile ? parseLyricsfile(best.lyricsfile) : [];
     if (!lines.some((l) => l.w)) { const s2 = parseLRC(best.syncedLyrics || ''); if (s2.length) lines = s2 }
-    return { lines, word: lines.some((l) => l.w), plain: best.plainLyrics || '', dur: best.duration || 0, name: (best.trackName || title) + ' — ' + (best.artistName || artist) };
+    return { lines, word: lines.some((l) => l.w), plain: best.plainLyrics || '', dur: best.duration || 0, name: (best.trackName || title) + ' — ' + (best.artistName || artist), id: best.id || 0 };
   }
   // paroles calées sur une autre version du morceau : on cherche le décalage qui fait tomber les débuts de lignes sur les reprises du chant
   function fitShift(lines, segs) {
