@@ -484,6 +484,9 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   check(/track_name=Hallelujah/.test(lrcAsked) && /duration=30/.test(lrcAsked), "LRCLIB mal interrogé : " + lrcAsked);
   const lr = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
   check(lr === "[00:01.00]<00:01.00>Hello <00:02.50>world\n[00:06.00]It's me", "paroles LRCLIB mal enregistrées : " + lr);
+  // à plus d'une seconde d'écart, aucune version n'est prise (paroles décalées) et l'appli le dit
+  const far = await page.evaluate(() => window.KaraEngine.lrclib("Hallelujah", "Leonard Cohen", 33.2, 1));
+  check(far && far.far === 2, "une version à 2,2 s d'écart ne doit pas être prise : " + JSON.stringify(far && { far: far.far, id: far.id }));
   await page.click("#sheet [data-kback]");
   await page.click('#sheet [data-kopen="s5"]');
   await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
