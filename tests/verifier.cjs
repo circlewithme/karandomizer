@@ -473,13 +473,14 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
     if (u.pathname === "/api/get") lrcAsked = req.url();
     // la version trouvée d'abord n'est calée que ligne par ligne ; une autre (id 7) l'est mot par mot
     const body = u.pathname === "/api/get" ? { id: 3, trackName: "Hallelujah", artistName: "Leonard Cohen", duration: 31, instrumental: false, hasWordSync: false, syncedLyrics: "[00:01.00]Hello world\n[00:06.00]It's me" }
-      : u.pathname === "/api/v2/search" ? [{ id: 3, duration: 31, hasWordSync: false }, { id: 7, duration: 30, hasWordSync: true, instrumental: false }]
+      : u.pathname === "/api/v2/search" ? [{ id: 3, duration: 31, hasWordSync: false }, { id: 9, duration: 45, hasWordSync: true, instrumental: false }, { id: 7, duration: 30, hasWordSync: true, instrumental: false }]
       : u.pathname === "/api/get/7" ? { id: 7, trackName: "Hallelujah", artistName: "Leonard Cohen", duration: 30, instrumental: false, hasWordSync: true, syncedLyrics: "[00:01.00]Hello world\n[00:06.00]It's me", lyricsfile: LF } : null;
     route.fulfill(body ? { contentType: "application/json", headers: cors, body: JSON.stringify(body) } : { status: 404, headers: cors, body: "" });
   });
   await page.click('#sheet [data-klyr="s5"]');
   await page.click('#sheet [data-klrclib="s5"]');
   await until(async () => /trouvées sur LRCLIB : 2 lignes, calées mot par mot/.test(await page.locator("#k-msg").innerText()), 8000, "paroles LRCLIB");
+  check(/version n° 7\b/.test(await page.locator("#k-msg").innerText()), "mauvaise version LRCLIB (celle de 45 s ne doit pas être prise)");
   check(/track_name=Hallelujah/.test(lrcAsked) && /duration=30/.test(lrcAsked), "LRCLIB mal interrogé : " + lrcAsked);
   const lr = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
   check(lr === "[00:01.00]<00:01.00>Hello <00:02.50>world\n[00:06.00]It's me", "paroles LRCLIB mal enregistrées : " + lr);

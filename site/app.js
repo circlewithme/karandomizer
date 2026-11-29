@@ -2060,7 +2060,8 @@ async function karaLrclib(id){
   const here=()=>$('#sheet-box').dataset.kind==='kly'&&$('#sheet-box').dataset.id===id&&!$('#sheet').hidden;
   let note,txt=null;
   try{
-    const res=await KE.lrclib(s.title,s.artist||'',await KE.duration(r.audio).catch(()=>0));
+    // une version calée mot par mot d'une autre durée n'est prise que si l'écart est petit : 3 s, ou 6 s quand la voix séparée permet de recaler
+    const res=await KE.lrclib(s.title,s.artist||'',await KE.duration(r.audio).catch(()=>0),r.voix?6:3);
     if(!res)note='Pas trouvée sur LRCLIB. Collez les paroles ci-dessous, puis « ✨ Caler les paroles collées avec l\'IA ».';
     else if(res.instrumental)note='LRCLIB indique un morceau instrumental (sans paroles).';
     else if(!res.lines.length){txt=res.plain;note=res.plain?'LRCLIB a les paroles mais pas calées : elles sont ci-dessous, touchez « ✨ Caler les paroles collées avec l\'IA ».':'Pas de paroles utilisables sur LRCLIB.'}
