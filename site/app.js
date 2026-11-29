@@ -1944,7 +1944,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidde
 /* --- Karaoké maison : votre musique (gardée sur cet appareil), voix retirée, tonalité, vitesse, paroles qui défilent (moteur : karaoke.js) --- */
 const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null,kAuto='',kSep='';
 const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioContext));
-function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
+function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);setTimeout(karaPrepResume,1500);if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
 const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 // bloc « Karaoké maison » de la fiche d'une chanson
 function karaSection(id){
@@ -1960,7 +1960,7 @@ async function karaInfo(id){
   let r=null;try{r=await KE.store.get(songKey(s))}catch(e){}
   const el=$('#k-info');if(!el||!r)return;
   const pl=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x):[],n=pl.length,txt=!n&&r.text?KE.plainLines(r.text).length:0,wd=pl.some(l=>l.w);
-  el.textContent='Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées '+(wd?'mot par mot':'ligne par ligne')+' ('+n+' lignes'+(r.src==='lrclib'?', LRCLIB':'')+')':txt?'paroles pas encore calées':'pas encore de paroles');
+  el.textContent=(kPrepQ.includes(id)?'⏳ '+(kPrepQ[0]===id?'Préparation automatique en cours':'En attente de préparation automatique')+' · ':'')+'Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées '+(wd?'mot par mot':'ligne par ligne')+' ('+n+' lignes'+(r.src==='lrclib'?', LRCLIB':'')+')':txt?'paroles pas encore calées':'pas encore de paroles');
   const sp=$('#k-sep');if(!sp)return;
   sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
@@ -1972,7 +1972,7 @@ async function karaSep(id,auto){
   let r=null;try{r=await KE.store.get(k)}catch(x){}if(!r)return;
   kSep=id;await karaInfo(id);
   const here=()=>!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id;
-  const show=(m,p)=>{if(!here())return;const e=$('#s-msg'),b=$('#k-sbar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
+  const show=(m,p)=>{prepLine(id,m,p);if(!here())return;const e=$('#s-msg'),b=$('#k-sbar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
   let note;
   try{
     const st=await KE.separate(r.audio,show);
@@ -1983,6 +1983,7 @@ async function karaSep(id,auto){
   }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
   kSep='';
   if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
+  return note;
 }
 async function karaAddFile(id,file){
   const s=songs[id],m=$('#s-msg');if(!s||!file)return;
@@ -1995,8 +1996,8 @@ async function karaAddFile(id,file){
     const k=songKey(s);let old=null;try{old=await KE.store.get(k)}catch(e){}
     await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:file.name||'musique',type:file.type||'',size:file.size,audio:file,lrc:old&&old.lrc||'',text:old&&old.text||'',off:old&&old.off||0,added:new Date().toISOString()});
     kKeys.add(k);openSheet(id,true);const m2=$('#s-msg');if(m2)m2.textContent='Musique ajoutée ! Ajoutez les paroles avec « 📝 Paroles ».';
-    // l'IA est déjà sur cet appareil : la séparation de la voix démarre toute seule, en arrière-plan
-    if(!kSep&&await KE.sepReady())karaSep(id,true);
+    // tout se prépare tout seul : séparation de la voix, puis paroles (LRCLIB, puis l'IA si LRCLIB n'a que le texte)
+    karaPrepAdd(id);
   }catch(e){const m2=$('#s-msg');if(m2)m2.textContent='Ce fichier n\'a pas pu être lu ou enregistré ('+(e&&e.name||'erreur')+'). Essayez un MP3.'}
 }
 // fenêtre « Paroles » : coller le texte, importer un .lrc, puis caler en écoutant
@@ -2027,14 +2028,14 @@ async function karaSaveText(id,txt){
   await KE.store.put(r);return r;
 }
 // calage automatique : l'IA (caleur.js) écoute la chanson et place chaque ligne
-async function karaAuto(id){
-  const s=songs[id],txt=$('#k-text')?$('#k-text').value:'';if(!s)return;
-  if(!KE.plainLines(txt).length){$('#k-msg').textContent='Collez d\'abord les paroles.';return}
+async function karaAuto(id,text,quiet){
+  const s=songs[id],txt=text!=null?text:$('#k-text')?$('#k-text').value:'';if(!s)return;
+  if(!KE.plainLines(txt).length){if(!quiet)$('#k-msg').textContent='Collez d\'abord les paroles.';return}
   let r=null;try{r=await karaSaveText(id,txt)}catch(x){}
-  if(!r){$('#k-msg').textContent='Enregistrement impossible sur cet appareil.';return}
-  kAuto=id;await openLyrics(id,'Préparation…');
+  if(!r){if(!quiet)$('#k-msg').textContent='Enregistrement impossible sur cet appareil.';return}
+  kAuto=id;if(!quiet)await openLyrics(id,'Préparation…');
   const here=()=>$('#sheet-box').dataset.kind==='kly'&&$('#sheet-box').dataset.id===id&&!$('#sheet').hidden;
-  const show=(m,p)=>{if(!here())return;const e=$('#k-msg'),b=$('#k-bar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
+  const show=(m,p)=>{if(quiet){kShow(id,m,p);return}if(!here())return;const e=$('#k-msg'),b=$('#k-bar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
   let note;
   try{
     // la voix seule donne un bien meilleur calage : si elle n'est pas encore séparée, on le fait d'abord
@@ -2053,18 +2054,19 @@ async function karaAuto(id){
     }
   }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':'Le calage automatique n\'a pas marché ('+e.message+'). Réessayez sur ordinateur, ou calez à la main.'}
   kAuto='';
-  if(here())openLyrics(id,note);else if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
+  if(quiet)kShow(id,note,1,true);
+  else if(here())openLyrics(id,note);else if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
 }
 // paroles toutes prêtes sur LRCLIB (gratuit) ; recalées sur votre fichier grâce à la voix séparée quand elle existe
-async function karaLrclib(id){
+async function karaLrclib(id,quiet){
   const s=songs[id];if(!s)return;const k=songKey(s);
   let r=null;try{r=await KE.store.get(k)}catch(x){}if(!r)return;
-  kAuto=id;await openLyrics(id,'Recherche sur LRCLIB…');
+  kAuto=id;if(quiet)kShow(id,'Recherche des paroles sur LRCLIB…',0);else await openLyrics(id,'Recherche sur LRCLIB…');
   const here=()=>$('#sheet-box').dataset.kind==='kly'&&$('#sheet-box').dataset.id===id&&!$('#sheet').hidden;
   let note,txt=null;
   try{
-    // seule une version de la même durée que votre fichier (à 1 seconde près) est acceptée
-    const res=await KE.lrclib(s.title,s.artist||'',await KE.duration(r.audio).catch(()=>0),1);
+    // une version de la même durée que votre fichier (à 1 s près) passe avant ; au pire jusqu'à 3 s d'écart
+    const res=await KE.lrclib(s.title,s.artist||'',await KE.duration(r.audio).catch(()=>0),3,1);
     if(res&&res.far!=null)note='LRCLIB n\'a pas de version de la même durée que votre fichier (la plus proche a '+res.far+' s d\'écart) : ses paroles seraient décalées. Collez les paroles ci-dessous, puis « ✨ Caler les paroles collées avec l\'IA ».';
     else if(!res)note='Pas trouvée sur LRCLIB. Collez les paroles ci-dessous, puis « ✨ Caler les paroles collées avec l\'IA ».';
     else if(res.instrumental)note='LRCLIB indique un morceau instrumental (sans paroles).';
@@ -2074,11 +2076,94 @@ async function karaLrclib(id){
       if(r.voix){const segs=KE.vad(await KE.voice16k(r.voix));shift=KE.fitShift(lines,segs);if(shift)lines=KE.shiftLines(lines,shift)}
       const r2=await KE.store.get(k);r2.lrc=KE.toLRC(lines);r2.text='';r2.off=0;r2.src='lrclib';await KE.store.put(r2);
       const n=lines.filter(l=>l.x).length;
-      note='🌐 Paroles trouvées sur LRCLIB : '+n+' lignes, '+(res.word?'calées mot par mot':'calées ligne par ligne')+(shift?' · décalées de '+(shift>0?'+':'')+String(shift).replace('.',',')+' s pour coller à votre fichier':'')+(res.id?' (version n° '+res.id+')':'')+'.'+(r.voix?'':' Astuce : séparez la voix avec l\'IA, l\'appli pourra alors recaler ces paroles sur votre fichier.');
+      note='🌐 Paroles trouvées sur LRCLIB : '+n+' lignes, '+(res.word?'calées mot par mot':'calées ligne par ligne')+(shift?' · décalées de '+(shift>0?'+':'')+String(shift).replace('.',',')+' s pour coller à votre fichier':'')+(res.gap>1?' · attention, version à '+String(res.gap).replace('.',',')+' s d\'écart de votre fichier':'')+(res.id?' (version n° '+res.id+')':'')+'.'+(r.voix?'':' Astuce : séparez la voix avec l\'IA, l\'appli pourra alors recaler ces paroles sur votre fichier.');
     }
   }catch(e){note='LRCLIB ne répond pas ('+e.message+'). Vérifiez la connexion, ou collez les paroles et utilisez l\'IA.'}
   kAuto='';
-  if(here()){await openLyrics(id,note);if(txt!=null){const a=$('#k-text');if(a)a.value=txt}}
+  if(!quiet&&here()){await openLyrics(id,note);if(txt!=null){const a=$('#k-text');if(a)a.value=txt}}
+  else if(quiet)kShow(id,note,1,true);
+  return {note,txt};
+}
+// progression d'une préparation, là où on la regarde : fenêtre Paroles ou fiche de la chanson, et Réglages
+function kShow(id,m,p,done){
+  prepLine(id,m,p,done);
+  const box=$('#sheet-box');if($('#sheet').hidden||box.dataset.id!==id)return;
+  if(box.dataset.kind==='kly'){const e=$('#k-msg'),b=$('#k-bar');if(e)e.textContent=m;if(b)b.style.width=Math.round((p||0)*100)+'%';if(done)openLyrics(id,m)}
+  else if(box.dataset.kind==='song'){if(done){openSheet(id,true)}const e=$('#s-msg');if(e)e.textContent=m}
+}
+// préparation automatique, une chanson après l'autre : 1) voix séparée par l'IA 2) paroles LRCLIB 3) l'IA cale le texte si LRCLIB n'a que lui
+// (la liste est gardée avec chaque chanson, champ « pend », et reprend au prochain lancement si l'appli a été fermée)
+let kPrepQ=[],kPrepOn=false,kPrepCur='',kPrepMsg='';
+const kTv=()=>document.documentElement.classList.contains('tv');
+async function karaPrepAdd(id){
+  if(!kOk()||kTv()||!songs[id]||(TEST&&TEST.noPrep))return;
+  if(!kPrepQ.includes(id))kPrepQ.push(id);
+  try{const r=await KE.store.get(songKey(songs[id]));if(r&&!r.pend){r.pend=true;await KE.store.put(r)}}catch(e){}
+  prepLine();karaPrepRun();
+}
+async function karaPrepRun(){
+  if(kPrepOn)return;kPrepOn=true;
+  while(kPrepQ.length){
+    const id=kPrepQ[0];kPrepCur=id;
+    try{await karaPrep(id)}catch(e){}
+    kPrepQ.shift();
+    try{const r=songs[id]&&await KE.store.get(songKey(songs[id]));if(r&&r.pend){r.pend=false;await KE.store.put(r)}}catch(e){}
+  }
+  kPrepOn=false;kPrepCur='';prepLine();
+}
+const kIdle=()=>new Promise(ok=>{const w=()=>(kSep||kAuto)?setTimeout(w,500):ok();w()});
+async function karaPrep(id){
+  const s=songs[id];if(!s)return;const k=songKey(s);
+  let r=await KE.store.get(k);if(!r)return;
+  if(!r.voix){await kIdle();await karaSep(id);r=await KE.store.get(k);if(!r)return}
+  if(!r.lrc&&!(r.text&&KE.plainLines(r.text).length)){
+    await kIdle();const L=await karaLrclib(id,true);
+    if(L&&L.txt&&KE.plainLines(L.txt).length){await kIdle();await karaAuto(id,L.txt,true)}
+  }else if(!r.lrc&&r.text){await kIdle();await karaAuto(id,r.text,true)}
+}
+// ligne d'état dans Réglages → Karaoké maison
+function prepLine(id,m,p,done){
+  if(id&&m!=null)kPrepMsg=(songs[id]?songs[id].title+' : ':'')+m;
+  const e=$('#k-prep');if(!e)return;
+  const n=kPrepQ.length;
+  e.textContent=n?'Préparation automatique : '+n+' chanson'+(n>1?'s':'')+' en cours ou en attente. '+kPrepMsg:kPrepMsg?'Préparation terminée. Dernier message : '+kPrepMsg:'';
+}
+// au démarrage : on reprend les chansons dont la préparation n'était pas finie
+async function karaPrepResume(){
+  if(!kOk()||kTv())return;
+  for(const k of kKeys){
+    try{const r=await KE.store.get(k);if(!r||!r.pend)continue;const id=Object.keys(songs).find(i=>songKey(songs[i])===k);if(id)karaPrepAdd(id)}catch(e){}
+  }
+}
+// dossier de musique : on retrouve le fichier de chaque chanson du catalogue (nom du fichier, étiquettes titre/artiste)
+const AUDIO_EXT=/\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm)$/i;
+async function karaFolder(files){
+  const msg=$('#k-dirmsg');const list=[...files].filter(f=>AUDIO_EXT.test(f.name)&&f.size>0&&f.size<=80e6);
+  if(!list.length){msg.textContent='Aucun fichier de musique dans ce dossier (MP3, M4A, FLAC, WAV, OGG).';return}
+  msg.textContent='Lecture de '+list.length+' fichier'+(list.length>1?'s':'')+'…';
+  const want=Object.keys(songs).filter(id=>!kKeys.has(songKey(songs[id])));
+  const keyT=t=>norm(stripVersions(t||'')).replace(/ /g,'');
+  const byTitle={};for(const id of want){const t=keyT(songs[id].title);(byTitle[t]=byTitle[t]||[]).push(id)}
+  const found={};let i=0;
+  for(const f of list){
+    if(++i%10===0)msg.textContent='Lecture des fichiers… '+i+' / '+list.length;
+    const tg=await KE.readTags(f),nm=KE.nameTags(f.name,f.webkitRelativePath||'');
+    for(const c of [tg.title?tg:null,nm]){
+      if(!c||!c.title)continue;
+      const ids=byTitle[keyT(c.title)]||[];
+      const id=ids.find(x=>!c.artist||!songs[x].artist||sameArtist(c.artist,[songs[x].artist])||keyT(c.artist)===keyT(songs[x].artist));
+      if(id){const old=found[id];const better=!old||(/\.flac$/i.test(f.name)&&!/\.flac$/i.test(old.name))||(!/\.flac$/i.test(old.name)&&f.size>old.size);if(better)found[id]=f;break}
+    }
+  }
+  const ids=Object.keys(found);let saved=0;
+  for(const id of ids){
+    const s=songs[id],f=found[id],k=songKey(s);
+    try{await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:f.name,type:f.type||'',size:f.size,audio:f,lrc:'',text:'',off:0,added:new Date().toISOString(),pend:true});kKeys.add(k);saved++;karaPrepAdd(id)}catch(e){}
+  }
+  const left=want.length-saved;
+  msg.textContent=saved?'🎵 '+saved+' musique'+(saved>1?'s':'')+' retrouvée'+(saved>1?'s':'')+' et ajoutée'+(saved>1?'s':'')+' sur '+list.length+' fichier'+(list.length>1?'s':'')+'. La voix et les paroles se préparent toutes seules, une chanson après l\'autre.'+(left?' '+left+' chanson'+(left>1?'s':'')+' du catalogue sans musique trouvée.':'')
+    :'Aucun fichier ne correspond aux chansons du catalogue sans musique ('+want.length+'). Les noms de fichiers doivent ressembler à « Artiste - Titre ».';
+  showScreen();
 }
 // lecteur plein écran
 async function openKara(id,o){
@@ -2237,6 +2322,7 @@ $('#sheet').addEventListener('click',async e=>{
   }
 });
 kLoadKeys();
+{const d=$('#k-dir');if(d){if(!kOk()||kTv())$('#kara-panel').hidden=true;d.addEventListener('change',()=>{if(d.files&&d.files.length)karaFolder(d.files);d.value=''})}}
 
 /* démarrage */
 loadLocal();
