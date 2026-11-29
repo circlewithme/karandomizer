@@ -1967,7 +1967,7 @@ async function karaInfo(id){
     :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ 170 Mo), puis quelques minutes. À faire plutôt sur ordinateur.</p>';
 }
 // séparation de la voix par l'IA (separeur.js), une fois par chanson ; le résultat est gardé avec la musique
-async function karaSep(id){
+async function karaSep(id,auto){
   const s=songs[id];if(!s||kSep)return;const k=songKey(s);
   let r=null;try{r=await KE.store.get(k)}catch(x){}if(!r)return;
   kSep=id;await karaInfo(id);
@@ -1978,7 +1978,8 @@ async function karaSep(id){
     const st=await KE.separate(r.audio,show);
     const r2=await KE.store.get(k);if(!r2)throw new Error('musique retirée entre-temps');
     r2.instru=st.instru;r2.voix=st.voix;await KE.store.put(r2);
-    note='🤖 Voix séparée ! Dans le karaoké, « Sans » donne la musique seule.'+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
+    const how=st.dev==='gpu'?'carte graphique':st.dev==='cpu'?'processeur':'';
+    note='🤖 Voix séparée'+(st.secs!=null?' en '+(st.secs<1?'moins d\'une seconde':st.secs>=60?Math.floor(st.secs/60)+' min '+String(st.secs%60).padStart(2,'0'):st.secs+' s')+(how?' ('+how+')':''):'')+' ! Dans le karaoké, « Sans » donne la musique seule.'+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
   }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
   kSep='';
   if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
@@ -1994,6 +1995,8 @@ async function karaAddFile(id,file){
     const k=songKey(s);let old=null;try{old=await KE.store.get(k)}catch(e){}
     await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:file.name||'musique',type:file.type||'',size:file.size,audio:file,lrc:old&&old.lrc||'',text:old&&old.text||'',off:old&&old.off||0,added:new Date().toISOString()});
     kKeys.add(k);openSheet(id,true);const m2=$('#s-msg');if(m2)m2.textContent='Musique ajoutée ! Ajoutez les paroles avec « 📝 Paroles ».';
+    // l'IA est déjà sur cet appareil : la séparation de la voix démarre toute seule, en arrière-plan
+    if(!kSep&&await KE.sepReady())karaSep(id,true);
   }catch(e){const m2=$('#s-msg');if(m2)m2.textContent='Ce fichier n\'a pas pu être lu ou enregistré ('+(e&&e.name||'erreur')+'). Essayez un MP3.'}
 }
 // fenêtre « Paroles » : coller le texte, importer un .lrc, puis caler en écoutant

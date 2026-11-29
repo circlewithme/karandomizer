@@ -239,7 +239,14 @@ window.KaraEngine = (() => {
   }
   let sepWorker = null;
   // renvoie {instru, voix} : deux fichiers WAV (musique seule en stéréo, voix seule en mono) ; onProg(texte, 0-1)
+  // l'IA est-elle déjà sur cet appareil ? (pour lancer la séparation toute seule sans téléchargement surprise)
+  const SEP_MODEL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
+  async function sepReady() {
+    if (window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.sep) return true;
+    try { const c = await caches.open('kararoulette-ia'); return !!(await c.match(SEP_MODEL)) } catch (e) { return false }
+  }
   async function separate(blob, onProg) {
+    const t0 = performance.now();
     onProg && onProg('Préparation de la chanson…', 0);
     const [left, right] = await decode44(blob);
     let r;
@@ -264,7 +271,7 @@ window.KaraEngine = (() => {
     onProg && onProg('Enregistrement…', 0.97);
     const v = r.voice, n = v.left.length, mono = new Float32Array(n);
     for (let i = 0; i < n; i++) mono[i] = (v.left[i] + v.right[i]) / 2;
-    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100) };
+    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100), secs: Math.round((performance.now() - t0) / 1000), dev: r.dev || '' };
   }
 
   /* ---------- lecteur ---------- */
@@ -565,5 +572,5 @@ window.KaraEngine = (() => {
     return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  return { store, sepReady, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
 })();
