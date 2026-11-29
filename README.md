@@ -109,7 +109,7 @@ Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans 
 
 ### Importer une playlist YouTube de son compte Google
 
-**Réglages → Importer → « Importer une playlist YouTube »** : Google demande la permission de *voir* votre compte YouTube (l'appli ne peut rien modifier), puis vos playlists s'affichent (et « Vidéos que j'aime »). Touchez-en une : chaque vidéo devient une chanson du catalogue, avec cette vidéo comme lien pour chanter. Titre et artiste sont lus dans le titre de la vidéo, puis complétés par iTunes (pochette, année, style). Les chansons déjà présentes ne sont pas ajoutées en double (elles reçoivent la vidéo si elles n'en avaient pas). La permission dure une heure ; après, Google la redemande.
+**Réglages → Importer → « Importer une playlist YouTube »** : Google demande la permission de *voir* votre compte YouTube (l'appli ne peut rien modifier), puis vos playlists s'affichent (et « Vidéos que j'aime »). Touchez-en une : chaque vidéo devient une chanson du catalogue, avec cette vidéo comme lien pour chanter. Titre et artiste sont lus dans le titre de la vidéo, puis complétés par iTunes (pochette, année, style). Les chansons déjà présentes ne sont pas ajoutées en double (elles reçoivent la vidéo si elles n'en avaient pas). La permission dure une heure ; après, Google la redemande. La playlist n'est **pas suivie en direct** : les playlists importées restent listées sous le bouton, et **« 🔄 Mettre à jour »** relit la playlist pour ajouter les nouvelles chansons (« Tout mettre à jour » pour toutes). Une chanson retirée sur YouTube reste dans le catalogue.
 
 À régler une fois dans Google (sinon Google affiche une erreur ou refuse) :
 

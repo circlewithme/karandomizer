@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.28-6';
+const APP_VERSION='2026.11.29';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -477,7 +477,7 @@ $('#q-acts').addEventListener('click',e=>{
   else if(a==='hide'){qTotal=0;saveQ();showQueue()}
 });
 /* lecture des fichiers d'import (CSV, TXT, exports Excel abîmés) */
-const VERSION_RE=/\b(live|remaster(ed)?|version|mix|edit|mono|stereo|deluxe|expanded|acoustic|karaok\w*|instrumental|lyrics?|official|video|audio|soundtrack|feat\.?|ft\.?|avec|with|bonus|demo|hd|key)\b|^\s*\d{4}\s*$/i;
+const VERSION_RE=/\b(live|remaster(ed)?|version|mix|edit|mono|stereo|deluxe|expanded|acoustic|karaok\w*|instrumental|lyrics?|official|officiel(le)?|clip|paroles|video|vid[ée]o|audio|soundtrack|feat\.?|ft\.?|avec|with|bonus|demo|hd|key)\b|^\s*\d{4}\s*$/i;
 function stripVersions(t){
   let prev;
   do{prev=t;t=t.replace(/\s*[\(\[]([^\(\)\[\]]*)[\)\]]/g,(m,inner)=>VERSION_RE.test(inner)?'':m)}while(t!==prev);
@@ -2038,26 +2038,58 @@ function renderYtSheet(note){
    +'</div><p class="hint">L\'appli lit seulement vos playlists, elle ne change rien sur YouTube. Les vidéos privées ou supprimées sont ignorées.</p>';
   $('#sheet').hidden=false;
 }
+// lit une playlist et ajoute ses nouvelles chansons ; renvoie le résumé (« 3 chansons ajoutées · 1 déjà là. »)
+async function ytImportList(p,say){
+  const rows=[];let page='',seen=0,skip=0;
+  for(let k=0;k<10;k++){say('Lecture de « '+p.name+' »… '+seen+' vidéo'+(seen>1?'s':''));
+    const j=await ytApi('playlistItems?part=snippet&maxResults=50&playlistId='+encodeURIComponent(p.id)+(page?'&pageToken='+encodeURIComponent(page):''));
+    for(const it of j.items||[]){seen++;const sn=it.snippet||{},vid=sn.resourceId&&sn.resourceId.videoId||'',r=/^[A-Za-z0-9_-]{11}$/.test(vid)&&fromYtVideo(sn.title,sn.videoOwnerChannelTitle);
+      if(r&&norm(r.title))rows.push({...r,link:'https://www.youtube.com/watch?v='+vid});else skip++}
+    page=j.nextPageToken;if(!page)break}
+  const {n,dup,linked}=addRows(rows);
+  ytSaved=ytSaved.filter(x=>x.id!==p.id);ytSaved.unshift({id:p.id,name:p.name,at:today()});ytSaved=ytSaved.slice(0,30);saveYtSaved();renderYtSaved();
+  return{n,text:!rows.length?'aucune chanson lisible.':(n?plural(n)+' ajoutée'+(n>1?'s':''):'aucune nouvelle chanson')+(dup?' · '+dup+' déjà là'+(linked?' (vidéo ajoutée à '+linked+')':''):'')+(skip?' · '+skip+' vidéo'+(skip>1?'s':'')+' ignorée'+(skip>1?'s':''):'')+'.'};
+}
 async function importYtPlaylist(i){
   const p=ytPls&&ytPls[i];if(!p||ytImpBusy)return;ytImpBusy=true;const m=()=>$('#ytp-msg');
   const say=t=>{if(m())m().textContent=t};
   try{
-    const rows=[];let page='',seen=0,skip=0;
-    for(let k=0;k<10;k++){say('Lecture de « '+p.name+' »… '+seen+' vidéo'+(seen>1?'s':''));
-      const j=await ytApi('playlistItems?part=snippet&maxResults=50&playlistId='+encodeURIComponent(p.id)+(page?'&pageToken='+encodeURIComponent(page):''));
-      for(const it of j.items||[]){seen++;const sn=it.snippet||{},vid=sn.resourceId&&sn.resourceId.videoId||'',r=/^[A-Za-z0-9_-]{11}$/.test(vid)&&fromYtVideo(sn.title,sn.videoOwnerChannelTitle);
-        if(r&&norm(r.title))rows.push({...r,link:'https://www.youtube.com/watch?v='+vid});else skip++}
-      page=j.nextPageToken;if(!page)break}
-    const {n,dup,linked}=addRows(rows);
-    const t=!rows.length?'Aucune chanson lisible dans cette playlist.':(n?plural(n)+' ajoutée'+(n>1?'s':''):'Aucune nouvelle chanson')+(dup?' · '+dup+' déjà là'+(linked?' (vidéo ajoutée à '+linked+')':''):'')+(skip?' · '+skip+' vidéo'+(skip>1?'s':'')+' ignorée'+(skip>1?'s':''):'')+'.';
-    p.done=t;$('#imp-msg').textContent='Playlist « '+p.name+' » : '+t+(n?' Les pochettes et les années arrivent petit à petit.':'');
-    if($('#sheet-box').dataset.kind==='ytpl'&&!$('#sheet').hidden)renderYtSheet('« '+p.name+' » : '+t);
+    const {n,text}=await ytImportList(p,say),t=text[0].toUpperCase()+text.slice(1);
+    p.done=t;$('#imp-msg').textContent='Playlist « '+p.name+' » : '+text+(n?' Les pochettes et les années arrivent petit à petit.':'');
+    if($('#sheet-box').dataset.kind==='ytpl'&&!$('#sheet').hidden)renderYtSheet('« '+p.name+' » : '+text);
   }catch(e){say(ytImpMsg(e))}
   finally{ytImpBusy=false}
 }
+/* playlists déjà importées (sur cet appareil) : « 🔄 Mettre à jour » relit la playlist et n'ajoute que les nouvelles chansons */
+let ytSaved=[];
+try{const v=JSON.parse(localStorage.getItem('karaoke-ytpl')||'[]');if(Array.isArray(v))ytSaved=v.filter(x=>x&&typeof x.id==='string'&&typeof x.name==='string')}catch(e){}
+function saveYtSaved(){try{localStorage.setItem('karaoke-ytpl',JSON.stringify(ytSaved))}catch(e){}}
+const frDate=d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')?d.slice(8,10)+'/'+d.slice(5,7):'';
+function renderYtSaved(){
+  const box=$('#yt-saved');if(!box)return;box.hidden=!ytSaved.length||$('#imp-yt').hidden;
+  box.innerHTML=ytSaved.length?'<p class="hint">Playlists importées : touchez 🔄 pour ajouter les nouvelles chansons.</p><ul class="ytsaved">'
+   +ytSaved.map((p,i)=>'<li><span><b>'+esc(p.name)+'</b><small>'+(p.at?'mise à jour le '+frDate(p.at):'')+'</small></span><button class="btn" type="button" data-ytup="'+i+'" aria-label="Mettre à jour '+esc(p.name)+'">🔄 Mettre à jour</button><button class="iconbtn" type="button" data-ytforget="'+i+'" aria-label="Oublier '+esc(p.name)+'">'+IC.x+'</button></li>').join('')+'</ul>'
+   +(ytSaved.length>1?'<button class="btn main" type="button" data-ytup="all" style="justify-self:start">🔄 Tout mettre à jour</button>':''):'';
+}
+async function ytUpdate(which){
+  if(ytImpBusy)return;const list=which==='all'?ytSaved.slice():[ytSaved[+which]].filter(Boolean);if(!list.length)return;
+  ytImpBusy=true;const msg=$('#imp-msg'),say=t=>{msg.textContent=t};const btns=[...document.querySelectorAll('#yt-saved button,#imp-yt')];btns.forEach(b=>b.disabled=true);
+  const out=[];let total=0;
+  try{
+    say('Connexion à Google…');await ytAuth();
+    for(const p of list){try{const r=await ytImportList(p,say);total+=r.n;out.push('« '+p.name+' » : '+r.text)}
+      catch(e){if(/^yt\/(\d+|playlistNotFound)$/.test(String(e.code))){out.push('« '+p.name+' » : introuvable sur YouTube (supprimée ou privée ?).')}else throw e}}
+    say(out.join(' ')+(total?' Les pochettes et les années arrivent petit à petit.':''));
+  }catch(e){say((out.length?out.join(' ')+' ':'')+ytImpMsg(e))}
+  finally{ytImpBusy=false;document.querySelectorAll('#yt-saved button,#imp-yt').forEach(b=>b.disabled=false)}
+}
+$('#yt-saved').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.ytup)ytUpdate(t.dataset.ytup);
+  else if(t.dataset.ytforget&&!ytImpBusy){ytSaved.splice(+t.dataset.ytforget,1);saveYtSaved();renderYtSaved()}});
 $('#imp-yt').addEventListener('click',openYtPlaylists);
 $('#sheet').addEventListener('click',e=>{const t=e.target.closest('[data-ytimp]');if(t&&$('#sheet-box').dataset.kind==='ytpl')importYtPlaylist(+t.dataset.ytimp)});
 if(!(TEST&&typeof TEST.ytToken==='string')&&(/KararouletteApp/.test(navigator.userAgent)?!nativeGoogle():!canSync)){$('#imp-yt').hidden=true;$('#imp-yt-hint').hidden=true}
+renderYtSaved();
 
 // --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
 {const app=/KararouletteApp/.test(navigator.userAgent)||document.documentElement.classList.contains('tv');let tvBack=null,tvAux=null;
