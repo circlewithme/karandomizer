@@ -162,6 +162,15 @@
     </div>
   </div>
 
+  <div class="panel" id="kara-panel">
+    <h3>🎤 Karaoké maison</h3>
+    <p class="hint">Choisissez le dossier où se trouve votre musique (MP3, FLAC, M4A…) : l'appli retrouve le fichier de chaque chanson du catalogue, puis sépare la voix et cherche les paroles, toute seule. Les fichiers restent sur cet appareil. À faire plutôt sur ordinateur.</p>
+    <label class="btn main" for="k-dir" style="justify-self:start">📁 Choisir mon dossier de musique</label>
+    <input type="file" id="k-dir" webkitdirectory multiple hidden>
+    <p class="msg" id="k-dirmsg" role="status"></p>
+    <p class="hint" id="k-prep" role="status"></p>
+  </div>
+
   <div class="panel">
     <h3>Sauvegarde</h3>
     <p class="hint">Un fichier qui garde tout votre catalogue. Pour le remettre, utilisez « Importer un fichier ».</p>

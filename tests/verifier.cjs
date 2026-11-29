@@ -349,7 +349,7 @@ function wavStereo(sec, center, left, right) {
 }
 
 test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité, calage, tirage", async ({ base }) => {
-  const { ctx, page } = await newPhone(base, { s5: SEED.s5 });
+  const { ctx, page } = await newPhone(base, { s5: SEED.s5 }, { noPrep: true });   // ici, chaque étape est lancée à la main
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s5"]');
   await page.waitForSelector('#sheet label[for="k-file"]');
@@ -484,9 +484,11 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   check(/track_name=Hallelujah/.test(lrcAsked) && /duration=30/.test(lrcAsked), "LRCLIB mal interrogé : " + lrcAsked);
   const lr = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
   check(lr === "[00:01.00]<00:01.00>Hello <00:02.50>world\n[00:06.00]It's me", "paroles LRCLIB mal enregistrées : " + lr);
-  // à plus d'une seconde d'écart, aucune version n'est prise (paroles décalées) et l'appli le dit
-  const far = await page.evaluate(() => window.KaraEngine.lrclib("Hallelujah", "Leonard Cohen", 33.2, 1));
-  check(far && far.far === 2, "une version à 2,2 s d'écart ne doit pas être prise : " + JSON.stringify(far && { far: far.far, id: far.id }));
+  // pas de version à 1 s près : une version jusqu'à 3 s d'écart est prise en dernier recours (écart signalé) ; au-delà, rien
+  const near3 = await page.evaluate(() => window.KaraEngine.lrclib("Hallelujah", "Leonard Cohen", 33.2, 3, 1));
+  check(near3 && near3.id === 3 && near3.gap === 2.2, "une version à 2,2 s d'écart devrait être prise en dernier recours : " + JSON.stringify(near3 && { id: near3.id, gap: near3.gap, far: near3.far }));
+  const far = await page.evaluate(() => window.KaraEngine.lrclib("Hallelujah", "Leonard Cohen", 35, 3, 1));
+  check(far && far.far === 4, "une version à 4 s d'écart ne doit pas être prise : " + JSON.stringify(far && { far: far.far, id: far.id }));
   await page.click("#sheet [data-kback]");
   await page.click('#sheet [data-kopen="s5"]');
   await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
@@ -508,12 +510,56 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   // retirer la musique : deux appuis
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s5"]');
-  // l'IA est déjà sur l'appareil : un nouveau fichier est séparé tout seul, et le message dit combien de temps ça a pris
-  await page.setInputFiles("#k-file", { name: "hallelujah2.wav", mimeType: "audio/wav", buffer: wavStereo(10, 440, 220, 330) });
-  await until(async () => /Voix séparée en /.test(await page.locator("#s-msg").innerText()), 15000, "séparation lancée toute seule après l'ajout");
   await page.click('#sheet [data-kdel="s5"]');
   await page.click('#sheet [data-kdel="s5"]');
   await until(async () => await page.locator('#sheet label[for="k-file"]').isVisible(), 3000, "musique retirée");
+  await ctx.close();
+});
+
+test("Karaoké maison : dossier de musique, voix et paroles préparées toutes seules", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, { s1: SEED.s1, s3: SEED.s3, s5: SEED.s5 });
+  const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "lrclib-client, content-type" };
+  await ctx.route("https://lrclib.net/**", (route) => {
+    const req = route.request(), u = new URL(req.url()), t = u.searchParams.get("track_name") || "";
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    let body = null;
+    // Dancing Queen : paroles calées ligne par ligne ; Highway to Hell : seulement le texte (l'IA doit le caler)
+    if (u.pathname === "/api/get" && t === "Dancing Queen") body = { id: 1, duration: 12, instrumental: false, hasWordSync: false, syncedLyrics: "[00:01.00]You can dance\n[00:04.00]You can jive" };
+    else if (u.pathname === "/api/search" && t === "Highway to Hell") body = [{ id: 5, duration: 12, instrumental: false, plainLyrics: "Living easy\nLiving free" }];
+    else if (u.pathname === "/api/v2/search") body = [];
+    route.fulfill(body ? { contentType: "application/json", headers: cors, body: JSON.stringify(body) } : { status: 404, headers: cors, body: "" });
+  });
+  await page.evaluate(() => {
+    window.KARA_TEST.sep = async (l, r) => { const n = l.length, v = new Float32Array(n), a = new Float32Array(n); for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2 } return { voice: { left: v, right: v }, instru: { left: a, right: a } } };
+    window.KARA_TEST.asr = async () => [{ w: "Living", t: 1 }, { w: "easy", t: 1.5 }, { w: "Living", t: 3 }, { w: "free", t: 3.5 }];
+  });
+  await tab(page, "reglages");
+  // un vrai dossier sur le disque (le choix d'un dossier l'exige)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kara-musique-"));
+  fs.writeFileSync(path.join(dir, "ABBA - Dancing Queen.wav"), wavStereo(12, 440, 220, 330));
+  fs.writeFileSync(path.join(dir, "07 - Highway to Hell.wav"), wavStereo(12, 330, 220, 0));
+  fs.writeFileSync(path.join(dir, "Inconnu - Truc.wav"), wavStereo(2, 440, 0, 0));
+  fs.writeFileSync(path.join(dir, "pochette.jpg"), "x");
+  await page.setInputFiles("#k-dir", dir);
+  await until(async () => /2 musiques retrouvées et ajoutées sur 3 fichiers/.test(await page.locator("#k-dirmsg").innerText()), 8000, "musiques retrouvées dans le dossier");
+  const rec = (k) => page.evaluate((k) => window.KaraEngine.store.get(k).then((r) => r && { voix: !!r.voix, lrc: r.lrc, src: r.src || "", pend: !!r.pend }), k);
+  await until(async () => { const a = await rec("dancing queen|abba"), b = await rec("highway to hell|ac dc"); return a && b && a.voix && b.voix && a.lrc && b.lrc && !a.pend && !b.pend }, 20000, "voix séparée et paroles calées pour les deux chansons");
+  const a = await rec("dancing queen|abba"), b = await rec("highway to hell|ac dc");
+  check(a.src === "lrclib" && /You can jive/.test(a.lrc), "paroles LRCLIB non prises pour Dancing Queen : " + JSON.stringify(a));
+  check(/^\[00:01\.00\]<00:01\.00>Living <00:01\.50>easy\n\[00:03\.00\]/.test(b.lrc), "texte de LRCLIB non calé par l'IA pour Highway to Hell : " + JSON.stringify(b.lrc));
+  check(!(await rec("hallelujah|leonard cohen")), "une chanson sans fichier a reçu une musique");
+  await until(async () => /Préparation terminée/.test(await page.locator("#k-prep").innerText()), 5000, "état « Préparation terminée » dans Réglages");
+  // étiquettes d'un vrai MP3 (ID3, accents en UTF-16) et noms de fichiers
+  const tg = await page.evaluate(async () => {
+    const enc = (s) => { const b = []; for (const c of s) { const x = c.charCodeAt(0); b.push(x & 255, x >> 8) } return b };
+    const fr = (id, body) => { const n = body.length; return [...id].map((c) => c.charCodeAt(0)).concat([0, 0, 0, n, 0, 0], body) };
+    const frames = fr("TIT2", [1, 0xff, 0xfe, ...enc("Ne me quitte pas")]).concat(fr("TPE1", [3, ...new TextEncoder().encode("Jacques Brel")]));
+    const n = frames.length, head = [0x49, 0x44, 0x33, 3, 0, 0, 0, 0, (n >> 7) & 127, n & 127];
+    return { id3: await window.KaraEngine.readTags(new Blob([new Uint8Array([...head, ...frames, 0, 0, 0])])), nm: window.KaraEngine.nameTags("03 - Zombie.flac", "Musique/The Cranberries/No Need to Argue/03 - Zombie.flac") };
+  });
+  check(tg.id3.title === "Ne me quitte pas" && tg.id3.artist === "Jacques Brel", "étiquettes ID3 mal lues : " + JSON.stringify(tg.id3));
+  check(tg.nm.title === "Zombie" && tg.nm.artist === "The Cranberries", "nom de fichier mal lu : " + JSON.stringify(tg.nm));
+  fs.rmSync(dir, { recursive: true, force: true });
   await ctx.close();
 });
 

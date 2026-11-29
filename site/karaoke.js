@@ -75,6 +75,60 @@ window.KaraEngine = (() => {
   // ligne en cours à l'instant t (-1 avant la première)
   function lineAt(lines, t) { let lo = 0, hi = lines.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (lines[m].t <= t) { r = m; lo = m + 1 } else hi = m - 1 } return r }
 
+  /* ---------- reconnaître un fichier de musique : titre et artiste ---------- */
+  // dans le fichier lui-même : étiquettes ID3 (MP3) ou commentaires Vorbis (FLAC) ; renvoie {title, artist} (vides si rien)
+  async function readTags(file) {
+    const out = { title: '', artist: '' };
+    let b; try { b = new Uint8Array(await file.slice(0, 262144).arrayBuffer()) } catch (e) { return out }
+    const txt = (enc, u) => {
+      let d = 'latin1';
+      if (enc === 1) { d = u[0] === 0xfe && u[1] === 0xff ? 'utf-16be' : 'utf-16le'; if ((u[0] === 0xff && u[1] === 0xfe) || (u[0] === 0xfe && u[1] === 0xff)) u = u.subarray(2) }
+      else if (enc === 2) d = 'utf-16be'; else if (enc === 3) d = 'utf-8';
+      try { return new TextDecoder(d).decode(u).replace(/\u0000.*$/s, '').trim() } catch (e) { return '' }
+    };
+    const ss = (i) => ((b[i] & 127) << 21) | ((b[i + 1] & 127) << 14) | ((b[i + 2] & 127) << 7) | (b[i + 3] & 127);
+    if (b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) {
+      const v = b[3], end = Math.min(b.length, 10 + ss(6));
+      let i = 10;
+      if (v >= 3 && b[5] & 0x40) i += v === 4 ? ss(10) : 4 + ((b[10] << 24) | (b[11] << 16) | (b[12] << 8) | b[13]);
+      const idLen = v === 2 ? 3 : 4, hd = v === 2 ? 6 : 10;
+      while (i + hd < end) {
+        const id = String.fromCharCode(...b.subarray(i, i + idLen));
+        const sz = v === 2 ? (b[i + 3] << 16) | (b[i + 4] << 8) | b[i + 5] : v === 4 ? ss(i + 4) : ((b[i + 4] << 24) | (b[i + 5] << 16) | (b[i + 6] << 8) | b[i + 7]) >>> 0;
+        if (!/^[A-Z0-9]+$/.test(id) || sz <= 0 || i + hd + sz > b.length) break;
+        const val = () => txt(b[i + hd], b.subarray(i + hd + 1, i + hd + sz));
+        if (id === 'TIT2' || id === 'TT2') out.title = val(); else if (id === 'TPE1' || id === 'TP1') out.artist = val();
+        i += hd + sz;
+      }
+    } else if (b[0] === 0x66 && b[1] === 0x4c && b[2] === 0x61 && b[3] === 0x43) {
+      let i = 4, last = false;
+      while (!last && i + 4 <= b.length) {
+        last = !!(b[i] & 0x80); const type = b[i] & 0x7f, len = (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
+        if (type === 4 && i + 4 + len <= b.length) {
+          const dv = new DataView(b.buffer, b.byteOffset + i + 4, len), u8 = b.subarray(i + 4, i + 4 + len), td = new TextDecoder('utf-8');
+          let o = 4 + dv.getUint32(0, true); const n = dv.getUint32(o, true); o += 4;
+          for (let k = 0; k < n && o + 4 <= len; k++) {
+            const l = dv.getUint32(o, true), kv = td.decode(u8.subarray(o + 4, o + 4 + l)), eq = kv.indexOf('=');
+            const key = kv.slice(0, eq).toUpperCase(), val = kv.slice(eq + 1).trim();
+            if (key === 'TITLE' && !out.title) out.title = val; else if (key === 'ARTIST' && !out.artist) out.artist = val;
+            o += 4 + l;
+          }
+          break;
+        }
+        i += 4 + len;
+      }
+    }
+    return out;
+  }
+  // d'après le nom : « Artiste - Titre.mp3 », « 03 - Titre.flac », « 03. Artiste - Titre.mp3 » ; le dossier parent peut donner l'artiste
+  function nameTags(name, path) {
+    let n = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '').replace(/_/g, ' ').replace(/^\s*\d{1,3}\s*[-.)_ ]\s*/, '').trim();
+    const parts = n.split(/\s+[-–—]\s+/);
+    if (parts.length >= 2) return { artist: parts[0].trim(), title: parts.slice(1).join(' - ').replace(/^\s*\d{1,3}\s*[-.)]\s*/, '').trim() };
+    const dirs = String(path || '').split('/').slice(0, -1).filter(Boolean);
+    return { title: n, artist: dirs.length >= 2 ? dirs[dirs.length - 2] : '' };
+  }
+
   /* ---------- paroles toutes prêtes : LRCLIB (lrclib.net, gratuit, sans clé) ---------- */
   // le « Lyricsfile » de LRCLIB (YAML) : lines: - text / start_ms / words: - text / start_ms ; lu ici sans bibliothèque
   function parseLyricsfile(yaml) {
@@ -124,9 +178,9 @@ window.KaraEngine = (() => {
   }
   // cherche les paroles d'une chanson ; dur = durée de votre fichier : seule une version de même durée (± tol s, 1 s par défaut,
   // choix de l'owner) est acceptée, sinon {far: écart de la plus proche} ; une version calée mot par mot passe avant les autres
-  async function lrclib(title, artist, dur, tol) {
-    tol = tol || 1;
-    const gap = (x) => dur && x && x.duration ? Math.abs(x.duration - dur) : 0, ok = (x) => gap(x) <= tol + 1e-6;
+  async function lrclib(title, artist, dur, tol, pref) {
+    tol = tol || 3; pref = pref || 1;   // accepté jusqu'à tol s d'écart, mais une version à pref s près passe toujours avant
+    const gap = (x) => dur && x && x.duration ? Math.abs(x.duration - dur) : 0, ok = (x) => gap(x) <= tol + 1e-6, near = (x) => gap(x) <= pref + 1e-6;
     const has = (x) => x && (x.syncedLyrics || x.plainLyrics || x.hasWordSync || x.lyricsfile || x.instrumental);
     let far = Infinity;
     const p = new URLSearchParams({ track_name: title, artist_name: artist || '' });
@@ -134,18 +188,20 @@ window.KaraEngine = (() => {
     let best = artist ? await lrclibGet('get?' + p) : null;
     if (best && (!ok(best) || !has(best))) { if (has(best)) far = Math.min(far, gap(best)); best = null }
     const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
-    if (!best || (!best.syncedLyrics && !best.lyricsfile && !best.instrumental)) {
+    if (!best || !near(best) || (!best.syncedLyrics && !best.lyricsfile && !best.instrumental)) {
       const list = ((await lrclibGet('search?' + q)) || []).filter(has);
       list.forEach((x) => { if (!ok(x)) far = Math.min(far, gap(x)) });
-      const score = (x) => (x.syncedLyrics || x.hasWordSync ? 0 : 100) + (x.hasWordSync ? -5 : 0) + gap(x);
-      best = list.filter(ok).sort((a, b) => score(a) - score(b))[0] || best;
+      const score = (x) => (x.syncedLyrics || x.hasWordSync ? 0 : 100) + (near(x) ? 0 : 50) + (x.hasWordSync ? -5 : 0) + gap(x);
+      const top = list.filter(ok).sort((a, b) => score(a) - score(b))[0];
+      if (top && (!best || score(top) < score(best))) best = top;
     }
     // pas calée mot par mot ? une autre version de même durée l'est peut-être (résumé v2 : sans les paroles, avec hasWordSync)
     if (!best || !best.hasWordSync) {
       try {
         const all = ((await lrclibGet('v2/search?' + q)) || []).filter((x) => x && x.hasWordSync && !x.instrumental);
         all.forEach((x) => { if (!ok(x)) far = Math.min(far, gap(x)) });
-        const ws = all.filter(ok);
+        // une version mot par mot n'est prise que si elle est aussi proche que celle déjà trouvée (à 1 s près, sinon à 3 s)
+        const ws = all.filter((x) => best && near(best) ? near(x) : ok(x));
         ws.sort((a, b) => gap(a) - gap(b));
         if (ws[0] && ws[0].id) { const g = await lrclibGet('get/' + ws[0].id); if (g && g.lyricsfile && ok(g)) best = g }
       } catch (e) {}
@@ -155,7 +211,7 @@ window.KaraEngine = (() => {
     if (best.instrumental) return { instrumental: true };
     let lines = best.lyricsfile ? parseLyricsfile(best.lyricsfile) : [];
     if (!lines.some((l) => l.w)) { const s2 = parseLRC(best.syncedLyrics || ''); if (s2.length) lines = s2 }
-    return { lines, word: lines.some((l) => l.w), plain: best.plainLyrics || '', dur: best.duration || 0, name: (best.trackName || title) + ' — ' + (best.artistName || artist), id: best.id || 0 };
+    return { lines, word: lines.some((l) => l.w), plain: best.plainLyrics || '', dur: best.duration || 0, gap: Math.round(gap(best) * 10) / 10, name: (best.trackName || title) + ' — ' + (best.artistName || artist), id: best.id || 0 };
   }
   // paroles calées sur une autre version du morceau : on cherche le décalage qui fait tomber les débuts de lignes sur les reprises du chant
   function fitShift(lines, segs) {
@@ -578,5 +634,5 @@ window.KaraEngine = (() => {
     return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, sepReady, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  return { store, readTags, nameTags, sepReady, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
 })();
