@@ -426,8 +426,10 @@ async function lookup(id){
   const s=songs[id];if(!s)return;
   const res=(await itunes((s.title+' '+(s.artist||'')).trim(),5)).filter(r=>r.trackName).map(fromItunes);
   if(!songs[id])return;
-  let best=null,bs=-9;for(const r of res){const sc=score(s,r);if(sc>bs){bs=sc;best=r}}
-  const u={...songs[id]};
+  let best=null,bs=-9,swap=false;for(const r of res){const sc=score(s,r);if(sc>bs){bs=sc;best=r;swap=false}
+    // titre et artiste inversés (fréquent dans les titres de vidéos YouTube) : seulement quand l'inversion colle parfaitement
+    if(s.artist&&sc<4){const sw=score({title:s.artist,artist:s.title},r);if(sw>=6&&sw>bs){bs=sw;best=r;swap=true}}}
+  const u={...songs[id]};if(swap){u.title=s.artist;u.artist=s.title}
   if(best&&bs>=2){
     if(!u.artist)u.artist=best.artist;if(!u.year)u.year=best.year;if(!u.style)u.style=best.style;
     if(best.art)u.art=best.art;
@@ -572,10 +574,17 @@ function restoreJSON(data){
 function importText(text){
   const tt=String(text||'').replace(/^\uFEFF/,'').trim();
   if(tt[0]==='{'||tt[0]==='['){let data=null;try{data=JSON.parse(tt)}catch(e){}if(data!==null){const n=restoreJSON(data);if(n<0)$('#imp-msg').textContent='Ce fichier n\'est pas une sauvegarde de Kararoulette.';return Math.max(n,0)}}
-  const msg=$('#imp-msg'),useIt=true,rows=parseImport(text);
-  const have=new Set(all().map(s=>(norm(s.title)+'|'+norm(s.artist))));let n=0,dup=0;
+  const msg=$('#imp-msg'),{n,dup}=addRows(parseImport(text));
+  if(!n){msg.textContent=dup?'Toutes ces chansons sont déjà dans le catalogue.':'Aucune chanson reconnue dans ce texte.';return 0}
+  msg.textContent=plural(n)+' importée'+(n>1?'s':'')+(dup?' ('+dup+' doublon'+(dup>1?'s':'')+' ignoré'+(dup>1?'s':'')+')':'')+'.';
+  return n;
+}
+// ajoute des lignes {title, artist, style, diff, year, lang, mood, link, fav, sung, lastSung} au catalogue, sans doublons, puis lance la file iTunes
+function addRows(rows){
+  const useIt=true,have=new Map(all().map(s=>[norm(s.title)+'|'+norm(s.artist),s.id]));let n=0,dup=0,linked=0;
   for(const r of rows){
-    const key=norm(r.title)+'|'+norm(r.artist);if(!norm(r.title))continue;if(have.has(key)){dup++;continue}have.add(key);
+    const key=norm(r.title)+'|'+norm(r.artist);if(!norm(r.title))continue;
+    if(have.has(key)){dup++;const id=have.get(key);if(id&&songs[id]&&!songs[id].link&&/^https:\/\//.test(r.link||'')){put(id,{...songs[id],link:r.link});linked++}continue}have.set(key,'');
     const s={title:r.title,artist:r.artist,style:matchStyle(r.style),diff:parseDiff(r.diff),year:parseYear(r.year),link:'',fav:false,sung:0,added:new Date().toISOString().slice(0,10)};
     const pl=parseLang(r.lang);if(pl){s.lang=pl;s.langAuto=false}
     {const mv=norm(r.mood||'');const mk=!mv?null:/fest|dans|party/.test(mv)?'festif':/energ|envoi|rock/.test(mv)?'energie':/doux|trist|melan|emotion|ballad/.test(mv)?'doux':null;if(mk){s.mood=mk;s.moodAuto=false}}
@@ -587,10 +596,8 @@ function importText(text){
     put(newId(),s);n++;
   }
   if(n){let ch=false;for(const id of Object.keys(songs)){const o=songs[id];if(o.langAuto&&!o.lang){const g=artistLang(o.artist,id);if(g){songs[id]={...o,lang:g};ch=true}}}if(ch){saveLocal();render()}}
-  if(!n){msg.textContent=dup?'Toutes ces chansons sont déjà dans le catalogue.':'Aucune chanson reconnue dans ce texte.';return 0}
-  msg.textContent=plural(n)+' importée'+(n>1?'s':'')+(dup?' ('+dup+' doublon'+(dup>1?'s':'')+' ignoré'+(dup>1?'s':'')+')':'')+'.';
-  if(useIt){enqueue(n);runQueue()}
-  return n;
+  if(n&&useIt){enqueue(n);runQueue()}
+  return{n,dup,linked};
 }
 $('#imp-file').addEventListener('change',e=>{
   const file=e.target.files&&e.target.files[0];if(!file)return;
@@ -1022,7 +1029,7 @@ function loadFb(){
   fbLoading=Promise.all([import(u+'app.js'),import(u+'auth.js'),import(u+'firestore.js')]).then(([A,U,F])=>{
     const app=A.initializeApp(FBCONF),auth=U.getAuth(app),db=F.getFirestore(app);auth.languageCode='fr';
     if(TEST&&TEST.emulator){U.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080)}
-    fb={...U,...F,auth,db};
+    fb={...U,...F,auth,db,initializeApp:A.initializeApp};
     U.onAuthStateChanged(auth,onUser);
     U.getRedirectResult(auth).catch(e=>showSync(authMsg(e)));
     return fb;
@@ -1949,6 +1956,108 @@ $('#cls-auto').addEventListener('click',proposeAllMoods);
 $('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
 if(accUid&&canSync)loadFb();
+
+
+// --- Importer une playlist YouTube depuis le compte Google ---
+/* L'appli demande à Google la permission de LIRE les playlists YouTube (youtube.readonly : rien n'est modifié sur YouTube).
+   Sur le site : fenêtre Google via une 2e connexion Firebase « jetable » (en mémoire seulement), qui ne touche pas au compte
+   connecté dans l'appli. Dans l'appli Android : fenêtre Google native. Le jeton reçu dure 1 heure, gardé en mémoire seulement.
+   Chaque vidéo devient une chanson du catalogue (titre et artiste lus dans le titre de la vidéo, puis complétés par iTunes)
+   avec la vidéo comme lien karaoké : le lecteur jouera exactement cette vidéo. */
+const YT_SCOPE='https://www.googleapis.com/auth/youtube.readonly',YT_API='https://www.googleapis.com/youtube/v3/';
+let ytTok=null,ytAuthInst=null,ytPls=null,ytImpBusy=false;
+function ytChannelArtist(c){return String(c||'').replace(/\s+-\s+(Topic|Sujet)$/i,'').replace(/\s*vevo$/i,'').replace(/\s*\b(official|officiel(le)?)\b.*$/i,'').trim()}
+function fromYtVideo(title,channel){
+  title=String(title||'').trim();channel=String(channel||'').trim();
+  if(!title||!channel)return null; // vidéo supprimée ou privée : YouTube ne donne plus sa chaîne
+  const k=fromKaraokeChannel(title,channel);if(k)return k.title?k:null;
+  if(/\s+-\s+(Topic|Sujet)$/i.test(channel))return{title:stripVersions(title),artist:ytChannelArtist(channel)};
+  const t=stripVersions(title.split('|')[0]).replace(/["“”«»]/g,'').replace(/\s+/g,' ').trim(),parts=t.split(/\s+[-–—]\s+/),ch=norm(ytChannelArtist(channel));
+  if(parts.length>=2){const a=parts[0].trim(),b=parts.slice(1).join(' - ').trim(),na=norm(a),nb=norm(b);
+    if(ch&&nb&&(ch.includes(nb)||nb.includes(ch))&&!(na&&(ch.includes(na)||na.includes(ch))))return{title:a,artist:b};
+    return{title:b,artist:a}}
+  return{title:t,artist:ytChannelArtist(channel)};
+}
+async function ytAuth(){
+  if(TEST&&typeof TEST.ytToken==='string')return TEST.ytToken;
+  if(ytTok&&ytTok.until>Date.now())return ytTok.t;
+  const NG=nativeGoogle();let t='';
+  if(NG){const r=await NG.signInWithGoogle({skipNativeAuth:true,scopes:[YT_SCOPE]});t=r&&r.credential&&r.credential.accessToken||''}
+  else{
+    const f=await loadFb();
+    if(!ytAuthInst){const app=f.initializeApp(FBCONF,'youtube');ytAuthInst=f.initializeAuth(app,{persistence:f.inMemoryPersistence,popupRedirectResolver:f.browserPopupRedirectResolver});ytAuthInst.languageCode='fr'}
+    const p=new f.GoogleAuthProvider();p.addScope(YT_SCOPE);p.setCustomParameters({prompt:'select_account'});
+    const res=await f.signInWithPopup(ytAuthInst,p),c=f.GoogleAuthProvider.credentialFromResult(res);t=c&&c.accessToken||'';
+    f.signOut(ytAuthInst).catch(()=>{});
+  }
+  if(!t)throw Object.assign(new Error('jeton'),{code:'yt/no-token'});
+  ytTok={t,until:Date.now()+50*60000};return t;
+}
+async function ytApi(path){
+  const tok=await ytAuth();let r;
+  try{r=await withTimeout(fetch(YT_API+path,{headers:{Authorization:'Bearer '+tok}}),20000)}catch(e){throw Object.assign(new Error('réseau'),{code:'yt/network'})}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const er=j&&j.error||{},why=(er.errors&&er.errors[0]&&er.errors[0].reason)||'';if(r.status===401)ytTok=null;
+    throw Object.assign(new Error(er.message||'YouTube'),{code:'yt/'+(r.status===401?'expired':why||r.status)})}
+  return j;
+}
+function ytImpMsg(e){
+  const c=String(e&&e.code||'');
+  if(/popup-closed|cancelled-popup|cancel|dismiss|annul/i.test(c+' '+String(e&&e.message||'')))return'Connexion à Google annulée.';
+  return({'auth/popup-blocked':'Le navigateur a bloqué la fenêtre Google : touchez encore une fois le bouton.',
+    'auth/unauthorized-domain':'Cette adresse n\'est pas autorisée par Firebase (domaines autorisés) : '+location.hostname+'.',
+    'auth/network-request-failed':'Pas de connexion Internet pour l\'instant.','yt/network':'Pas de connexion à YouTube pour l\'instant.',
+    'yt/no-token':'Google n\'a pas donné l\'accès à YouTube. Réessayez et cochez l\'accès à YouTube si Google le demande.',
+    'yt/expired':'L\'accès à YouTube a expiré : touchez encore une fois le bouton.',
+    'yt/insufficientPermissions':'Google n\'a pas donné l\'accès à YouTube. Réessayez et cochez l\'accès à YouTube si Google le demande.',
+    'yt/ACCESS_TOKEN_SCOPE_INSUFFICIENT':'Google n\'a pas donné l\'accès à YouTube. Réessayez et cochez l\'accès à YouTube si Google le demande.',
+    'yt/youtubeSignupRequired':'Ce compte Google n\'a pas encore de chaîne YouTube, donc pas de playlist.','yt/channelNotFound':'Ce compte Google n\'a pas encore de chaîne YouTube, donc pas de playlist.',
+    'yt/quotaExceeded':'YouTube a atteint sa limite du jour pour l\'appli. Réessayez demain.',
+    'yt/accessNotConfigured':'L\'accès à YouTube n\'est pas activé dans le projet Google de l\'appli.'})[c]||'YouTube n\'a pas répondu ('+c.replace(/^(yt|auth)\//,'')+'). Réessayez dans un instant.';
+}
+async function openYtPlaylists(){
+  if(ytImpBusy)return;ytImpBusy=true;const msg=$('#imp-msg'),b=$('#imp-yt');b.disabled=true;msg.textContent='Connexion à Google…';
+  try{
+    const list=[];
+    try{const ch=await ytApi('channels?part=contentDetails&mine=true'),lk=ch.items&&ch.items[0]&&ch.items[0].contentDetails&&ch.items[0].contentDetails.relatedPlaylists&&ch.items[0].contentDetails.relatedPlaylists.likes;
+      if(lk)list.push({id:lk,name:'👍 Vidéos que j\'aime',n:null,img:''})}catch(e){if(/^yt\/(network|expired|no-token|quotaExceeded|accessNotConfigured|insufficientPermissions|ACCESS_TOKEN_SCOPE_INSUFFICIENT)$|^auth\//.test(String(e.code))||/cancel|annul|dismiss/i.test(String(e.code)+String(e.message)))throw e}
+    msg.textContent='Lecture de vos playlists…';let page='';
+    for(let i=0;i<4;i++){const j=await ytApi('playlists?part=snippet,contentDetails&mine=true&maxResults=50'+(page?'&pageToken='+encodeURIComponent(page):''));
+      for(const p of j.items||[]){const th=p.snippet&&p.snippet.thumbnails||{},u=(th.medium||th.default||{}).url||'';
+        list.push({id:String(p.id),name:String(p.snippet&&p.snippet.title||'Playlist'),n:p.contentDetails?+p.contentDetails.itemCount||0:null,img:/^https:\/\/i\.ytimg\.com\//.test(u)?u:''})}
+      page=j.nextPageToken;if(!page)break}
+    ytPls=list;msg.textContent='';renderYtSheet(list.length?'Touchez une playlist pour ajouter ses chansons à votre catalogue.':'Aucune playlist trouvée sur ce compte YouTube.');
+  }catch(e){msg.textContent=ytImpMsg(e)}
+  finally{ytImpBusy=false;b.disabled=false}
+}
+function renderYtSheet(note){
+  const box=$('#sheet-box');box.dataset.kind='ytpl';
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">Mes playlists YouTube</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +'<p class="msg" id="ytp-msg" role="status">'+esc(note||'')+'</p><div class="dzlist">'
+   +(ytPls||[]).map((p,i)=>'<button class="dzrow" type="button" data-ytimp="'+i+'"'+(p.done?' aria-pressed="true"':'')+'><span class="pic" aria-hidden="true"><b>'+initial(p.name.replace(/^👍\s*/,''))+'</b>'+(p.img?'<img alt="" loading="lazy" src="'+esc(p.img)+'">':'')+'</span><span><span class="t">'+esc(p.name)+'</span><span class="a">'+(p.done?esc(p.done):p.n===null?'Playlist':p.n+' vidéo'+(p.n>1?'s':''))+'</span></span><span class="ok" aria-hidden="true">'+(p.done?'✓':'')+'</span></button>').join('')
+   +'</div><p class="hint">L\'appli lit seulement vos playlists, elle ne change rien sur YouTube. Les vidéos privées ou supprimées sont ignorées.</p>';
+  $('#sheet').hidden=false;
+}
+async function importYtPlaylist(i){
+  const p=ytPls&&ytPls[i];if(!p||ytImpBusy)return;ytImpBusy=true;const m=()=>$('#ytp-msg');
+  const say=t=>{if(m())m().textContent=t};
+  try{
+    const rows=[];let page='',seen=0,skip=0;
+    for(let k=0;k<10;k++){say('Lecture de « '+p.name+' »… '+seen+' vidéo'+(seen>1?'s':''));
+      const j=await ytApi('playlistItems?part=snippet&maxResults=50&playlistId='+encodeURIComponent(p.id)+(page?'&pageToken='+encodeURIComponent(page):''));
+      for(const it of j.items||[]){seen++;const sn=it.snippet||{},vid=sn.resourceId&&sn.resourceId.videoId||'',r=/^[A-Za-z0-9_-]{11}$/.test(vid)&&fromYtVideo(sn.title,sn.videoOwnerChannelTitle);
+        if(r&&norm(r.title))rows.push({...r,link:'https://www.youtube.com/watch?v='+vid});else skip++}
+      page=j.nextPageToken;if(!page)break}
+    const {n,dup,linked}=addRows(rows);
+    const t=!rows.length?'Aucune chanson lisible dans cette playlist.':(n?plural(n)+' ajoutée'+(n>1?'s':''):'Aucune nouvelle chanson')+(dup?' · '+dup+' déjà là'+(linked?' (vidéo ajoutée à '+linked+')':''):'')+(skip?' · '+skip+' vidéo'+(skip>1?'s':'')+' ignorée'+(skip>1?'s':''):'')+'.';
+    p.done=t;$('#imp-msg').textContent='Playlist « '+p.name+' » : '+t+(n?' Les pochettes et les années arrivent petit à petit.':'');
+    if($('#sheet-box').dataset.kind==='ytpl'&&!$('#sheet').hidden)renderYtSheet('« '+p.name+' » : '+t);
+  }catch(e){say(ytImpMsg(e))}
+  finally{ytImpBusy=false}
+}
+$('#imp-yt').addEventListener('click',openYtPlaylists);
+$('#sheet').addEventListener('click',e=>{const t=e.target.closest('[data-ytimp]');if(t&&$('#sheet-box').dataset.kind==='ytpl')importYtPlaylist(+t.dataset.ytimp)});
+if(!(TEST&&typeof TEST.ytToken==='string')&&(/KararouletteApp/.test(navigator.userAgent)?!nativeGoogle():!canSync)){$('#imp-yt').hidden=true;$('#imp-yt-hint').hidden=true}
 
 // --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
 {const app=/KararouletteApp/.test(navigator.userAgent)||document.documentElement.classList.contains('tv');let tvBack=null,tvAux=null;
