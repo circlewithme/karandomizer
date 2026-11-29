@@ -7,7 +7,7 @@
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.30.0/dist/ort.webgpu.min.mjs';
 const DEMUCS = 'https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/src/index.js';
 const MODEL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
-let proc = null;
+let proc = null, dev = '';
 
 // le modèle : depuis la mémoire du navigateur si déjà téléchargé, sinon depuis Internet (avec la progression)
 async function modelBuffer() {
@@ -35,7 +35,7 @@ async function load() {
     try {
       const p = new D.DemucsProcessor({ ort, sessionOptions: { executionProviders: ep }, onProgress: (x) => postMessage({ type: 'step', p: x && x.progress || 0 }) });
       await p.loadModel(buf.slice(0));
-      proc = p; return proc;
+      proc = p; dev = ep[0] === 'webgpu' ? 'gpu' : 'cpu'; return proc;
     } catch (e) { err = e }
   }
   throw err;
@@ -51,7 +51,7 @@ onmessage = async (e) => {
     const n = left.length, il = new Float32Array(n), ir = new Float32Array(n);
     for (const k of ['drums', 'bass', 'other']) { const t = r[k]; for (let i = 0; i < n; i++) { il[i] += t.left[i]; ir[i] += t.right[i] } }
     const v = r.vocals;
-    postMessage({ type: 'done', voice: { left: v.left, right: v.right }, instru: { left: il, right: ir } }, [v.left.buffer, v.right.buffer, il.buffer, ir.buffer]);
+    postMessage({ type: 'done', dev, voice: { left: v.left, right: v.right }, instru: { left: il, right: ir } }, [v.left.buffer, v.right.buffer, il.buffer, ir.buffer]);
   } catch (err) {
     postMessage({ type: 'error', msg: String(err && err.message || err) });
   }

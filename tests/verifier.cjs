@@ -505,6 +505,9 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   // retirer la musique : deux appuis
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s5"]');
+  // l'IA est déjà sur l'appareil : un nouveau fichier est séparé tout seul, et le message dit combien de temps ça a pris
+  await page.setInputFiles("#k-file", { name: "hallelujah2.wav", mimeType: "audio/wav", buffer: wavStereo(10, 440, 220, 330) });
+  await until(async () => /Voix séparée en /.test(await page.locator("#s-msg").innerText()), 15000, "séparation lancée toute seule après l'ajout");
   await page.click('#sheet [data-kdel="s5"]');
   await page.click('#sheet [data-kdel="s5"]');
   await until(async () => await page.locator('#sheet label[for="k-file"]').isVisible(), 3000, "musique retirée");
