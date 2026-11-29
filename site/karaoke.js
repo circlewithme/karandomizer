@@ -122,8 +122,10 @@ window.KaraEngine = (() => {
     }
     throw new Error('LRCLIB occupé');
   }
-  // cherche les paroles d'une chanson ; dur = durée de votre fichier (pour choisir la bonne version)
-  async function lrclib(title, artist, dur) {
+  // cherche les paroles d'une chanson ; dur = durée de votre fichier (pour choisir la bonne version) ;
+  // tol = écart de durée accepté pour une autre version calée mot par mot (LRCLIB lui-même confond deux versions à ± 2 s)
+  async function lrclib(title, artist, dur, tol) {
+    tol = tol || 3;
     const p = new URLSearchParams({ track_name: title, artist_name: artist || '' });
     if (dur) p.set('duration', Math.round(dur));
     let best = artist ? await lrclibGet('get?' + p) : null;
@@ -137,7 +139,7 @@ window.KaraEngine = (() => {
     if (!best || !best.hasWordSync) {
       try {
         const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
-        const ws = ((await lrclibGet('v2/search?' + q)) || []).filter((x) => x && x.hasWordSync && !x.instrumental && (!dur || !x.duration || Math.abs(x.duration - dur) <= 15));
+        const ws = ((await lrclibGet('v2/search?' + q)) || []).filter((x) => x && x.hasWordSync && !x.instrumental && (!dur || !x.duration || Math.abs(x.duration - dur) <= tol));
         ws.sort((a, b) => (dur && a.duration ? Math.abs(a.duration - dur) : 0) - (dur && b.duration ? Math.abs(b.duration - dur) : 0));
         if (ws[0] && ws[0].id) { const g = await lrclibGet('get/' + ws[0].id); if (g && g.lyricsfile) best = g }
       } catch (e) {}
