@@ -1959,8 +1959,8 @@ async function karaInfo(id){
   const s=songs[id];if(!s||!kKeys.has(songKey(s)))return;
   let r=null;try{r=await KE.store.get(songKey(s))}catch(e){}
   const el=$('#k-info');if(!el||!r)return;
-  const n=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x).length:0,txt=!n&&r.text?KE.plainLines(r.text).length:0;
-  el.textContent='Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées ('+n+' lignes)':txt?'paroles pas encore calées':'pas encore de paroles');
+  const pl=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x):[],n=pl.length,txt=!n&&r.text?KE.plainLines(r.text).length:0,wd=pl.some(l=>l.w);
+  el.textContent='Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées '+(wd?'mot par mot':'ligne par ligne')+' ('+n+' lignes'+(r.src==='lrclib'?', LRCLIB':'')+')':txt?'paroles pas encore calées':'pas encore de paroles');
   const sp=$('#k-sep');if(!sp)return;
   sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
@@ -2002,12 +2002,15 @@ async function openLyrics(id,note){
   const box=$('#sheet-box');box.dataset.kind='kly';box.dataset.id=id;
   const n=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x).length:0;
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead"><div><h2 id="s-title">Paroles</h2><p class="art">'+esc(s.title)+' · '+esc(s.artist||'Artiste inconnu')+'</p></div><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +'<button class="btn main big" type="button" data-klrclib="'+esc(id)+'"'+(kAuto?' disabled':'')+'>🌐 Chercher les paroles calées</button>'
+   +'<p class="hint">Sur LRCLIB, une base gratuite de paroles déjà calées (mot par mot quand elles existent). Rien à coller. Si la chanson n\'y est pas, collez les paroles ci-dessous et utilisez l\'IA.</p>'
+   +'<p class="lab2">Ou avec vos propres paroles</p>'
    +'<p class="hint">Collez les paroles (une ligne par phrase), ou importez un fichier .lrc. Elles restent sur cet appareil et ne sont jamais publiées.</p>'
    +'<label><span class="sr">Paroles</span><textarea id="k-text" rows="9" placeholder="Collez les paroles ici">'+esc(r.lrc||r.text||'')+'</textarea></label>'
    +'<label class="btn ghost" for="k-lrc">📄 Importer un fichier .lrc</label><input type="file" id="k-lrc" accept=".lrc,.txt,text/plain" hidden>'
    +'<p class="msg" id="k-msg" role="status">'+esc(note||(n?n+' lignes calées.':r.text?'Paroles pas encore calées : touchez « Caler en écoutant ».':''))+'</p>'
    +(kAuto===id?'<div class="bar"><i id="k-bar" style="width:0%"></i></div>':'')
-   +'<button class="btn main big" type="button" data-kauto="'+esc(id)+'"'+(kAuto?' disabled':'')+'>'+(kAuto===id?'L\'IA travaille…':'✨ Caler automatiquement')+'</button>'
+   +'<button class="btn big" type="button" data-kauto="'+esc(id)+'"'+(kAuto?' disabled':'')+'>'+(kAuto===id?'Calage en cours…':'✨ Caler les paroles collées avec l\'IA')+'</button>'
    +'<p class="hint">L\'IA écoute la chanson et place chaque ligne au bon moment. Rien n\'est envoyé : tout se passe dans l\'appareil. Si la voix n\'est pas encore séparée, l\'appli le fait d\'abord (bien plus précis). Comptez quelques minutes ; plus rapide sur ordinateur.</p>'
    +'<div class="row2"><button class="btn" type="button" data-ksavel="'+esc(id)+'">Enregistrer</button><button class="btn ghost" type="button" data-ksync="'+esc(id)+'">⏱ Caler à la main</button></div>'
    +(r.report?'<button class="btn ghost" type="button" data-kreport="'+esc(id)+'">📋 Copier le rapport du calage (pour Claude)</button>':'')
@@ -2049,6 +2052,29 @@ async function karaAuto(id){
   kAuto='';
   if(here())openLyrics(id,note);else if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
 }
+// paroles toutes prêtes sur LRCLIB (gratuit) ; recalées sur votre fichier grâce à la voix séparée quand elle existe
+async function karaLrclib(id){
+  const s=songs[id];if(!s)return;const k=songKey(s);
+  let r=null;try{r=await KE.store.get(k)}catch(x){}if(!r)return;
+  kAuto=id;await openLyrics(id,'Recherche sur LRCLIB…');
+  const here=()=>$('#sheet-box').dataset.kind==='kly'&&$('#sheet-box').dataset.id===id&&!$('#sheet').hidden;
+  let note,txt=null;
+  try{
+    const res=await KE.lrclib(s.title,s.artist||'',await KE.duration(r.audio).catch(()=>0));
+    if(!res)note='Pas trouvée sur LRCLIB. Collez les paroles ci-dessous, puis « ✨ Caler les paroles collées avec l\'IA ».';
+    else if(res.instrumental)note='LRCLIB indique un morceau instrumental (sans paroles).';
+    else if(!res.lines.length){txt=res.plain;note=res.plain?'LRCLIB a les paroles mais pas calées : elles sont ci-dessous, touchez « ✨ Caler les paroles collées avec l\'IA ».':'Pas de paroles utilisables sur LRCLIB.'}
+    else{
+      let lines=res.lines,shift=0;
+      if(r.voix){const segs=KE.vad(await KE.voice16k(r.voix));shift=KE.fitShift(lines,segs);if(shift)lines=KE.shiftLines(lines,shift)}
+      const r2=await KE.store.get(k);r2.lrc=KE.toLRC(lines);r2.text='';r2.off=0;r2.src='lrclib';await KE.store.put(r2);
+      const n=lines.filter(l=>l.x).length;
+      note='🌐 Paroles trouvées sur LRCLIB : '+n+' lignes, '+(res.word?'calées mot par mot':'calées ligne par ligne')+(shift?' · décalées de '+(shift>0?'+':'')+String(shift).replace('.',',')+' s pour coller à votre fichier':'')+'.'+(r.voix?'':' Astuce : séparez la voix avec l\'IA, l\'appli pourra alors recaler ces paroles sur votre fichier.');
+    }
+  }catch(e){note='LRCLIB ne répond pas ('+e.message+'). Vérifiez la connexion, ou collez les paroles et utilisez l\'IA.'}
+  kAuto='';
+  if(here()){await openLyrics(id,note);if(txt!=null){const a=$('#k-text');if(a)a.value=txt}}
+}
 // lecteur plein écran
 async function openKara(id,o){
   o=o||{};const s=id&&songs[id]||o.song;if(!s)return;
@@ -2086,7 +2112,7 @@ function karaSyncSave(){
   k.msg=lines.length+' ligne'+(lines.length>1?'s':'')+' calée'+(lines.length>1?'s':'')+(lines.length<sy.lines.length?' sur '+sy.lines.length:'')+'. Les paroles défilent maintenant toutes seules.';
 }
 // fin estimée d'une ligne (≈ 0,42 s par mot) ; après, pendant un passage instrumental, l'écran affiche ♪ et le compte à rebours
-const kEnd=(cur,nx)=>Math.min(nx?nx.t:Infinity,cur.t+Math.max(1.2,cur.x.split(/\s+/).filter(Boolean).length*0.42+0.4));
+const kEnd=(cur,nx)=>{const lw=cur.w&&cur.w[cur.w.length-1];return Math.min(nx?nx.t:Infinity,lw?lw.t+Math.max(0.5,lw.x.length*0.1):cur.t+Math.max(1.2,cur.x.split(/\s+/).filter(Boolean).length*0.42+0.4))};
 const kGap=(i,cur,nx,t)=>i<0||(cur&&!cur.x)||(cur&&nx&&t-kEnd(cur,nx)>2.5&&nx.t-t>1.5);
 function karaLyricsHTML(k,t){
   if(k.sync){
@@ -2100,7 +2126,7 @@ function karaLyricsHTML(k,t){
   const gap=kGap(i,cur,nx,t);
   return '<p class="k-prev">'+(i>0&&!gap?esc(L[i-1].x):'')+'</p>'
    +(gap?'<p class="k-cur k-gap">♪ <span class="k-dots"></span> ♪</p><p class="k-next">'+esc((nx||{}).x||'')+'</p>'
-    :'<p class="k-cur">'+cur.x.split(/\s+/).filter(Boolean).map(w=>'<span class="kw">'+esc(w)+'</span>').join(' ')+'</p><p class="k-next">'+esc((nx||{}).x||'')+'</p><p class="k-next2">'+esc((L[i+2]||{}).x||'')+'</p>');
+    :'<p class="k-cur">'+(cur.w?cur.w.map(w=>w.x):cur.x.split(/\s+/).filter(Boolean)).map(w=>'<span class="kw">'+esc(w)+'</span>').join(' ')+'</p><p class="k-next">'+esc((nx||{}).x||'')+'</p><p class="k-next2">'+esc((L[i+2]||{}).x||'')+'</p>');
 }
 function karaLoop(){
   const k=kara;if(!k)return;
@@ -2113,9 +2139,16 @@ function karaLoop(){
     const c=box.querySelector('.k-cur:not(.k-gap)');
     if(c&&cur&&cur.x){
       // le jaune avance mot par mot, dans l'ordre de lecture (rangée après rangée quand la ligne en prend plusieurs)
-      const p=Math.max(0,Math.min(1,(lt-cur.t)/Math.max(.5,kEnd(cur,nx)-cur.t))),ws=c.querySelectorAll('.kw');
-      let tot=0;ws.forEach(w=>{tot+=w.textContent.length+1});let left=p*tot;
-      ws.forEach(w=>{const n=w.textContent.length+1,v=Math.max(0,Math.min(1,left/n)).toFixed(3);left-=n;if(w.dataset.v!==v){w.dataset.v=v;w.style.setProperty('--w',v)}});
+      const ws=c.querySelectorAll('.kw'),set=(w,v)=>{v=Math.max(0,Math.min(1,v)).toFixed(3);if(w.dataset.v!==v){w.dataset.v=v;w.style.setProperty('--w',v)}};
+      if(cur.w&&cur.w.length===ws.length){
+        // heure de chaque mot connue (LRCLIB mot par mot, ou mots entendus par l'IA) : le jaune suit la voix
+        const e0=kEnd(cur,nx);
+        ws.forEach((w,k)=>{const a=cur.w[k].t,b=k+1<cur.w.length?cur.w[k+1].t:e0,d=Math.min(Math.max(.12,b-a),2);set(w,(lt-a)/d)});
+      }else{
+        const p=Math.max(0,Math.min(1,(lt-cur.t)/Math.max(.5,kEnd(cur,nx)-cur.t)));
+        let tot=0;ws.forEach(w=>{tot+=w.textContent.length+1});let left=p*tot;
+        ws.forEach(w=>{const n=w.textContent.length+1;set(w,left/n);left-=n});
+      }
     }
     const d=box.querySelector('.k-dots');if(d&&nx){const w=nx.t-lt;d.textContent=w<=3.2?'●'.repeat(Math.max(1,Math.ceil(w))):'…'}
   }
@@ -2187,6 +2220,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
   else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);
   else if(kind==='kly'&&t.dataset.kauto&&!kAuto)karaAuto(t.dataset.kauto);
+  else if(kind==='kly'&&t.dataset.klrclib&&!kAuto)karaLrclib(t.dataset.klrclib);
   else if(kind==='kly'&&t.dataset.kreport){let r=null;try{r=await KE.store.get(songKey(songs[t.dataset.kreport]))}catch(x){}const txt=r&&r.report||'';let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch(x){}
     if(!ok){const a=$('#k-text');if(a){a.value=txt;a.select()}}$('#k-msg').textContent=ok?'Rapport copié : collez-le dans la conversation avec Claude.':'Copie impossible : le rapport est dans la zone de texte, copiez-le à la main (puis ne l\'enregistrez pas).'}
   else if(kind==='kly'&&(t.dataset.ksavel||t.dataset.ksync)){
