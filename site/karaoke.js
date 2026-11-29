@@ -46,20 +46,104 @@ window.KaraEngine = (() => {
       const m = raw.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/i);
       if (m) { off = +m[1] / 1000; continue }
       const ts = [];
-      const rest = raw.replace(TS, (_, a, b) => { ts.push(+a * 60 + parseFloat(b.replace(',', '.'))); return '' })
-        .replace(/<\d{1,3}:\d{1,2}(?:[.,]\d{1,3})?>/g, '').trim();
-      for (const t of ts) out.push({ t: Math.max(0, t - off), x: rest });
+      const body = raw.replace(TS, (_, a, b) => { ts.push(+a * 60 + parseFloat(b.replace(',', '.'))); return '' });
+      const rest = body.replace(WT, '').replace(/\s+/g, ' ').trim();
+      // LRC « amélioré » : <mm:ss.xx> devant chaque mot = l'heure de ce mot
+      let w = null;
+      if (ts.length === 1 && WT.test(body)) {
+        w = []; WT.lastIndex = 0;
+        const parts = body.split(WT1);
+        for (let i = 1; i < parts.length; i += 3) {
+          const t = +parts[i] * 60 + parseFloat(parts[i + 1].replace(',', '.')) - off;
+          for (const x of parts[i + 2].trim().split(/\s+/).filter(Boolean)) w.push({ t: Math.max(0, t), x });
+        }
+        if (!w.length || w.map((v) => v.x).join(' ') !== rest) w = null;
+      }
+      WT.lastIndex = 0;
+      for (const t of ts) out.push(w ? { t: Math.max(0, t - off), x: rest, w } : { t: Math.max(0, t - off), x: rest });
     }
     return out.sort((a, b) => a.t - b.t);
   }
+  const WT = /<\d{1,3}:\d{1,2}(?:[.,]\d{1,3})?>/g, WT1 = /<(\d{1,3}):(\d{1,2}(?:[.,]\d{1,3})?)>/;
   const hasTimes = (txt) => /\[\d{1,3}:\d{1,2}(?:[.,]\d{1,3})?\]/.test(String(txt || ''));
   const two = (n) => String(n).padStart(2, '0');
-  function stamp(t) { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return '[' + two(m) + ':' + two(Math.floor(s)) + '.' + two(Math.floor((s % 1) * 100)) + ']' }
-  function toLRC(lines) { return lines.map((l) => stamp(l.t) + l.x).join('\n') }
+  function stamp(t) { const c = Math.round(Math.max(0, t) * 100), m = Math.floor(c / 6000), s = c - m * 6000; return '[' + two(m) + ':' + two(Math.floor(s / 100)) + '.' + two(s % 100) + ']' }
+  const wstamp = (t) => '<' + stamp(t).slice(1, -1) + '>';
+  function toLRC(lines) { return lines.map((l) => stamp(l.t) + (l.w && l.w.length ? l.w.map((w) => wstamp(w.t) + w.x).join(' ') : l.x)).join('\n') }
   // texte collé → lignes à caler (les lignes vides et les horodatages sont enlevés)
   function plainLines(txt) { return String(txt || '').split(/\r?\n/).map((l) => l.replace(TS, '').replace(/<[^>]*>/g, '').trim()).filter(Boolean) }
   // ligne en cours à l'instant t (-1 avant la première)
   function lineAt(lines, t) { let lo = 0, hi = lines.length - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (lines[m].t <= t) { r = m; lo = m + 1 } else hi = m - 1 } return r }
+
+  /* ---------- paroles toutes prêtes : LRCLIB (lrclib.net, gratuit, sans clé) ---------- */
+  // le « Lyricsfile » de LRCLIB (YAML) : lines: - text / start_ms / words: - text / start_ms ; lu ici sans bibliothèque
+  function parseLyricsfile(yaml) {
+    const val = (v) => { v = v.trim(); if (/^"/.test(v)) { try { return JSON.parse(v) } catch (e) { return v.slice(1, -1) } } if (/^'/.test(v)) return v.slice(1, -1).replace(/''/g, "'"); return v };
+    const out = []; let inLines = false, lineInd = -1, wordInd = -1, line = null, word = null, inWords = false;
+    for (const raw of String(yaml || '').split(/\r?\n/)) {
+      if (!raw.trim() || /^\s*#/.test(raw)) continue;
+      const ind = raw.match(/^ */)[0].length, txt = raw.slice(ind);
+      if (ind === 0) { inLines = /^lines:\s*$/.test(txt); continue }
+      if (!inLines) continue;
+      const item = txt.match(/^- (.*)$/), body = item ? item[1] : txt, kv = body.match(/^([a-z_]+):\s*(.*)$/);
+      if (item && (lineInd < 0 || ind === lineInd)) { lineInd = ind; line = { text: '', words: [] }; out.push(line); inWords = false; word = null }
+      else if (item && inWords) { wordInd = ind; word = {}; line.words.push(word) }
+      if (!kv || !line) continue;
+      const [, key, v] = kv, target = inWords && word && ind >= wordInd ? word : line;
+      if (target === line && key === 'words') { inWords = true; word = null; continue }
+      if (target === line && ind <= lineInd + 2 && key !== 'words') inWords = inWords && ind > lineInd + 2;
+      if (key === 'text') target.text = val(v); else if (key === 'start_ms' || key === 'end_ms') target[key] = +v;
+    }
+    return out.filter((l) => isFinite(l.start_ms)).map((l) => {
+      const x = String(l.text || l.words.map((w) => w.text || '').join('')).replace(/\s+/g, ' ').trim(), t = l.start_ms / 1000;
+      const ws = l.words.filter((w) => isFinite(w.start_ms) && String(w.text || '').trim());
+      const w = ws.length ? ws.map((w) => ({ t: w.start_ms / 1000, x: String(w.text).trim() })) : null;
+      return w && w.map((v) => v.x).join(' ').replace(/\s+/g, ' ') === x ? { t, x, w } : { t, x };
+    }).sort((a, b) => a.t - b.t);
+  }
+  const LRCLIB = 'https://lrclib.net/api/';
+  async function lrclibGet(path) {
+    for (let k = 0; k < 3; k++) {
+      const r = await fetch(LRCLIB + path, { headers: { 'Lrclib-Client': 'Kararoulette (karaoke perso)' } });
+      if (r.status === 404) return null;
+      if (r.status === 503 || r.status === 429) { await new Promise((ok) => setTimeout(ok, 1200 * (k + 1))); continue }
+      if (!r.ok) throw new Error('LRCLIB ' + r.status);
+      return r.json();
+    }
+    throw new Error('LRCLIB occupé');
+  }
+  // cherche les paroles d'une chanson ; dur = durée de votre fichier (pour choisir la bonne version)
+  async function lrclib(title, artist, dur) {
+    const p = new URLSearchParams({ track_name: title, artist_name: artist || '' });
+    if (dur) p.set('duration', Math.round(dur));
+    let best = artist ? await lrclibGet('get?' + p) : null;
+    if (!best || (!best.syncedLyrics && !best.lyricsfile && !best.instrumental)) {
+      const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
+      const list = (await lrclibGet('search?' + q)) || [];
+      const score = (x) => (x.syncedLyrics || x.hasWordSync ? 0 : 100) + (x.hasWordSync ? -5 : 0) + (dur && x.duration ? Math.abs(x.duration - dur) : 30);
+      best = list.filter((x) => x.syncedLyrics || x.plainLyrics || x.hasWordSync).sort((a, b) => score(a) - score(b))[0] || best;
+    }
+    if (!best) return null;
+    if (best.hasWordSync && !best.lyricsfile && best.id) best = (await lrclibGet('get/' + best.id)) || best;
+    if (best.instrumental) return { instrumental: true };
+    let lines = best.lyricsfile ? parseLyricsfile(best.lyricsfile) : [];
+    if (!lines.some((l) => l.w)) { const s2 = parseLRC(best.syncedLyrics || ''); if (s2.length) lines = s2 }
+    return { lines, word: lines.some((l) => l.w), plain: best.plainLyrics || '', dur: best.duration || 0, name: (best.trackName || title) + ' — ' + (best.artistName || artist) };
+  }
+  // paroles calées sur une autre version du morceau : on cherche le décalage qui fait tomber les débuts de lignes sur les reprises du chant
+  function fitShift(lines, segs) {
+    const L = lines.filter((l) => l.x), on = (segs || []).map((g) => g.a);
+    if (L.length < 4 || on.length < 3) return 0;
+    const cost = (s) => { let c = 0; for (const l of L) { let d = 2; for (const o of on) { const v = Math.abs(l.t + s - o); if (v < d) d = v } c += d } return c };
+    let best = 0, bc = cost(0);
+    for (let s = -5; s <= 5.001; s += 0.05) { const c = cost(s); if (c < bc - 1e-9) { bc = c; best = s } }
+    return Math.abs(best) >= 0.15 && bc < cost(0) * 0.8 ? Math.round(best * 100) / 100 : 0;
+  }
+  const shiftLines = (lines, s) => lines.map((l) => ({ ...l, t: Math.max(0, Math.round((l.t + s) * 100) / 100), ...(l.w ? { w: l.w.map((w) => ({ ...w, t: Math.max(0, Math.round((w.t + s) * 100) / 100) })) } : {}) }));
+  async function duration(blob) {
+    const AC = window.AudioContext || window.webkitAudioContext, c = new AC();
+    try { const data = await blob.arrayBuffer(); const b = await new Promise((ok, ko) => { const p = c.decodeAudioData(data, ok, ko); if (p && p.then) p.then(ok, ko) }); return b.duration } finally { c.close && c.close() }
+  }
 
   /* ---------- étirement du son (WSOLA) ---------- */
   const pause = () => new Promise((r) => setTimeout(r, 0));
@@ -340,10 +424,11 @@ window.KaraEngine = (() => {
       if (at[k] == null) return;
       const n = x.w.length, rare = !COMMON.has(x.w);
       if (sc[k] === 3 && n >= 3) byLine[x.li].push({ e: at[k] - x.p * rate, p: x.p, key: rare && n >= 4 });
+      else if (sc[k] > 1 && x.p === 0) byLine[x.li].push({ e: at[k], p: 0, weak: true });   // 1er mot court (« I », « Un ») : sert à dater, pas à choisir
       else if (sc[k] === 1 && n >= 7) byLine[x.li].push({ e: at[k] - x.p * rate, p: x.p, key: true, fuzzy: true });
     });
     let t = byLine.map((v) => {
-      if (!(v.filter((m) => !m.fuzzy).length >= 2 || v.some((m) => m.key))) return null;
+      if (!(v.filter((m) => !m.fuzzy && !m.weak).length >= 2 || v.some((m) => m.key))) return null;
       const es = v.map((m) => m.e).sort((a, b) => a - b), med = es[(es.length - 1) >> 1];
       const ok = v.filter((m) => Math.abs(m.e - med) <= 1.5).sort((a, b) => a.p - b.p);
       return Math.max(0, (ok[0] || { e: med }).e);
@@ -391,9 +476,28 @@ window.KaraEngine = (() => {
       }
     }
     for (let k = 1; k < t.length; k++) if (t[k] < t[k - 1] + 0.3) t[k] = t[k - 1] + 0.3;
+    // heure de chaque mot : celle où l'IA l'a entendu ; les mots pas entendus sont placés entre leurs voisins
+    const r2 = (v) => Math.round(v * 100) / 100;
+    let cur = 0;
+    const wordTimes = lines.map((x, k) => {
+      const tok = String(x).split(/\s+/).filter(Boolean), end = k + 1 < t.length ? t[k + 1] : t[k] + cnt[k] * rate + 1;
+      const tm = tok.map((tk) => { const n = words(tk).length, a = n ? at[cur] : null; cur += n; return a != null && a >= t[k] - 0.3 && a < end ? Math.max(t[k], a) : null });
+      if (!tm.some((v) => v != null) || !tok.length) return null;
+      tm[0] = t[k];
+      let last = -1; for (let j = 0; j < tm.length; j++) { if (tm[j] == null) continue; if (tm[j] < last) tm[j] = null; else last = tm[j] }
+      for (let j = 1; j < tm.length; j++) {
+        if (tm[j] != null) continue;
+        let q = j; while (q < tm.length && tm[q] == null) q++;
+        const a = tm[j - 1];
+        if (q < tm.length) { let tot = 0; for (let z = j - 1; z < q; z++) tot += tok[z].length + 1; let acc = 0; for (let z = j; z < q; z++) { acc += tok[z - 1].length + 1; tm[z] = a + (tm[q] - a) * acc / tot } }
+        else for (let z = j; z < q; z++) tm[z] = Math.min(end - 0.05, tm[z - 1] + rate * Math.max(1, words(tok[z - 1]).length));
+        j = q;
+      }
+      return tok.map((w, j) => ({ t: r2(Math.max(t[k], tm[j])), x: w }));
+    });
     const out = [];
     lines.forEach((x, k) => {
-      out.push({ t: Math.round(t[k] * 100) / 100, x });
+      out.push(wordTimes[k] ? { t: r2(t[k]), x, w: wordTimes[k] } : { t: r2(t[k]), x });
       // fin de phrase avant un passage instrumental (≥ 3 s sans voix) : ligne vide, l'écran affiche ♪ et le compte à rebours
       if (segs) {
         const nt = k + 1 < t.length ? t[k + 1] : Infinity;
@@ -440,5 +544,5 @@ window.KaraEngine = (() => {
     return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, align, vad, autoSync, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  return { store, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
 })();

@@ -431,7 +431,8 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
      { w: "fin", t: 7 }, { w: "du", t: 7 }, { w: "morceau", t: 7.01 }, { w: "fin", t: 7.02 }, { w: "fin", t: 20 }, { w: "morceau", t: 20.5 }]));
   check(JSON.stringify(al3.lines.map((l) => l.t)) === "[1,4.8,9.87,14.93,20]", "calage avec boucle de l'IA / refrain faux : " + JSON.stringify(al3.lines));
   check(JSON.stringify(al2.segs) === '[{"a":5,"b":8},{"a":10,"b":13},{"a":30,"b":33}]', "passages chantés mal repérés : " + JSON.stringify(al2.segs));
-  check(JSON.stringify(al2.r.lines) === '[{"t":5,"x":"Bonjour tout le monde"},{"t":10,"x":"Encore une phrase"},{"t":13.3,"x":""},{"t":30,"x":"Et voici la fin"},{"t":33.3,"x":""}]',
+  check(JSON.stringify(al2.r.lines[0].w.map((w) => w.t)) === "[5,5.45,5.73,5.9]", "heure des mots fausse : " + JSON.stringify(al2.r.lines[0].w));
+  check(JSON.stringify(al2.r.lines.map((l) => ({ t: l.t, x: l.x }))) === '[{"t":5,"x":"Bonjour tout le monde"},{"t":10,"x":"Encore une phrase"},{"t":13.3,"x":""},{"t":30,"x":"Et voici la fin"},{"t":33.3,"x":""}]',
     "calage avec les passages chantés faux : " + JSON.stringify(al2.r.lines));
   await page.keyboard.press("Escape");
   await page.evaluate(() => (window.KARA_TEST.asr = async (audio) => audio.length > 16000 * 29 ? [{ w: "Première", t: 2 }, { w: "ligne", t: 2.4 }, { w: "Deuxième", t: 6 }, { w: "ligne", t: 6.5 }, { w: "Dernière", t: 20 }, { w: "ligne", t: 20.4 }] : []));
@@ -440,7 +441,7 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.click('#sheet [data-kauto="s5"]');
   await until(async () => /Paroles calées : 3 lignes entendues/.test(await page.locator("#k-msg").innerText()), 8000, "calage automatique terminé");
   const auto = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
-  check(auto === "[00:02.00]Première ligne\n[00:06.00]Deuxième ligne\n[00:20.00]Dernière ligne\n[00:30.30]", "calage automatique mal enregistré : " + auto);
+  check(auto === "[00:02.00]<00:02.00>Première <00:02.40>ligne\n[00:06.00]<00:06.00>Deuxième <00:06.50>ligne\n[00:20.00]<00:20.00>Dernière <00:20.40>ligne\n[00:30.30]", "calage automatique mal enregistré : " + auto);
   await until(async () => await page.locator("#sheet [data-kreport]").isVisible(), 3000, "bouton du rapport de calage");
   await page.click("#sheet [data-kback]");
   await page.click('#sheet [data-kopen="s5"]');
@@ -461,6 +462,29 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   check(/Dernière ligne/.test(rec.text), "les lignes pas encore calées sont perdues");
   await page.keyboard.press("Escape");
   check(await page.locator("#kara").isHidden(), "Échap ne ferme pas le karaoké");
+  // LRCLIB (simulé) : paroles calées mot par mot, enregistrées, et le jaune suit l'heure de chaque mot
+  const LF = "version: '1.0'\nmetadata:\n  title: Hallelujah\n  artist: Leonard Cohen\n  instrumental: false\nlines:\n  - text: Hello world\n    start_ms: 1000\n    words:\n      - text: 'Hello '\n        start_ms: 1000\n      - text: world\n        start_ms: 2500\n  - text: \"It's me\"\n    start_ms: 6000\n";
+  let lrcAsked = "";
+  await ctx.route("https://lrclib.net/**", (route) => {
+    const req = route.request(), cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "lrclib-client, content-type" };
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    lrcAsked = req.url();
+    route.fulfill({ contentType: "application/json", headers: cors, body: JSON.stringify({ id: 7, trackName: "Hallelujah", artistName: "Leonard Cohen", duration: 30, instrumental: false, hasWordSync: true, syncedLyrics: "[00:01.00]Hello world\n[00:06.00]It's me", lyricsfile: LF }) });
+  });
+  await page.click('#sheet [data-klyr="s5"]');
+  await page.click('#sheet [data-klrclib="s5"]');
+  await until(async () => /trouvées sur LRCLIB : 2 lignes, calées mot par mot/.test(await page.locator("#k-msg").innerText()), 8000, "paroles LRCLIB");
+  check(/track_name=Hallelujah/.test(lrcAsked) && /duration=30/.test(lrcAsked), "LRCLIB mal interrogé : " + lrcAsked);
+  const lr = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => r.lrc));
+  check(lr === "[00:01.00]<00:01.00>Hello <00:02.50>world\n[00:06.00]It's me", "paroles LRCLIB mal enregistrées : " + lr);
+  await page.click("#sheet [data-kback]");
+  await page.click('#sheet [data-kopen="s5"]');
+  await page.waitForSelector("#kara:not([hidden]) .k-bar:not([hidden])");
+  await page.evaluate(() => { const k = document.querySelector("#kara .k-seek"); k.value = 2; k.dispatchEvent(new Event("change")) });
+  await until(async () => { const v = await page.$$eval("#kara .k-cur .kw", (e) => e.map((x) => +(x.style.getPropertyValue("--w") || 0))); return v.length === 2 && v[0] > 0.3 && v[0] < 1 && v[1] === 0 }, 3000, "le jaune suit l'heure de chaque mot (Hello en cours, world pas encore)");
+  const sh = await page.evaluate(() => { const E = window.KaraEngine, L = [1, 5, 9, 13].map((t) => ({ t, x: "ligne" })); return E.fitShift(L, [1.5, 5.5, 9.5, 13.5].map((a) => ({ a, b: a + 2 }))) });
+  check(sh === 0.5, "recalage des paroles LRCLIB sur le fichier faux : " + sh);
+  await page.keyboard.press("Escape");
   await page.click("#sheet [data-close]");
   // depuis le tirage : bouton « Karaoké maison », « J'ai chanté » compte la chanson
   await tab(page, "tirage");
