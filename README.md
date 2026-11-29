@@ -107,6 +107,16 @@ Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans 
 4. Sur la clé créée → **Modifier** : *Restrictions relatives aux applications* = **Sites web**, ajoutez `https://karandomizer.netlify.app/*` ; *Restrictions relatives aux API* = **YouTube Data API v3**. Enregistrez.
 5. Envoyez la clé à Claude (elle est faite pour être visible dans une page web, comme celle de Firebase, la restriction de l'étape 4 la protège) : il la colle dans l'appli.
 
+### Importer une playlist YouTube de son compte Google
+
+**Réglages → Importer → « Importer une playlist YouTube »** : Google demande la permission de *voir* votre compte YouTube (l'appli ne peut rien modifier), puis vos playlists s'affichent (et « Vidéos que j'aime »). Touchez-en une : chaque vidéo devient une chanson du catalogue, avec cette vidéo comme lien pour chanter. Titre et artiste sont lus dans le titre de la vidéo, puis complétés par iTunes (pochette, année, style). Les chansons déjà présentes ne sont pas ajoutées en double (elles reçoivent la vidéo si elles n'en avaient pas). La permission dure une heure ; après, Google la redemande.
+
+À régler une fois dans Google (sinon Google affiche une erreur ou refuse) :
+
+1. https://console.cloud.google.com/ → projet **kararoulette** → **Google Auth Platform** (ou « Écran de consentement OAuth »).
+2. **Accès aux données** → **Ajouter ou supprimer des champs d'application** → cochez `.../auth/youtube.readonly` (« Afficher votre compte YouTube ») → **Mettre à jour** → **Enregistrer**.
+3. **Audience** : si l'appli est « En test », ajoutez l'adresse Gmail de chaque personne qui pourra importer (100 au maximum). Si elle est « En production », tout le monde peut, mais Google affiche « Google n'a pas validé cette application » : touchez **Paramètres avancés** → **Accéder à kararoulette**. Pour supprimer ce message, il faudrait faire valider l'appli par Google (long, demande une page de confidentialité).
+
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :

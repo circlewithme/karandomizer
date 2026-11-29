@@ -437,6 +437,46 @@ test("Import d'une liste CSV + infos iTunes + pochette absente", async ({ base }
   await ctx.close();
 });
 
+test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytToken: "jeton-test" });
+  let sansJeton = 0;
+  await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+    const u = new URL(route.request().url());
+    if (route.request().headers().authorization !== "Bearer jeton-test") sansJeton++;
+    const v = (id, title, ch) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: id } } });
+    let d = { items: [] };
+    if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+    else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLsoiree", snippet: { title: "Soirée karaoké", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: 5 } }] };
+    else if (u.pathname.endsWith("/playlistItems") && u.searchParams.get("playlistId") === "PLsoiree") {
+      d = u.searchParams.get("pageToken") ? { items: [v("cccccccccc3", "Zombie", "The Cranberries - Topic"), v("ddddddddddd", "Deleted video", undefined)] }
+        : { items: [v("aaaaaaaaaa1", "Someone Like You - Adele | Karaoke Version", "Sing King"), v("bbbbbbbbbb2", "Toto - Africa (Official HD Video)", "TotoVEVO"), v("eeeeeeeeee5", "Bohemian Rhapsody (Official Video Remastered)", "Queen Official")], nextPageToken: "p2" };
+    }
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+  });
+  await tab(page, "reglages");
+  await page.click("#imp-yt");
+  await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+  const rows = await page.locator("#sheet [data-ytimp]").allInnerTexts();
+  check(rows.length === 2 && /Vidéos que j'aime/.test(rows[0]) && /Soirée karaoké[\s\S]*5 vidéos/.test(rows[1]), "liste des playlists incorrecte : " + rows.join(" / "));
+  await page.click('#sheet [data-ytimp="1"]');
+  await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 5000, "message de fin d'import");
+  const msg = await page.locator("#ytp-msg").innerText();
+  check(/3 chansons ajoutées/.test(msg) && /1 déjà là \(vidéo ajoutée à 1\)/.test(msg) && /1 vidéo ignorée/.test(msg), "message d'import inattendu : " + msg);
+  const list = Object.values(await songsOf(page));
+  const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
+  check(find("Someone Like You", "Adele") && find("Someone Like You", "Adele").link === "https://www.youtube.com/watch?v=aaaaaaaaaa1", "vidéo karaoké mal lue (Someone Like You — Adele)");
+  check(find("Africa", "Toto") && find("Africa", "Toto").link.endsWith("bbbbbbbbbb2"), "« Toto - Africa (Official HD Video) » mal lu");
+  check(find("Bohemian Rhapsody", "Queen"), "« Bohemian Rhapsody » de la chaîne « Queen Official » mal lu");
+  check(find("Zombie", "The Cranberries").link.endsWith("cccccccccc3"), "la vidéo n'a pas été ajoutée à Zombie, déjà dans le catalogue");
+  check(list.length === 9, "nombre de chansons inattendu : " + list.length);
+  check(sansJeton === 0, "un appel à YouTube a été fait sans le jeton Google");
+  // deuxième import : pas de doublon
+  await page.click('#sheet [data-ytimp="1"]');
+  await until(async () => /Aucune nouvelle chanson/.test(await page.locator("#ytp-msg").innerText()), 5000, "deuxième import sans doublon");
+  check(Object.keys(await songsOf(page)).length === 9, "le deuxième import a créé des doublons");
+  await ctx.close();
+});
+
 test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "reglages");

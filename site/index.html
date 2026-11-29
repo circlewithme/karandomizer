@@ -153,6 +153,8 @@
     <p class="hint">Une sauvegarde de l'appli (.json) ou une liste de chansons (CSV, TXT, Excel enregistré en CSV). Les chansons déjà présentes ne sont pas ajoutées en double.</p>
     <label class="btn main" for="imp-file" style="justify-self:start">Importer un fichier</label>
     <input type="file" id="imp-file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden>
+    <button class="btn" type="button" id="imp-yt" style="justify-self:start"><svg width="22" height="16" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#f00"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>Importer une playlist YouTube</button>
+    <p class="hint" id="imp-yt-hint">Avec votre compte Google : chaque vidéo devient une chanson du catalogue, avec cette vidéo pour chanter.</p>
     <p class="msg" id="imp-msg" role="status"></p>
     <div class="queue" id="queue" hidden>
       <div class="bar"><i id="q-bar"></i></div>
