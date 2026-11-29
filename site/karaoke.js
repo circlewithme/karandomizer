@@ -122,29 +122,35 @@ window.KaraEngine = (() => {
     }
     throw new Error('LRCLIB occupé');
   }
-  // cherche les paroles d'une chanson ; dur = durée de votre fichier (pour choisir la bonne version) ;
-  // tol = écart de durée accepté pour une autre version calée mot par mot (LRCLIB lui-même confond deux versions à ± 2 s)
+  // cherche les paroles d'une chanson ; dur = durée de votre fichier : seule une version de même durée (± tol s, 1 s par défaut,
+  // choix de l'owner) est acceptée, sinon {far: écart de la plus proche} ; une version calée mot par mot passe avant les autres
   async function lrclib(title, artist, dur, tol) {
-    tol = tol || 3;
+    tol = tol || 1;
+    const gap = (x) => dur && x && x.duration ? Math.abs(x.duration - dur) : 0, ok = (x) => gap(x) <= tol + 1e-6;
+    const has = (x) => x && (x.syncedLyrics || x.plainLyrics || x.hasWordSync || x.lyricsfile || x.instrumental);
+    let far = Infinity;
     const p = new URLSearchParams({ track_name: title, artist_name: artist || '' });
     if (dur) p.set('duration', Math.round(dur));
     let best = artist ? await lrclibGet('get?' + p) : null;
+    if (best && (!ok(best) || !has(best))) { if (has(best)) far = Math.min(far, gap(best)); best = null }
+    const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
     if (!best || (!best.syncedLyrics && !best.lyricsfile && !best.instrumental)) {
-      const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
-      const list = (await lrclibGet('search?' + q)) || [];
-      const score = (x) => (x.syncedLyrics || x.hasWordSync ? 0 : 100) + (x.hasWordSync ? -5 : 0) + (dur && x.duration ? Math.abs(x.duration - dur) : 30);
-      best = list.filter((x) => x.syncedLyrics || x.plainLyrics || x.hasWordSync).sort((a, b) => score(a) - score(b))[0] || best;
+      const list = ((await lrclibGet('search?' + q)) || []).filter(has);
+      list.forEach((x) => { if (!ok(x)) far = Math.min(far, gap(x)) });
+      const score = (x) => (x.syncedLyrics || x.hasWordSync ? 0 : 100) + (x.hasWordSync ? -5 : 0) + gap(x);
+      best = list.filter(ok).sort((a, b) => score(a) - score(b))[0] || best;
     }
-    // pas calée mot par mot ? une autre version de la même chanson l'est peut-être (résumé v2 : sans les paroles, avec hasWordSync)
+    // pas calée mot par mot ? une autre version de même durée l'est peut-être (résumé v2 : sans les paroles, avec hasWordSync)
     if (!best || !best.hasWordSync) {
       try {
-        const q = new URLSearchParams({ track_name: title }); if (artist) q.set('artist_name', artist);
-        const ws = ((await lrclibGet('v2/search?' + q)) || []).filter((x) => x && x.hasWordSync && !x.instrumental && (!dur || !x.duration || Math.abs(x.duration - dur) <= tol));
-        ws.sort((a, b) => (dur && a.duration ? Math.abs(a.duration - dur) : 0) - (dur && b.duration ? Math.abs(b.duration - dur) : 0));
-        if (ws[0] && ws[0].id) { const g = await lrclibGet('get/' + ws[0].id); if (g && g.lyricsfile) best = g }
+        const all = ((await lrclibGet('v2/search?' + q)) || []).filter((x) => x && x.hasWordSync && !x.instrumental);
+        all.forEach((x) => { if (!ok(x)) far = Math.min(far, gap(x)) });
+        const ws = all.filter(ok);
+        ws.sort((a, b) => gap(a) - gap(b));
+        if (ws[0] && ws[0].id) { const g = await lrclibGet('get/' + ws[0].id); if (g && g.lyricsfile && ok(g)) best = g }
       } catch (e) {}
     }
-    if (!best) return null;
+    if (!best) return far < Infinity ? { far: Math.round(far) } : null;
     if (best.hasWordSync && !best.lyricsfile && best.id) best = (await lrclibGet('get/' + best.id)) || best;
     if (best.instrumental) return { instrumental: true };
     let lines = best.lyricsfile ? parseLyricsfile(best.lyricsfile) : [];
