@@ -309,6 +309,7 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .pvbtn.busy{opacity:.6}.pvbtn.none{opacity:.35}
 /* playlists Deezer en liste */
 .dzlist{display:grid;gap:8px}
+.ytsaved-box{display:grid;gap:8px}.ytsaved{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ytsaved li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 8px 8px 12px;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}.ytsaved b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ytsaved small{display:block;color:var(--muted);font-size:13px}
 .dzrow{display:grid;grid-template-columns:56px minmax(0,1fr) 28px;gap:12px;align-items:center;width:100%;padding:8px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
 .dzrow .pic{width:56px;height:56px;border-radius:10px}.dzrow .t{display:block;font-weight:700}.dzrow .a{display:block;color:var(--muted);font-size:14px}
 .dzrow[aria-pressed=true]{border-color:var(--band);box-shadow:0 0 0 1px var(--band)}.dzrow .ok{color:var(--band)}
