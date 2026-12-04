@@ -23,6 +23,10 @@ playwright-report/
 # Travail en cours des outils
 outils/.ambiances-en-cours.json
 
+# Musiques téléchargées pour le karaoké maison : elles restent sur l'ordinateur
+outils/telechargement/Musique/
+outils/telechargement/a-telecharger.json
+
 # Appli Android : fichiers fabriqués automatiquement
 android-app/node_modules/
 android-app/android/.gradle/

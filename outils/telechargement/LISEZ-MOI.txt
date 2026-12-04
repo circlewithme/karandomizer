@@ -9,6 +9,21 @@ chansons de votre catalogue (ou de vos playlists) et les range dans le
 dossier « Musique », prêtes à être prises par l'appli.
 
 
+La qualité : YouTube Music, pas les clips
+-----------------------------------------
+Pour chaque chanson, le programme interroge YouTube Music, qui propose
+l'audio des albums officiels. Il écarte les clips, les versions live, les
+remix, les reprises et les karaokés, et il vérifie que la chaîne ou
+l'artiste correspond bien à votre chanson (pour ne pas tomber sur la
+compilation d'un inconnu). Il annonce son choix avant de télécharger :
+
+      YouTube Music : La Vie En Rose (Edith Piaf Officiel)
+
+Si aucune version ne convient, il prend le meilleur titre trouvé et le
+signale « (artiste non confirmé) ». Vous pouvez alors remplacer le MP3 à la
+main (même nom de fichier) ou décocher le réglage dans l'appli.
+
+
 Ce qu'il faut une fois
 ----------------------
 1. Python (déjà installé si votre script actuel fonctionne).
@@ -41,6 +56,8 @@ Bon à savoir
 - Les fichiers sont nommés « Artiste - Titre.mp3 » : c'est ainsi que l'appli
   les reconnaît. Si une chanson n'est pas trouvée, téléchargez-la vous-même
   et donnez-lui ce nom.
+- Les étiquettes du MP3 (artiste, titre, album, année) sont écrites par
+  YouTube Music : le titre du fichier reste le vôtre, l'appli s'y retrouve.
 - « archive.txt » dans le dossier Musique garde la trace de ce qui a déjà été
   pris. Ne le supprimez pas, sinon tout sera retéléchargé.
 - Le programme peut recevoir un autre dossier de sortie :
@@ -51,4 +68,6 @@ Bon à savoir
 
       Telecharger mes musiques.bat -Liste "C:\...\a-telecharger.json"
 
+- Le programme lui-même est « telecharger-liste.py » (Python, le même langage
+  que yt-dlp). Le fichier .bat ne sert qu'à lancer sans taper de commande.
 - Ce dossier n'est pas publié avec le site : il ne sert que sur cet ordinateur.
