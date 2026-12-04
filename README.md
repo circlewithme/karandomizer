@@ -141,6 +141,8 @@ Il faut Chrome ou Edge sur un ordinateur : la séparation est lente sur téléph
 
 **Pour tout arrêter :** la préparation continue en arrière-plan, même si vous fermez la fenêtre. Dans **Réglages → Karaoké maison**, le bouton **« ⏹ Arrêter la préparation »** met tout en pause immédiatement — rien n'est perdu, les chansons déjà faites restent faites. La pause tient même après avoir fermé l'appli ; **« ▶ Reprendre la préparation »** continue là où vous en étiez.
 
+**Pour repartir de zéro :** toujours dans **Réglages → Karaoké maison**, en bas, **« 🗑 Supprimer toutes les musiques »** (deux appuis pour confirmer) efface de l'appareil toutes les musiques, les voix séparées et les paroles du karaoké maison. Votre catalogue, vos comptes et les fichiers du dossier `Musique` ne sont pas touchés : il suffit de choisir le dossier à nouveau pour tout réimporter proprement.
+
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :

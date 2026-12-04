@@ -614,6 +614,58 @@ test("Karaoké maison : arrêter et reprendre la préparation automatique", asyn
   await ctx.close();
 });
 
+test("Karaoké maison : tout supprimer et recommencer", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, { s1: SEED.s1, s3: SEED.s3 });
+  await ctx.route("https://lrclib.net/**", (route) => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
+  await page.evaluate(() => {
+    window.KARA_TEST.sep = async (l, r) => {
+      const n = l.length, v = new Float32Array(n), a = new Float32Array(n);
+      for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2 }
+      return { voice: { left: v, right: v }, instru: { left: a, right: a } };
+    };
+  });
+  await tab(page, "reglages");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kara-wipe-"));
+  fs.writeFileSync(path.join(dir, "ABBA - Dancing Queen.wav"), wavStereo(12, 440, 220, 330));
+  fs.writeFileSync(path.join(dir, "07 - Highway to Hell.wav"), wavStereo(12, 330, 220, 0));
+  await page.setInputFiles("#k-dir", dir);
+  await until(async () => /2 musiques retrouvées/.test(await page.locator("#k-dirmsg").innerText()), 8000, "musiques retrouvées");
+  const keys = () => page.evaluate(async () => (await window.KaraEngine.store.keys()).length);
+  await until(async () => (await page.evaluate(async () => {
+    const k = window.KaraEngine, ks = await k.store.keys();
+    let voix = 0;
+    for (const key of ks) { const r = await k.store.get(key); if (r && r.voix) voix++ }
+    return voix;
+  })) === 2, 20000, "les deux musiques préparées avant la suppression");
+  // premier appui : il demande confirmation, rien n'est encore supprimé
+  await page.click("#k-wipe");
+  check(/Confirmer/.test(await page.locator("#k-wipe").innerText()), "le bouton devrait demander confirmation : " + (await page.locator("#k-wipe").innerText()));
+  check(/2 musiques/.test(await page.locator("#k-wipemsg").innerText()), "le message devrait annoncer 2 musiques : " + (await page.locator("#k-wipemsg").innerText()));
+  check((await keys()) === 2, "rien ne doit être supprimé au premier appui");
+  // deuxième appui : tout part
+  await page.click("#k-wipe");
+  await until(async () => (await keys()) === 0, 8000, "musiques supprimées de l'appareil");
+  await until(async () => /Tout est supprimé/.test(await page.locator("#k-wipemsg").innerText()), 5000, "message de fin");
+  check((await page.locator("#k-wipe").innerText()).includes("Supprimer toutes les musiques"), "le bouton doit redevenir normal");
+  check(!(await page.locator("#k-stop").isVisible()), "plus rien ne doit être en préparation");
+  // le catalogue n'est pas touché
+  const nbSongs = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("karaoke-songs"))).length);
+  check(nbSongs === 2, "le catalogue doit garder ses 2 chansons : " + nbSongs);
+  // et ça reste vide après rechargement (rien ne se remet en préparation tout seul)
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForTimeout(2500);
+  check((await keys()) === 0, "les musiques doivent rester supprimées après rechargement");
+  check(!/en pause/.test(await page.locator("#k-prep").innerText()), "la pause ne doit pas rester : " + (await page.locator("#k-prep").innerText()));
+  // une chanson du catalogue propose de nouveau d'ajouter sa musique
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(async () => page.locator('#sheet label[for="k-file"]').isVisible(), 5000, "la fiche propose d'ajouter la musique");
+  fs.rmSync(dir, { recursive: true, force: true });
+  await ctx.close();
+});
+
 test("Karaoké maison : la liste à télécharger pour le programme de l'ordinateur", async ({ base }) => {
   const seed = { s1: { ...SEED.s1, link: "https://www.youtube.com/watch?v=xFrGuyw1V8s" }, s2: SEED.s2, s3: SEED.s3 };
   const { ctx, page } = await newPhone(base, seed, { noPrep: true });

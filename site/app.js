@@ -2101,7 +2101,7 @@ function kShow(id,m,p,done){
 }
 // préparation automatique, une chanson après l'autre : 1) voix séparée par l'IA 2) paroles LRCLIB 3) l'IA cale le texte si LRCLIB n'a que lui
 // (la liste est gardée avec chaque chanson, champ « pend », et reprend au prochain lancement si l'appli a été fermée)
-let kPrepQ=[],kPrepOn=false,kPrepCur='',kPrepMsg='',kPrepPaused=false;
+let kPrepQ=[],kPrepOn=false,kPrepCur='',kPrepMsg='',kPrepPaused=false,kWipe=false,kWipeT=0;
 try{kPrepPaused=localStorage.getItem('karaoke-prep-paused')==='1'}catch(e){}
 const kTv=()=>document.documentElement.classList.contains('tv');
 async function karaPrepAdd(id){
@@ -2124,6 +2124,40 @@ async function karaPrepGo(){
   kPrepMsg='▶ Préparation reprise.';
   await karaPrepResume(true);
   prepLine();
+}
+// tout supprimer : les musiques du karaoké maison, avec leur voix séparée et leurs paroles.
+// Le catalogue, les comptes et les fichiers du dossier Musique ne sont pas touchés.
+async function karaWipe(){
+  const b=$('#k-wipe'),m=$('#k-wipemsg'),n=kKeys.size;
+  if(!kWipe){
+    kWipe=true;
+    if(b)b.textContent='Confirmer : tout supprimer';
+    if(m)m.textContent='Touchez encore pour confirmer : les '+n+' musique'+(n>1?'s':'')+' de cet appareil seront supprimées, avec leur voix séparée et leurs paroles. Votre catalogue, vos comptes et les fichiers du dossier Musique restent intacts.';
+    clearTimeout(kWipeT);
+    kWipeT=setTimeout(()=>{if(!kWipe)return;kWipe=false;const b2=$('#k-wipe'),m2=$('#k-wipemsg');if(b2)b2.textContent='🗑 Supprimer toutes les musiques';if(m2)m2.textContent=''},12000);
+    return;
+  }
+  kWipe=false;clearTimeout(kWipeT);
+  if(b){b.disabled=true;b.textContent='Suppression…'}
+  if(m)m.textContent='Suppression en cours…';
+  // on arrête d'abord la préparation (elle écrirait des chansons juste après)
+  kPrepPaused=true;try{localStorage.setItem('karaoke-prep-paused','1')}catch(e){}
+  try{KE.cancel()}catch(e){}
+  kPrepQ=[];kPrepMsg='';kSep='';kAuto='';
+  await new Promise(ok=>setTimeout(ok,400));
+  try{
+    await KE.store.clear();
+    try{const left=await KE.store.keys();if(left&&left.length)await KE.store.clear()}catch(e){}
+    try{localStorage.removeItem('karaoke-prep-paused')}catch(e){}
+    kPrepPaused=false;kKeys=new Set();
+    if(m)m.textContent='🗑 Tout est supprimé ('+n+' musique'+(n>1?'s':'')+'). Vous pouvez recommencer : « 📋 Mon catalogue », puis « 📁 Choisir mon dossier de musique ».';
+  }catch(e){
+    if(m)m.textContent='La suppression n\'a pas marché ('+(e&&e.message||'erreur')+').';
+  }
+  if(b){b.disabled=false;b.textContent='🗑 Supprimer toutes les musiques'}
+  prepLine();karaDlCounts();
+  if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);
+  showScreen();
 }
 async function karaPrepRun(){
   if(kPrepOn||kPrepPaused)return;kPrepOn=true;
@@ -2423,6 +2457,7 @@ $('#sheet').addEventListener('click',async e=>{
 kLoadKeys();
 {const d=$('#k-dir');if(d){if(!kOk()||kTv())$('#kara-panel').hidden=true;d.addEventListener('change',()=>{if(d.files&&d.files.length)karaFolder(d.files,kDlRep);d.value=''})}}
 {const b=$('#k-stop');if(b)b.addEventListener('click',()=>{if(kPrepPaused)karaPrepGo();else karaPrepStop()})}
+{const w=$('#k-wipe');if(w)w.addEventListener('click',karaWipe)}
 {const c=$('#k-dl-cat'),p=$('#k-dl-pl'),l=$('#k-dl-link'),r=$('#k-dl-rep');
   if(c)c.addEventListener('click',()=>karaDl('cat'));
   if(p)p.addEventListener('click',()=>karaDl('pl'));

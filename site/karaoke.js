@@ -35,6 +35,8 @@ window.KaraEngine = (() => {
     put: (rec) => { try { navigator.storage && navigator.storage.persist && navigator.storage.persist() } catch (e) {} return tx('readwrite', (s) => s.put(rec)) },
     del: (k) => tx('readwrite', (s) => s.delete(k)),
     keys: () => tx('readonly', (s) => s.getAllKeys()),
+    // tout supprimer (musiques, voix séparées, paroles) : sert au bouton « Recommencer à zéro »
+    clear: () => tx('readwrite', (s) => s.clear()),
   };
 
   /* ---------- paroles (LRC) ---------- */
