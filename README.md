@@ -129,6 +129,8 @@ Double-cliquez ensuite sur **`outils/telechargement/Telecharger mes musiques.bat
 
 YouTube Music donne **l'audio de l'album**, pas le clip : le programme écarte les versions live, remix, reprises et karaokés, et vérifie que la chaîne correspond bien à l'artiste. Il annonce son choix avant de télécharger (« YouTube Music : La Vie En Rose (Edith Piaf Officiel) »), et signale « artiste non confirmé » quand il n'est pas sûr — vous pouvez alors remplacer le MP3 à la main.
 
+**Déjà téléchargé en mauvaise qualité ?** Cochez « Remplacer les musiques déjà ajoutées », refaites la liste, puis double-cliquez sur **`Refaire mes musiques.bat`** (à côté de l'autre) : il reprend chaque chanson même si le MP3 est déjà là et écrase l'ancien fichier. L'appli recalcule ensuite la voix et les paroles.
+
 Le réglage « Utiliser les liens YouTube enregistrés » fait prendre la vidéo déjà liée à la chanson au lieu d'une recherche : à éviter si ce lien est une version karaoké (elle n'a plus de voix à retirer).
 
 ### 2. Laisser l'appli préparer

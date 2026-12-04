@@ -58,8 +58,14 @@ Bon à savoir
   et donnez-lui ce nom.
 - Les étiquettes du MP3 (artiste, titre, album, année) sont écrites par
   YouTube Music : le titre du fichier reste le vôtre, l'appli s'y retrouve.
+- Déjà téléchargé, mais en mauvaise qualité ? Cochez dans l'appli
+  « Remplacer les musiques déjà ajoutées », refaites la liste, puis
+  double-cliquez sur « Refaire mes musiques.bat » (à côté de l'autre).
+  Il reprend chaque chanson même si le fichier est déjà là et écrase
+  l'ancien MP3 ; l'appli recalcule la voix et les paroles.
 - « archive.txt » dans le dossier Musique garde la trace de ce qui a déjà été
-  pris. Ne le supprimez pas, sinon tout sera retéléchargé.
+  pris. Ne le supprimez pas, sinon tout sera retéléchargé. L'option
+  « -Refaire » l'ignore exprès.
 - Le programme peut recevoir un autre dossier de sortie :
 
       Telecharger mes musiques.bat -Dossier "D:\Ma musique"
@@ -69,5 +75,5 @@ Bon à savoir
       Telecharger mes musiques.bat -Liste "C:\...\a-telecharger.json"
 
 - Le programme lui-même est « telecharger-liste.py » (Python, le même langage
-  que yt-dlp). Le fichier .bat ne sert qu'à lancer sans taper de commande.
+  que yt-dlp). Les fichiers .bat ne servent qu'à lancer sans taper de commande.
 - Ce dossier n'est pas publié avec le site : il ne sert que sur cet ordinateur.

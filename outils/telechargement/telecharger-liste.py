@@ -146,6 +146,8 @@ def principal():
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("-Liste", "--liste", default="")
     ap.add_argument("-Dossier", "--dossier", default="")
+    ap.add_argument("-Refaire", "--refaire", action="store_true",
+                    help="retélécharge même les chansons déjà présentes")
     args = ap.parse_args()
 
     # 1) la liste
@@ -210,12 +212,12 @@ def principal():
             continue
         nom = nom_fichier(artiste, titre)
         cible = musique / (nom + ".mp3")
-        if cible.is_file():
+        if cible.is_file() and not args.refaire:
             dit("[%d/%d] deja la : %s" % (i, total, nom))
             deja += 1
             continue
 
-        dit("[%d/%d] %s" % (i, total, nom))
+        dit("[%d/%d] %s%s" % (i, total, nom, " (a refaire)" if cible.is_file() else ""))
         source = str(c.get("url") or "").strip()
         if not source:
             source = chercher(artiste, titre)
@@ -223,11 +225,16 @@ def principal():
             source = "ytsearch1:%s %s" % (artiste, titre)
 
         args_ydl = ["-x", "--audio-format", "mp3", "--audio-quality", "0",
-                    "--download-archive", str(archive),
                     "--embed-metadata", "--no-progress", "--ignore-errors",
                     "--no-playlist", "--max-downloads", "1",
                     "--match-filter", "duration < 900",
                     "-o", str(musique / (nom + ".%(ext)s"))]
+        # avec -Refaire, l'archive ne doit pas bloquer une nouvelle prise
+        # et le fichier deja present doit etre ecrase (sinon yt-dlp le saute)
+        if args.refaire:
+            args_ydl.append("--force-overwrites")
+        else:
+            args_ydl += ["--download-archive", str(archive)]
         if ffmpeg:
             args_ydl += ["--ffmpeg-location", str(ffmpeg)]
         args_ydl.append(source)

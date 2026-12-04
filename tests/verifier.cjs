@@ -612,6 +612,27 @@ test("Karaoké maison : la liste à télécharger pour le programme de l'ordinat
   check(/Mes playlists \(1\)/.test(await page.locator("#k-dl-pl").innerText()), "Halo ne doit plus être proposé au téléchargement : " + (await page.locator("#k-dl-pl").innerText()));
   fs.rmSync(dir, { recursive: true, force: true });
 
+  // « Remplacer les musiques déjà ajoutées » : la chanson revient dans la liste…
+  await page.click("#k-dl-rep");
+  check(/Mes playlists \(2\)/.test(await page.locator("#k-dl-pl").innerText()), "avec « Remplacer », Halo revient dans la liste : " + (await page.locator("#k-dl-pl").innerText()));
+  // …et un fichier différent remplace celui déjà ajouté (même nom, autre contenu)
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "kara-remplace-"));
+  fs.writeFileSync(path.join(dir2, "Beyonce - Halo.wav"), wavStereo(4, 300, 500, 700));
+  await page.setInputFiles("#k-dir", dir2);
+  await until(async () => /1 musique remplacée/.test(await page.locator("#k-dirmsg").innerText()), 8000, "musique remplacée");
+  check(/1 musique remplacée sur 1 fichier/.test(await page.locator("#k-dirmsg").innerText()), "message de remplacement : " + (await page.locator("#k-dirmsg").innerText()));
+  const rec = await page.evaluate(async () => {
+    const k = window.KaraEngine;
+    const ks = await k.store.keys();
+    for (const key of ks) { const r = await k.store.get(key); if (r && r.title === "Halo") return { size: r.size, pend: !!r.pend, voix: !!r.voix }; }
+    return null;
+  });
+  check(rec && rec.pend && !rec.voix, "la musique remplacée doit être préparée à nouveau : " + JSON.stringify(rec));
+  // le même fichier une deuxième fois : rien à refaire
+  await page.setInputFiles("#k-dir", dir2);
+  await until(async () => /déjà dans l'appli, rien à changer/.test(await page.locator("#k-dirmsg").innerText()), 8000, "fichier identique reconnu");
+  fs.rmSync(dir2, { recursive: true, force: true });
+
   await ctx.close();
 });
 
