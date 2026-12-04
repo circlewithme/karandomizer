@@ -117,6 +117,24 @@ Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans 
 2. **Accès aux données** → **Ajouter ou supprimer des champs d'application** → cochez `.../auth/youtube.readonly` (« Afficher votre compte YouTube ») → **Mettre à jour** → **Enregistrer**.
 3. **Audience** : si l'appli est « En test », ajoutez l'adresse Gmail de chaque personne qui pourra importer (100 au maximum). Si elle est « En production », tout le monde peut, mais Google affiche « Google n'a pas validé cette application » : touchez **Paramètres avancés** → **Accéder à kararoulette**. Pour supprimer ce message, il faudrait faire valider l'appli par Google (long, demande une page de confidentialité).
 
+## Le karaoké maison 🎤
+
+L'appli peut chanter **vos propres fichiers de musique** : elle retire la voix avec l'IA, cherche les paroles, les cale mot par mot et les fait défiler. Tout se passe sur votre ordinateur ; les fichiers ne sont jamais envoyés.
+
+### 1. Récupérer la musique
+
+**⚙ Réglages → 🎤 Karaoké maison → « 📋 Mon catalogue »** (les chansons qui n'ont pas encore de musique) ou **« 📋 Mes playlists »** (celles cochées dans Tirage → 2 Les chansons → 🎵 Playlist). Un fichier **`a-telecharger.json`** arrive dans vos Téléchargements.
+
+Double-cliquez ensuite sur **`outils/telechargement/Telecharger mes musiques.bat`** : il lit la liste, cherche chaque chanson, et range le MP3 dans son dossier `Musique`, nommé « Artiste - Titre ». Relancer ne retélécharge rien (voir `LISEZ-MOI.txt` à côté, il explique aussi comment changer de dossier).
+
+Le réglage « Utiliser les liens YouTube enregistrés » fait prendre la vidéo déjà liée à la chanson au lieu d'une recherche : à éviter si ce lien est une version karaoké (elle n'a plus de voix à retirer).
+
+### 2. Laisser l'appli préparer
+
+**« 📁 Choisir mon dossier de musique »** → le dossier `Musique`. L'appli retrouve le fichier de chaque chanson, **sépare la voix**, cherche les paroles sur LRCLIB et les cale toute seule, une chanson après l'autre (comptez environ une minute de préparation par chanson). Une chanson d'une playlist Deezer téléchargée entre au catalogue au passage.
+
+Il faut Chrome ou Edge sur un ordinateur : la séparation est lente sur téléphone et impossible sur la plupart des télés.
+
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :

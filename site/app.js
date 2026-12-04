@@ -284,6 +284,7 @@ function closeSheet(){const e=edit;$('#sheet').hidden=true;$('#sheet-box').datas
 
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
+  if(v==='reglages')karaDlCounts();
   if(v!=='reglages'&&v!=='amis')lastView=v;
   if(v==='amis')renderAmis();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
@@ -1951,7 +1952,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidde
 /* --- Karaoké maison : votre musique (gardée sur cet appareil), voix retirée, tonalité, vitesse, paroles qui défilent (moteur : karaoke.js) --- */
 const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null,kAuto='',kSep='';
 const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioContext));
-function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);setTimeout(karaPrepResume,1500);if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
+function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);setTimeout(karaPrepResume,1500);karaDlCounts();if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
 const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 // bloc « Karaoké maison » de la fiche d'une chanson
 function karaSection(id){
@@ -2142,35 +2143,80 @@ async function karaPrepResume(){
     try{const r=await KE.store.get(k);if(!r||!r.pend)continue;const id=Object.keys(songs).find(i=>songKey(songs[i])===k);if(id)karaPrepAdd(id)}catch(e){}
   }
 }
-// dossier de musique : on retrouve le fichier de chaque chanson du catalogue (nom du fichier, étiquettes titre/artiste)
+// dossier de musique : on retrouve le fichier de chaque chanson (nom du fichier, étiquettes titre/artiste).
+// Les chansons des playlists Deezer choisies sont acceptées aussi : si leur fichier est là et
+// qu'elles ne sont pas encore au catalogue, elles y entrent avec leur musique.
 const AUDIO_EXT=/\.(mp3|m4a|aac|flac|wav|ogg|oga|opus|webm)$/i;
 async function karaFolder(files){
   const msg=$('#k-dirmsg');const list=[...files].filter(f=>AUDIO_EXT.test(f.name)&&f.size>0&&f.size<=80e6);
   if(!list.length){msg.textContent='Aucun fichier de musique dans ce dossier (MP3, M4A, FLAC, WAV, OGG).';return}
   msg.textContent='Lecture de '+list.length+' fichier'+(list.length>1?'s':'')+'…';
-  const want=Object.keys(songs).filter(id=>!kKeys.has(songKey(songs[id])));
   const keyT=t=>norm(stripVersions(t||'')).replace(/ /g,'');
-  const byTitle={};for(const id of want){const t=keyT(songs[id].title);(byTitle[t]=byTitle[t]||[]).push(id)}
+  const known=new Set(Object.keys(songs).map(id=>songKey(songs[id])));
+  const want=Object.keys(songs).filter(id=>!kKeys.has(songKey(songs[id])))
+    .map(id=>({id,key:songKey(songs[id]),title:songs[id].title,artist:songs[id].artist||'',pl:null}));
+  const extra=plSongs(plSource()).filter(s=>!known.has(songKey(s)))
+    .map(s=>({id:'',key:songKey(s),title:s.title,artist:s.artist||'',pl:s}));
+  const cands=want.concat(extra);
+  const byTitle={};for(const c of cands){const t=keyT(c.title);(byTitle[t]=byTitle[t]||[]).push(c)}
   const found={};let i=0;
   for(const f of list){
     if(++i%10===0)msg.textContent='Lecture des fichiers… '+i+' / '+list.length;
     const tg=await KE.readTags(f),nm=KE.nameTags(f.name,f.webkitRelativePath||'');
     for(const c of [tg.title?tg:null,nm]){
       if(!c||!c.title)continue;
-      const ids=byTitle[keyT(c.title)]||[];
-      const id=ids.find(x=>!c.artist||!songs[x].artist||sameArtist(c.artist,[songs[x].artist])||keyT(c.artist)===keyT(songs[x].artist));
-      if(id){const old=found[id];const better=!old||(/\.flac$/i.test(f.name)&&!/\.flac$/i.test(old.name))||(!/\.flac$/i.test(old.name)&&f.size>old.size);if(better)found[id]=f;break}
+      const arr=byTitle[keyT(c.title)]||[];
+      const hit=arr.find(x=>!c.artist||!x.artist||sameArtist(c.artist,[x.artist])||keyT(c.artist)===keyT(x.artist));
+      if(hit){const old=found[hit.key];const better=!old||(/\.flac$/i.test(f.name)&&!/\.flac$/i.test(old.name))||(!/\.flac$/i.test(old.name)&&f.size>old.size);if(better)found[hit.key]=f;break}
     }
   }
-  const ids=Object.keys(found);let saved=0;
-  for(const id of ids){
-    const s=songs[id],f=found[id],k=songKey(s);
+  let saved=0,added=0;
+  for(const k of Object.keys(found)){
+    const f=found[k],c=cands.find(x=>x.key===k);if(!c)continue;
+    let id=c.id;
+    if(!id){
+      id=addSuggestion(c.pl);added++;
+      const pl=c.pl;
+      if(DIFF[pl.diff]||pl.mood)put(id,{...songs[id],...(DIFF[pl.diff]?{diff:pl.diff}:{}),...(pl.mood?{mood:pl.mood,moodAuto:true}:{})});
+    }
+    const s=songs[id];if(!s)continue;
     try{await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:f.name,type:f.type||'',size:f.size,audio:f,lrc:'',text:'',off:0,added:new Date().toISOString(),pend:true});kKeys.add(k);saved++;karaPrepAdd(id)}catch(e){}
   }
-  const left=want.length-saved;
-  msg.textContent=saved?'🎵 '+saved+' musique'+(saved>1?'s':'')+' retrouvée'+(saved>1?'s':'')+' et ajoutée'+(saved>1?'s':'')+' sur '+list.length+' fichier'+(list.length>1?'s':'')+'. La voix et les paroles se préparent toutes seules, une chanson après l\'autre.'+(left?' '+left+' chanson'+(left>1?'s':'')+' du catalogue sans musique trouvée.':'')
-    :'Aucun fichier ne correspond aux chansons du catalogue sans musique ('+want.length+'). Les noms de fichiers doivent ressembler à « Artiste - Titre ».';
+  const left=want.length-(saved-added);
+  msg.textContent=saved?'🎵 '+saved+' musique'+(saved>1?'s':'')+' retrouvée'+(saved>1?'s':'')+' et ajoutée'+(saved>1?'s':'')+' sur '+list.length+' fichier'+(list.length>1?'s':'')+'.'+(added?' '+added+' chanson'+(added>1?'s':'')+' de playlist entrée'+(added>1?'s':'')+' au catalogue.':'')+' La voix et les paroles se préparent toutes seules, une chanson après l\'autre.'+(left?' '+left+' chanson'+(left>1?'s':'')+' du catalogue sans musique trouvée.':'')
+    :'Aucun fichier ne correspond aux chansons sans musique ('+want.length+'). Les noms de fichiers doivent ressembler à « Artiste - Titre ».';
+  karaDlCounts();
   showScreen();
+}
+/* Liste à télécharger : l'appli écrit un fichier JSON que le programme de l'ordinateur
+   (outils/telechargement/) lit pour récupérer les musiques. Les fichiers arrivent ensuite
+   dans le dossier de musique, où karaFolder les range et lance la préparation. */
+let kDlLink=false;
+try{kDlLink=localStorage.getItem('karaoke-dl-links')==='1'}catch(e){}
+function karaDlSongs(which){
+  const seen=new Set(),out=[],add=s=>{if(!s||!s.title)return;const k=songKey(s);if(seen.has(k))return;seen.add(k);out.push(s)};
+  if(which==='pl'){for(const s of plSongs(plSource())){if(kKeys.has(songKey(s)))continue;add(s)}}
+  else for(const id of Object.keys(songs)){if(kKeys.has(songKey(songs[id])))continue;add(songs[id])}
+  return out;
+}
+function karaDlCounts(){
+  const c=$('#k-dl-cat'),p=$('#k-dl-pl'),l=$('#k-dl-link');if(!c||!p)return;
+  c.textContent='📋 Mon catalogue ('+karaDlSongs('cat').length+')';
+  p.textContent='📋 Mes playlists ('+karaDlSongs('pl').length+')';
+  if(l)l.setAttribute('aria-pressed',String(kDlLink));
+}
+function karaDl(which){
+  const list=karaDlSongs(which),msg=$('#k-dlmsg');if(!msg)return;
+  if(!list.length){
+    msg.textContent=which==='pl'
+      ?'Aucune playlist choisie. Dans Tirage → 2 Les chansons → 🎵 Playlist, cochez une playlist Deezer.'
+      :'Toutes les chansons du catalogue ont déjà leur musique sur cet appareil.';
+    return;
+  }
+  const out={app:'ce-soir-je-chante',type:'a-telecharger',version:1,exported:new Date().toISOString(),dossier:'Musique',
+    songs:list.map(s=>({title:String(s.title||''),artist:String(s.artist||''),url:kDlLink&&ytId(s.link)?String(s.link).trim():''}))};
+  download('a-telecharger.json',JSON.stringify(out,null,1),'application/json');
+  msg.textContent='Liste prête : '+list.length+' chanson'+(list.length>1?'s':'')+'. Le fichier a-telecharger.json est dans vos téléchargements : lancez « Telecharger mes musiques », puis choisissez le dossier Musique ci-dessous.';
 }
 // lecteur plein écran
 async function openKara(id,o){
@@ -2330,6 +2376,11 @@ $('#sheet').addEventListener('click',async e=>{
 });
 kLoadKeys();
 {const d=$('#k-dir');if(d){if(!kOk()||kTv())$('#kara-panel').hidden=true;d.addEventListener('change',()=>{if(d.files&&d.files.length)karaFolder(d.files);d.value=''})}}
+{const c=$('#k-dl-cat'),p=$('#k-dl-pl'),l=$('#k-dl-link');
+  if(c)c.addEventListener('click',()=>karaDl('cat'));
+  if(p)p.addEventListener('click',()=>karaDl('pl'));
+  if(l)l.addEventListener('click',()=>{kDlLink=!kDlLink;l.setAttribute('aria-pressed',String(kDlLink));try{localStorage.setItem('karaoke-dl-links',kDlLink?'1':'0')}catch(e){}});
+  karaDlCounts();}
 
 /* démarrage */
 loadLocal();

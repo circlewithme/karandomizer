@@ -1,0 +1,54 @@
+KARAROULETTE - Télécharger mes musiques
+======================================
+
+À quoi ça sert
+--------------
+L'appli « Karaoké maison » a besoin de vos fichiers de musique pour retirer
+la voix avec l'IA et caler les paroles. Ce petit programme récupère les
+chansons de votre catalogue (ou de vos playlists) et les range dans le
+dossier « Musique », prêtes à être prises par l'appli.
+
+
+Ce qu'il faut une fois
+----------------------
+1. Python (déjà installé si votre script actuel fonctionne).
+2. yt-dlp, dans un terminal :
+
+       python -m pip install --upgrade yt-dlp
+
+3. ffmpeg, pour convertir en MP3. Deux possibilités :
+   - le dossier « tools\ffmpeg\bin » à côté de ce fichier (comme dans
+     votre dossier « Projet par défaut ») ;
+   - ou ffmpeg installé sur l'ordinateur (recherché automatiquement).
+
+
+Comment faire
+-------------
+1. Dans Kararoulette : Réglages (l'engrenage) > Karaoké maison.
+2. Touchez « Mon catalogue » (les chansons qui n'ont pas encore de musique)
+   ou « Mes playlists » (celles cochées dans Tirage > 2 Les chansons > Playlist).
+   Un fichier « a-telecharger.json » arrive dans vos Téléchargements.
+3. Double-cliquez sur « Telecharger mes musiques.bat ».
+   Il lit la liste, cherche chaque chanson et range le MP3 dans « Musique ».
+   Relancer le même fichier ne retélécharge rien : il ne prend que les nouvelles.
+4. Retournez dans l'appli : « Choisir mon dossier de musique », puis
+   choisissez le dossier « Musique ». L'appli range les fichiers, sépare la
+   voix et cale les paroles, une chanson après l'autre, toute seule.
+
+
+Bon à savoir
+------------
+- Les fichiers sont nommés « Artiste - Titre.mp3 » : c'est ainsi que l'appli
+  les reconnaît. Si une chanson n'est pas trouvée, téléchargez-la vous-même
+  et donnez-lui ce nom.
+- « archive.txt » dans le dossier Musique garde la trace de ce qui a déjà été
+  pris. Ne le supprimez pas, sinon tout sera retéléchargé.
+- Le programme peut recevoir un autre dossier de sortie :
+
+      Telecharger mes musiques.bat -Dossier "D:\Ma musique"
+
+- Il peut aussi lire une liste rangée ailleurs :
+
+      Telecharger mes musiques.bat -Liste "C:\...\a-telecharger.json"
+
+- Ce dossier n'est pas publié avec le site : il ne sert que sur cet ordinateur.

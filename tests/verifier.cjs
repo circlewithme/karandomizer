@@ -563,6 +563,58 @@ test("Karaoké maison : dossier de musique, voix et paroles préparées toutes s
   await ctx.close();
 });
 
+test("Karaoké maison : la liste à télécharger pour le programme de l'ordinateur", async ({ base }) => {
+  const seed = { s1: { ...SEED.s1, link: "https://www.youtube.com/watch?v=xFrGuyw1V8s" }, s2: SEED.s2, s3: SEED.s3 };
+  const { ctx, page } = await newPhone(base, seed, { noPrep: true });
+  await tab(page, "reglages");
+
+  // le panneau annonce combien de chansons n'ont pas encore de musique ici
+  await until(async () => /Mon catalogue \(3\)/.test(await page.locator("#k-dl-cat").innerText()), 5000, "compte des chansons sans musique");
+  check(/Mes playlists \(0\)/.test(await page.locator("#k-dl-pl").innerText()), "aucune playlist ne devrait être comptée : " + (await page.locator("#k-dl-pl").innerText()));
+
+  // « Mon catalogue » écrit a-telecharger.json
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#k-dl-cat")]);
+  check(dl.suggestedFilename() === "a-telecharger.json", "nom du fichier : " + dl.suggestedFilename());
+  const list = JSON.parse(fs.readFileSync(await dl.path(), "utf8"));
+  check(list.type === "a-telecharger" && Array.isArray(list.songs), "le fichier n'a pas la bonne forme : " + JSON.stringify(list).slice(0, 200));
+  check(list.songs.length === 3, "il devrait y avoir 3 chansons, il y en a " + list.songs.length);
+  check(list.songs.every((s) => s.title && "artist" in s && s.url === ""), "chaque chanson doit avoir un titre, un artiste et pas d'adresse par défaut : " + JSON.stringify(list.songs));
+  check(/Liste prête : 3 chansons/.test(await page.locator("#k-dlmsg").innerText()), "message de fin : " + (await page.locator("#k-dlmsg").innerText()));
+
+  // le réglage « liens YouTube » ajoute l'adresse des chansons qui en ont une
+  await page.click("#k-dl-link");
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#k-dl-cat")]);
+  const list2 = JSON.parse(fs.readFileSync(await dl2.path(), "utf8"));
+  const withUrl = list2.songs.filter((s) => s.url);
+  check(withUrl.length === 1 && withUrl[0].title === "Dancing Queen", "seule Dancing Queen a un lien YouTube : " + JSON.stringify(withUrl));
+  check(withUrl[0] && withUrl[0].url === "https://www.youtube.com/watch?v=xFrGuyw1V8s", "adresse YouTube attendue : " + (withUrl[0] && withUrl[0].url));
+
+  // playlists Deezer cochées : leurs chansons sont proposées (sans doublon)
+  await page.evaluate(() => {
+    localStorage.setItem("karaoke-party", JSON.stringify({ people: [], source: "pl", pls: ["7280809544"], round: [], done: [], seen: [], started: false }));
+    localStorage.setItem("karaoke-deezer", JSON.stringify({ 7280809544: { at: Date.now(), name: "Karaoke Hits", items: [{ title: "Halo", artist: "Beyoncé", art: "" }, { title: "Take on Me", artist: "a-ha", art: "" }] } }));
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await until(async () => /Mes playlists \(2\)/.test(await page.locator("#k-dl-pl").innerText()), 5000, "compte des chansons des playlists");
+  const [dl3] = await Promise.all([page.waitForEvent("download"), page.click("#k-dl-pl")]);
+  const list3 = JSON.parse(fs.readFileSync(await dl3.path(), "utf8"));
+  check(list3.songs.length === 2 && list3.songs[0].title === "Halo" && list3.songs[0].artist === "Beyoncé", "chansons de la playlist : " + JSON.stringify(list3.songs));
+
+  // une chanson de playlist téléchargée entre au catalogue avec sa musique
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kara-playlist-"));
+  fs.writeFileSync(path.join(dir, "Beyonce - Halo.wav"), wavStereo(2, 440, 220, 330));
+  await page.setInputFiles("#k-dir", dir);
+  await until(async () => /1 chanson de playlist entrée au catalogue/.test(await page.locator("#k-dirmsg").innerText()), 8000, "chanson de playlist entrée au catalogue");
+  const titres = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("karaoke-songs"))).map((s) => s.title));
+  check(titres.includes("Halo"), "Halo devrait être entré au catalogue : " + JSON.stringify(titres));
+  check(/Mes playlists \(1\)/.test(await page.locator("#k-dl-pl").innerText()), "Halo ne doit plus être proposé au téléchargement : " + (await page.locator("#k-dl-pl").innerText()));
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  await ctx.close();
+});
+
 test("Filtres du tirage et du catalogue indépendants", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click('[data-fmood="festif"]');

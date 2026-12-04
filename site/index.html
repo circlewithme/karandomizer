@@ -167,7 +167,20 @@
 
   <div class="panel" id="kara-panel">
     <h3>🎤 Karaoké maison</h3>
-    <p class="hint">Choisissez le dossier où se trouve votre musique (MP3, FLAC, M4A…) : l'appli retrouve le fichier de chaque chanson du catalogue, puis sépare la voix et cherche les paroles, toute seule. Les fichiers restent sur cet appareil. À faire plutôt sur ordinateur.</p>
+    <p class="hint">L'appli retire la voix avec l'IA et cale les paroles toute seule. Il lui faut seulement vos fichiers de musique (MP3, FLAC, M4A…). Les fichiers restent sur cet appareil. À faire plutôt sur ordinateur.</p>
+
+    <p class="ksub">1. Récupérer la musique</p>
+    <p class="hint">« Mon catalogue » ou « Mes playlists » écrit un fichier <b>a-telecharger.json</b> avec les chansons qui n'ont pas encore de musique ici. Le programme <b>Telecharger mes musiques</b> (dossier <b>outils/telechargement</b>) lit ce fichier et range les morceaux dans son dossier <b>Musique</b>, nommés « Artiste - Titre ».</p>
+    <div class="row2">
+      <button class="btn" type="button" id="k-dl-cat">📋 Mon catalogue</button>
+      <button class="btn" type="button" id="k-dl-pl">📋 Mes playlists</button>
+    </div>
+    <button class="fswitch" type="button" id="k-dl-link" aria-pressed="false"><span>Utiliser les liens YouTube enregistrés</span><span class="sw" aria-hidden="true"></span></button>
+    <p class="hint">Coché : les chansons qui ont déjà un lien YouTube sont prises depuis ce lien. Décoché (par défaut) : le programme cherche par titre et artiste, plus sûr — un lien karaoké n'a plus de voix à retirer.</p>
+    <p class="msg" id="k-dlmsg" role="status"></p>
+
+    <p class="ksub">2. Laisser l'appli préparer</p>
+    <p class="hint">Choisissez le dossier <b>Musique</b> : l'appli retrouve le fichier de chaque chanson, sépare la voix, puis cherche et cale les paroles, une chanson après l'autre.</p>
     <label class="btn main" for="k-dir" style="justify-self:start">📁 Choisir mon dossier de musique</label>
     <input type="file" id="k-dir" webkitdirectory multiple hidden>
     <p class="msg" id="k-dirmsg" role="status"></p>

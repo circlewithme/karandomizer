@@ -626,6 +626,7 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 /* ===== Karaoké maison (#kara) : paroles qui défilent, voix, tonalité, vitesse ===== */
 body:has(#kara:not([hidden])){overflow:hidden}
 .kbox{display:grid;gap:10px;padding:12px;border-radius:16px;background:var(--soft)}
+.ksub{margin:6px 0 -2px;font:700 16px Inter,sans-serif}
 .kbox .lab2{margin:0}
 .btn.kara{background:linear-gradient(135deg,#d4145a,#8e0e44);border-color:transparent;color:#fff}
 .screen .btn.kara{background:linear-gradient(135deg,#ff3d8b,#d4145a);border:0;color:#fff;box-shadow:0 0 0 2px rgba(255,210,63,.55)}
