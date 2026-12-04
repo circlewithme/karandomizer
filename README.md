@@ -139,6 +139,8 @@ Le réglage « Utiliser les liens YouTube enregistrés » fait prendre la vidéo
 
 Il faut Chrome ou Edge sur un ordinateur : la séparation est lente sur téléphone et impossible sur la plupart des télés.
 
+**Pour tout arrêter :** la préparation continue en arrière-plan, même si vous fermez la fenêtre. Dans **Réglages → Karaoké maison**, le bouton **« ⏹ Arrêter la préparation »** met tout en pause immédiatement — rien n'est perdu, les chansons déjà faites restent faites. La pause tient même après avoir fermé l'appli ; **« ▶ Reprendre la préparation »** continue là où vous en étiez.
+
 ## Sauvegarde de sécurité
 
 Même avec le catalogue en ligne, gardez de temps en temps une copie :

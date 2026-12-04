@@ -563,6 +563,57 @@ test("Karaoké maison : dossier de musique, voix et paroles préparées toutes s
   await ctx.close();
 });
 
+test("Karaoké maison : arrêter et reprendre la préparation automatique", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, { s1: SEED.s1, s3: SEED.s3 });
+  await ctx.route("https://lrclib.net/**", (route) => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
+  const slowSep = (ms) => page.evaluate((ms) => {
+    window.KARA_TEST.sep = async (l, r) => {
+      await new Promise((ok) => setTimeout(ok, ms));
+      const n = l.length, v = new Float32Array(n), a = new Float32Array(n);
+      for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2 }
+      return { voice: { left: v, right: v }, instru: { left: a, right: a } };
+    };
+  }, ms);
+  await tab(page, "reglages");
+  await slowSep(1500);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kara-stop-"));
+  fs.writeFileSync(path.join(dir, "ABBA - Dancing Queen.wav"), wavStereo(12, 440, 220, 330));
+  fs.writeFileSync(path.join(dir, "07 - Highway to Hell.wav"), wavStereo(12, 330, 220, 0));
+  await page.setInputFiles("#k-dir", dir);
+  await until(async () => /2 musiques retrouvées/.test(await page.locator("#k-dirmsg").innerText()), 8000, "musiques retrouvées");
+  // le bouton d'arrêt apparaît dès que la préparation travaille
+  await until(async () => page.locator("#k-stop").isVisible(), 5000, "bouton « Arrêter » visible");
+  await page.click("#k-stop");
+  check(/en pause/.test(await page.locator("#k-prep").innerText()), "l'état devrait dire « en pause » : " + (await page.locator("#k-prep").innerText()));
+  check((await page.locator("#k-stop").innerText()).includes("Reprendre"), "le bouton devrait proposer « Reprendre »");
+  const nb = () => page.evaluate(async () => {
+    const k = window.KaraEngine, ks = await k.store.keys();
+    let voix = 0, pend = 0;
+    for (const key of ks) { const r = await k.store.get(key); if (r && r.voix) voix++; if (r && r.pend) pend++ }
+    return { voix, pend };
+  });
+  // la chanson en cours finit, mais la file s'arrête là
+  await page.waitForTimeout(4000);
+  const mid = await nb();
+  check(mid.voix <= 1, "une seule chanson devrait être préparée après l'arrêt : " + JSON.stringify(mid));
+  check(mid.pend >= 1, "la chanson non préparée doit rester en attente : " + JSON.stringify(mid));
+  // après rechargement, rien ne repart tout seul
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForTimeout(2500);
+  check(/en pause/.test(await page.locator("#k-prep").innerText()), "la pause doit être gardée après rechargement : " + (await page.locator("#k-prep").innerText()));
+  check((await nb()).voix === mid.voix, "aucune chanson ne doit être préparée pendant la pause");
+  // « Reprendre » relance la file
+  await slowSep(200);
+  await page.click("#k-stop");
+  await until(async () => { const s = await nb(); return s.voix === 2 && s.pend === 0 }, 15000, "les deux chansons préparées après « Reprendre »");
+  await until(async () => /Préparation terminée/.test(await page.locator("#k-prep").innerText()), 5000, "état final");
+  check(!(await page.locator("#k-stop").isVisible()), "le bouton doit disparaître quand tout est prêt");
+  fs.rmSync(dir, { recursive: true, force: true });
+  await ctx.close();
+});
+
 test("Karaoké maison : la liste à télécharger pour le programme de l'ordinateur", async ({ base }) => {
   const seed = { s1: { ...SEED.s1, link: "https://www.youtube.com/watch?v=xFrGuyw1V8s" }, s2: SEED.s2, s3: SEED.s3 };
   const { ctx, page } = await newPhone(base, seed, { noPrep: true });

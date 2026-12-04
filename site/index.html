@@ -182,11 +182,12 @@
     <p class="msg" id="k-dlmsg" role="status"></p>
 
     <p class="ksub">2. Laisser l'appli préparer</p>
-    <p class="hint">Choisissez le dossier <b>Musique</b> : l'appli retrouve le fichier de chaque chanson, sépare la voix, puis cherche et cale les paroles, une chanson après l'autre.</p>
+    <p class="hint">Choisissez le dossier <b>Musique</b> : l'appli retrouve le fichier de chaque chanson, sépare la voix, puis cherche et cale les paroles, une chanson après l'autre. Elle continue en arrière-plan, même si vous fermez la fenêtre ; « ⏹ Arrêter » met tout en pause sans rien perdre, « ▶ Reprendre » continue plus tard.</p>
     <label class="btn main" for="k-dir" style="justify-self:start">📁 Choisir mon dossier de musique</label>
     <input type="file" id="k-dir" webkitdirectory multiple hidden>
     <p class="msg" id="k-dirmsg" role="status"></p>
     <p class="hint" id="k-prep" role="status"></p>
+    <button class="btn" type="button" id="k-stop" hidden>⏹ Arrêter la préparation</button>
   </div>
 
   <div class="panel">

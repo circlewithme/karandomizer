@@ -1988,7 +1988,7 @@ async function karaSep(id,auto){
     r2.instru=st.instru;r2.voix=st.voix;await KE.store.put(r2);
     const how=st.dev==='gpu'?'carte graphique':st.dev==='cpu'?'processeur':'';
     note='🤖 Voix séparée'+(st.secs!=null?' en '+(st.secs<1?'moins d\'une seconde':st.secs>=60?Math.floor(st.secs/60)+' min '+String(st.secs%60).padStart(2,'0'):st.secs+' s')+(how?' ('+how+')':''):'')+' ! Dans le karaoké, « Sans » donne la musique seule.'+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
-  }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
+  }catch(e){note=e&&e.code==='stop'?'⏹ Préparation arrêtée. Rien n\'est perdu : « ▶ Reprendre » dans Réglages continue plus tard.':/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
   kSep='';
   if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
   return note;
@@ -2060,7 +2060,7 @@ async function karaAuto(id,text,quiet){
       const est=res.total-res.found;
       note='✨ Paroles calées : '+res.found+' ligne'+(res.found>1?'s':'')+' entendue'+(res.found>1?'s':'')+(est?', '+est+' placée'+(est>1?'s':'')+' à peu près':'')+'. Lancez le karaoké pour vérifier ; un petit décalage se corrige avec « Paroles − / + ».';
     }
-  }catch(e){note=/en ligne/.test(e.message)?e.message:/fetch|network|réseau/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':'Le calage automatique n\'a pas marché ('+e.message+'). Réessayez sur ordinateur, ou calez à la main.'}
+  }catch(e){note=e&&e.code==='stop'?'⏹ Préparation arrêtée. Rien n\'est perdu : « ▶ Reprendre » dans Réglages continue plus tard.':/en ligne/.test(e.message)?e.message:/fetch|network|réseau/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':'Le calage automatique n\'a pas marché ('+e.message+'). Réessayez sur ordinateur, ou calez à la main.'}
   kAuto='';
   if(quiet)kShow(id,note,1,true);
   else if(here())openLyrics(id,note);else if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
@@ -2101,7 +2101,8 @@ function kShow(id,m,p,done){
 }
 // préparation automatique, une chanson après l'autre : 1) voix séparée par l'IA 2) paroles LRCLIB 3) l'IA cale le texte si LRCLIB n'a que lui
 // (la liste est gardée avec chaque chanson, champ « pend », et reprend au prochain lancement si l'appli a été fermée)
-let kPrepQ=[],kPrepOn=false,kPrepCur='',kPrepMsg='';
+let kPrepQ=[],kPrepOn=false,kPrepCur='',kPrepMsg='',kPrepPaused=false;
+try{kPrepPaused=localStorage.getItem('karaoke-prep-paused')==='1'}catch(e){}
 const kTv=()=>document.documentElement.classList.contains('tv');
 async function karaPrepAdd(id){
   if(!kOk()||kTv()||!songs[id]||(TEST&&TEST.noPrep))return;
@@ -2109,11 +2110,27 @@ async function karaPrepAdd(id){
   try{const r=await KE.store.get(songKey(songs[id]));if(r&&!r.pend){r.pend=true;await KE.store.put(r)}}catch(e){}
   prepLine();karaPrepRun();
 }
+// arrêt demandé par le propriétaire : on coupe l'IA tout de suite, on garde l'avancement,
+// et rien ne repart au prochain lancement tant qu'on n'a pas touché « Reprendre »
+function karaPrepStop(){
+  kPrepPaused=true;try{localStorage.setItem('karaoke-prep-paused','1')}catch(e){}
+  try{KE.cancel()}catch(e){}
+  kSep='';kAuto='';
+  kPrepMsg='⏹ Préparation arrêtée.';
+  prepLine();
+}
+async function karaPrepGo(){
+  kPrepPaused=false;try{localStorage.setItem('karaoke-prep-paused','0')}catch(e){}
+  kPrepMsg='▶ Préparation reprise.';
+  await karaPrepResume(true);
+  prepLine();
+}
 async function karaPrepRun(){
-  if(kPrepOn)return;kPrepOn=true;
-  while(kPrepQ.length){
+  if(kPrepOn||kPrepPaused)return;kPrepOn=true;
+  while(kPrepQ.length&&!kPrepPaused){
     const id=kPrepQ[0];kPrepCur=id;
     try{await karaPrep(id)}catch(e){}
+    if(kPrepPaused)break;                 // arrêt pendant cette chanson : elle garde son avancement
     kPrepQ.shift();
     try{const r=songs[id]&&await KE.store.get(songKey(songs[id]));if(r&&r.pend){r.pend=false;await KE.store.put(r)}}catch(e){}
   }
@@ -2123,22 +2140,34 @@ const kIdle=()=>new Promise(ok=>{const w=()=>(kSep||kAuto)?setTimeout(w,500):ok(
 async function karaPrep(id){
   const s=songs[id];if(!s)return;const k=songKey(s);
   let r=await KE.store.get(k);if(!r)return;
-  if(!r.voix){await kIdle();await karaSep(id);r=await KE.store.get(k);if(!r)return}
+  if(!r.voix){await kIdle();if(kPrepPaused)return;await karaSep(id);r=await KE.store.get(k);if(!r||kPrepPaused)return}
   if(!r.lrc&&!(r.text&&KE.plainLines(r.text).length)){
-    await kIdle();const L=await karaLrclib(id,true);
-    if(L&&L.txt&&KE.plainLines(L.txt).length){await kIdle();await karaAuto(id,L.txt,true)}
-  }else if(!r.lrc&&r.text){await kIdle();await karaAuto(id,r.text,true)}
+    await kIdle();if(kPrepPaused)return;const L=await karaLrclib(id,true);
+    if(L&&L.txt&&KE.plainLines(L.txt).length){await kIdle();if(kPrepPaused)return;await karaAuto(id,L.txt,true)}
+  }else if(!r.lrc&&r.text){await kIdle();if(kPrepPaused)return;await karaAuto(id,r.text,true)}
 }
-// ligne d'état dans Réglages → Karaoké maison
+// ligne d'état dans Réglages → Karaoké maison (+ bouton Arrêter / Reprendre)
 function prepLine(id,m,p,done){
   if(id&&m!=null)kPrepMsg=(songs[id]?songs[id].title+' : ':'')+m;
   const e=$('#k-prep');if(!e)return;
   const n=kPrepQ.length;
-  e.textContent=n?'Préparation automatique : '+n+' chanson'+(n>1?'s':'')+' en cours ou en attente. '+kPrepMsg:kPrepMsg?'Préparation terminée. Dernier message : '+kPrepMsg:'';
+  const busy=!!(kPrepOn||kSep||kAuto);
+  e.textContent=kPrepPaused
+    ?('⏸ Préparation en pause'+(n?' · '+n+' chanson'+(n>1?'s':'')+' en attente':'')+'. '+(kPrepMsg||'Touchez « Reprendre » pour continuer.'))
+    :n?'Préparation automatique : '+n+' chanson'+(n>1?'s':'')+' en cours ou en attente. '+kPrepMsg
+    :kPrepMsg?'Préparation terminée. Dernier message : '+kPrepMsg:'';
+  const b=$('#k-stop');
+  if(b){
+    const show=busy||kPrepPaused||!!n;
+    b.hidden=!show;
+    b.textContent=kPrepPaused?'▶ Reprendre la préparation':'⏹ Arrêter la préparation';
+    b.setAttribute('aria-pressed',String(kPrepPaused));
+  }
 }
 // au démarrage : on reprend les chansons dont la préparation n'était pas finie
-async function karaPrepResume(){
+async function karaPrepResume(force){
   if(!kOk()||kTv())return;
+  if(kPrepPaused&&!force){prepLine();return}
   for(const k of kKeys){
     try{const r=await KE.store.get(k);if(!r||!r.pend)continue;const id=Object.keys(songs).find(i=>songKey(songs[i])===k);if(id)karaPrepAdd(id)}catch(e){}
   }
@@ -2393,6 +2422,7 @@ $('#sheet').addEventListener('click',async e=>{
 });
 kLoadKeys();
 {const d=$('#k-dir');if(d){if(!kOk()||kTv())$('#kara-panel').hidden=true;d.addEventListener('change',()=>{if(d.files&&d.files.length)karaFolder(d.files,kDlRep);d.value=''})}}
+{const b=$('#k-stop');if(b)b.addEventListener('click',()=>{if(kPrepPaused)karaPrepGo();else karaPrepStop()})}
 {const c=$('#k-dl-cat'),p=$('#k-dl-pl'),l=$('#k-dl-link'),r=$('#k-dl-rep');
   if(c)c.addEventListener('click',()=>karaDl('cat'));
   if(p)p.addEventListener('click',()=>karaDl('pl'));

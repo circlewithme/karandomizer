@@ -300,6 +300,10 @@ window.KaraEngine = (() => {
     return new Blob([b], { type: 'audio/wav' });
   }
   let sepWorker = null;
+  // arrêt demandé : on coupe le travail en cours (le modèle reste en cache, rien n'est perdu)
+  let abortJob = null;
+  const stopErr = () => { const e = new Error('Préparation arrêtée'); e.code = 'stop'; return e };
+  function cancel() { const a = abortJob; abortJob = null; if (a) { try { a() } catch (e) { } return true } return false }
   // renvoie {instru, voix} : deux fichiers WAV (musique seule en stéréo, voix seule en mono) ; onProg(texte, 0-1)
   // l'IA est-elle déjà sur cet appareil ? (pour lancer la séparation toute seule sans téléchargement surprise)
   const SEP_MODEL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
@@ -319,14 +323,15 @@ window.KaraEngine = (() => {
       r = await new Promise((ok, ko) => {
         if (!sepWorker) sepWorker = new Worker('separeur.js', { type: 'module' });
         const W = sepWorker;
+        abortJob = () => { W.onmessage = W.onerror = null; W.terminate(); sepWorker = null; ko(stopErr()) };
         W.onmessage = (e) => {
           const d = e.data || {};
           if (d.type === 'load') onProg && onProg('Téléchargement de l\'IA (une seule fois)… ' + Math.round(d.p * 100) + ' %', d.p * 0.2);
           else if (d.type === 'step') onProg && onProg('L\'IA sépare la voix de la musique… ' + Math.round(d.p * 100) + ' %', 0.2 + 0.75 * d.p);
-          else if (d.type === 'done') ok(d);
-          else if (d.type === 'error') { W.terminate(); sepWorker = null; ko(new Error(d.msg)) }
+          else if (d.type === 'done') { abortJob = null; ok(d) }
+          else if (d.type === 'error') { abortJob = null; W.terminate(); sepWorker = null; ko(new Error(d.msg)) }
         };
-        W.onerror = (e) => { W.terminate(); sepWorker = null; ko(new Error(e.message || 'IA indisponible')) };
+        W.onerror = (e) => { abortJob = null; W.terminate(); sepWorker = null; ko(new Error(e.message || 'IA indisponible')) };
         W.postMessage({ left, right }, [left.buffer, right.buffer]);
       });
     }
@@ -613,14 +618,15 @@ window.KaraEngine = (() => {
       if (!window.Worker || !/^https?:$/.test(location.protocol)) throw new Error('Le calage automatique a besoin de la version en ligne de l\'appli.');
       heard = await new Promise((ok, ko) => {
         if (!worker) worker = new Worker('caleur.js', { type: 'module' });
+        abortJob = () => { worker.onmessage = worker.onerror = null; worker.terminate(); worker = null; ko(stopErr()) };
         worker.onmessage = (e) => {
           const d = e.data || {};
           if (d.type === 'load') onProg && onProg('Téléchargement de l\'IA (une seule fois)… ' + Math.round(d.p * 100) + ' %', d.p * 0.3);
           else if (d.type === 'step') onProg && onProg('L\'IA écoute la chanson… ' + Math.round(d.i / d.n * 100) + ' %', 0.3 + 0.7 * d.i / d.n);
-          else if (d.type === 'done') ok(d.words || []);
-          else if (d.type === 'error') { worker.terminate(); worker = null; ko(new Error(d.msg)) }
+          else if (d.type === 'done') { abortJob = null; ok(d.words || []) }
+          else if (d.type === 'error') { abortJob = null; worker.terminate(); worker = null; ko(new Error(d.msg)) }
         };
-        worker.onerror = (e) => { worker.terminate(); worker = null; ko(new Error(e.message || 'IA indisponible')) };
+        worker.onerror = (e) => { abortJob = null; worker.terminate(); worker = null; ko(new Error(e.message || 'IA indisponible')) };
         worker.postMessage({ audio, lang }, [audio.buffer]);
       });
     }
@@ -634,5 +640,5 @@ window.KaraEngine = (() => {
     return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, readTags, nameTags, sepReady, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player };
+  return { store, readTags, nameTags, sepReady, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
 })();
