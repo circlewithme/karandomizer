@@ -139,6 +139,16 @@ Le réglage « Utiliser les liens YouTube enregistrés » fait prendre la vidéo
 
 Il faut Chrome ou Edge sur un ordinateur : la séparation est lente sur téléphone et impossible sur la plupart des télés.
 
+### 3. Plus rapide : séparer sur l'ordinateur (facultatif)
+
+La séparation dans le navigateur prend environ **25 secondes par chanson**. Un programme de bureau, avec la même intelligence et le même réglage, fait **3 à 5 fois mieux** et traite tout le dossier d'un coup.
+
+- **Une seule fois :** double-cliquez sur **`outils/separation/Installer (une fois).bat`** (plusieurs Go, 10 à 20 minutes ; il affiche à la fin le matériel trouvé).
+- **Ensuite :** **`outils/separation/Separer mes musiques.bat`**. Il écrit, à côté de chaque chanson, `Artiste - Titre (Instrumental).mp3` et `Artiste - Titre (Voix).mp3`, et annonce le temps restant.
+- **Dans l'appli :** choisissez à nouveau le dossier `Musique` (Réglages → Karaoké maison). La musique et la voix sont **associées toutes seules** à la bonne chanson ; la fiche indique « 🎼 Musique et voix séparées sur l'ordinateur » et il n'y a plus rien à calculer.
+
+Le fichier d'origine peut être supprimé : l'appli préfère toujours la version séparée. Tout est expliqué dans `outils/separation/LISEZ-MOI.txt`.
+
 **Pour tout arrêter :** la préparation continue en arrière-plan, même si vous fermez la fenêtre. Dans **Réglages → Karaoké maison**, le bouton **« ⏹ Arrêter la préparation »** met tout en pause immédiatement — rien n'est perdu, les chansons déjà faites restent faites. La pause tient même après avoir fermé l'appli ; **« ▶ Reprendre la préparation »** continue là où vous en étiez.
 
 **Pour repartir de zéro :** toujours dans **Réglages → Karaoké maison**, en bas, **« 🗑 Supprimer toutes les musiques »** (deux appuis pour confirmer) efface de l'appareil toutes les musiques, les voix séparées et les paroles du karaoké maison. Votre catalogue, vos comptes et les fichiers du dossier `Musique` ne sont pas touchés : il suffit de choisir le dossier à nouveau pour tout réimporter proprement.
