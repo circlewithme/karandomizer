@@ -139,15 +139,9 @@ Le réglage « Utiliser les liens YouTube enregistrés » fait prendre la vidéo
 
 Il faut Chrome ou Edge sur un ordinateur : la séparation est lente sur téléphone et impossible sur la plupart des télés.
 
-### 3. Plus rapide : séparer sur l'ordinateur (facultatif)
+### 3. Séparer sur l'ordinateur (facultatif, testé : pas plus rapide ici)
 
-La séparation dans le navigateur prend environ **25 secondes par chanson**. Un programme de bureau, avec la même intelligence et le même réglage, fait **3 à 5 fois mieux** et traite tout le dossier d'un coup.
-
-- **Une seule fois :** double-cliquez sur **`outils/separation/Installer (une fois).bat`** (plusieurs Go, 10 à 20 minutes ; il affiche à la fin le matériel trouvé).
-- **Ensuite :** **`outils/separation/Separer mes musiques.bat`**. Il écrit, à côté de chaque chanson, `Artiste - Titre (Instrumental).mp3` et `Artiste - Titre (Voix).mp3`, et annonce le temps restant.
-- **Dans l'appli :** choisissez à nouveau le dossier `Musique` (Réglages → Karaoké maison). La musique et la voix sont **associées toutes seules** à la bonne chanson ; la fiche indique « 🎼 Musique et voix séparées sur l'ordinateur » et il n'y a plus rien à calculer.
-
-Le fichier d'origine peut être supprimé : l'appli préfère toujours la version séparée. Tout est expliqué dans `outils/separation/LISEZ-MOI.txt`.
+`outils/separation/` contient un programme qui sépare tout un dossier d'un coup, sans le navigateur. **Mesuré sur ce PC (carte AMD) : même temps que l'application** (environ 25 s par chanson), pour plusieurs Go d'installation. Ce n'est intéressant que sur une carte NVIDIA. Tout est expliqué dans `outils/separation/LISEZ-MOI.txt` ; l'application reconnaît en tout cas les fichiers `… (Instrumental).mp3` + `… (Voix).mp3` si vous en obtenez autrement.
 
 **Pour tout arrêter :** la préparation continue en arrière-plan, même si vous fermez la fenêtre. Dans **Réglages → Karaoké maison**, le bouton **« ⏹ Arrêter la préparation »** met tout en pause immédiatement — rien n'est perdu, les chansons déjà faites restent faites. La pause tient même après avoir fermé l'appli ; **« ▶ Reprendre la préparation »** continue là où vous en étiez.
 

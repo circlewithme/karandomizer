@@ -33,6 +33,26 @@ Ce qu'il faut une fois
    fichier, comme pour le téléchargement, ou ffmpeg installé sur l'ordinateur.
 
 
+Est-ce que ça vaut le coup ? (mesuré sur ce PC)
+-----------------------------------------------
+Sur une carte **AMD** (celle de ce PC), non : DirectML est plus lent que le
+WebGPU du navigateur. Mesures réelles, chanson de 3 min 47 :
+
+    application (navigateur)   environ 25 s pour 3 min 30
+    ce programme, lot 1        28,9 s
+    ce programme, lot 2        27,3 s
+    ce programme, 0,15         26,4 s   (soit ~24 s pour 3 min 30)
+
+Autrement dit : le même temps, avec une installation de plusieurs Go.
+Ce programme n'apporte un vrai gain (3 à 5 fois) qu'avec une carte **NVIDIA**
+(voie CUDA) ou, à la marge, pour traiter un dossier sans garder le navigateur
+ouvert. Gardez-le pour plus tard, ou désinstallez-le :
+
+    python -m pip uninstall audio-separator onnxruntime-directml
+
+Pour connaître son matériel : « Verifier mon materiel.bat ».
+
+
 Comment faire
 -------------
 1. Mettez vos musiques dans le dossier « Musique » (celui du téléchargement).

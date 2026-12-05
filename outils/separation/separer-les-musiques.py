@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Separer la voix et la musique de toutes les chansons d'un dossier, en une fois.
 
-Pourquoi ce programme : dans le navigateur, l'IA de separation a besoin d'une carte graphique et
-met environ 25 s par chanson. Un programme de bureau qui utilise la meme IA, lui, va 3 a 5 fois plus
-vite, et il peut traiter tout un dossier pendant que vous faites autre chose.
+Pourquoi ce programme : il traite tout un dossier sans le navigateur. ATTENTION : mesure sur ce
+PC (carte AMD), DirectML est plus lent que le WebGPU du navigateur — environ 29 s pour une chanson de
+3 min 47, contre 25 s dans l'appli pour 3 min 30. Le gain (3 a 5 fois) n'existe que sur une carte
+NVIDIA (CUDA). Voir LISEZ-MOI.txt.
 
 Ce qu'il produit, a cote de chaque fichier :
     Artiste - Titre (Instrumental).mp3    la musique seule
@@ -76,16 +77,17 @@ def gpu():
     try:
         import onnxruntime as ort
     except Exception:
-        return "aucune", []
+        return "programme de calcul absent", [], ""
     try:
-        provs = ort.get_available_providers()
+        provs = list(ort.get_available_providers())
     except Exception:
-        return "aucune", []
+        provs = []
+    ver = getattr(ort, "__version__", "?")
     if "DmlExecutionProvider" in provs:
-        return "carte graphique (DirectML)", ["--use_directml"]
+        return "carte graphique (DirectML)", ["--use_directml"], ver + " " + " ".join(provs)
     if "CUDAExecutionProvider" in provs:
-        return "carte graphique (CUDA)", []
-    return "processeur", []
+        return "carte graphique (CUDA)", [], ver + " " + " ".join(provs)
+    return "processeur", [], ver + " " + " ".join(provs)
 
 
 def separes(tmp):
@@ -170,10 +172,12 @@ def main():
         return 1
 
     # 2) ou va travailler l'IA
-    ou, dml = gpu()
+    ou, dml, info = gpu()
     dit("Calcul : %s" % ou)
+    dit("  moteurs disponibles : %s" % (info or "aucun"))
     if ou == "processeur":
         dit("  Sans carte graphique, comptez 1 a 3 minutes par chanson. On peut laisser tourner.")
+        dit("  (Pour savoir pourquoi : lancez « Verifier mon materiel.bat ».)")
     dit()
 
     # 3) les chansons
