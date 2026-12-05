@@ -356,6 +356,10 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.setInputFiles("#k-file", { name: "hallelujah.wav", mimeType: "audio/wav", buffer: wavStereo(30, 440, 220, 330) });
   await until(async () => /Musique ajoutée/.test(await page.locator("#s-msg").innerText()), 8000, "musique ajoutée");
   check(await page.locator('#sheet [data-kopen="s5"]').isVisible(), "pas de bouton « Lancer le karaoké maison »");
+  // le moteur installé : MDX-Net (2 stems, 67 Mo). Un retour à Demucs doit être un choix, pas un accident.
+  const moteur = await page.evaluate(() => ({ e: window.KaraEngine.sepEngine, mo: window.KaraEngine.sepMb }));
+  check(moteur.e === "mdx" && moteur.mo === 67, "moteur de séparation inattendu : " + JSON.stringify(moteur));
+  check(/67 Mo/.test(await page.locator("#k-sep").innerText()), "la fiche n'annonce pas la taille du modèle (67 Mo)");
   // séparation de la voix par l'IA (simulée : la « voix » est le centre, la musique les côtés)
   await page.evaluate(() => (window.KARA_TEST.sep = async (l, r) => {
     const n = l.length, v = new Float32Array(n), a = new Float32Array(n), b = new Float32Array(n);

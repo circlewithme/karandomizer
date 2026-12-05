@@ -4,7 +4,8 @@
   "description": "Kararoulette, le karaoké au hasard. Firebase sert seulement aux vérifications automatiques (npm test).",
   "scripts": {
     "build": "echo Rien a construire : l appli est deja prete dans site/",
-    "test": "node tests/verifier.cjs"
+    "test": "node tests/verifier.cjs",
+    "essai-mdx": "node tests/mdx-direct.cjs"
   },
   "devDependencies": {
     "firebase": "13.2.0"

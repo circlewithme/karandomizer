@@ -307,11 +307,19 @@ window.KaraEngine = (() => {
   const stopErr = () => { const e = new Error('Préparation arrêtée'); e.code = 'stop'; return e };
   function cancel() { const a = abortJob; abortJob = null; if (a) { try { a() } catch (e) { } return true } return false }
   // renvoie {instru, voix} : deux fichiers WAV (musique seule en stéréo, voix seule en mono) ; onProg(texte, 0-1)
-  // l'IA est-elle déjà sur cet appareil ? (pour lancer la séparation toute seule sans téléchargement surprise)
-  const SEP_MODEL = 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
+  // Deux moteurs, un seul mot à changer : « mdx » (MDX-Net d'UVR, 2 stems, 67 Mo, 3 à 5 fois plus rapide) ou
+  // « demucs » (l'ancien, 4 stems, 180 Mo). Les chansons déjà séparées gardent leurs fichiers : aucun mélange.
+  // Voir outils/etude-separation-mdx.md.
+  const SEP_ENGINE = 'mdx';
+  const SEP = SEP_ENGINE === 'mdx'
+    ? { worker: 'separeur-mdx.js', cache: 'web-demix2-models', mo: 67,
+        model: 'https://huggingface.co/Blane187/all_public_uvr_models/resolve/main/UVR-MDX-NET-Voc_FT.onnx' }
+    : { worker: 'separeur.js', cache: 'kararoulette-ia', mo: 180,
+        model: 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx' };
+  // l'IA de ce moteur est-elle déjà sur cet appareil ? (pour ne pas lancer un téléchargement par surprise)
   async function sepReady() {
     if (window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.sep) return true;
-    try { const c = await caches.open('kararoulette-ia'); return !!(await c.match(SEP_MODEL)) } catch (e) { return false }
+    try { const c = await caches.open(SEP.cache); return !!(await c.match(SEP.model)) } catch (e) { return false }
   }
   async function separate(blob, onProg) {
     const t0 = performance.now();
@@ -323,7 +331,7 @@ window.KaraEngine = (() => {
     else {
       if (!window.Worker || !/^https?:$/.test(location.protocol)) throw new Error('La séparation par l\'IA a besoin de la version en ligne de l\'appli.');
       r = await new Promise((ok, ko) => {
-        if (!sepWorker) sepWorker = new Worker('separeur.js', { type: 'module' });
+        if (!sepWorker) sepWorker = new Worker(SEP.worker, { type: 'module' });
         const W = sepWorker;
         abortJob = () => { W.onmessage = W.onerror = null; W.terminate(); sepWorker = null; ko(stopErr()) };
         W.onmessage = (e) => {
@@ -642,5 +650,5 @@ window.KaraEngine = (() => {
     return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, readTags, nameTags, sepReady, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
+  return { store, readTags, nameTags, sepReady, sepEngine: SEP_ENGINE, sepMb: SEP.mo, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
 })();

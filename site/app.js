@@ -1972,7 +1972,7 @@ async function karaInfo(id){
   const sp=$('#k-sep');if(!sp)return;
   sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
-    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ 170 Mo), puis quelques minutes. À faire plutôt sur ordinateur.</p>';
+    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.</p>';
 }
 // séparation de la voix par l'IA (separeur.js), une fois par chanson ; le résultat est gardé avec la musique
 async function karaSep(id,auto){
