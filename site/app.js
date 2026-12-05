@@ -80,7 +80,10 @@ function pic(s,cls){const u=safeImg(s.art);return '<span class="pic'+(cls?' '+cl
 function moodTag(m){return MOODL[m]?'<span class="tag m-'+m+'"><i></i>'+MOODL[m]+'</span>':''}
 function dots(d){d=+d;return DIFF[d]?'<span class="dots" role="img" aria-label="Difficulté : '+DIFF[d]+'" title="'+DIFF[d]+'">'+'★'.repeat(d)+'<b>'+'★'.repeat(3-d)+'</b></span>':''}
 function tags(s){return moodTag(s.mood)+[s.style,eraLabel(s.year),LANG[s.lang]].filter(Boolean).map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+(DIFF[s.diff]?'<span class="tag">'+dots(s.diff)+' '+DIFF[s.diff]+'</span>':'')+(META[s.meta]?'<span class="tag warn">'+META[s.meta]+'</span>':'')}
-function metaLine(s){return '<span class="meta">'+(MOODL[s.mood]?'<span class="mm m-'+s.mood+'"><i></i>'+MOODL[s.mood]+'</span>':'')+(s.year?'<span>'+esc(s.year)+'</span>':'')+dots(s.diff)+(s.fav?'<span class="fav" aria-label="Favori">♥</span>':'')+(s.sung?'<span>Chantée '+esc(s.sung)+'×</span>':'')+(META[s.meta]?'<span class="warn">'+META[s.meta]+'</span>':'')+'</span>'}
+function metaLine(s){
+  // le micro signale une chanson prête pour le karaoké maison (musique sur cet appareil)
+  const km=typeof kKeys!=='undefined'&&kKeys.has(songKey(s))?'<span class="km" title="Musique sur cet appareil : karaoké maison disponible" aria-label="Prête en karaoké maison">🎤</span>':'';
+  return '<span class="meta">'+km+(MOODL[s.mood]?'<span class="mm m-'+s.mood+'"><i></i>'+MOODL[s.mood]+'</span>':'')+(s.year?'<span>'+esc(s.year)+'</span>':'')+dots(s.diff)+(s.fav?'<span class="fav" aria-label="Favori">♥</span>':'')+(s.sung?'<span>Chantée '+esc(s.sung)+'×</span>':'')+(META[s.meta]?'<span class="warn">'+META[s.meta]+'</span>':'')+'</span>'}
 const IC={
  plus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
  x:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
@@ -1955,7 +1958,7 @@ const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioC
 // la séparation par l'IA a-t-elle une carte graphique pour travailler ? (sur téléphone ou télé : non)
 let kGpu=null;
 const kGpuOk=async()=>{if(kGpu===null)kGpu=await KE.sepGpu();return kGpu};
-function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);setTimeout(karaPrepResume,1500);karaDlCounts();if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
+function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);setTimeout(karaPrepResume,1500);karaDlCounts();render();if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
 const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 // bloc « Karaoké maison » de la fiche d'une chanson
 function karaSection(id){
@@ -2055,7 +2058,7 @@ async function karaAddFile(id,file){
     await new Promise((ok,ko)=>{const p=c.decodeAudioData(data,ok,ko);if(p&&p.then)p.then(ok,ko)});c.close&&c.close();
     const k=songKey(s);let old=null;try{old=await KE.store.get(k)}catch(e){}
     await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:file.name||'musique',type:file.type||'',size:file.size,audio:file,lrc:old&&old.lrc||'',text:old&&old.text||'',off:old&&old.off||0,added:new Date().toISOString()});
-    kKeys.add(k);openSheet(id,true);const m2=$('#s-msg');if(m2)m2.textContent='Musique ajoutée ! Ajoutez les paroles avec « 📝 Paroles ».';
+    kKeys.add(k);render();openSheet(id,true);const m2=$('#s-msg');if(m2)m2.textContent='Musique ajoutée ! Ajoutez les paroles avec « 📝 Paroles ».';
     // tout se prépare tout seul : séparation de la voix, puis paroles (LRCLIB, puis l'IA si LRCLIB n'a que le texte)
     karaPrepAdd(id);
   }catch(e){const m2=$('#s-msg');if(m2)m2.textContent='Ce fichier n\'a pas pu être lu ou enregistré ('+(e&&e.name||'erreur')+'). Essayez un MP3.'}
@@ -2342,6 +2345,7 @@ async function karaFolder(files,replace){
   msg.textContent=txt;
   karaDlCounts();
   showScreen();
+  render();
 }
 /* Liste à télécharger : l'appli écrit un fichier JSON que le programme de l'ordinateur
    (outils/telechargement/) lit pour récupérer les musiques. Les fichiers arrivent ensuite
@@ -2519,7 +2523,7 @@ $('#sheet').addEventListener('click',async e=>{
   else if(t.dataset.kredo)karaRedo(t.dataset.kredo);
   else if(t.dataset.ksepcyc)karaSepCycle();
   else if(t.dataset.klyr){kDel='';openLyrics(t.dataset.klyr)}
-  else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
+  else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);render();openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
   else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);
   else if(kind==='kly'&&t.dataset.kauto&&!kAuto)karaAuto(t.dataset.kauto);
   else if(kind==='kly'&&t.dataset.klrclib&&!kAuto)karaLrclib(t.dataset.klrclib);

@@ -556,6 +556,11 @@ test("Karaoké maison : sans carte graphique, l'IA n'est pas proposée", async (
   check(/besoin d'une carte graphique/.test(txt), "la fiche n'explique pas pourquoi l'IA n'est pas proposée : " + txt);
   // le reste du karaoké maison reste disponible (lecture, paroles, tonalité, méthode rapide)
   check(await page.locator('#sheet [data-kopen="s5"]').isVisible(), "le karaoké maison devrait rester disponible sans carte graphique");
+  // et le catalogue signale d'un micro les chansons prêtes pour le karaoké maison
+  await page.click("#sheet [data-close]");
+  await tab(page, "catalogue");
+  const row = await page.locator('#list button[data-id="s5"]').innerText();
+  check(/🎤/.test(row), "pas de repère « prête en karaoké maison » dans la liste : " + row);
   await ctx.close();
 });
 

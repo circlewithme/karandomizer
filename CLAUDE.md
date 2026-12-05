@@ -87,7 +87,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 - Google side (owner, once): add scope `youtube.readonly` to the OAuth consent screen of project `kararoulette`; « Testing » = only listed test users (≤ 100), « Production » = « application non validée » warning until Google verification. Steps in README.
 
 ### Catalogue
-- Compact **list** by default (56 px cover, title, artist, one meta line: ambiance, year, difficulty dots, ♥, "Chantée N×", status): about 6 songs on the first phone screen. A button switches to a **grid** of big cards; the choice is kept in `karaoke-view`.
+- Compact **list** by default (56 px cover, title, artist, one meta line: **🎤 when the song's music is on this device** (ready for the karaoké maison, `metaLine`, refreshed by `render()` after adding/removing/importing music), ambiance, year, difficulty dots, ♥, "Chantée N×", status): about 6 songs on the first phone screen. A button switches to a **grid** of big cards; the choice is kept in `karaoke-view`.
 - Each row/card has a ♥ button (`.favb`, `data-lfav`) to toggle the favourite directly.
 - Search across title, artist, style, difficulty, language and ambiance.
 - Its own filters, **independent from the Tirage filters**: the « Filtres » button (`#c-toggle`, count badge) opens the same filter sheet with Ambiance, Époque, Difficulté, Langue, Style and « Infos à vérifier seulement ». Sort and view buttons sit on the same row.
