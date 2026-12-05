@@ -90,6 +90,11 @@ async function load(model, overlap, batch) {
     if (s) { try { await s.model.release() } catch (x) {} }
     s = make(['wasm']); dev = 'cpu'; await s.loadModel();
   }
+  // Réchauffage : la toute première utilisation d'un modèle neuf paie la compilation des calculs pour la
+  // carte graphique, et ce coût tombe dans le premier calcul — d'où des temps qui varient du simple au double
+  // d'une ouverture de page à l'autre. On la paie ici, sur une seconde de silence, pour que le temps annoncé
+  // ensuite soit le vrai. (Sur le processeur, il n'y a rien à compiler : rien à faire.)
+  if (dev === 'gpu') { try { await s.demix([new Float32Array(44100), new Float32Array(44100)]) } catch (e) {} }
   const instru = /inst/i.test((reg.modelData && reg.modelData.primary_stem) || '');
   cur = { model, overlap, batch, sep: s, dev, instru };
   prepMs = performance.now() - t0;
