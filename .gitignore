@@ -27,6 +27,9 @@ outils/.ambiances-en-cours.json
 outils/telechargement/Musique/
 outils/telechargement/a-telecharger.json
 
+# Paquet d'essai local (outils/paquet-local.sh) : un fichier de travail, pas du code
+Kararoulette-local.zip
+
 # Appli Android : fichiers fabriqués automatiquement
 android-app/node_modules/
 android-app/android/.gradle/
