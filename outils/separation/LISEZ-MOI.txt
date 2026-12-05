@@ -40,6 +40,10 @@ Comment faire
    Il annonce le nombre de chansons, puis avance une par une :
        [3/84] Jelly Roll - Save Me.mp3
            ok en 6 s  (reste environ 7 min)
+
+   Pour un essai sur un seul morceau : créez un dossier (par exemple sur le
+   Bureau), copiez-y une ou deux chansons, et **glissez ce dossier sur le
+   fichier « Separer mes musiques.bat »**. Il ne traitera que celles-là.
 3. À la fin, ouvrez l'application :
 
        Réglages (l'engrenage) > Karaoké maison >

@@ -141,6 +141,8 @@ def une_chanson(src, modele, dml, refaire, i, n, t0):
 
 def main():
     ap = argparse.ArgumentParser(add_help=True)
+    ap.add_argument("dossier_libre", nargs="?", default="",
+                    help="le dossier a traiter (on peut aussi glisser un dossier sur le .bat)")
     ap.add_argument("-Dossier", "--dossier", default="")
     ap.add_argument("-Modele", "--modele", default=MODEL_DEF,
                     help="autre modele UVR-MDX (Kim_Vocal_2.onnx, UVR_MDXNET_KARA_2.onnx...)")
@@ -148,7 +150,8 @@ def main():
                     help="refait la separation meme si les fichiers existent deja")
     args = ap.parse_args()
 
-    dossier = Path(args.dossier) if args.dossier else RACINE / "Musique"
+    choisi = args.dossier or args.dossier_libre
+    dossier = Path(choisi).expanduser() if choisi else RACINE / "Musique"
     MODELES.mkdir(parents=True, exist_ok=True)
     dit()
     dit("Kararoulette - separer la voix et la musique")
