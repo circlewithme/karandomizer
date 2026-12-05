@@ -1970,11 +1970,13 @@ async function karaInfo(id){
   const pl=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x):[],n=pl.length,txt=!n&&r.text?KE.plainLines(r.text).length:0,wd=pl.some(l=>l.w);
   el.textContent=(kPrepQ.includes(id)?'⏳ '+(kPrepQ[0]===id?'Préparation automatique en cours':'En attente de préparation automatique')+' · ':'')+'Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées '+(wd?'mot par mot':'ligne par ligne')+' ('+n+' lignes'+(r.src==='lrclib'?', LRCLIB':'')+')':txt?'paroles pas encore calées':'pas encore de paroles');
   const sp=$('#k-sep');if(!sp)return;
-  const lab=KE.sepLab?'<b>Essai : « '+esc(KE.sepLab)+' »</b>':'';
+  // Sur localhost (le paquet d'essai) seulement : un bouton pour changer de réglage sans recharger la page,
+  // afin de comparer deux réglages sur la même chanson. Jamais sur la version en ligne.
+  const lab=KE.sepDev?'<button class="btn ghost" type="button" data-ksepcyc="1"'+(kSep?' disabled':'')+'>🧪 Réglage d\'essai : '+(KE.sepLab?'« '+esc(KE.sepLab)+' »':'normal')+'</button>':'';
   sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
-    +(kTv()?'':'<button class="btn ghost" type="button" data-kredo="'+esc(id)+'"'+(kSep?' disabled':'')+'>🔄 Refaire la séparation</button>'+(lab?'<p class="hint">'+lab+'</p>':''))
+    +(kTv()?'':'<button class="btn ghost" type="button" data-kredo="'+esc(id)+'"'+(kSep?' disabled':'')+'>🔄 Refaire la séparation</button>'+lab)
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
-    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.'+(lab?' · '+lab:'')+'</p>';
+    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.</p>'+lab;
 }
 // séparation de la voix par l'IA (separeur.js), une fois par chanson ; le résultat est gardé avec la musique
 async function karaSep(id,auto){
@@ -1989,7 +1991,17 @@ async function karaSep(id,auto){
     const r2=await KE.store.get(k);if(!r2)throw new Error('musique retirée entre-temps');
     r2.instru=st.instru;r2.voix=st.voix;await KE.store.put(r2);
     const how=st.dev==='gpu'?'carte graphique':st.dev==='cpu'?'processeur':'';
-    note='🤖 Voix séparée'+(st.secs!=null?' en '+(st.secs<1?'moins d\'une seconde':st.secs>=60?Math.floor(st.secs/60)+' min '+String(st.secs%60).padStart(2,'0'):st.secs+' s')+(how?' ('+how+')':''):'')+' ! Dans le karaoké, « Sans » donne la musique seule.'+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
+    const dur=x=>x<1?'moins d\'une seconde':x>=60?Math.floor(x/60)+' min '+String(Math.round(x%60)).padStart(2,'0'):Math.round(x)+' s';
+    // Le détail du temps : préparer l'IA (une seule fois par réglage) est très variable et n'a rien à voir
+    // avec le calcul ; et dans le calcul, la carte graphique et le découpage du son ne pèsent pas pareil.
+    // C'est ce détail qui dit où il reste du temps à gagner.
+    const tm=st.tim||{},gpu=tm.onnxRun||0,cpu=(tm.stftForward||0)+(tm.istft||0)+(tm.overlapAdd||0)+(tm.chunkPrep||0);
+    const parts=[];
+    if(st.prep>0.5)parts.push(dur(st.prep)+' à préparer l\'IA');
+    if(gpu)parts.push(dur(gpu/1000)+' de calcul sur la carte graphique');
+    if(cpu)parts.push(dur(cpu/1000)+' à découper le son');
+    const det=parts.length&&st.secs!=null?' Sur ces '+dur(st.secs)+' : '+parts.join(', ')+'.':'';
+    note='🤖 Voix séparée en '+dur(st.secs)+(how?' ('+how+')':'')+'.'+det+' Dans le karaoké, « Sans » donne la musique seule.'+(KE.sepLab?' Réglage essayé : « '+KE.sepLab+' » (« 🔄 Refaire la séparation » pour comparer).':'')+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
   }catch(e){note=e&&e.code==='stop'?'⏹ Préparation arrêtée. Rien n\'est perdu : « ▶ Reprendre » dans Réglages continue plus tard.':/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
   kSep='';
   if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
@@ -2004,6 +2016,18 @@ async function karaRedo(id){
   delete r.voix;delete r.instru;
   try{await KE.store.put(r)}catch(e){}
   await karaSep(id);
+}
+// réglage d'essai suivant (localhost seulement) : normal → lot2 → lot4 → fin → kara → normal.
+// Le but est de comparer deux réglages sur la même chanson sans recharger la page : le premier essai
+// paie la préparation de l'IA, le second donne le vrai temps.
+function karaSepCycle(){
+  const order=['','lot2','lot4','fin','kara'];
+  const next=order[(order.indexOf(KE.sepLab||'')+1)%order.length];
+  KE.sepSet(next);
+  const b=$('#sheet-box'),id=b&&b.dataset.id;
+  if(id)karaInfo(id);
+  const m=$('#s-msg');
+  if(m)m.textContent='Réglage d\'essai : « '+(next||'normal')+' ». Lancez la séparation, puis « 🔄 Refaire la séparation » sur la même chanson : le premier essai paie la préparation de l\'IA, c\'est le second temps qui compte.'+(next==='kara'?' Le modèle de karaoké peut demander un téléchargement la première fois.':'');
 }
 async function karaAddFile(id,file){
   const s=songs[id],m=$('#s-msg');if(!s||!file)return;
@@ -2452,6 +2476,7 @@ $('#sheet').addEventListener('click',async e=>{
   if(t.dataset.kopen)openKara(t.dataset.kopen);
   else if(t.dataset.ksep)karaSep(t.dataset.ksep);
   else if(t.dataset.kredo)karaRedo(t.dataset.kredo);
+  else if(t.dataset.ksepcyc)karaSepCycle();
   else if(t.dataset.klyr){kDel='';openLyrics(t.dataset.klyr)}
   else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
   else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);

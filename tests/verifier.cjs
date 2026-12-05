@@ -368,10 +368,13 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
       for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2; b[i] = -a[i] }
       return { voice: { left: v, right: v }, instru: { left: a, right: b } };
     };
-    window.KARA_TEST.sep = async (l, r) => { window.__sepN++; return f(l, r) };
+    window.KARA_TEST.sep = async (l, r) => { window.__sepN++; return { ...(await f(l, r)), prep: 2, sep: 4, tim: { onnxRun: 3000, stftForward: 500, istft: 400, overlapAdd: 100 } } };
   });
   await page.click('#sheet [data-ksep="s5"]');
   await until(async () => /Voix séparée/.test(await page.locator("#s-msg").innerText()), 15000, "voix séparée");
+  // le message détaille où passe le temps : préparation de l'IA, carte graphique, découpage du son
+  const sepMsg = await page.locator("#s-msg").innerText();
+  check(/préparer l'IA/.test(sepMsg) && /carte graphique/.test(sepMsg) && /découper le son/.test(sepMsg), "le message ne détaille pas le temps : " + sepMsg);
   const stems = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => ({ i: r.instru && r.instru.size, v: r.voix && r.voix.size })));
   check(stems.i > 30 * 44100 * 4 && stems.v > 30 * 44100 * 2, "musique et voix séparées non enregistrées : " + JSON.stringify(stems));
   check(/Voix séparée par l'IA/.test(await page.locator("#k-sep").innerText()), "la fiche n'indique pas la voix séparée");
@@ -381,6 +384,13 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await until(async () => (await page.evaluate(() => window.__sepN)) === 2, 15000, "seconde séparation");
   await until(async () => /Voix séparée/.test(await page.locator("#s-msg").innerText()), 15000, "voix séparée (2e)");
   check(/Voix séparée par l'IA/.test(await page.locator("#k-sep").innerText()), "la fiche n'indique pas la voix séparée après « Refaire »");
+  // réglage d'essai (localhost seulement) : le bouton change le réglage sans recharger la page,
+  // pour comparer deux réglages sur la même chanson
+  check(await page.locator("#sheet [data-ksepcyc]").isVisible(), "pas de bouton de réglage d'essai dans la fiche");
+  await page.click("#sheet [data-ksepcyc]");
+  const cyc = await page.evaluate(() => ({ lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
+  check(cyc.lab === "lot2" && cyc.b === 2, "le bouton de réglage d'essai ne change pas le réglage : " + JSON.stringify(cyc));
+  check(/Réglage d'essai/.test(await page.locator("#s-msg").innerText()), "le bouton n'explique pas ce qu'il vient de faire");
   // paroles : un .lrc collé
   await page.click('#sheet [data-klyr="s5"]');
   await page.fill("#k-text", "[ti:Hallelujah]\n[00:00.30]Première ligne\n[00:01.80]Deuxième ligne\n[00:25.00]Dernière ligne");
@@ -689,12 +699,12 @@ test("Karaoké maison : réglages d'essai du moteur (localhost seulement)", asyn
   await page.goto(base + "?sep=nimporte");
   await page.waitForSelector("#screen");
   const d = await page.evaluate(() => ({ m: window.KaraEngine.sepModel, lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
-  check(d.lab === "" && d.m === "UVR-MDX-NET-Voc_FT" && d.b === 2, "une valeur inconnue devrait être ignorée (et le lot rester à 2) : " + JSON.stringify(d));
-  // on peut revenir à un seul passage à la fois
-  await page.goto(base + "?sep=lot1");
+  check(d.lab === "" && d.m === "UVR-MDX-NET-Voc_FT" && d.b === 1, "une valeur inconnue devrait être ignorée (et le lot rester à 1) : " + JSON.stringify(d));
+  // le lot de passages se règle aussi par l'adresse
+  await page.goto(base + "?sep=lot2");
   await page.waitForSelector("#screen");
-  const l1 = await page.evaluate(() => ({ lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
-  check(l1.lab === "lot1" && l1.b === 1, "?sep=lot1 devrait remettre un seul passage : " + JSON.stringify(l1));
+  const l2 = await page.evaluate(() => ({ lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
+  check(l2.lab === "lot2" && l2.b === 2, "?sep=lot2 devrait calculer deux passages à la fois : " + JSON.stringify(l2));
   await ctx.close();
 });
 

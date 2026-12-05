@@ -358,12 +358,12 @@ un processeur plus rapide.**
 ### Comment comparer sans rien publier
 
 Sur `localhost` seulement (donc dans le paquet d'essai, jamais en ligne),
-l'adresse accepte un réglage : `?sep=lot1` (un seul passage à la fois, l'ancien
-réglage), `?sep=lot4`, `?sep=fin` (recouvrement 0,15), `?sep=kara`,
-`?sep=kara2`. La fiche de la chanson affiche « Essai : … ».
-Le bouton **« 🔄 Refaire la séparation »** relance la chanson avec le réglage
-courant : on peut donc comparer deux réglages sur la même chanson, à l'oreille,
-sans retirer la musique.
+l'adresse accepte un réglage : `?sep=lot2` (deux passages à la fois),
+`?sep=lot4`, `?sep=fin` (recouvrement 0,15), `?sep=kara`, `?sep=kara2`.
+Mieux : dans la fiche, le bouton **« 🧪 Réglage d'essai : … »** passe au réglage
+suivant sans recharger la page, et **« 🔄 Refaire la séparation »** relance la
+même chanson : on compare deux réglages à l'oreille et au chronomètre, sans
+retirer la musique ni taper d'adresse.
 
 ### Ce qui a été mesuré ici (processeur, 1 cœur, sans carte graphique)
 
@@ -386,15 +386,49 @@ même modèle, quatre réglages) :
 | lot 4 | 102,4 s | **0,00 %** |
 | recouvrement 0,15 | 99,9 s | musique 0,05 %, corrélation 1,0000 |
 
-Conclusion nette : **calculer deux tranches à la fois ne change pas un seul
-échantillon du résultat** (vérifié, ce n'est pas une approximation), et c'est
-devenu le réglage par défaut. Sur le processeur du nuage le gain est modeste
-(5 %), parce qu'un seul cœur calcule de toute façon ; sur une carte graphique,
-chaque passage a un coût fixe (envoi des données, lancement du calcul) que le
-lot amortit : c'est là que le gain se verra, et cela ne dépend pas de l'oreille.
+Conclusion sur le lot : **calculer deux ou quatre tranches à la fois ne change pas
+un seul échantillon du résultat** (vérifié, ce n'est pas une approximation). Mais
+sur ton PC, les trois réglages se tiennent dans le bruit de mesure : lot 1 = 25 s,
+lot 2 = 36 s, lot 4 = 31 s puis **1 min 03** pour la même chanson et le même
+réglage. On reste donc au **lot 1**, le réglage déjà validé.
 
 Le recouvrement à 0,15 ne gagne presque rien (8 %) et touche aux coutures entre
-tranches : **on n'y touche pas**.
+tranches : **on n'y touche pas**. Le modèle de karaoké, lui, est **écarté** :
+21 s, mais « son trop dégradé » à l'oreille.
+
+### Pourquoi tes mesures ne veulent rien dire (et comment les refaire)
+
+Le message annonçait le temps **total**, préparation de l'IA comprise. Or cette
+préparation (créer la session, compiler les calculs pour la carte graphique) ne
+se paie **qu'une fois par ouverture de page**, dure de 2 s à plus d'une minute
+selon la machine, et tombait donc dans le chiffre. D'où 31 s puis 1 min 03 pour
+la même chose.
+
+Deux corrections :
+
+1. le message **sépare maintenant** : « Sur ces 25 s : 13 s à préparer l'IA, 9 s
+   de calcul sur la carte graphique, 3 s à découper le son » ;
+2. dans la fiche, un bouton **« 🧪 Réglage d'essai : … »** passe d'un réglage à
+   l'autre **sans recharger la page** (normal → lot 2 → lot 4 → 0,15 → kara).
+
+**Le protocole qui donne un chiffre juste, sur une chanson déjà séparée :**
+
+1. ouvrir la fiche de la chanson ;
+2. « 🔄 Refaire la séparation » **deux fois de suite** : le premier essai paie la
+   préparation, le second donne le vrai temps ;
+3. refaire la même chose après avoir touché le bouton d'essai.
+
+Ce sont les deux derniers temps qu'il faut comparer, pas le total.
+
+### Ce que dira le détail, et pourquoi c'est la clé
+
+- si l'essentiel du temps est **« calcul sur la carte graphique »**, la seule
+  marge restante est un modèle plus léger — et tu as déjà tranché : non ;
+- si une part importante est **« découper le son »** (calcul sur le processeur,
+  entre deux passages de la carte graphique), alors il y a un vrai gain possible
+  sans toucher à la qualité : faire découper la tranche suivante pendant que la
+  carte calcule la précédente. C'est un travail dans la bibliothèque, pas un
+  réglage.
 
 ### Ce qui n'aiderait pas
 

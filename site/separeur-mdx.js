@@ -56,8 +56,14 @@ async function prefetch(url) {
 }
 
 // prépare (ou réutilise) le séparateur du modèle demandé, avec le recouvrement et le lot demandés
+// Temps passé à préparer l'IA (création de la session, compilation des calculs pour la carte graphique) :
+// il n'est payé qu'une fois par réglage, mais il est très variable (de 2 s à 1 min) et fausse la comparaison
+// si on le compte dans le temps de séparation. On le mesure donc à part et on l'annonce séparément.
+let prepMs = 0;
+
 async function load(model, overlap, batch) {
-  if (cur && cur.model === model && cur.overlap === overlap && cur.batch === batch) return cur.sep;
+  if (cur && cur.model === model && cur.overlap === overlap && cur.batch === batch) { prepMs = 0; return cur.sep }
+  const t0 = performance.now();
   const m = await lib();
   const reg = m.MODEL_REGISTRY[model];
   if (!reg) throw new Error('modèle inconnu : ' + model);
@@ -86,6 +92,7 @@ async function load(model, overlap, batch) {
   }
   const instru = /inst/i.test((reg.modelData && reg.modelData.primary_stem) || '');
   cur = { model, overlap, batch, sep: s, dev, instru };
+  prepMs = performance.now() - t0;
   return s;
 }
 
@@ -97,7 +104,9 @@ onmessage = async (e) => {
     const overlap = typeof d.overlap === 'number' ? d.overlap : 0.2;
     const batch = Math.max(1, Math.round(d.batch || 1));
     const s = await load(model, overlap, batch);
+    const prep = prepMs / 1000;                      // préparation de l'IA, annoncée à part
     postMessage({ type: 'step', p: 0 });
+    const t1 = performance.now();
     const n = left.length, mix = [left, right];
     // même préparation que la bibliothèque (ses 4 lignes internes) : niveau d'origine retrouvé à la fin
     const pk = peak(mix);
@@ -116,7 +125,11 @@ onmessage = async (e) => {
     });
     // la plupart des modèles sortent la voix d'abord ; ceux de karaoké sortent la musique d'abord
     const voice = cur.instru ? rest : prim, instru = cur.instru ? prim : rest;
-    postMessage({ type: 'done', dev: cur.dev, voice: { left: voice[0], right: voice[1] }, instru: { left: instru[0], right: instru[1] } },
+    const sep = (performance.now() - t1) / 1000;     // le calcul seul, sans la préparation
+    // détail mesuré par la bibliothèque : carte graphique (onnxRun) et découpage du son (stftForward/istft)
+    const tim = {};
+    try { for (const [k, v] of s.timings) tim[k] = Math.round(v) } catch (e) {}
+    postMessage({ type: 'done', dev: cur.dev, prep, sep, tim, voice: { left: voice[0], right: voice[1] }, instru: { left: instru[0], right: instru[1] } },
       [voice[0].buffer, voice[1].buffer, instru[0].buffer, instru[1].buffer]);
   } catch (err) {
     postMessage({ type: 'error', msg: String(err && err.message || err) });
