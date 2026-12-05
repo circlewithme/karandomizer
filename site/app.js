@@ -24,7 +24,7 @@ function itunesRaw(term,limit,attr){return new Promise((res,rej)=>{
   s.src='https://itunes.apple.com/search?media=music&entity=song&country=fr&limit='+(limit||12)+'&term='+encodeURIComponent(term)+(attr?'&attribute='+attr:'')+'&callback='+cb;
   document.head.appendChild(s);
 })}
-function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.artistName||''),year:parseInt(String(r.releaseDate||'').slice(0,4),10)||null,style:mapGenre(r.primaryGenreName),art:bigArt(r.artworkUrl100),preview:typeof r.previewUrl==='string'&&/^https:\/\//.test(r.previewUrl)?r.previewUrl:''}}
+function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.artistName||''),album:String(r.collectionName||''),year:parseInt(String(r.releaseDate||'').slice(0,4),10)||null,style:mapGenre(r.primaryGenreName),art:bigArt(r.artworkUrl100),preview:typeof r.previewUrl==='string'&&/^https:\/\//.test(r.previewUrl)?r.previewUrl:''}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const fT={mood:'roue',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
 try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung'||so==='recent')fC.sort=so}catch(e){}
@@ -262,7 +262,7 @@ function saveEdit(){
     s={title:c.title,artist:c.artist,year,style:c.style,diff:+c.diff,link:c.link,fav:c.fav,sung:0,added:today()};
     if(c.lang){s.lang=c.lang;s.langAuto=false}
     if(c.mood){s.mood=c.mood;s.moodAuto=false;s.moodMine=true}
-    if(e.art){s.art=e.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
+    if(e.art)s.art=e.art;s.meta='pending';s.seq=seqN++;   // année, style et pochette arrivent seuls (iTunes)
     put(id,s);if(!s.mood)autoMood(id,true);if(s.meta==='pending'){enqueue(1);runQueue()}
   }else{
     if(!songs[id]){closeSheet();return}
@@ -411,7 +411,7 @@ $('#search').addEventListener('submit',async e=>{
 $('#results').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.play!==undefined){const r=itemFor(t.dataset.play);if(r&&r.preview)playPreview(t,r.preview)}
-  else if(t.dataset.add!==undefined){const r=itemFor(t.dataset.add);if(!r)return;stopAudio();openEdit(addSuggestion(r),{note:'Ajoutée ! Vérifiez et complétez la fiche.',fromAdd:true});$('#s-status').textContent='Ajoutée : '+r.title+(r.artist?' – '+r.artist:'')+'. Elle est dans le catalogue.';renderResults()}
+  else if(t.dataset.add!==undefined){const r=itemFor(t.dataset.add);if(!r)return;stopAudio();openEdit(addSuggestion(r),{note:'Ajoutée ! Année, style et pochette arrivent seules. Vous pouvez déjà choisir la difficulté.',fromAdd:true});$('#s-status').textContent='Ajoutée : '+r.title+(r.artist?' – '+r.artist:'')+'. Elle est dans le catalogue.';renderResults()}
 
 });
 
@@ -422,23 +422,33 @@ function saveQ(){try{localStorage.setItem('karaoke-q-total',String(qTotal))}catc
 function pendingList(){return all().filter(s=>s.meta==='pending').sort((a,b)=>(a.seq||0)-(b.seq||0))}
 function enqueue(n){if(pendingList().length===n)qTotal=0;qTotal+=n;saveQ()}
 function norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\(.*?\)|\[.*?\]/g,' ').replace(/\b(feat|ft)\b.*$/,' ').replace(/[^a-z0-9]+/g,' ').trim()}
+// Une « version » qui n'est pas l'originale : live, reprise, remaster, karaoké… On la met derrière,
+// pour que l'original du morceau gagne toujours (demande du propriétaire : « juste l'original »).
+const BADVER=/\b(live|concert|en concert|reprise|cover|tribute|karaok\w*|instrumental|remix|mix|edit|version|remaster\w*|anniversary|deluxe|expanded|edition|acoustic|session|demo|mono|stereo|slowed|sped\s?up|nightcore|clip|paroles|lyrics)\b/i;
 function score(s,r){
   const t1=norm(s.title),t2=norm(r.title),a1=norm(s.artist),a2=norm(r.artist);let x=0;
   if(t1&&t1===t2)x+=3;else if(t1&&t2&&(t2.includes(t1)||t1.includes(t2)))x+=2;
   if(a1){if(a1===a2)x+=3;else if(a2&&(a2.includes(a1)||a1.includes(a2)))x+=2;else x-=2}
+  // une version live / remaster / reprise ne doit pas passer devant l'originale
+  if(BADVER.test(r.title||'')||BADVER.test(r.album||''))x-=4;
+  // une année proche de celle qu'on connaît déjà confirme le bon enregistrement
+  if(s.year&&r.year&&Math.abs(s.year-r.year)<=1)x+=1;
   return x;
 }
 async function lookup(id){
   const s=songs[id];if(!s)return;
   const res=(await itunes((s.title+' '+(s.artist||'')).trim(),5)).filter(r=>r.trackName).map(fromItunes);
   if(!songs[id])return;
-  let best=null,bs=-9,swap=false;for(const r of res){const sc=score(s,r);if(sc>bs){bs=sc;best=r;swap=false}
+  let best=null,bs=-99,swap=false;for(const r of res){
+    const sc=score(s,r);
+    // à égalité, l'année la plus ancienne : c'est l'enregistrement d'origine, pas une compilation
+    if(sc>bs||(sc===bs&&best&&r.year&&best.year&&r.year<best.year)){bs=sc;best=r;swap=false}
     // titre et artiste inversés (fréquent dans les titres de vidéos YouTube) : seulement quand l'inversion colle parfaitement
     if(s.artist&&sc<4){const sw=score({title:s.artist,artist:s.title},r);if(sw>=6&&sw>bs){bs=sw;best=r;swap=true}}}
   const u={...songs[id]};if(swap){u.title=s.artist;u.artist=s.title}
   if(best&&bs>=2){
     if(!u.artist)u.artist=best.artist;if(!u.year)u.year=best.year;if(!u.style)u.style=best.style;
-    if(best.art)u.art=best.art;
+    if(best.art&&!u.art)u.art=best.art;   // une pochette déjà là (Deezer, ami…) n'est pas remplacée
     u.meta=norm(s.artist)&&bs>=4?'ok':'check';u.itunes=best.title+' — '+best.artist;
   }else u.meta='miss';
   delete u.seq;put(id,u);if(!u.mood)autoMood(id);
@@ -975,7 +985,10 @@ function addSuggestion(r){
   const s={title:r.title,artist:r.artist,year:r.year||null,style:STYLES.includes(r.style)?r.style:(r.style||''),diff:2,link:'',fav:false,sung:0,added:today()};
   if(r.lang){s.lang=r.lang;s.langAuto=false}
   if(r.mood){s.mood=r.mood;s.moodAuto=true}
-  if(r.art){s.art=r.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
+  if(r.art)s.art=r.art;
+  // une pochette ne suffit pas : si l'année ou le style manquent, on demande la fiche complète à iTunes
+  // (la pochette déjà là n'est pas remplacée). C'est ce qui fait les ajouts de playlist.
+  if(!s.art||!s.year||!s.style){s.meta='pending';s.seq=seqN++}else s.meta='ok';
   const nid=newId();put(nid,s);if(!s.mood)autoMood(nid,true);
   if(s.meta==='pending'){enqueue(1);runQueue()}
   return nid;
@@ -987,7 +1000,7 @@ $('#sg-more').addEventListener('click',()=>{suggShown+=6;renderSugg()});
 $('#sg-find').addEventListener('click',findArtistIdeas);
 $('#sg-list').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const items=window._sugg||[];
-  if(t.dataset.sadd!==undefined){const r=items[+t.dataset.sadd];if(!r)return;stopAudio();suggFlash='Ajoutée : '+r.title+'. ';const nid=addSuggestion(r);renderSugg();openEdit(nid,{note:'Ajoutée ! Vérifiez et complétez la fiche.',fromAdd:true})}
+  if(t.dataset.sadd!==undefined){const r=items[+t.dataset.sadd];if(!r)return;stopAudio();suggFlash='Ajoutée : '+r.title+'. ';const nid=addSuggestion(r);renderSugg();openEdit(nid,{note:'Ajoutée ! Année, style et pochette arrivent seules. Vous pouvez déjà choisir la difficulté.',fromAdd:true})}
   else if(t.dataset.sno!==undefined){const r=items[+t.dataset.sno];if(!r)return;dismissed.add(norm(r.title)+'|'+norm(r.artist));saveDismissed();renderSugg()}
   else if(t.dataset.splay!==undefined){const r=items[+t.dataset.splay];if(r&&r.preview)playPreview(t,r.preview)}
 });
@@ -1344,7 +1357,7 @@ $('#sheet').addEventListener('click',e=>{
   else if(kind==='friend'&&t.dataset.borrow!==undefined){const s=friendView.list[+t.dataset.borrow];if(!s||inCatalogue(s.title,s.artist))return;
     const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
     if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
-    catKeys=null;openEdit(nid,{note:'Ajoutée ! Vérifiez et complétez la fiche (difficulté, favori…).',friend:friendView.uid})}
+    catKeys=null;openEdit(nid,{note:'Ajoutée ! Année, style et pochette arrivent seules. Choisissez la difficulté et le favori.',friend:friendView.uid})}
   else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid,t);
 });
 /* --- vue « Mes amis » --- */

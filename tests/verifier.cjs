@@ -911,6 +911,35 @@ test("Mémoire pleine : l'appli prévient au lieu de perdre en silence", async (
   await ctx.close();
 });
 
+test("Infos iTunes : l'original du morceau, appliqué sans clic", async ({ base }) => {
+  // Une chanson ajoutée à la main doit recevoir année, style et pochette toute seule, et si iTunes
+  // propose une version live avant l'originale, c'est l'originale qui doit gagner.
+  const { ctx, page } = await newPhone(base, {});
+  await ctx.route("https://itunes.apple.com/**", (route) => {
+    const u = new URL(route.request().url());
+    const results = [
+      { trackName: "Zombie (Live)", artistName: "The Cranberries", collectionName: "No Need to Argue (Live)", releaseDate: "2005-03-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/live/100x100bb.jpg" },
+      { trackName: "Zombie", artistName: "The Cranberries", collectionName: "No Need to Argue", releaseDate: "1994-09-26T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/orig/100x100bb.jpg" },
+    ];
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+  });
+  await tab(page, "ajouter");
+  await page.click("#manual-open");
+  await page.fill("#e-title", "Zombie");
+  await page.fill("#e-artist", "The Cranberries");
+  await page.click("[data-esave]");
+  const z = await until(async () => {
+    const all = Object.values(await songsOf(page));
+    const s = all.find((x) => x.title === "Zombie");
+    return s && s.year ? s : null;
+  }, 20000, "année, style et pochette remplis sans clic");
+  check(z.year === 1994, "l'année de l'originale (1994) n'a pas été prise : " + z.year);
+  check(z.style === "Rock", "le style n'a pas été rempli : " + z.style);
+  check(/\/orig\//.test(z.art || ""), "la pochette de la version live a été prise : " + z.art);
+  check(z.meta === "ok" || z.meta === "check", "état inattendu : " + z.meta);
+  await ctx.close();
+});
+
 test("Import d'une liste CSV + infos iTunes + pochette absente", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "reglages");
