@@ -475,6 +475,13 @@ l'écrit noir sur blanc et le calcul se fait comme d'habitude. **Aucun risque
 pour le son** : c'est le même modèle, en pleine précision, et le résultat est
 identique (seul le chemin de calcul change).
 
+**Résultat de l'essai du propriétaire (5 décembre 2026) : WebNN est refusé par
+son appareil** (même temps qu'avant, 25 s, et le message le dit). La piste est
+donc fermée : pour ce modèle et cette machine, WebGPU reste la seule voie, et
+elle est déjà à son maximum. Le message précise désormais la raison du refus
+(`nnErr` dans le worker) : « WebNN n'est pas disponible dans ce navigateur »
+ou « WebNN ne sait pas exécuter ce modèle sur cet appareil ».
+
 C'est la seule piste qui reste sans rien installer et sans toucher à la qualité.
 Si elle ne donne rien, la réponse est définitive : la machine est à sa limite.
 

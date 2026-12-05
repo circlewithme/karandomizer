@@ -2001,8 +2001,10 @@ async function karaSep(id,auto){
     if(gpu)parts.push(dur(gpu/1000)+' de calcul sur la carte graphique');
     if(cpu)parts.push(dur(cpu/1000)+' à découper le son');
     const det=parts.length&&st.secs!=null?' Sur ces '+dur(st.secs)+' : '+parts.join(', ')+'.':'';
-    // WebNN demandé mais refusé : le calcul est passé par la voie habituelle, il faut le dire.
-    const nnFail=st.ep==='webnn'&&st.dev!=='nn'?' WebNN a été refusé par cet appareil : le calcul est passé par la voie normale.':'';
+    // WebNN demandé mais refusé : la raison exacte dit s'il manque une option du navigateur (rien à faire
+    // ici) ou si le modèle utilise des calculs qu'elle ne sait pas faire (définitif pour ce modèle).
+    const nnWhy=!st.nnErr?'':/not supported in current environment|navigator\.ml|webnn is not/i.test(st.nnErr)?' WebNN n\'est pas disponible dans ce navigateur.':' WebNN ne sait pas exécuter ce modèle sur cet appareil.';
+    const nnFail=st.ep==='webnn'&&st.dev!=='nn'?(nnWhy||' WebNN a été refusé par cet appareil.')+' Le calcul est passé par la voie normale.':'';
     note='🤖 Voix séparée en '+dur(st.secs)+(how?' ('+how+')':'')+'.'+det+nnFail+' Dans le karaoké, « Sans » donne la musique seule.'+(KE.sepLab?' Réglage essayé : « '+KE.sepLab+' » (« 🔄 Refaire la séparation » pour comparer).':'')+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
   }catch(e){note=e&&e.code==='stop'?'⏹ Préparation arrêtée. Rien n\'est perdu : « ▶ Reprendre » dans Réglages continue plus tard.':/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
   kSep='';

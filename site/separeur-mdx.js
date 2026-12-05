@@ -89,11 +89,17 @@ async function load(model, overlap, batch, ep) {
   if (ep === 'webnn') tries.push(['nn', [{ name: 'webnn', deviceType: 'gpu', powerPreference: 'high-performance' }]]);
   if (adapter) tries.push(['gpu', ['webgpu', 'wasm']]);
   tries.push(['cpu', ['wasm']]);
-  let s = null, dev = 'cpu', err = null;
+  let s = null, dev = 'cpu', err = null, nnErr = '';
   for (const [how, eps] of tries) {
     let t = null;
     try { t = make(eps); await t.loadModel(); s = t; dev = how; err = null; break }
-    catch (e) { err = e; try { t && t.model && await t.model.release() } catch (x) {} }
+    catch (e) {
+      err = e;
+      // on garde la raison du refus de WebNN : elle dit s'il manque une option du navigateur ou si le
+      // modèle utilise des calculs qu'elle ne sait pas faire (ce n'est pas la même chose pour la suite)
+      if (how === 'nn') nnErr = String((e && e.message) || e || 'refus').slice(0, 200);
+      try { t && t.model && await t.model.release() } catch (x) {}
+    }
   }
   if (!s) throw err || new Error('aucune voie de calcul disponible');
   // Réchauffage : la toute première utilisation d'un modèle neuf paie la compilation des calculs pour la
@@ -102,7 +108,7 @@ async function load(model, overlap, batch, ep) {
   // ensuite soit le vrai. (Sur le processeur, il n'y a rien à compiler : rien à faire.)
   if (dev !== 'cpu') { try { await s.demix([new Float32Array(44100), new Float32Array(44100)]) } catch (e) {} }
   const instru = /inst/i.test((reg.modelData && reg.modelData.primary_stem) || '');
-  cur = { model, overlap, batch, ep, sep: s, dev, instru };
+  cur = { model, overlap, batch, ep, sep: s, dev, instru, nnErr };
   prepMs = performance.now() - t0;
   return s;
 }
@@ -141,7 +147,7 @@ onmessage = async (e) => {
     // détail mesuré par la bibliothèque : carte graphique (onnxRun) et découpage du son (stftForward/istft)
     const tim = {};
     try { for (const [k, v] of s.timings) tim[k] = Math.round(v) } catch (e) {}
-    postMessage({ type: 'done', dev: cur.dev, ep: cur.ep, prep, sep, tim, voice: { left: voice[0], right: voice[1] }, instru: { left: instru[0], right: instru[1] } },
+    postMessage({ type: 'done', dev: cur.dev, ep: cur.ep, nnErr: cur.nnErr || '', prep, sep, tim, voice: { left: voice[0], right: voice[1] }, instru: { left: instru[0], right: instru[1] } },
       [voice[0].buffer, voice[1].buffer, instru[0].buffer, instru[1].buffer]);
   } catch (err) {
     postMessage({ type: 'error', msg: String(err && err.message || err) });

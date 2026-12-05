@@ -385,7 +385,7 @@ window.KaraEngine = (() => {
     onProg && onProg('Enregistrement…', 0.97);
     const v = r.voice, n = v.left.length, mono = new Float32Array(n);
     for (let i = 0; i < n; i++) mono[i] = (v.left[i] + v.right[i]) / 2;
-    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100), secs: Math.round((performance.now() - t0) / 1000), dev: r.dev || '', ep: r.ep, prep: r.prep, sep: r.sep, tim: r.tim };
+    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100), secs: Math.round((performance.now() - t0) / 1000), dev: r.dev || '', ep: r.ep, nnErr: r.nnErr, prep: r.prep, sep: r.sep, tim: r.tim };
   }
 
   /* ---------- lecteur ---------- */
