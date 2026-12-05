@@ -19,8 +19,12 @@ import os
 import re
 import subprocess
 import sys
+import threading
+import time
 import unicodedata
 import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent
@@ -40,6 +44,15 @@ MAUVAIS = ["live", "remix", "cover", "karaoke", "instrumental", "reaction", "lyr
 
 def dit(txt=""):
     print(txt, flush=True)
+
+
+# plusieurs chansons se telechargent en meme temps : les lignes ne doivent pas se melanger
+VERROU = threading.Lock()
+
+
+def dire(txt=""):
+    with VERROU:
+        dit(txt)
 
 
 def sans_accent(s):
@@ -95,6 +108,17 @@ def yt_dlp(args, capturer=True):
 
 
 def infos_video(vid):
+    """chaine et artiste d'une video ; par la petite API oEmbed d'abord (0,4 s), sinon yt-dlp (3 s)"""
+    try:
+        u = ("https://www.youtube.com/oembed?format=json&url="
+             + urllib.parse.quote("https://www.youtube.com/watch?v=" + vid, safe=""))
+        with urllib.request.urlopen(u, timeout=8) as r:
+            d = json.loads(r.read().decode("utf-8"))
+        chaine = str(d.get("author_name") or "")
+        if chaine:
+            return chaine, "", ""
+    except Exception:
+        pass
     r = yt_dlp(["--no-warnings", "-O", "%(channel)s\t%(artist)s\t%(track)s",
                 "https://www.youtube.com/watch?v=" + vid])
     if r.returncode != 0 or not r.stdout.strip():
@@ -103,7 +127,7 @@ def infos_video(vid):
     return tuple(morceaux)
 
 
-def chercher(artiste, titre):
+def chercher(artiste, titre, dire=dit):
     """Renvoie l'adresse de la meilleure video YouTube Music, ou "" si rien de sur."""
     requete = urllib.parse.quote(("%s %s" % (artiste, titre)).strip())
     r = yt_dlp(["--flat-playlist", "-J", "--no-warnings",
@@ -124,12 +148,12 @@ def chercher(artiste, titre):
     for _, e in classement[:4]:
         chaine, artiste_meta, _ = infos_video(e["id"])
         if artiste_correspond(artiste, chaine, artiste_meta):
-            dit("      YouTube Music : %s (%s)" % (e.get("title"), chaine or "chaine inconnue"))
+            dire("YouTube Music : %s (%s)" % (e.get("title"), chaine or "chaine inconnue"))
             return "https://www.youtube.com/watch?v=" + e["id"]
 
     # aucun artiste reconnu : on garde le meilleur titre plutot que rien
     e = classement[0][1]
-    dit("      YouTube Music : %s (artiste non confirme)" % e.get("title"))
+    dire("YouTube Music : %s (artiste non confirme)" % e.get("title"))
     return "https://www.youtube.com/watch?v=" + e["id"]
 
 
@@ -142,12 +166,50 @@ def nom_fichier(artiste, titre):
     return s or "Sans titre"
 
 
+def une_chanson(c, musique, ffmpeg, refaire, dire_num, annonce):
+    """cherche puis telecharge une chanson ; renvoie (reussi, nom, octets, message d'erreur)"""
+    titre = str(c.get("title") or "").strip()
+    artiste = str(c.get("artist") or "").strip()
+    nom = nom_fichier(artiste, titre)
+    cible = musique / (nom + ".mp3")
+    annonce()
+    source = str(c.get("url") or "").strip()
+    if not source:
+        source = chercher(artiste, titre, lambda t: dire_num(t))
+    if not source:
+        dire_num("aucune version sure : recherche libre")
+        source = "ytsearch1:%s %s" % (artiste, titre)
+
+    args_ydl = ["-x", "--audio-format", "mp3", "--audio-quality", "0",
+                "--embed-metadata", "--no-progress", "--ignore-errors",
+                "--no-playlist", "--max-downloads", "1",
+                "--match-filter", "duration < 900",
+                "-o", str(musique / (nom + ".%(ext)s"))]
+    # avec -Refaire, le fichier deja present doit etre ecrase (sinon yt-dlp le saute)
+    if refaire:
+        args_ydl.append("--force-overwrites")
+    if ffmpeg:
+        args_ydl += ["--ffmpeg-location", str(ffmpeg)]
+    args_ydl.append(source)
+    r = yt_dlp(args_ydl)
+
+    if cible.is_file():
+        return True, nom, cible.stat().st_size, ""
+    err = ""
+    for ligne in (r.stderr or "").splitlines():
+        if "ERROR" in ligne:
+            err = ligne.strip()[:140]
+    return False, nom, 0, err or "rien recupere"
+
+
 def principal():
     ap = argparse.ArgumentParser(add_help=True)
     ap.add_argument("-Liste", "--liste", default="")
     ap.add_argument("-Dossier", "--dossier", default="")
     ap.add_argument("-Refaire", "--refaire", action="store_true",
                     help="retélécharge même les chansons déjà présentes")
+    ap.add_argument("-Parallele", "--parallele", type=int, default=3,
+                    help="chansons telechargees en meme temps (1 a 6, 3 par defaut)")
     args = ap.parse_args()
 
     # 1) la liste
@@ -182,7 +244,6 @@ def principal():
     # 2) dossier de sortie et outils
     musique = Path(args.dossier) if args.dossier else RACINE / "Musique"
     musique.mkdir(parents=True, exist_ok=True)
-    archive = musique / "archive.txt"
 
     ffmpeg = RACINE / "tools" / "ffmpeg" / "bin"
     if not ffmpeg.is_dir():
@@ -199,12 +260,14 @@ def principal():
     dit()
     dit("Liste : %s" % liste)
     dit("Musiques dans : %s" % musique)
-    dit("%d chanson(s) a recuperer." % len(chansons))
+    dit("%d chanson(s) dans la liste." % len(chansons))
     dit()
 
-    # 3) telecharger, une chanson apres l'autre
+    # 3) trier : ce qui est deja la, et ce qu'il reste a recuperer
     total = len(chansons)
     ok = deja = rate = 0
+    taches = []
+    noms = set()
     for i, c in enumerate(chansons, 1):
         titre = str(c.get("title") or "").strip()
         artiste = str(c.get("artist") or "").strip()
@@ -216,37 +279,57 @@ def principal():
             dit("[%d/%d] deja la : %s" % (i, total, nom))
             deja += 1
             continue
+        if nom in noms:          # deux chansons du meme nom : un seul fichier possible
+            dit("[%d/%d] meme nom qu'une autre, ignoree : %s" % (i, total, nom))
+            continue
+        noms.add(nom)
+        taches.append((i, c))
 
-        dit("[%d/%d] %s%s" % (i, total, nom, " (a refaire)" if cible.is_file() else ""))
-        source = str(c.get("url") or "").strip()
-        if not source:
-            source = chercher(artiste, titre)
-        if not source:
-            source = "ytsearch1:%s %s" % (artiste, titre)
+    # 4) telecharger plusieurs chansons en meme temps (3 par defaut) : bien plus rapide,
+    #    chaque chanson passant surtout son temps a attendre le reseau
+    if taches:
+        n = max(1, min(6, args.parallele))
+        dit()
+        dit("%d chanson(s) a recuperer, %d en meme temps." % (len(taches), n))
+        dit()
+        debut = time.time()
+        faites = 0
+        ex = ThreadPoolExecutor(max_workers=n)
+        futs = {}
+        try:
+            for i, c in taches:
+                nom = nom_fichier(str(c.get("artist") or "").strip(), str(c.get("title") or "").strip())
+                prefixe = "[%d/%d]" % (i, total)
+                futs[ex.submit(une_chanson, c, musique, ffmpeg, args.refaire,
+                               lambda t, p=prefixe: dire("%s    %s" % (p, t)),
+                               lambda p=prefixe, n=nom: dire("%s %s" % (p, n)))] = (i, nom)
+            for f in as_completed(futs):
+                i, nom = futs[f]
+                faites += 1
+                try:
+                    bon, nom, taille, err = f.result()
+                except Exception as e:
+                    bon, err = False, str(e)[:140]
+                ecoule = time.time() - debut
+                reste = int(ecoule / faites * (len(taches) - faites) / 60 + 0.5)
+                if bon:
+                    ok += 1
+                    dire("[%d/%d] ok  %s  (%s Mo, %d s, reste ~ %d min)"
+                         % (i, total, nom, round(taille / 1e6, 1), int(ecoule / faites), reste))
+                else:
+                    rate += 1
+                    dire("[%d/%d] ECHEC  %s  (%s)" % (i, total, nom, err))
+        except KeyboardInterrupt:
+            for f in futs:
+                f.cancel()
+            ex.shutdown(wait=False, cancel_futures=True)
+            dire()
+            dire("Interrompu. Relancez le programme : il saute les chansons deja telechargees.")
+            return 1
+        finally:
+            ex.shutdown(wait=True)
 
-        args_ydl = ["-x", "--audio-format", "mp3", "--audio-quality", "0",
-                    "--embed-metadata", "--no-progress", "--ignore-errors",
-                    "--no-playlist", "--max-downloads", "1",
-                    "--match-filter", "duration < 900",
-                    "-o", str(musique / (nom + ".%(ext)s"))]
-        # avec -Refaire, l'archive ne doit pas bloquer une nouvelle prise
-        # et le fichier deja present doit etre ecrase (sinon yt-dlp le saute)
-        if args.refaire:
-            args_ydl.append("--force-overwrites")
-        else:
-            args_ydl += ["--download-archive", str(archive)]
-        if ffmpeg:
-            args_ydl += ["--ffmpeg-location", str(ffmpeg)]
-        args_ydl.append(source)
-        yt_dlp(args_ydl, capturer=False)
-
-        if cible.is_file():
-            ok += 1
-        else:
-            rate += 1
-            dit("      rien recupere pour : %s" % nom)
-
-    # 4) bilan
+    # 5) bilan
     dit()
     dit("Termine. %d nouvelle(s), %d deja la, %d introuvable(s)." % (ok, deja, rate))
     if rate:
@@ -262,5 +345,5 @@ if __name__ == "__main__":
     try:
         sys.exit(principal())
     except KeyboardInterrupt:
-        dit("\nInterrompu.")
+        dit("\nInterrompu. Relancez le programme : il saute les chansons deja telechargees.")
         sys.exit(1)

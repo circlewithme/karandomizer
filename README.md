@@ -125,7 +125,7 @@ L'appli peut chanter **vos propres fichiers de musique** : elle retire la voix a
 
 **⚙ Réglages → 🎤 Karaoké maison → « 📋 Mon catalogue »** (les chansons qui n'ont pas encore de musique) ou **« 📋 Mes playlists »** (celles cochées dans Tirage → 2 Les chansons → 🎵 Playlist). Un fichier **`a-telecharger.json`** arrive dans vos Téléchargements.
 
-Double-cliquez ensuite sur **`outils/telechargement/Telecharger mes musiques.bat`** : il lit la liste, cherche chaque chanson **sur YouTube Music** et range le MP3 dans son dossier `Musique`, nommé « Artiste - Titre ». Relancer ne retélécharge rien (voir `LISEZ-MOI.txt` à côté, il explique aussi comment changer de dossier).
+Double-cliquez ensuite sur **`outils/telechargement/Telecharger mes musiques.bat`** : il lit la liste, cherche chaque chanson **sur YouTube Music** et range le MP3 dans son dossier `Musique`, nommé « Artiste - Titre ». Il télécharge **trois chansons à la fois** (environ 5 secondes par chanson) et affiche le temps restant. Relancer ne retélécharge rien : il saute ce qui est déjà là (voir `LISEZ-MOI.txt` à côté, il explique aussi comment changer de dossier ou le nombre de chansons en même temps).
 
 YouTube Music donne **l'audio de l'album**, pas le clip : le programme écarte les versions live, remix, reprises et karaokés, et vérifie que la chaîne correspond bien à l'artiste. Il annonce son choix avant de télécharger (« YouTube Music : La Vie En Rose (Edith Piaf Officiel) »), et signale « artiste non confirmé » quand il n'est pas sûr — vous pouvez alors remplacer le MP3 à la main.
 

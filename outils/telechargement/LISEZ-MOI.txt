@@ -51,6 +51,22 @@ Comment faire
    voix et cale les paroles, une chanson après l'autre, toute seule.
 
 
+La vitesse
+----------
+Trois chansons se téléchargent en même temps (comptez 5 secondes par
+chanson, contre 15 une par une) : 80 chansons prennent une dizaine de
+minutes. La fenêtre affiche l'avancement, le temps de chaque chanson et une
+estimation du temps restant.
+
+Pour changer le nombre de chansons en même temps (1 à 6) :
+
+      Telecharger mes musiques.bat -Parallele 5
+
+Si YouTube se met à refuser des téléchargements, redescendez à 2.
+Vous pouvez arrêter à tout moment (Ctrl+C ou fermer la fenêtre) et
+relancer : les chansons déjà téléchargées sont sautées.
+
+
 Bon à savoir
 ------------
 - Les fichiers sont nommés « Artiste - Titre.mp3 » : c'est ainsi que l'appli
@@ -63,9 +79,8 @@ Bon à savoir
   double-cliquez sur « Refaire mes musiques.bat » (à côté de l'autre).
   Il reprend chaque chanson même si le fichier est déjà là et écrase
   l'ancien MP3 ; l'appli recalcule la voix et les paroles.
-- « archive.txt » dans le dossier Musique garde la trace de ce qui a déjà été
-  pris. Ne le supprimez pas, sinon tout sera retéléchargé. L'option
-  « -Refaire » l'ignore exprès.
+- « archive.txt » n'est plus utilisé : c'est la présence du MP3 qui dit qu'une
+  chanson est déjà prise. Vous pouvez supprimer un ancien « archive.txt ».
 - Le programme peut recevoir un autre dossier de sortie :
 
       Telecharger mes musiques.bat -Dossier "D:\Ma musique"
