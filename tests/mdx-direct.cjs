@@ -17,6 +17,9 @@ catch { console.error("Playwright n'est pas installé (npm install -g playwright
 
 const SITE = path.join(__dirname, "..", "site");
 const PORT = 8099;
+// node tests/mdx-direct.cjs [modèle] [secondes]   (par défaut : UVR-MDX-NET-Voc_FT, 12 s)
+const MODEL = process.argv[2] || "UVR-MDX-NET-Voc_FT";
+const SEC = +process.argv[3] || 12;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png" };
 
 const serveur = http.createServer((q, r) => {
@@ -37,8 +40,8 @@ const serveur = http.createServer((q, r) => {
   await page.goto("http://127.0.0.1:" + PORT + "/index.html", { waitUntil: "domcontentloaded" });
 
   const t0 = Date.now();
-  const res = await page.evaluate(() => new Promise((ok, ko) => {
-    const SEC = 12, SR = 44100, n = SEC * SR;
+  const res = await page.evaluate(({ MODEL, SEC }) => new Promise((ok, ko) => {
+    const SR = 44100, n = SEC * SR;
     const left = new Float32Array(n), right = new Float32Array(n);
     // un faux morceau : basse à gauche/droite, « voix » au centre, un peu de bruit
     for (let i = 0; i < n; i++) {
@@ -70,19 +73,21 @@ const serveur = http.createServer((q, r) => {
       else if (d.type === "error") { clearTimeout(fin); ko(new Error(d.msg)); }
     };
     w.onerror = (e) => { clearTimeout(fin); ko(new Error(e.message || "travailleur en échec")); };
-    w.postMessage({ left, right });
-  }));
+    w.postMessage({ left, right, model: MODEL });
+  }), { MODEL, SEC });
 
   const sec = ((Date.now() - t0) / 1000).toFixed(1);
   console.log("\n" + JSON.stringify(res, null, 2));
   const ok = (c, m) => console.log((c ? "  ✓ " : "  ✗ ") + m);
-  console.log("\nRésultat :");
+  console.log("\nRésultat (" + MODEL + ", " + SEC + " s) :");
   ok(res.vn[0] === res.n && res.vn[1] === res.n, "voix de la même longueur que l'entrée (" + res.vn[0] + "/" + res.n + ")");
   ok(res.inn[0] === res.n && res.inn[1] === res.n, "musique de la même longueur que l'entrée (" + res.inn[0] + "/" + res.n + ")");
   ok(res.fini, "aucune valeur invalide (NaN/infini)");
-  ok(res.rmsV < res.rmsI, "la voix est bien plus faible que la musique (voix " + res.rmsV.toFixed(4) + " / musique " + res.rmsI.toFixed(4) + ")");
+  // la voix n'est forcément plus faible que sur un modèle qui sort la voix ; le modèle de karaoké sort la musique
+  if (MODEL === "UVR-MDXNET_KARA_2") console.log("  · modèle de karaoké : c'est la musique qui sort en premier (inversée ici)");
+  else ok(res.rmsV < res.rmsI, "la voix est bien plus faible que la musique (voix " + res.rmsV.toFixed(4) + " / musique " + res.rmsI.toFixed(4) + ")");
   ok(res.corr > 0.9, "la musique est presque le mixage d'origine (corrélation " + res.corr.toFixed(2) + ")");
-  console.log("\nmoteur : " + res.dev + " · 12 s de son séparés en " + res.sepSec + " s (tout compris, modèle inclus : " + sec + " s)");
+  console.log("\nmoteur : " + res.dev + " · " + SEC + " s de son séparés en " + res.sepSec + " s (tout compris, modèle inclus : " + sec + " s)");
 
   await nav.close();
   serveur.close();

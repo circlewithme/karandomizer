@@ -361,16 +361,26 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   check(moteur.e === "mdx" && moteur.mo === 67, "moteur de séparation inattendu : " + JSON.stringify(moteur));
   check(/67 Mo/.test(await page.locator("#k-sep").innerText()), "la fiche n'annonce pas la taille du modèle (67 Mo)");
   // séparation de la voix par l'IA (simulée : la « voix » est le centre, la musique les côtés)
-  await page.evaluate(() => (window.KARA_TEST.sep = async (l, r) => {
-    const n = l.length, v = new Float32Array(n), a = new Float32Array(n), b = new Float32Array(n);
-    for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2; b[i] = -a[i] }
-    return { voice: { left: v, right: v }, instru: { left: a, right: b } };
-  }));
+  await page.evaluate(() => {
+    window.__sepN = 0;
+    const f = async (l, r) => {
+      const n = l.length, v = new Float32Array(n), a = new Float32Array(n), b = new Float32Array(n);
+      for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2; b[i] = -a[i] }
+      return { voice: { left: v, right: v }, instru: { left: a, right: b } };
+    };
+    window.KARA_TEST.sep = async (l, r) => { window.__sepN++; return f(l, r) };
+  });
   await page.click('#sheet [data-ksep="s5"]');
   await until(async () => /Voix séparée/.test(await page.locator("#s-msg").innerText()), 15000, "voix séparée");
   const stems = await page.evaluate(() => window.KaraEngine.store.get("hallelujah|leonard cohen").then((r) => ({ i: r.instru && r.instru.size, v: r.voix && r.voix.size })));
   check(stems.i > 30 * 44100 * 4 && stems.v > 30 * 44100 * 2, "musique et voix séparées non enregistrées : " + JSON.stringify(stems));
   check(/Voix séparée par l'IA/.test(await page.locator("#k-sep").innerText()), "la fiche n'indique pas la voix séparée");
+  // « Refaire la séparation » : on efface la voix et la musique séparées, puis on refait (pour comparer deux réglages)
+  check(await page.locator('#sheet [data-kredo="s5"]').isVisible(), "pas de bouton « Refaire la séparation »");
+  await page.click('#sheet [data-kredo="s5"]');
+  await until(async () => (await page.evaluate(() => window.__sepN)) === 2, 15000, "seconde séparation");
+  await until(async () => /Voix séparée/.test(await page.locator("#s-msg").innerText()), 15000, "voix séparée (2e)");
+  check(/Voix séparée par l'IA/.test(await page.locator("#k-sep").innerText()), "la fiche n'indique pas la voix séparée après « Refaire »");
   // paroles : un .lrc collé
   await page.click('#sheet [data-klyr="s5"]');
   await page.fill("#k-text", "[ti:Hallelujah]\n[00:00.30]Première ligne\n[00:01.80]Deuxième ligne\n[00:25.00]Dernière ligne");
@@ -667,6 +677,24 @@ test("Karaoké maison : tout supprimer et recommencer", async ({ base }) => {
   await page.click('#list button[data-id="s1"]');
   await until(async () => page.locator('#sheet label[for="k-file"]').isVisible(), 5000, "la fiche propose d'ajouter la musique");
   fs.rmSync(dir, { recursive: true, force: true });
+  await ctx.close();
+});
+
+test("Karaoké maison : réglages d'essai du moteur (localhost seulement)", async ({ base }) => {
+  // ?sep=… ne marche que sur localhost : la version en ligne ignore ce paramètre
+  const { ctx, page } = await newPhone(base + "?sep=kara2", {}, { noPrep: true });
+  const e = await page.evaluate(() => ({ m: window.KaraEngine.sepModel, mo: window.KaraEngine.sepMb, lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
+  check(e.lab === "kara2" && e.m === "UVR_MDXNET_KARA_2" && e.mo === 53 && e.b === 2, "réglage d'essai non appliqué : " + JSON.stringify(e));
+  // une valeur inconnue ne change rien
+  await page.goto(base + "?sep=nimporte");
+  await page.waitForSelector("#screen");
+  const d = await page.evaluate(() => ({ m: window.KaraEngine.sepModel, lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
+  check(d.lab === "" && d.m === "UVR-MDX-NET-Voc_FT" && d.b === 2, "une valeur inconnue devrait être ignorée (et le lot rester à 2) : " + JSON.stringify(d));
+  // on peut revenir à un seul passage à la fois
+  await page.goto(base + "?sep=lot1");
+  await page.waitForSelector("#screen");
+  const l1 = await page.evaluate(() => ({ lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
+  check(l1.lab === "lot1" && l1.b === 1, "?sep=lot1 devrait remettre un seul passage : " + JSON.stringify(l1));
   await ctx.close();
 });
 
@@ -1338,6 +1366,8 @@ test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) 
 (async () => {
   // SEULEMENT="mot" : ne lance que les vérifications dont le nom contient ce mot (plus rapide pendant le travail)
   if (process.env.SEULEMENT) TESTS.splice(0, TESTS.length, ...TESTS.filter((t) => t.name.includes(process.env.SEULEMENT)));
+  // SAUF="Compte" : saute les vérifications dont le nom commence par ce mot (sans Java 21, les émulateurs Firebase ne démarrent pas)
+  if (process.env.SAUF) TESTS.splice(0, TESTS.length, ...TESTS.filter((t) => !t.name.startsWith(process.env.SAUF)));
   const stopEmu = TESTS.some((t) => t.name.startsWith("Compte")) ? await startEmulators() : () => {};
   const srv = await startServer();
   browser = await chromium.launch();

@@ -307,13 +307,35 @@ window.KaraEngine = (() => {
   const stopErr = () => { const e = new Error('Préparation arrêtée'); e.code = 'stop'; return e };
   function cancel() { const a = abortJob; abortJob = null; if (a) { try { a() } catch (e) { } return true } return false }
   // renvoie {instru, voix} : deux fichiers WAV (musique seule en stéréo, voix seule en mono) ; onProg(texte, 0-1)
-  // Deux moteurs, un seul mot à changer : « mdx » (MDX-Net d'UVR, 2 stems, 67 Mo, 3 à 5 fois plus rapide) ou
+  // Deux moteurs, un seul mot à changer : « mdx » (MDX-Net d'UVR, 2 stems, 3 à 5 fois plus rapide) ou
   // « demucs » (l'ancien, 4 stems, 180 Mo). Les chansons déjà séparées gardent leurs fichiers : aucun mélange.
   // Voir outils/etude-separation-mdx.md.
   const SEP_ENGINE = 'mdx';
+  // les modèles MDX possibles (adresse identique à MODEL_REGISTRY de mdx-sep.js ; mo = taille du téléchargement)
+  const SEP_MODELS = {
+    'UVR-MDX-NET-Voc_FT': { url: 'https://huggingface.co/Blane187/all_public_uvr_models/resolve/main/UVR-MDX-NET-Voc_FT.onnx', mo: 67 },
+    'UVR_MDXNET_KARA_2': { url: 'https://huggingface.co/AI4future/RVC/resolve/main/UVR_MDXNET_KARA_2.onnx', mo: 53 },
+  };
+  // réglages de départ : lot = passages calculés ensemble (2 : le résultat est identique, vérifié,
+  // et cela évite de faire attendre la carte graphique entre deux passages), recouvrement = 0,20
+  const SEP_DEF = { model: 'UVR-MDX-NET-Voc_FT', overlap: 0.2, batch: 2 };
+  // essais de réglages, sur localhost seulement (comme KARA_TEST) : ouvrir l'appli avec ?sep=lot4 dans l'adresse
+  const SEP_PRESETS = {
+    lot1: { batch: 1 },
+    lot4: { batch: 4 },
+    fin: { overlap: 0.15 },
+    kara: { model: 'UVR_MDXNET_KARA_2' },
+    kara2: { model: 'UVR_MDXNET_KARA_2', batch: 2 },
+  };
+  const SEP_LAB = (() => {
+    try {
+      const v = new URLSearchParams(location.search).get('sep');
+      return v && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && SEP_PRESETS[v] ? v : '';
+    } catch (e) { return '' }
+  })();
+  const SEP_OPT = Object.assign({}, SEP_DEF, SEP_PRESETS[SEP_LAB] || {});
   const SEP = SEP_ENGINE === 'mdx'
-    ? { worker: 'separeur-mdx.js', cache: 'web-demix2-models', mo: 67,
-        model: 'https://huggingface.co/Blane187/all_public_uvr_models/resolve/main/UVR-MDX-NET-Voc_FT.onnx' }
+    ? { worker: 'separeur-mdx.js', cache: 'web-demix2-models', mo: SEP_MODELS[SEP_OPT.model].mo, model: SEP_MODELS[SEP_OPT.model].url }
     : { worker: 'separeur.js', cache: 'kararoulette-ia', mo: 180,
         model: 'https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx' };
   // l'IA de ce moteur est-elle déjà sur cet appareil ? (pour ne pas lancer un téléchargement par surprise)
@@ -342,7 +364,7 @@ window.KaraEngine = (() => {
           else if (d.type === 'error') { abortJob = null; W.terminate(); sepWorker = null; ko(new Error(d.msg)) }
         };
         W.onerror = (e) => { abortJob = null; W.terminate(); sepWorker = null; ko(new Error(e.message || 'IA indisponible')) };
-        W.postMessage({ left, right }, [left.buffer, right.buffer]);
+        W.postMessage({ left, right, model: SEP_OPT.model, overlap: SEP_OPT.overlap, batch: SEP_OPT.batch }, [left.buffer, right.buffer]);
       });
     }
     onProg && onProg('Enregistrement…', 0.97);
@@ -650,5 +672,5 @@ window.KaraEngine = (() => {
     return { ...res, total: lines.length, heard: heard.length, segs, report };
   }
 
-  return { store, readTags, nameTags, sepReady, sepEngine: SEP_ENGINE, sepMb: SEP.mo, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
+  return { store, readTags, nameTags, sepReady, sepEngine: SEP_ENGINE, sepMb: SEP.mo, sepLab: SEP_LAB, sepModel: SEP_OPT.model, sepBatch: SEP_OPT.batch, sepOverlap: SEP_OPT.overlap, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
 })();

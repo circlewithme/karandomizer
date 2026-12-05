@@ -1970,9 +1970,11 @@ async function karaInfo(id){
   const pl=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x):[],n=pl.length,txt=!n&&r.text?KE.plainLines(r.text).length:0,wd=pl.some(l=>l.w);
   el.textContent=(kPrepQ.includes(id)?'⏳ '+(kPrepQ[0]===id?'Préparation automatique en cours':'En attente de préparation automatique')+' · ':'')+'Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées '+(wd?'mot par mot':'ligne par ligne')+' ('+n+' lignes'+(r.src==='lrclib'?', LRCLIB':'')+')':txt?'paroles pas encore calées':'pas encore de paroles');
   const sp=$('#k-sep');if(!sp)return;
+  const lab=KE.sepLab?'<b>Essai : « '+esc(KE.sepLab)+' »</b>':'';
   sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
+    +(kTv()?'':'<button class="btn ghost" type="button" data-kredo="'+esc(id)+'"'+(kSep?' disabled':'')+'>🔄 Refaire la séparation</button>'+(lab?'<p class="hint">'+lab+'</p>':''))
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
-    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.</p>';
+    :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.'+(lab?' · '+lab:'')+'</p>';
 }
 // séparation de la voix par l'IA (separeur.js), une fois par chanson ; le résultat est gardé avec la musique
 async function karaSep(id,auto){
@@ -1992,6 +1994,16 @@ async function karaSep(id,auto){
   kSep='';
   if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
   return note;
+}
+// refaire la séparation d'une chanson déjà séparée (utile pour comparer deux réglages, ou si le résultat ne plaît pas) :
+// on efface la voix et la musique séparées, puis on relance. Les paroles restent.
+async function karaRedo(id){
+  if(!kOk()||kSep||kAuto)return;
+  const s=songs[id];if(!s)return;const k=songKey(s);
+  let r=null;try{r=await KE.store.get(k)}catch(e){}if(!r||!r.voix)return;
+  delete r.voix;delete r.instru;
+  try{await KE.store.put(r)}catch(e){}
+  await karaSep(id);
 }
 async function karaAddFile(id,file){
   const s=songs[id],m=$('#s-msg');if(!s||!file)return;
@@ -2439,6 +2451,7 @@ $('#sheet').addEventListener('click',async e=>{
   const kind=$('#sheet-box').dataset.kind;
   if(t.dataset.kopen)openKara(t.dataset.kopen);
   else if(t.dataset.ksep)karaSep(t.dataset.ksep);
+  else if(t.dataset.kredo)karaRedo(t.dataset.kredo);
   else if(t.dataset.klyr){kDel='';openLyrics(t.dataset.klyr)}
   else if(t.dataset.kdel){const id=t.dataset.kdel;if(kDel!==id){kDel=id;openSheet(id,true);return}kDel='';const k=songKey(songs[id]);try{await KE.store.del(k)}catch(x){}kKeys.delete(k);openSheet(id,true);const m=$('#s-msg');if(m)m.textContent='Musique retirée de cet appareil.'}
   else if(kind==='kly'&&t.dataset.kback)openSheet(t.dataset.kback,true);

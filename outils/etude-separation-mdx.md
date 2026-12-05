@@ -87,7 +87,7 @@ testables sans changer une ligne de code (seul le nom du modèle change) :
 |---|---|---|---|
 | **`UVR-MDX-NET-Voc_FT`** | 67 Mo | voix | **Recommandé.** Modèle « voix » de référence chez UVR, enlève chant **et** chœurs. C'est ce qu'il nous faut : une voix propre pour le calage des paroles. |
 | `Kim_Vocal_2` | 67 Mo | voix | Même géométrie, même vitesse. Souvent jugé un peu meilleur sur les voix difficiles (rap, metal). **À comparer à l'oreille** — c'est gratuit de tester les deux. |
-| `UVR_MDXNET_KARA_2` | ~30 Mo | musique | **Deux fois plus rapide encore**, mais il **garde les chœurs dans la musique** (c'est un modèle « karaoké »). Agréable à chanter, moins propre pour « musique seule ». À essayer en 3e. |
+| `UVR_MDXNET_KARA_2` | 53 Mo | musique | **Environ un tiers de calcul en moins** (2048 × 5120 au lieu de 3072 × 7680), mais il **garde les chœurs dans la musique** (c'est un modèle « karaoké »). Agréable à chanter, moins propre pour « musique seule ». À essayer en 3e. |
 
 Deux autres pistes écartées :
 
@@ -328,19 +328,98 @@ bibliothèque, sur carte graphique : **25,8 s pour une chanson entière**.
 utilisé (« Voix séparée en … s (carte graphique / processeur) ») : c'est le
 chiffre à comparer aux 58 s d'avant.
 
-**Si c'est décevant**, deux réglages sont déjà prêts, chacun dans une ligne :
-`NAME = 'UVR_MDXNET_KARA_2'` (30 Mo, environ deux fois moins de calcul) ou
-`overlap: 0.1` au lieu de `0.20`.
+**Si c'est décevant**, deux réglages sont déjà prêts : `UVR_MDXNET_KARA_2`
+(53 Mo, environ un tiers de calcul en moins) ou `overlap: 0.15` au lieu de
+`0.20`.
 
 ---
 
-## 13. Décision à prendre
+## 13. Deuxième passe (décembre 2026, après ton essai)
 
-> **On prototype sur un aperçu (gratuit, invisible pour les autres) et tu écoutes
-> cinq chansons ?**
+Ton retour : **plus rapide, et la qualité est toujours satisfaisante**. La
+question devient donc : quoi d'autre, sans dégrader le son ?
 
-- **Oui** → je fais les étapes 1 à 6, tu reçois une adresse d'aperçu, tu écoutes,
-  on garde le meilleur modèle.
-- **Non, on s'arrête là** → rien ne change dans l'appli.
-- **Variante maligne** : commencer par le réglage du recouvrement à 0,20 sur le
-  modèle actuel (10 minutes de travail, ~10 s de gagnées) en attendant.
+### Les quatre leviers qui restent
+
+| Levier | Gain attendu | Risque pour le son | Coût |
+|---|---|---|---|
+| **Choisir la bonne carte graphique** (adaptateur « high-performance ») | **0 à 5×** sur un portable à deux cartes | **aucun** | fait |
+| **Calculer 2 ou 4 tranches à la fois** (`batchSize`) | 0 à 40 % selon la carte | **aucun** (mêmes tranches, même modèle) | un chiffre |
+| **Moins de recouvrement** (0,15 au lieu de 0,20) | ~6 % | coutures audibles possibles | un chiffre |
+| **Modèle de karaoké `UVR_MDXNET_KARA_2`** | ~20 à 30 % | autre modèle : **garde les chœurs dans la musique** | un mot |
+
+Le premier est le plus intéressant : sur un portable, Chrome choisit souvent la
+puce graphique intégrée (économe) plutôt que la carte dédiée. On demande
+maintenant explicitement la plus puissante (`powerPreference:
+'high-performance'`), et on transmet cet adaptateur à ONNX Runtime pour qu'il
+ne puisse pas en changer. **Aucune perte de qualité : c'est le même calcul, sur
+un processeur plus rapide.**
+
+### Comment comparer sans rien publier
+
+Sur `localhost` seulement (donc dans le paquet d'essai, jamais en ligne),
+l'adresse accepte un réglage : `?sep=lot1` (un seul passage à la fois, l'ancien
+réglage), `?sep=lot4`, `?sep=fin` (recouvrement 0,15), `?sep=kara`,
+`?sep=kara2`. La fiche de la chanson affiche « Essai : … ».
+Le bouton **« 🔄 Refaire la séparation »** relance la chanson avec le réglage
+courant : on peut donc comparer deux réglages sur la même chanson, à l'oreille,
+sans retirer la musique.
+
+### Ce qui a été mesuré ici (processeur, 1 cœur, sans carte graphique)
+
+| Modèle | Durée du son | Temps | Remarque |
+|---|---|---|---|
+| `UVR-MDX-NET-Voc_FT` | 12 s | 100 s | référence |
+| `UVR_MDXNET_KARA_2` | 6 s | 42 s | ~15 % plus rapide par seconde d'audio sur processeur (davantage sur carte graphique, où le modèle pèse plus lourd) |
+
+Les deux sortent des pistes de la bonne longueur, sans valeur invalide, et la
+musique reste fidèle au mixage (corrélation ≥ 0,997). Le modèle de karaoké sort
+la musique en premier : le worker inverse donc les deux pistes (vérifié).
+
+**Le même son, tranche par tranche** (`tests/mdx-compare.cjs`, 12 s de son,
+même modèle, quatre réglages) :
+
+| Réglage | Temps | Écart avec la référence |
+|---|---|---|
+| référence (lot 1, recouvrement 0,20) | 108,9 s | — |
+| **lot 2** | 103,2 s | **0,00 %** (identique au bit près) |
+| lot 4 | 102,4 s | **0,00 %** |
+| recouvrement 0,15 | 99,9 s | musique 0,05 %, corrélation 1,0000 |
+
+Conclusion nette : **calculer deux tranches à la fois ne change pas un seul
+échantillon du résultat** (vérifié, ce n'est pas une approximation), et c'est
+devenu le réglage par défaut. Sur le processeur du nuage le gain est modeste
+(5 %), parce qu'un seul cœur calcule de toute façon ; sur une carte graphique,
+chaque passage a un coût fixe (envoi des données, lancement du calcul) que le
+lot amortit : c'est là que le gain se verra, et cela ne dépend pas de l'oreille.
+
+Le recouvrement à 0,15 ne gagne presque rien (8 %) et touche aux coutures entre
+tranches : **on n'y touche pas**.
+
+### Ce qui n'aiderait pas
+
+- **`Kim_Vocal_2`** : 67 Mo, même géométrie, **même vitesse** (il est parfois
+  jugé un peu meilleur sur les voix difficiles, mais ce n'est pas un gain de
+  temps).
+- **Plusieurs fils de calcul (wasm)** : il faudrait isoler la page
+  (`COOP`/`COEP`), ce qui casserait YouTube et la connexion Google. Sans intérêt
+  ici : ta carte graphique fait le travail.
+- **Demi-précision (fp16)** : ~2× plus rapide en théorie, mais aucun modèle
+  UVR-MDX en fp16 n'existe tout prêt, et le convertir demande un ordinateur avec
+  Python/ONNX. À garder pour plus tard si le besoin se présente.
+
+---
+
+## 14. Ce qu'il reste à faire, et qui t'appartient
+
+1. Ouvre le paquet d'essai et sépare une chanson. Le message de fin donne le
+   temps et le matériel : « Voix séparée en … s (carte graphique) ».
+2. Si tu veux savoir si ta carte graphique est bien celle qui travaille :
+   tape `chrome://gpu` dans Chrome et regarde la ligne « WebGPU ».
+3. Si le temps te semble encore trop long, dis-le moi avec le chiffre et le
+   modèle de ton ordinateur : il reste `?sep=kara` (modèle de karaoké, plus
+   léger) et, en dernier recours, `?sep=fin`. Dans les deux cas, tu écoutes
+   d'abord et tu décides.
+
+Rien de tout cela ne part en ligne sans ton accord : la version publiée garde
+les réglages d'aujourd'hui.
