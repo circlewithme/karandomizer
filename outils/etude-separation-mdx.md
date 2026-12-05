@@ -388,13 +388,41 @@ même modèle, quatre réglages) :
 
 Conclusion sur le lot : **calculer deux ou quatre tranches à la fois ne change pas
 un seul échantillon du résultat** (vérifié, ce n'est pas une approximation). Mais
-sur ton PC, les trois réglages se tiennent dans le bruit de mesure : lot 1 = 25 s,
-lot 2 = 36 s, lot 4 = 31 s puis **1 min 03** pour la même chanson et le même
-réglage. On reste donc au **lot 1**, le réglage déjà validé.
+sur ton PC, c'est **plus lent** : 20 s de calcul sur la carte graphique au lot 1
+contre 26 s au lot 2, pour la même chanson. La carte est déjà pleine avec une
+tranche ; deux tranches ne font que doubler les données à faire circuler. **On
+reste donc au lot 1**, le réglage validé.
 
-Le recouvrement à 0,15 ne gagne presque rien (8 %) et touche aux coutures entre
-tranches : **on n'y touche pas**. Le modèle de karaoké, lui, est **écarté** :
-21 s, mais « son trop dégradé » à l'oreille.
+Le recouvrement à 0,15 ne gagne presque rien (8 %, soit 2 s) et touche aux
+coutures entre tranches : **on n'y touche pas**. Le modèle de karaoké, lui, est
+**écarté** : 21 s, mais « son trop dégradé » à l'oreille.
+
+### Le verdict des chiffres (5 décembre 2026)
+
+Sur « Save Me » (Jelly Roll, 3 min 30), une fois l'IA préparée et le premier
+passage fait :
+
+| | total | calcul carte graphique | découpage du son |
+|---|---|---|---|
+| **réglage normal (lot 1)** | **25 s** | **20 s** | 3 s |
+| lot 2 | 31 s | 26 s | 3 s |
+
+**Quatre cinquièmes du temps sont la carte graphique elle-même.** Le découpage
+du son (fait sur le processeur) ne pèse que 3 s : le pipeline évoqué plus haut
+ne pourrait donc rien gagner d'utile. Le nombre de tranches est imposé par le
+modèle (5,9 s par tranche, 20 % de recouvrement). Il ne reste, pour aller plus
+vite, que trois pistes, et aucune n'est acceptable :
+
+- **un modèle plus léger** : essayé (`UVR_MDXNET_KARA_2`), 21 s mais son dégradé
+  à l'oreille du propriétaire, donc refusé ;
+- **la demi-précision (fp16)**, environ deux fois plus rapide sur carte
+  graphique : aucun modèle UVR-MDX n'existe dans ce format, et le convertir
+  demande un ordinateur avec Python/ONNX puis un hébergement public ;
+- **moins de recouvrement** : 2 s gagnées, au risque de coutures audibles.
+
+**Conclusion : on s'arrête là.** 58 s avant, 25 s maintenant, sans une seule
+perte de qualité — et pour moitié grâce au modèle, pour moitié grâce au choix
+explicite de la bonne carte graphique.
 
 ### Pourquoi tes mesures ne veulent rien dire (et comment les refaire)
 
@@ -406,8 +434,8 @@ la même chose.
 
 Deux corrections :
 
-1. le message **sépare maintenant** : « Sur ces 25 s : 13 s à préparer l'IA, 9 s
-   de calcul sur la carte graphique, 3 s à découper le son » ;
+1. le message **sépare maintenant** : « Sur ces 25 s : 20 s de calcul sur la
+   carte graphique, 3 s à découper le son » ;
 2. dans la fiche, un bouton **« 🧪 Réglage d'essai : … »** passe d'un réglage à
    l'autre **sans recharger la page** (normal → lot 2 → lot 4 → 0,15 → kara).
 
@@ -418,17 +446,21 @@ Deux corrections :
    préparation, le second donne le vrai temps ;
 3. refaire la même chose après avoir touché le bouton d'essai.
 
-Ce sont les deux derniers temps qu'il faut comparer, pas le total.
+Ce sont les deux derniers temps qu'il faut comparer, pas le total. (Le second
+message le confirme : plus aucune ligne « préparer l'IA », la session est chaude.)
 
-### Ce que dira le détail, et pourquoi c'est la clé
+### Ce que le détail a appris
 
-- si l'essentiel du temps est **« calcul sur la carte graphique »**, la seule
-  marge restante est un modèle plus léger — et tu as déjà tranché : non ;
-- si une part importante est **« découper le son »** (calcul sur le processeur,
-  entre deux passages de la carte graphique), alors il y a un vrai gain possible
-  sans toucher à la qualité : faire découper la tranche suivante pendant que la
-  carte calcule la précédente. C'est un travail dans la bibliothèque, pas un
-  réglage.
+Le découpage du son ne pèse que **3 s sur 25** : l'idée de faire découper la
+tranche suivante pendant que la carte calcule la précédente ne gagnerait donc
+rien d'utile, et elle demanderait de réécrire la bibliothèque. C'est écarté.
+
+Reste la carte graphique elle-même : 20 s. C'est le prix du modèle, et le
+modèle plus léger a été refusé à l'oreille. Il n'y a plus de marge propre.
+
+Un dernier détail utile : la préparation (**réchauffage** compris) n'est payée
+**qu'une fois par ouverture de page**. En préparant plusieurs chansons d'affilée,
+seule la première attend.
 
 ### Ce qui n'aiderait pas
 
