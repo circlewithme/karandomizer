@@ -1,106 +1,88 @@
-KARAROULETTE - Séparer la voix et la musique
-===========================================
+KARAROULETTE - Préparer les musiques (télécharger puis séparer)
+===============================================================
 
 À quoi ça sert
 --------------
-Retirer la voix d'une chanson, pour chanter par-dessus la musique seule.
+Deux étapes, un seul double-clic :
 
-Dans l'application, cette séparation se fait dans le navigateur : 25 secondes
-par chanson, et il faut une carte graphique. Ce programme-ci fait le même
-travail, avec la même intelligence et le même réglage, mais directement sur
-votre ordinateur : trois à cinq fois plus vite, et tout un dossier d'un coup.
+  1. récupérer la version studio de chaque chanson (YouTube Music) ;
+  2. séparer la voix et la musique.
 
 Il écrit, à côté de chaque chanson :
 
-    Artiste - Titre (Instrumental).mp3     la musique seule
-    Artiste - Titre (Voix).mp3             la voix seule
+    Artiste - Titre (Instrumental).mp3      la musique seule
+    Artiste - Titre (Voix).mp3              la voix seule
 
-L'application reconnaît ces deux fichiers et les associe à la bonne chanson.
-Vous retrouvez alors « Voix : Avec / Guide / Sans » dans le karaoké maison,
-sans rien recalculer.
+L'application reconnaît ces deux fichiers, les associe à la bonne chanson, et ne fait
+plus que les paroles : rien à recalculer.
 
 
 Ce qu'il faut une fois
 ----------------------
-1. Python (déjà installé si le téléchargement des musiques fonctionne).
-2. Double-cliquez sur « Installer (une fois).bat ».
-   Il installe le programme de séparation (plusieurs Go, comptez 10 à 20 min).
-   À la fin, il affiche le matériel trouvé : cherchez « carte graphique ».
-   - Si vous voyez une erreur, relancez-le une seconde fois : le programme
-     essaie alors la version pour processeur, plus lente mais qui marche
-     partout.
-3. ffmpeg (pour écrire les MP3) : le dossier « tools\ffmpeg\bin » à côté de ce
-   fichier, comme pour le téléchargement, ou ffmpeg installé sur l'ordinateur.
-
-
-Est-ce que ça vaut le coup ? (mesuré sur ce PC)
------------------------------------------------
-Sur une carte **AMD** (celle de ce PC), non : DirectML est plus lent que le
-WebGPU du navigateur. Mesures réelles, chanson de 3 min 47 :
-
-    application (navigateur)   environ 25 s pour 3 min 30
-    ce programme, lot 1        28,9 s
-    ce programme, lot 2        27,3 s
-    ce programme, 0,15         26,4 s   (soit ~24 s pour 3 min 30)
-
-Autrement dit : le même temps, avec une installation de plusieurs Go.
-Ce programme n'apporte un vrai gain (3 à 5 fois) qu'avec une carte **NVIDIA**
-(voie CUDA) ou, à la marge, pour traiter un dossier sans garder le navigateur
-ouvert. Gardez-le pour plus tard, ou désinstallez-le :
-
-    python -m pip uninstall audio-separator onnxruntime-directml
-
-Pour connaître son matériel : « Verifier mon materiel.bat ».
+- Python (déjà installé si le téléchargement fonctionnait).
+- yt-dlp et ffmpeg (idem : déjà là si le téléchargement fonctionnait).
+- le programme de séparation : double-cliquez sur « Installer (une fois).bat »
+  (une seule fois, plusieurs Go, 10 à 20 minutes).
+  Sans lui, le script télécharge quand même, et l'application fait la séparation
+  (environ 25 secondes par chanson).
 
 
 Comment faire
 -------------
-1. Mettez vos musiques dans le dossier « Musique » (celui du téléchargement).
-2. Double-cliquez sur « Separer mes musiques.bat ».
-   Il annonce le nombre de chansons, puis avance une par une :
-       [3/84] Jelly Roll - Save Me.mp3
-           ok en 6 s  (reste environ 7 min)
+1. Dans l'application : Réglages (l'engrenage) > Karaoké maison > « Mon catalogue »
+   (ou « Mes playlists »). Un fichier « a-telecharger.json » arrive dans Téléchargements.
+2. Double-cliquez sur « Tout preparer.bat ». Il enchaîne tout seul :
 
-   Pour un essai sur un seul morceau : créez un dossier (par exemple sur le
-   Bureau), copiez-y une ou deux chansons, et **glissez ce dossier sur le
-   fichier « Separer mes musiques.bat »**. Il ne traitera que celles-là.
-3. À la fin, ouvrez l'application :
+       Téléchargement : 3 chanson(s) à récupérer, 3 en même temps.
+       [1/3] Jelly Roll - Save Me
+       Séparation : calcul sur carte graphique (DirectML).
+       [1/3] Jelly Roll - Save Me.mp3
+           ok en 7 s
 
-       Réglages (l'engrenage) > Karaoké maison >
-       « Choisir mon dossier de musique »
+3. Dans l'application : Réglages > Karaoké maison > « Choisir mon dossier de musique » >
+   le dossier « Musique ». La musique et la voix sont associées, et les paroles se calent.
 
-   et choisissez le même dossier « Musique ». Les musiques et les voix sont
-   associées toutes seules, et les paroles se calent ensuite comme d'habitude
-   (avec la voix, le calage est même meilleur).
-
-Ctrl+C arrête : ce qui est fait est gardé. Relancer reprend où on s'était
-arrêté (les chansons déjà séparées sont sautées).
+Relancer ne refait rien : les fichiers déjà là et les chansons déjà séparées sont sautés.
+Ctrl+C arrête quand vous voulez ; rien n'est perdu.
 
 
-Combien de temps
-----------------
-Avec une carte graphique : quelques secondes par chanson.
-Sans carte graphique (processeur) : une à trois minutes par chanson.
-Le programme le dit au démarrage, et il donne une estimation du temps restant.
+Autres façons de s'en servir
+----------------------------
+- glisser un dossier sur « Tout preparer.bat » : il travaille sur ce dossier ;
+- ou en ligne de commande :
+      python tout-preparer.py -SansTele          (ne télécharge rien, sépare ce qui est là)
+      python tout-preparer.py -SansSepar         (télécharge seulement ; l'appli séparera)
+      python tout-preparer.py -Dossier "D:\Musique"
+      python tout-preparer.py -Refaire           (recommence tout, même ce qui est fait)
+      python tout-preparer.py -Parallele 5       (5 téléchargements à la fois, 3 par défaut)
+
+
+Le temps
+--------
+- Téléchargement : environ 5 secondes par chanson (3 à la fois).
+- Séparation : environ 25 secondes par chanson, ici comme dans l'application.
+  Mesuré sur ce PC (carte AMD) : ce n'est pas plus rapide, c'est simplement fait sans
+  le navigateur — on peut fermer l'application et laisser tourner.
+
+
+Les autres fichiers de ce dossier
+---------------------------------
+- « Separer mes musiques.bat » : seulement la séparation (fichiers déjà présents).
+- « Verifier mon materiel.bat » : ce que Python et la carte graphique voient (utile si
+  quelque chose ne marche pas : copiez le texte affiché).
+- Le détail du téléchargement (YouTube Music, classement des versions, vérification de
+  l'artiste) est dans « outils/telechargement/LISEZ-MOI.txt ».
 
 
 Questions courantes
 -------------------
 « Je peux supprimer le fichier d'origine ? »
-   Oui, si vous gardez les deux fichiers « (Instrumental) » et « (Voix) ».
-   L'application préfère toujours la version séparée.
-   Sinon, elle utilise le fichier d'origine et retire la voix à sa façon
-   (méthode rapide, qualité moyenne).
+   Oui, si vous gardez les deux fichiers « (Instrumental) » et « (Voix) ». L'application
+   préfère toujours la version séparée.
 
 « Ça change quelque chose pour la télé ou le téléphone ? »
-   Non : ces fichiers restent sur l'ordinateur, et ce que l'application
-   synchronise, c'est le catalogue, pas les musiques. Le karaoké de la télé
-   passe par les vidéos YouTube.
+   Non : ces fichiers restent sur l'ordinateur. Le karaoké de la télé passe par les
+   vidéos YouTube.
 
-« Le son est moins bon qu'avant ? »
-   Non, c'est exactement le même modèle et le même réglage que dans
-   l'application : ce qui change, c'est seulement l'endroit où le calcul
-   se fait.
-
-« -Refaire » (en modifiant le .bat, ou : py separer-les-musiques.py -Refaire)
-   Refait même les chansons déjà séparées.
+« Le son est moins bon qu'avec l'application ? »
+   Non : même modèle, même réglage.

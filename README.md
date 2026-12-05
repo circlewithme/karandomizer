@@ -139,9 +139,11 @@ Le réglage « Utiliser les liens YouTube enregistrés » fait prendre la vidéo
 
 Il faut Chrome ou Edge sur un ordinateur : la séparation est lente sur téléphone et impossible sur la plupart des télés.
 
-### 3. Séparer sur l'ordinateur (facultatif, testé : pas plus rapide ici)
+### 3. En un seul geste : « Tout preparer »
 
-`outils/separation/` contient un programme qui sépare tout un dossier d'un coup, sans le navigateur. **Mesuré sur ce PC (carte AMD) : même temps que l'application** (environ 25 s par chanson), pour plusieurs Go d'installation. Ce n'est intéressant que sur une carte NVIDIA. Tout est expliqué dans `outils/separation/LISEZ-MOI.txt` ; l'application reconnaît en tout cas les fichiers `… (Instrumental).mp3` + `… (Voix).mp3` si vous en obtenez autrement.
+`outils/separation/Tout preparer.bat` enchaîne **téléchargement** (YouTube Music, comme ci-dessus) puis **séparation de la voix**, et écrit à côté de chaque chanson `… (Instrumental).mp3` + `… (Voix).mp3`. Vous n'ouvrez même pas l'application pendant ce temps ; à la fin, choisissez le dossier dans Réglages → Karaoké maison et il ne reste que les paroles à caler.
+
+Le calcul prend le même temps que dans l'application (environ 25 s par chanson sur ce PC, carte AMD) : l'intérêt est de **tout faire d'un coup, sans le navigateur**, pas d'aller plus vite. Sur une carte NVIDIA ce serait plus rapide. Détails dans `outils/separation/LISEZ-MOI.txt`.
 
 **Pour tout arrêter :** la préparation continue en arrière-plan, même si vous fermez la fenêtre. Dans **Réglages → Karaoké maison**, le bouton **« ⏹ Arrêter la préparation »** met tout en pause immédiatement — rien n'est perdu, les chansons déjà faites restent faites. La pause tient même après avoir fermé l'appli ; **« ▶ Reprendre la préparation »** continue là où vous en étiez.
 
