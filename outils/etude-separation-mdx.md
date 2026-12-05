@@ -462,6 +462,22 @@ Un dernier détail utile : la préparation (**réchauffage** compris) n'est pay�
 **qu'une fois par ouverture de page**. En préparant plusieurs chansons d'affilée,
 seule la première attend.
 
+### La dernière voie : WebNN (dans l'application, sans rien installer)
+
+La carte graphique fait 20 s sur 25, mais **par quel chemin** ? Aujourd'hui le
+navigateur passe par WebGPU. Une voie plus récente existe, **WebNN**, qui parle
+directement à DirectML (la couche graphique de Windows) : moins d'intermédiaires,
+donc parfois plus rapide — ou pas du tout, selon la machine et le modèle.
+
+Elle est essayée en `?sep=nn` (ou le bouton d'essai jusqu'à « nn »). Le worker
+essaie WebNN, puis WebGPU, puis le processeur : si WebNN est refusé, le message
+l'écrit noir sur blanc et le calcul se fait comme d'habitude. **Aucun risque
+pour le son** : c'est le même modèle, en pleine précision, et le résultat est
+identique (seul le chemin de calcul change).
+
+C'est la seule piste qui reste sans rien installer et sans toucher à la qualité.
+Si elle ne donne rien, la réponse est définitive : la machine est à sa limite.
+
 ### Ce qui n'aiderait pas
 
 - **`Kim_Vocal_2`** : 67 Mo, même géométrie, **même vitesse** (il est parfois

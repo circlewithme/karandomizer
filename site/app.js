@@ -1990,7 +1990,7 @@ async function karaSep(id,auto){
     const st=await KE.separate(r.audio,show);
     const r2=await KE.store.get(k);if(!r2)throw new Error('musique retirée entre-temps');
     r2.instru=st.instru;r2.voix=st.voix;await KE.store.put(r2);
-    const how=st.dev==='gpu'?'carte graphique':st.dev==='cpu'?'processeur':'';
+    const how=st.dev==='gpu'?'carte graphique':st.dev==='nn'?'carte graphique, via WebNN':st.dev==='cpu'?'processeur':'';
     const dur=x=>x<1?'moins d\'une seconde':x>=60?Math.floor(x/60)+' min '+String(Math.round(x%60)).padStart(2,'0'):Math.round(x)+' s';
     // Le détail du temps : préparer l'IA (une seule fois par réglage) est très variable et n'a rien à voir
     // avec le calcul ; et dans le calcul, la carte graphique et le découpage du son ne pèsent pas pareil.
@@ -2001,7 +2001,9 @@ async function karaSep(id,auto){
     if(gpu)parts.push(dur(gpu/1000)+' de calcul sur la carte graphique');
     if(cpu)parts.push(dur(cpu/1000)+' à découper le son');
     const det=parts.length&&st.secs!=null?' Sur ces '+dur(st.secs)+' : '+parts.join(', ')+'.':'';
-    note='🤖 Voix séparée en '+dur(st.secs)+(how?' ('+how+')':'')+'.'+det+' Dans le karaoké, « Sans » donne la musique seule.'+(KE.sepLab?' Réglage essayé : « '+KE.sepLab+' » (« 🔄 Refaire la séparation » pour comparer).':'')+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
+    // WebNN demandé mais refusé : le calcul est passé par la voie habituelle, il faut le dire.
+    const nnFail=st.ep==='webnn'&&st.dev!=='nn'?' WebNN a été refusé par cet appareil : le calcul est passé par la voie normale.':'';
+    note='🤖 Voix séparée en '+dur(st.secs)+(how?' ('+how+')':'')+'.'+det+nnFail+' Dans le karaoké, « Sans » donne la musique seule.'+(KE.sepLab?' Réglage essayé : « '+KE.sepLab+' » (« 🔄 Refaire la séparation » pour comparer).':'')+(r2.text||r2.lrc?'':' Ajoutez maintenant les paroles avec « 📝 Paroles ».');
   }catch(e){note=e&&e.code==='stop'?'⏹ Préparation arrêtée. Rien n\'est perdu : « ▶ Reprendre » dans Réglages continue plus tard.':/en ligne/.test(e.message)?e.message:/fetch|network|réseau|téléchargement/i.test(e.message)?'Impossible de télécharger l\'IA : vérifiez la connexion Internet et réessayez.':/memory|mémoire|allocation/i.test(e.message)?'Pas assez de mémoire sur cet appareil : essayez sur un ordinateur.':'La séparation n\'a pas marché ('+e.message+'). Essayez sur un ordinateur avec Chrome ou Edge.'}
   kSep='';
   if(here()){openSheet(id,true);const m=$('#s-msg');if(m)m.textContent=note}
@@ -2021,13 +2023,16 @@ async function karaRedo(id){
 // Le but est de comparer deux réglages sur la même chanson sans recharger la page : le premier essai
 // paie la préparation de l'IA, le second donne le vrai temps.
 function karaSepCycle(){
-  const order=['','lot2','lot4','fin','kara'];
+  const order=['','lot2','lot4','fin','nn','kara'];
   const next=order[(order.indexOf(KE.sepLab||'')+1)%order.length];
   KE.sepSet(next);
   const b=$('#sheet-box'),id=b&&b.dataset.id;
   if(id)karaInfo(id);
   const m=$('#s-msg');
-  if(m)m.textContent='Réglage d\'essai : « '+(next||'normal')+' ». Lancez la séparation, puis « 🔄 Refaire la séparation » sur la même chanson : le premier essai paie la préparation de l\'IA, c\'est le second temps qui compte.'+(next==='kara'?' Le modèle de karaoké peut demander un téléchargement la première fois.':'');
+  const tip=next==='nn'?' WebNN est une nouvelle voie du navigateur vers la carte graphique : selon la machine, elle est plus rapide, aussi rapide, ou refusée (dans ce cas le message dira « processeur », et il faut revenir au réglage normal).'
+    :next==='kara'?' Le modèle de karaoké peut demander un téléchargement la première fois.'
+    :next==='fin'?' Moins de recouvrement entre tranches : un peu plus rapide, minuscule risque de couture audible.':'';
+  if(m)m.textContent='Réglage d\'essai : « '+(next||'normal')+' ». Lancez la séparation, puis « 🔄 Refaire la séparation » sur la même chanson : le premier essai paie la préparation de l\'IA, c\'est le second temps qui compte.'+tip;
 }
 async function karaAddFile(id,file){
   const s=songs[id],m=$('#s-msg');if(!s||!file)return;

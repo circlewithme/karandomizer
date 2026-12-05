@@ -705,6 +705,11 @@ test("Karaoké maison : réglages d'essai du moteur (localhost seulement)", asyn
   await page.waitForSelector("#screen");
   const l2 = await page.evaluate(() => ({ lab: window.KaraEngine.sepLab, b: window.KaraEngine.sepBatch }));
   check(l2.lab === "lot2" && l2.b === 2, "?sep=lot2 devrait calculer deux passages à la fois : " + JSON.stringify(l2));
+  // la nouvelle voie vers la carte graphique (WebNN) se choisit aussi
+  await page.goto(base + "?sep=nn");
+  await page.waitForSelector("#screen");
+  const nn = await page.evaluate(() => ({ lab: window.KaraEngine.sepLab, ep: window.KaraEngine.sepEp }));
+  check(nn.lab === "nn" && nn.ep === "webnn", "?sep=nn devrait demander WebNN : " + JSON.stringify(nn));
   await ctx.close();
 });
 

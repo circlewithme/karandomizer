@@ -61,8 +61,8 @@ async function prefetch(url) {
 // si on le compte dans le temps de séparation. On le mesure donc à part et on l'annonce séparément.
 let prepMs = 0;
 
-async function load(model, overlap, batch) {
-  if (cur && cur.model === model && cur.overlap === overlap && cur.batch === batch) { prepMs = 0; return cur.sep }
+async function load(model, overlap, batch, ep) {
+  if (cur && cur.model === model && cur.overlap === overlap && cur.batch === batch && cur.ep === ep) { prepMs = 0; return cur.sep }
   const t0 = performance.now();
   const m = await lib();
   const reg = m.MODEL_REGISTRY[model];
@@ -82,21 +82,27 @@ async function load(model, overlap, batch) {
     });
     return s;
   };
-  let s = null, dev = adapter ? 'gpu' : 'cpu';
-  try { s = make(adapter ? ['webgpu', 'wasm'] : ['wasm']); await s.loadModel() }
-  catch (e) {
-    // une carte graphique qui refuse le modèle ne doit pas bloquer la chanson : on refait sur le processeur
-    if (!adapter) throw e;
-    if (s) { try { await s.model.release() } catch (x) {} }
-    s = make(['wasm']); dev = 'cpu'; await s.loadModel();
+  // Les voies possibles vers la carte graphique, essayées dans l'ordre : WebNN (la voie la plus récente du
+  // navigateur, encore expérimentale), puis WebGPU (la voie habituelle), et le processeur en dernier recours.
+  // Une voie qui refuse le modèle ne doit jamais bloquer la chanson : on passe simplement à la suivante.
+  const tries = [];
+  if (ep === 'webnn') tries.push(['nn', [{ name: 'webnn', deviceType: 'gpu', powerPreference: 'high-performance' }]]);
+  if (adapter) tries.push(['gpu', ['webgpu', 'wasm']]);
+  tries.push(['cpu', ['wasm']]);
+  let s = null, dev = 'cpu', err = null;
+  for (const [how, eps] of tries) {
+    let t = null;
+    try { t = make(eps); await t.loadModel(); s = t; dev = how; err = null; break }
+    catch (e) { err = e; try { t && t.model && await t.model.release() } catch (x) {} }
   }
+  if (!s) throw err || new Error('aucune voie de calcul disponible');
   // Réchauffage : la toute première utilisation d'un modèle neuf paie la compilation des calculs pour la
   // carte graphique, et ce coût tombe dans le premier calcul — d'où des temps qui varient du simple au double
   // d'une ouverture de page à l'autre. On la paie ici, sur une seconde de silence, pour que le temps annoncé
   // ensuite soit le vrai. (Sur le processeur, il n'y a rien à compiler : rien à faire.)
-  if (dev === 'gpu') { try { await s.demix([new Float32Array(44100), new Float32Array(44100)]) } catch (e) {} }
+  if (dev !== 'cpu') { try { await s.demix([new Float32Array(44100), new Float32Array(44100)]) } catch (e) {} }
   const instru = /inst/i.test((reg.modelData && reg.modelData.primary_stem) || '');
-  cur = { model, overlap, batch, sep: s, dev, instru };
+  cur = { model, overlap, batch, ep, sep: s, dev, instru };
   prepMs = performance.now() - t0;
   return s;
 }
@@ -108,7 +114,8 @@ onmessage = async (e) => {
     const model = d.model || DEFAULT;
     const overlap = typeof d.overlap === 'number' ? d.overlap : 0.2;
     const batch = Math.max(1, Math.round(d.batch || 1));
-    const s = await load(model, overlap, batch);
+    const ep = d.ep === 'webnn' ? 'webnn' : 'auto';
+    const s = await load(model, overlap, batch, ep);
     const prep = prepMs / 1000;                      // préparation de l'IA, annoncée à part
     postMessage({ type: 'step', p: 0 });
     const t1 = performance.now();
@@ -134,7 +141,7 @@ onmessage = async (e) => {
     // détail mesuré par la bibliothèque : carte graphique (onnxRun) et découpage du son (stftForward/istft)
     const tim = {};
     try { for (const [k, v] of s.timings) tim[k] = Math.round(v) } catch (e) {}
-    postMessage({ type: 'done', dev: cur.dev, prep, sep, tim, voice: { left: voice[0], right: voice[1] }, instru: { left: instru[0], right: instru[1] } },
+    postMessage({ type: 'done', dev: cur.dev, ep: cur.ep, prep, sep, tim, voice: { left: voice[0], right: voice[1] }, instru: { left: instru[0], right: instru[1] } },
       [voice[0].buffer, voice[1].buffer, instru[0].buffer, instru[1].buffer]);
   } catch (err) {
     postMessage({ type: 'error', msg: String(err && err.message || err) });

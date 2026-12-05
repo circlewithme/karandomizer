@@ -319,12 +319,15 @@ window.KaraEngine = (() => {
   // réglages de départ : lot = passages calculés ensemble. On reste à 1 : sur le PC du propriétaire,
   // les lots 2 et 4 n'ont rien apporté de net (mesures trop dispersées), et 1 est le réglage déjà validé.
   // Le résultat des lots est identique (vérifié, 0,00 % d'écart) : les essais restent possibles, sans risque.
-  const SEP_DEF = { model: 'UVR-MDX-NET-Voc_FT', overlap: 0.2, batch: 1 };
+  // ep = la voie vers la carte graphique : « auto » (WebGPU) ou « webnn » (la nouvelle voie du navigateur).
+  const SEP_DEF = { model: 'UVR-MDX-NET-Voc_FT', overlap: 0.2, batch: 1, ep: 'auto' };
   // essais de réglages, sur localhost seulement (comme KARA_TEST) : ouvrir l'appli avec ?sep=lot4 dans l'adresse
   const SEP_PRESETS = {
     lot2: { batch: 2 },
     lot4: { batch: 4 },
     fin: { overlap: 0.15 },
+    nn: { ep: 'webnn' },
+    nn2: { ep: 'webnn', batch: 2 },
     kara: { model: 'UVR_MDXNET_KARA_2' },
     kara2: { model: 'UVR_MDXNET_KARA_2', batch: 2 },
   };
@@ -345,7 +348,7 @@ window.KaraEngine = (() => {
   function sepSet(lab) {
     SEP_LAB = lab && SEP_PRESETS[lab] ? lab : '';
     const o = Object.assign({}, SEP_DEF, SEP_PRESETS[SEP_LAB] || {});
-    SEP_OPT.model = o.model; SEP_OPT.overlap = o.overlap; SEP_OPT.batch = o.batch;
+    SEP_OPT.model = o.model; SEP_OPT.overlap = o.overlap; SEP_OPT.batch = o.batch; SEP_OPT.ep = o.ep || 'auto';
     if (SEP_ENGINE === 'mdx') { const m = SEP_MODELS[o.model]; SEP.model = m.url; SEP.mo = m.mo }
     return SEP_LAB;
   }
@@ -376,13 +379,13 @@ window.KaraEngine = (() => {
           else if (d.type === 'error') { abortJob = null; W.terminate(); sepWorker = null; ko(new Error(d.msg)) }
         };
         W.onerror = (e) => { abortJob = null; W.terminate(); sepWorker = null; ko(new Error(e.message || 'IA indisponible')) };
-        W.postMessage({ left, right, model: SEP_OPT.model, overlap: SEP_OPT.overlap, batch: SEP_OPT.batch }, [left.buffer, right.buffer]);
+        W.postMessage({ left, right, model: SEP_OPT.model, overlap: SEP_OPT.overlap, batch: SEP_OPT.batch, ep: SEP_OPT.ep }, [left.buffer, right.buffer]);
       });
     }
     onProg && onProg('Enregistrement…', 0.97);
     const v = r.voice, n = v.left.length, mono = new Float32Array(n);
     for (let i = 0; i < n; i++) mono[i] = (v.left[i] + v.right[i]) / 2;
-    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100), secs: Math.round((performance.now() - t0) / 1000), dev: r.dev || '', prep: r.prep, sep: r.sep, tim: r.tim };
+    return { instru: wav16([r.instru.left, r.instru.right], 44100), voix: wav16([mono], 44100), secs: Math.round((performance.now() - t0) / 1000), dev: r.dev || '', ep: r.ep, prep: r.prep, sep: r.sep, tim: r.tim };
   }
 
   /* ---------- lecteur ---------- */
@@ -687,8 +690,8 @@ window.KaraEngine = (() => {
   // sepLab / sepModel / sepMb / sepBatch / sepOverlap sont relus à chaque fois : le réglage d'essai
   // peut changer en cours de route (bouton de la fiche), et la fiche doit suivre.
   const api = { store, readTags, nameTags, sepReady, sepEngine: SEP_ENGINE, sepDev: SEP_DEV, sepSet, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
-  for (const k of ['sepLab', 'sepModel', 'sepBatch', 'sepOverlap', 'sepMb']) {
-    Object.defineProperty(api, k, { enumerable: true, get: () => k === 'sepLab' ? SEP_LAB : k === 'sepModel' ? SEP_OPT.model : k === 'sepBatch' ? SEP_OPT.batch : k === 'sepOverlap' ? SEP_OPT.overlap : SEP.mo });
+  for (const k of ['sepLab', 'sepModel', 'sepBatch', 'sepOverlap', 'sepEp', 'sepMb']) {
+    Object.defineProperty(api, k, { enumerable: true, get: () => k === 'sepLab' ? SEP_LAB : k === 'sepModel' ? SEP_OPT.model : k === 'sepBatch' ? SEP_OPT.batch : k === 'sepOverlap' ? SEP_OPT.overlap : k === 'sepEp' ? SEP_OPT.ep : SEP.mo });
   }
   return api;
 })();
