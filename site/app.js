@@ -63,7 +63,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.11.29';
+const APP_VERSION='2026.12.05';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1978,8 +1978,9 @@ async function karaInfo(id){
   // Sur localhost (le paquet d'essai) seulement : un bouton pour changer de réglage sans recharger la page,
   // afin de comparer deux réglages sur la même chanson. Jamais sur la version en ligne.
   const lab=KE.sepDev&&gpu?'<button class="btn ghost" type="button" data-ksepcyc="1"'+(kSep?' disabled':'')+'>🧪 Réglage d\'essai : '+(KE.sepLab?'« '+esc(KE.sepLab)+' »':'normal')+'</button>':'';
-  sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
-    +(kTv()?'':'<button class="btn ghost" type="button" data-kredo="'+esc(id)+'"'+(kSep?' disabled':'')+'>🔄 Refaire la séparation</button>'+lab)
+  sp.innerHTML=r.voix?(r.ext?'<p class="hint">🎼 Musique et voix séparées sur l\'ordinateur (fichiers importés) : « Sans » la voix donne la musique seule.</p>'
+      :'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>')
+    +(kTv()||r.ext?'':'<button class="btn ghost" type="button" data-kredo="'+esc(id)+'"'+(kSep?' disabled':'')+'>🔄 Refaire la séparation</button>'+lab)
     :!gpu?'<p class="hint">🤖 La séparation par l\'IA a besoin d\'une <b>carte graphique d\'ordinateur</b> : sur un téléphone ou une télé, elle prendrait des heures et pourrait bloquer l\'appareil. Elle se fait donc sur l\'ordinateur. Ici, la voix peut quand même être atténuée tout de suite, avec la méthode rapide (« Voix : Sans » dans le karaoké).</p>'
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
     :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.</p>'+lab;
@@ -2266,6 +2267,20 @@ async function karaFolder(files,replace){
   if(!list.length){msg.textContent='Aucun fichier de musique dans ce dossier (MP3, M4A, FLAC, WAV, OGG).';return}
   msg.textContent='Lecture de '+list.length+' fichier'+(list.length>1?'s':'')+'…';
   const keyT=t=>norm(stripVersions(t||'')).replace(/ /g,'');
+  // Un dossier peut contenir une paire préparée par le programme de l'ordinateur :
+  //   « Artiste - Titre (Instrumental).mp3 » + « Artiste - Titre (Voix).mp3 »
+  // On les associe : musique et voix de la même chanson, sans rien calculer.
+  const MARQ=/^(.*?)\s*\((instrumental|vocals?|voix|musique)\)$/i;
+  const paires=new Map(),seuls=[];
+  for(const f of list){
+    const m=f.name.replace(/\.[a-z0-9]+$/i,'').match(MARQ);
+    if(!m){seuls.push(f);continue}
+    const g=paires.get(m[1])||{};
+    if(/inst|musique/i.test(m[2]))g.inst=f;else g.voc=f;
+    paires.set(m[1],g);
+  }
+  const items=seuls.map(f=>({f,base:f.name,voc:null,ext:false}));
+  for(const [b,g] of paires)if(g.inst)items.push({f:g.inst,base:b,voc:g.voc||null,ext:!!g.voc});
   const known=new Set(Object.keys(songs).map(id=>songKey(songs[id])));
   const want=Object.keys(songs).filter(id=>replace||!kKeys.has(songKey(songs[id])))
     .map(id=>({id,key:songKey(songs[id]),title:songs[id].title,artist:songs[id].artist||'',pl:null}));
@@ -2274,19 +2289,25 @@ async function karaFolder(files,replace){
   const cands=want.concat(extra);
   const byTitle={};for(const c of cands){const t=keyT(c.title);(byTitle[t]=byTitle[t]||[]).push(c)}
   const found={};let i=0;
-  for(const f of list){
-    if(++i%10===0)msg.textContent='Lecture des fichiers… '+i+' / '+list.length;
-    const tg=await KE.readTags(f),nm=KE.nameTags(f.name,f.webkitRelativePath||'');
+  for(const it of items){
+    if(++i%10===0)msg.textContent='Lecture des fichiers… '+i+' / '+items.length;
+    const tg=await KE.readTags(it.f),nm=KE.nameTags(it.base,it.f.webkitRelativePath||'');
     for(const c of [tg.title?tg:null,nm]){
       if(!c||!c.title)continue;
       const arr=byTitle[keyT(c.title)]||[];
       const hit=arr.find(x=>!c.artist||!x.artist||sameArtist(c.artist,[x.artist])||keyT(c.artist)===keyT(x.artist));
-      if(hit){const old=found[hit.key];const better=!old||(/\.flac$/i.test(f.name)&&!/\.flac$/i.test(old.name))||(!/\.flac$/i.test(old.name)&&f.size>old.size);if(better)found[hit.key]=f;break}
+      if(hit){
+        const old=found[hit.key];
+        // la version séparée (musique + voix) passe avant un fichier d'origine ; sinon le FLAC, puis le plus gros
+        const better=!old||(it.ext&&!old.ext)||(it.ext===old.ext&&((/\.flac$/i.test(it.f.name)&&!/\.flac$/i.test(old.f.name))||(!/\.flac$/i.test(old.f.name)&&it.f.size>old.f.size)));
+        if(better)found[hit.key]=it;
+        break;
+      }
     }
   }
-  let saved=0,added=0,same=0;
+  let saved=0,added=0,same=0,duo=0;
   for(const k of Object.keys(found)){
-    const f=found[k],c=cands.find(x=>x.key===k);if(!c)continue;
+    const it=found[k],f=it.f,c=cands.find(x=>x.key===k);if(!c)continue;
     let id=c.id;
     if(!id){
       id=addSuggestion(c.pl);added++;
@@ -2296,9 +2317,13 @@ async function karaFolder(files,replace){
     const s=songs[id];if(!s)continue;
     // remplacer une musique déjà ajoutée : seulement si le fichier a vraiment changé
     if(replace&&c.id&&kKeys.has(k)){
-      try{const old=await KE.store.get(k);if(old&&old.name===f.name&&old.size===f.size){same++;continue}}catch(e){}
+      try{const old=await KE.store.get(k);if(old&&old.name===f.name&&old.size===f.size&&!(!old.voix&&it.voc)){same++;continue}}catch(e){}
     }
-    try{await KE.store.put({key:k,title:s.title,artist:s.artist||'',name:f.name,type:f.type||'',size:f.size,audio:f,lrc:'',text:'',off:0,added:new Date().toISOString(),pend:true});kKeys.add(k);saved++;karaPrepAdd(id)}catch(e){}
+    try{
+      const rec={key:k,title:s.title,artist:s.artist||'',name:f.name,type:f.type||'',size:f.size,audio:f,lrc:'',text:'',off:0,added:new Date().toISOString(),pend:true};
+      if(it.voc){rec.voix=it.voc;rec.ext=true;duo++}
+      await KE.store.put(rec);kKeys.add(k);saved++;karaPrepAdd(id);
+    }catch(e){}
   }
   const left=want.length-(saved-added);
   const plur=list.length>1?'s':'';
@@ -2307,6 +2332,7 @@ async function karaFolder(files,replace){
     txt='🎵 '+saved+' musique'+(saved>1?'s':'')+(replace?' remplacée':' retrouvée')+(saved>1?'s':'')+(replace?'':' et ajoutée')+(saved>1&&!replace?'s':'')+' sur '+list.length+' fichier'+plur+'.';
     if(added)txt+=' '+added+' chanson'+(added>1?'s':'')+' de playlist entrée'+(added>1?'s':'')+' au catalogue.';
     txt+=' La voix et les paroles se préparent toutes seules, une chanson après l\'autre.';
+    if(duo)txt+=' '+duo+' chanson'+(duo>1?'s':'')+' avec la voix déjà séparée sur l\'ordinateur.';
     if(!replace&&left)txt+=' '+left+' chanson'+(left>1?'s':'')+' du catalogue sans musique trouvée.';
   }else if(same){
     txt='Ces '+same+' fichier'+(same>1?'s':'')+' sont déjà dans l\'appli, rien à changer.';

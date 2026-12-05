@@ -1,0 +1,82 @@
+KARAROULETTE - Séparer la voix et la musique
+===========================================
+
+À quoi ça sert
+--------------
+Retirer la voix d'une chanson, pour chanter par-dessus la musique seule.
+
+Dans l'application, cette séparation se fait dans le navigateur : 25 secondes
+par chanson, et il faut une carte graphique. Ce programme-ci fait le même
+travail, avec la même intelligence et le même réglage, mais directement sur
+votre ordinateur : trois à cinq fois plus vite, et tout un dossier d'un coup.
+
+Il écrit, à côté de chaque chanson :
+
+    Artiste - Titre (Instrumental).mp3     la musique seule
+    Artiste - Titre (Voix).mp3             la voix seule
+
+L'application reconnaît ces deux fichiers et les associe à la bonne chanson.
+Vous retrouvez alors « Voix : Avec / Guide / Sans » dans le karaoké maison,
+sans rien recalculer.
+
+
+Ce qu'il faut une fois
+----------------------
+1. Python (déjà installé si le téléchargement des musiques fonctionne).
+2. Double-cliquez sur « Installer (une fois).bat ».
+   Il installe le programme de séparation (plusieurs Go, comptez 10 à 20 min).
+   À la fin, il affiche le matériel trouvé : cherchez « carte graphique ».
+   - Si vous voyez une erreur, relancez-le une seconde fois : le programme
+     essaie alors la version pour processeur, plus lente mais qui marche
+     partout.
+3. ffmpeg (pour écrire les MP3) : le dossier « tools\ffmpeg\bin » à côté de ce
+   fichier, comme pour le téléchargement, ou ffmpeg installé sur l'ordinateur.
+
+
+Comment faire
+-------------
+1. Mettez vos musiques dans le dossier « Musique » (celui du téléchargement).
+2. Double-cliquez sur « Separer mes musiques.bat ».
+   Il annonce le nombre de chansons, puis avance une par une :
+       [3/84] Jelly Roll - Save Me.mp3
+           ok en 6 s  (reste environ 7 min)
+3. À la fin, ouvrez l'application :
+
+       Réglages (l'engrenage) > Karaoké maison >
+       « Choisir mon dossier de musique »
+
+   et choisissez le même dossier « Musique ». Les musiques et les voix sont
+   associées toutes seules, et les paroles se calent ensuite comme d'habitude
+   (avec la voix, le calage est même meilleur).
+
+Ctrl+C arrête : ce qui est fait est gardé. Relancer reprend où on s'était
+arrêté (les chansons déjà séparées sont sautées).
+
+
+Combien de temps
+----------------
+Avec une carte graphique : quelques secondes par chanson.
+Sans carte graphique (processeur) : une à trois minutes par chanson.
+Le programme le dit au démarrage, et il donne une estimation du temps restant.
+
+
+Questions courantes
+-------------------
+« Je peux supprimer le fichier d'origine ? »
+   Oui, si vous gardez les deux fichiers « (Instrumental) » et « (Voix) ».
+   L'application préfère toujours la version séparée.
+   Sinon, elle utilise le fichier d'origine et retire la voix à sa façon
+   (méthode rapide, qualité moyenne).
+
+« Ça change quelque chose pour la télé ou le téléphone ? »
+   Non : ces fichiers restent sur l'ordinateur, et ce que l'application
+   synchronise, c'est le catalogue, pas les musiques. Le karaoké de la télé
+   passe par les vidéos YouTube.
+
+« Le son est moins bon qu'avant ? »
+   Non, c'est exactement le même modèle et le même réglage que dans
+   l'application : ce qui change, c'est seulement l'endroit où le calcul
+   se fait.
+
+« -Refaire » (en modifiant le .bat, ou : py separer-les-musiques.py -Refaire)
+   Refait même les chansons déjà séparées.

@@ -606,6 +606,31 @@ test("Karaoké maison : dossier de musique, voix et paroles préparées toutes s
   await ctx.close();
 });
 
+test("Karaoké maison : une musique séparée sur l'ordinateur s'associe toute seule", async ({ base }) => {
+  // le programme de l'ordinateur (outils/separation) écrit deux fichiers par chanson ; l'appli doit
+  // les associer à la bonne chanson, sans rien recalculer
+  const { ctx, page } = await newPhone(base, { s4: SEED.s4 }, { noPrep: true });
+  await tab(page, "reglages");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "kara-sep-"));
+  fs.writeFileSync(path.join(dir, "The Cranberries - Zombie (Instrumental).wav"), wavStereo(3, 0, 220, 330));
+  fs.writeFileSync(path.join(dir, "The Cranberries - Zombie (Voix).wav"), wavStereo(3, 440, 0, 0));
+  await page.setInputFiles("#k-dir", dir);
+  await until(async () => /1 musique retrouvée/.test(await page.locator("#k-dirmsg").innerText()), 8000, "paire musique + voix trouvée");
+  const r = await page.evaluate(() => window.KaraEngine.store.get("zombie|the cranberries").then((x) => x && ({ v: !!x.voix, ext: !!x.ext, name: x.name, as: x.audio.size, vs: x.voix.size })));
+  check(r && r.v && r.ext, "la voix du fichier séparé n'est pas enregistrée : " + JSON.stringify(r));
+  check(r && /\(Instrumental\)/.test(r.name), "ce n'est pas la musique (instrumental) qui a été prise : " + (r && r.name));
+  check(r && r.as > 3 * 44100 * 2 && r.vs > 3 * 44100 * 1.5, "contenu inattendu pour la musique et la voix : " + JSON.stringify(r));
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s4"]');
+  await page.waitForSelector("#k-sep .hint");
+  const txt = await page.locator("#k-sep").innerText();
+  check(/séparées sur l'ordinateur/.test(txt), "la fiche ne dit pas que la séparation vient de l'ordinateur : " + txt);
+  check((await page.locator('#sheet [data-kredo="s4"]').count()) === 0, "« Refaire la séparation » ne devrait pas être proposé pour des fichiers importés");
+  check(await page.locator('#sheet [data-kopen="s4"]').isVisible(), "le karaoké maison devrait être disponible");
+  fs.rmSync(dir, { recursive: true, force: true });
+  await ctx.close();
+});
+
 test("Karaoké maison : arrêter et reprendre la préparation automatique", async ({ base }) => {
   const { ctx, page } = await newPhone(base, { s1: SEED.s1, s3: SEED.s3 });
   await ctx.route("https://lrclib.net/**", (route) => route.fulfill({ status: 404, headers: { "access-control-allow-origin": "*" }, body: "" }));
