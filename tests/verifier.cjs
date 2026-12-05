@@ -350,6 +350,17 @@ function wavStereo(sec, center, left, right) {
 
 test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité, calage, tirage", async ({ base }) => {
   const { ctx, page } = await newPhone(base, { s5: SEED.s5 }, { noPrep: true });   // ici, chaque étape est lancée à la main
+  // séparation de la voix par l'IA (simulée : la « voix » est le centre, la musique les côtés).
+  // Posée dès le départ : sa présence tient aussi lieu de carte graphique pour l'appli.
+  await page.evaluate(() => {
+    window.__sepN = 0;
+    const f = async (l, r) => {
+      const n = l.length, v = new Float32Array(n), a = new Float32Array(n), b = new Float32Array(n);
+      for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2; b[i] = -a[i] }
+      return { voice: { left: v, right: v }, instru: { left: a, right: b } };
+    };
+    window.KARA_TEST.sep = async (l, r) => { window.__sepN++; return { ...(await f(l, r)), prep: 2, sep: 4, tim: { onnxRun: 3000, stftForward: 500, istft: 400, overlapAdd: 100 } } };
+  });
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s5"]');
   await page.waitForSelector('#sheet label[for="k-file"]');
@@ -360,16 +371,6 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   const moteur = await page.evaluate(() => ({ e: window.KaraEngine.sepEngine, mo: window.KaraEngine.sepMb }));
   check(moteur.e === "mdx" && moteur.mo === 67, "moteur de séparation inattendu : " + JSON.stringify(moteur));
   check(/67 Mo/.test(await page.locator("#k-sep").innerText()), "la fiche n'annonce pas la taille du modèle (67 Mo)");
-  // séparation de la voix par l'IA (simulée : la « voix » est le centre, la musique les côtés)
-  await page.evaluate(() => {
-    window.__sepN = 0;
-    const f = async (l, r) => {
-      const n = l.length, v = new Float32Array(n), a = new Float32Array(n), b = new Float32Array(n);
-      for (let i = 0; i < n; i++) { v[i] = (l[i] + r[i]) / 2; a[i] = (l[i] - r[i]) / 2; b[i] = -a[i] }
-      return { voice: { left: v, right: v }, instru: { left: a, right: b } };
-    };
-    window.KARA_TEST.sep = async (l, r) => { window.__sepN++; return { ...(await f(l, r)), prep: 2, sep: 4, tim: { onnxRun: 3000, stftForward: 500, istft: 400, overlapAdd: 100 } } };
-  });
   await page.click('#sheet [data-ksep="s5"]');
   await until(async () => /Voix séparée/.test(await page.locator("#s-msg").innerText()), 15000, "voix séparée");
   // le message détaille où passe le temps : préparation de l'IA, carte graphique, découpage du son
@@ -537,6 +538,24 @@ test("Karaoké maison : musique, paroles qui défilent, voix retirée, tonalité
   await page.click('#sheet [data-kdel="s5"]');
   await page.click('#sheet [data-kdel="s5"]');
   await until(async () => await page.locator('#sheet label[for="k-file"]').isVisible(), 3000, "musique retirée");
+  await ctx.close();
+});
+
+test("Karaoké maison : sans carte graphique, l'IA n'est pas proposée", async ({ base }) => {
+  // téléphone ou télé : pas de carte graphique utilisable (ici, Chromium sans GPU). La séparation par l'IA
+  // prendrait des heures sur le processeur : l'appli doit le dire et ne pas la lancer.
+  const { ctx, page } = await newPhone(base, { s5: SEED.s5 }, { noPrep: true });
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s5"]');
+  await page.waitForSelector('#sheet label[for="k-file"]');
+  await page.setInputFiles("#k-file", { name: "hallelujah.wav", mimeType: "audio/wav", buffer: wavStereo(3, 440, 220, 330) });
+  await until(async () => /Musique ajoutée/.test(await page.locator("#s-msg").innerText()), 8000, "musique ajoutée");
+  check((await page.evaluate(() => window.KaraEngine.sepGpu())) === false, "le test croit avoir une carte graphique");
+  check((await page.locator("#sheet [data-ksep]").count()) === 0, "le bouton « Séparer la voix avec l'IA » est proposé sans carte graphique");
+  const txt = await page.locator("#k-sep").innerText();
+  check(/besoin d'une carte graphique/.test(txt), "la fiche n'explique pas pourquoi l'IA n'est pas proposée : " + txt);
+  // le reste du karaoké maison reste disponible (lecture, paroles, tonalité, méthode rapide)
+  check(await page.locator('#sheet [data-kopen="s5"]').isVisible(), "le karaoké maison devrait rester disponible sans carte graphique");
   await ctx.close();
 });
 

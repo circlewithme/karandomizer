@@ -354,6 +354,17 @@ window.KaraEngine = (() => {
   }
   sepSet(SEP_LAB);
   // l'IA de ce moteur est-elle déjà sur cet appareil ? (pour ne pas lancer un téléchargement par surprise)
+  // Y a-t-il une carte graphique utilisable ? Sans elle, la séparation tourne sur le processeur : des heures
+  // sur un téléphone ou une télé, et un risque de blocage. L'appli propose donc l'IA seulement si oui.
+  let gpuOk = null;
+  function sepGpu() {
+    if (!gpuOk) gpuOk = (async () => {
+      if (window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.sep) return true;
+      try { if (!navigator.gpu) return false } catch (e) { return false }
+      try { return !!(await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' })) } catch (e) { return false }
+    })();
+    return gpuOk;
+  }
   async function sepReady() {
     if (window.KARA_TEST && /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && window.KARA_TEST.sep) return true;
     try { const c = await caches.open(SEP.cache); return !!(await c.match(SEP.model)) } catch (e) { return false }
@@ -689,7 +700,7 @@ window.KaraEngine = (() => {
 
   // sepLab / sepModel / sepMb / sepBatch / sepOverlap sont relus à chaque fois : le réglage d'essai
   // peut changer en cours de route (bouton de la fiche), et la fiche doit suivre.
-  const api = { store, readTags, nameTags, sepReady, sepEngine: SEP_ENGINE, sepDev: SEP_DEV, sepSet, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
+  const api = { store, readTags, nameTags, sepReady, sepGpu, sepEngine: SEP_ENGINE, sepDev: SEP_DEV, sepSet, align, vad, autoSync, lrclib, parseLyricsfile, fitShift, shiftLines, duration, voice16k, separate, wav16, parseLRC, toLRC, plainLines, hasTimes, lineAt, stretch, isMono, Player, cancel };
   for (const k of ['sepLab', 'sepModel', 'sepBatch', 'sepOverlap', 'sepEp', 'sepMb']) {
     Object.defineProperty(api, k, { enumerable: true, get: () => k === 'sepLab' ? SEP_LAB : k === 'sepModel' ? SEP_OPT.model : k === 'sepBatch' ? SEP_OPT.batch : k === 'sepOverlap' ? SEP_OPT.overlap : k === 'sepEp' ? SEP_OPT.ep : SEP.mo });
   }

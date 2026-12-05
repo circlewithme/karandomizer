@@ -1952,6 +1952,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidde
 /* --- Karaoké maison : votre musique (gardée sur cet appareil), voix retirée, tonalité, vitesse, paroles qui défilent (moteur : karaoke.js) --- */
 const KE=window.KaraEngine;let kKeys=new Set(),kara=null,kDel='',kPlayer=null,kAuto='',kSep='';
 const kOk=()=>!!(KE&&window.indexedDB&&(window.AudioContext||window.webkitAudioContext));
+// la séparation par l'IA a-t-elle une carte graphique pour travailler ? (sur téléphone ou télé : non)
+let kGpu=null;
+const kGpuOk=async()=>{if(kGpu===null)kGpu=await KE.sepGpu();return kGpu};
 function kLoadKeys(){if(!kOk())return;KE.store.keys().then(k=>{kKeys=new Set(k||[]);setTimeout(karaPrepResume,1500);karaDlCounts();if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id)openSheet($('#sheet-box').dataset.id,true);showScreen()}).catch(()=>{})}
 const kTime=t=>{t=Math.max(0,t||0);const m=Math.floor(t/60),s=Math.floor(t%60);return m+':'+String(s).padStart(2,'0')};
 // bloc « Karaoké maison » de la fiche d'une chanson
@@ -1970,11 +1973,14 @@ async function karaInfo(id){
   const pl=r.lrc?KE.parseLRC(r.lrc).filter(l=>l.x):[],n=pl.length,txt=!n&&r.text?KE.plainLines(r.text).length:0,wd=pl.some(l=>l.w);
   el.textContent=(kPrepQ.includes(id)?'⏳ '+(kPrepQ[0]===id?'Préparation automatique en cours':'En attente de préparation automatique')+' · ':'')+'Musique : '+(r.name||'fichier')+' · '+(n?'paroles calées '+(wd?'mot par mot':'ligne par ligne')+' ('+n+' lignes'+(r.src==='lrclib'?', LRCLIB':'')+')':txt?'paroles pas encore calées':'pas encore de paroles');
   const sp=$('#k-sep');if(!sp)return;
+  // Sans carte graphique (téléphone, télé), on ne propose pas la séparation : elle prendrait des heures.
+  const gpu=await kGpuOk();
   // Sur localhost (le paquet d'essai) seulement : un bouton pour changer de réglage sans recharger la page,
   // afin de comparer deux réglages sur la même chanson. Jamais sur la version en ligne.
-  const lab=KE.sepDev?'<button class="btn ghost" type="button" data-ksepcyc="1"'+(kSep?' disabled':'')+'>🧪 Réglage d\'essai : '+(KE.sepLab?'« '+esc(KE.sepLab)+' »':'normal')+'</button>':'';
+  const lab=KE.sepDev&&gpu?'<button class="btn ghost" type="button" data-ksepcyc="1"'+(kSep?' disabled':'')+'>🧪 Réglage d\'essai : '+(KE.sepLab?'« '+esc(KE.sepLab)+' »':'normal')+'</button>':'';
   sp.innerHTML=r.voix?'<p class="hint">🤖 Voix séparée par l\'IA : « Sans » la voix donne la musique seule, bien propre.</p>'
     +(kTv()?'':'<button class="btn ghost" type="button" data-kredo="'+esc(id)+'"'+(kSep?' disabled':'')+'>🔄 Refaire la séparation</button>'+lab)
+    :!gpu?'<p class="hint">🤖 La séparation par l\'IA a besoin d\'une <b>carte graphique d\'ordinateur</b> : sur un téléphone ou une télé, elle prendrait des heures et pourrait bloquer l\'appareil. Elle se fait donc sur l\'ordinateur. Ici, la voix peut quand même être atténuée tout de suite, avec la méthode rapide (« Voix : Sans » dans le karaoké).</p>'
     :kSep===id?'<div class="bar"><i id="k-sbar" style="width:0%"></i></div><button class="btn" type="button" disabled>L\'IA travaille…</button>'
     :'<button class="btn" type="button" data-ksep="'+esc(id)+'"'+(kSep?' disabled':'')+'>🤖 Séparer la voix avec l\'IA</button><p class="hint">Meilleure qualité que la méthode rapide, et paroles mieux calées. Une seule fois par chanson : téléchargement de l\'IA la première fois (environ '+KE.sepMb+' Mo), puis de quelques secondes à une minute. À faire plutôt sur ordinateur.</p>'+lab;
 }
@@ -1982,6 +1988,8 @@ async function karaInfo(id){
 async function karaSep(id,auto){
   const s=songs[id];if(!s||kSep)return;const k=songKey(s);
   let r=null;try{r=await KE.store.get(k)}catch(x){}if(!r)return;
+  // sans carte graphique, on refuse : ce serait des heures de calcul, et un risque de blocage
+  if(!(await kGpuOk())){const m=$('#s-msg');if(m)m.textContent='🤖 La séparation par l\'IA a besoin d\'une carte graphique d\'ordinateur : sur cet appareil, elle prendrait des heures. La voix peut quand même être atténuée tout de suite, avec la méthode rapide.';return}
   kSep=id;await karaInfo(id);
   const here=()=>!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='song'&&$('#sheet-box').dataset.id===id;
   const show=(m,p)=>{prepLine(id,m,p);if(!here())return;const e=$('#s-msg'),b=$('#k-sbar');if(e)e.textContent=m;if(b)b.style.width=Math.round(p*100)+'%'};
