@@ -622,3 +622,32 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 /* fin de chanson sur la télé : pas de bouton (inatteignable), un simple message */
 .tv .pl-curtain .pl-c-btn{display:none}
 .tv .pl-cover[data-mode=end]::after{content:"La roue arrive…";position:absolute;left:0;right:0;bottom:12%;text-align:center;font:700 clamp(18px,3vw,30px) Inter,sans-serif;color:#fff}
+
+/* [DEBUG-yt18] début — version d'ESSAI : mesures et interrupteurs du lecteur (supprimable d'un bloc) */
+#diag{position:fixed;left:0;top:0;z-index:60;max-width:min(98vw,980px);max-height:100dvh;overflow:hidden;padding:6px 10px;background:rgba(0,0,0,.8);color:#fff;font:15px/1.3 ui-monospace,Consolas,"Courier New",monospace;pointer-events:none;user-select:none;text-align:left}
+#diag[hidden]{display:none}
+#diag pre{margin:0;white-space:pre-wrap;font:inherit}
+#diag .dw{display:none;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#ffd23f;color:#2a1600;font:700 19px/1.2 Inter,sans-serif}
+#diag .dw.on{display:inline-block}
+#diag-tools{position:absolute;top:10px;right:12px;z-index:6}
+#diag-tools button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #ffd23f;background:rgba(35,8,29,.92);color:#ffd23f;font:700 14px Inter,sans-serif}
+.tv .player:not(.menu) #diag-tools{visibility:hidden;opacity:0}
+#diag-back{display:none}
+.dg-nocalque #diag-back{display:block;position:absolute;left:0;bottom:0;z-index:5;width:40vw;height:70px;opacity:0;border:0;background:transparent;color:transparent}
+#diag-panel{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:rgba(10,2,8,.85)}
+#diag-panel[hidden]{display:none}
+#diag-panel .dg-box{width:min(700px,94vw);max-height:92dvh;overflow:auto;padding:14px 16px 18px;border-radius:16px;background:#1a0616;box-shadow:0 0 0 2px #ffd23f,0 20px 60px #000;color:#fff;font:15px/1.3 Inter,sans-serif}
+#diag-panel h2{margin:0 0 10px;font:400 20px/1.1 Bungee,Impact,sans-serif;color:#ffd23f}
+#diag-panel button,#diag-panel a.dg-a{display:block;box-sizing:border-box;width:100%;min-height:44px;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#fff;font:600 15px Inter,sans-serif;text-align:left;text-decoration:none}
+#diag-panel button[aria-pressed=true]{background:#ffd23f;color:#2a1600;border-color:#ffd23f}
+#diag-panel button:focus-visible,#diag-panel a.dg-a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+#diag-panel .dg-close{text-align:center;font-weight:700}
+#diag-panel .dg-hint{margin:10px 0 4px;font-size:13px;color:#f3d9e6}
+.dg-nobulbs .pl-frame{animation:none!important}
+.dg-noframe .pl-frame{background:#000!important;padding:0!important;box-shadow:none!important;animation:none!important}
+.dg-nocover .pl-cover{display:none!important}
+.dg-flat #player,.dg-flat #player *{background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important}
+.dg-flat #player{background:#000!important}
+.dg-flat #player::before,.dg-flat #player::after{display:none!important}
+.dg-nocalque .pl-top,.dg-nocalque .pl-bar,.dg-nocalque .pl-body,.dg-nocalque #diag-tools{visibility:hidden!important}
+/* [DEBUG-yt18] fin */
