@@ -71,6 +71,13 @@ L'agent `chef` (Opus) enchaîne ces trois étapes tout seul (sous-agents `codeur
 ## Git / GitHub
 
 - `gh` est authentifié (compte `circlewithme`), protocole HTTPS.
+- **Toujours partir d'une issue** (voir les consignes communes d'OpenCode) : pas de
+  branche sans issue, branche `issue-<numéro>-<mot-clé>`, PR avec `Closes #<numéro>`.
+  Regrouper dans une même PR les petites issues qui touchent `site/` : chaque merge qui
+  change `site/` coûte 15 crédits Netlify. Seule exception : petite retouche demandée
+  explicitement sans issue.
+- Étiquettes : `idée` (plan à valider), `prêt` (plan validé), `bug`, `interface`
+  (ce qu'on voit à l'écran), `télé` (mode télé / appli Android TV).
 - Ouvrir la PR avec `gh pr create` ; ne pas merger.
 - `opencode.jsonc` bloque pour tous les modèles : le merge de PR, l'envoi direct sur `main`,
   les `push --force` et la modification de `sauvegardes/`. Ne pas contourner ces blocages.
