@@ -46,6 +46,28 @@ Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait fo
 Règle d'escalade : si la vérification trouve encore un problème bloquant après deux
 corrections par DeepSeek, repasser la main à Opus (diagnostic et correction).
 
+L'agent `chef` (Opus) enchaîne ces trois étapes tout seul (sous-agents `codeur` et
+`reviewer`), après accord du propriétaire sur le plan.
+
+## Interface et captures d'écran
+
+- Goûts et refus du propriétaire : voir `CLAUDE.md` (sections Features et Mode télé),
+  par exemple pas de mise en page étirée, filtres derrière une feuille, un élément par étape.
+- Style : bandeau magenta `#d4145a`, jaune projecteur `#ffd23f`, écran prune `#23081d`,
+  polices Bungee (titres) et Inter ; thèmes clair et sombre (`light-dark()`).
+- Formats à vérifier :
+  - téléphone 390×844 (format principal ; « Tirer au sort » visible sans défiler) ;
+  - ordinateur 1280×800 si la mise en page ordinateur est concernée ;
+  - télé 960×540 en ajoutant `?tv=1` à l'adresse (mode télé forcé), si la télé est concernée.
+- Pour les captures : Playwright est installé globalement ; ouvrir `site/index.html`
+  directement (`file://`) suffit pour l'interface. `tests/verifier.cjs` montre comment
+  ouvrir l'appli avec un catalogue de test et comment simuler iTunes, Deezer et YouTube.
+- Cibles tactiles d'au moins 44 px, champs de saisie en 16 px, `prefers-reduced-motion` respecté.
+- Les captures locales ne couvrent pas : le catalogue en ligne (Firebase), les vraies
+  vidéos YouTube, les pochettes et extraits réels, la vraie télé. Les faire vérifier par le
+  propriétaire sur l'aperçu Netlify de la PR (`deploy-preview-<n>--karandomizer.netlify.app`,
+  gratuit) ou sur l'appareil.
+
 ## Git / GitHub
 
 - `gh` est authentifié (compte `circlewithme`), protocole HTTPS.
