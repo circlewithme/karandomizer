@@ -85,7 +85,7 @@ var state={
   results:false,
   favs:[],
   focusKey:'tile-draw',
-  halo:'A'
+  halo:'C'
 };
 
 var toastTimer=null;
@@ -148,7 +148,7 @@ function cycleHalo(){
   setHalo(state.halo==='A'?'B':state.halo==='B'?'C':'A');
 }
 function updateStatus(){
-  var names={accueil:'Accueil',tirage:'Tirage',qui:'Qui chante ?',catalogue:'Catalogue',ajouter:'Ajouter',reglages:'Réglages',bye:'Au revoir'};
+  var names={accueil:'Accueil',tirage:'Tirage',qui:'Qui chante ?',catalogue:'Catalogue',ajouter:'Trouver des chansons',reglages:'Réglages',bye:'Au revoir'};
   var el=document.activeElement;
   var sel='—';
   if(state.screen==='bye'){sel='OK'}
@@ -267,13 +267,13 @@ function titleFor(){
   if(state.player)return (state.screen==='catalogue'?'CATALOGUE':'TIRAGE')+' › VIDÉO';
   if(state.overlay&&state.overlay.type==='fiche')return 'CATALOGUE › FICHE';
   if(state.panel)return 'TIRAGE › RÉGLAGES';
-  var t={accueil:'ACCUEIL',tirage:'TIRAGE',qui:'QUI CHANTE ?',catalogue:'CATALOGUE',ajouter:'AJOUTER',reglages:'RÉGLAGES'};
+  var t={accueil:'ACCUEIL',tirage:'TIRAGE',qui:'QUI CHANTE ?',catalogue:'CATALOGUE',ajouter:'TROUVER DES CHANSONS',reglages:'RÉGLAGES'};
   return t[state.screen]||'';
 }
 function headerHTML(){
   return '<header id="hd">'+
     '<div class="brand"><span class="mic">🎤</span><span>Kararoulette</span></div>'+
-    '<div class="hd-title">'+esc(titleFor())+'</div>'+
+    '<div class="hd-title'+(state.screen==='ajouter'?' long':'')+'">'+esc(titleFor())+'</div>'+
     '<div class="hd-right">1 chanteur · Vous</div>'+
   '</header>';
 }
@@ -298,8 +298,8 @@ function accueilHTML(){
     '<button class="tile wide" data-k="tile-draw" data-act="go" data-arg="tirage" data-label="Tirer au sort"><span class="emoji">🎡</span><span class="nm">Tirer au sort</span><span class="cap">Le hasard choisit pour vous</span></button>'+
     '<button class="tile" data-k="tile-qui" data-act="go" data-arg="qui" data-label="Qui chante ?"><span class="emoji">👥</span><span class="nm">Qui chante ?</span><span class="cap">'+esc(who)+'</span></button>'+
     '<button class="tile" data-k="tile-cat" data-act="go" data-arg="catalogue" data-label="Catalogue"><span class="emoji">📚</span><span class="nm">Catalogue</span><span class="cap">42 chansons</span></button>'+
-    '<button class="tile" data-k="tile-add" data-act="go" data-arg="ajouter" data-label="Ajouter"><span class="emoji">➕</span><span class="nm">Ajouter</span><span class="cap">Chercher, dicter</span></button>'+
-    '<button class="tile" data-k="tile-set" data-act="go" data-arg="reglages" data-label="Réglages"><span class="emoji">⚙</span><span class="nm">Réglages</span><span class="cap">Compte, amis, sauvegarde</span></button>'+
+    '<button class="tile" data-k="tile-add" data-act="go" data-arg="ajouter" data-label="Trouver des chansons"><span class="emoji">🔎</span><span class="nm">Trouver des chansons</span></button>'+
+    '<button class="tile" data-k="tile-set" data-act="go" data-arg="reglages" data-label="Réglages"><span class="emoji">⚙</span><span class="nm">Réglages</span></button>'+
   '</div>';
 }
 
@@ -380,18 +380,25 @@ function addRow(item,key){
     '<button class="plusbtn" data-k="plus-'+key+'" data-act="plus" data-arg="'+esc(item.t)+'" data-label="Ajouter '+esc(item.t)+'">+</button>'+
   '</div>';
 }
+function searchFieldHTML(){
+  return '<button class="searchfield" data-k="add-search" data-act="search" data-label="'+
+    (state.search?'Recherche : '+esc(state.search):'Recherche : titre ou artiste')+'">'+
+    (state.search?'<span class="sfval">'+esc(state.search)+'</span>':'<span class="sfph">🔎 Titre ou artiste…</span>')+
+  '</button>';
+}
 function ajouterHTML(){
   var results=state.results
     ? '<div class="sect">Résultats</div>'+ADD_RESULTS.map(function(r,i){return addRow(r,'res'+i)}).join('')
     : '';
   return '<div class="add">'+
-    '<button class="btn bigline" data-k="add-search" data-act="search" data-label="Chercher un titre">🔎 Chercher un titre</button>'+
-    '<button class="btn bigline" data-k="add-dict" data-act="dict" data-label="Dicter">🎤 Dicter</button>'+
-    '<button class="btn bigline" data-k="add-manual" data-act="stub" data-arg="Ajouter à la main" data-label="Ajouter à la main">✏️ Ajouter à la main</button>'+
-    '<input class="searchfield" readonly tabindex="-1" aria-label="Recherche" placeholder="Titre ou artiste…" value="'+esc(state.search)+'">'+
+    '<div class="add-top">'+
+      searchFieldHTML()+
+      '<button class="btn dict" data-k="add-dict" data-act="dict" data-label="Dicter">🎤 Dicter</button>'+
+    '</div>'+
     results+
     '<div class="sect">Idées du moment</div>'+
     IDEAS.map(function(r,i){return addRow(r,'idea'+i)}).join('')+
+    '<button class="manual" data-k="add-manual" data-act="stub" data-arg="Ajouter à la main" data-label="Ajouter à la main">✏️ Ajouter à la main</button>'+
   '</div>';
 }
 
@@ -823,7 +830,7 @@ try{
 }catch(err){}
 
 /* ---------- démarrage ---------- */
-var initialHalo='A';
+var initialHalo='C';
 try{
   var hv=(new URLSearchParams(location.search).get('halo')||'').toUpperCase();
   if(hv==='A'||hv==='B'||hv==='C')initialHalo=hv;

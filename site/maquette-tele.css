@@ -11,7 +11,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f7ea
 button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;margin:0;padding:0;position:relative;cursor:pointer;transition:transform .12s ease;text-align:inherit;border-radius:0}
 button:focus{outline:none;z-index:3}
 
-/* ---- halo de sélection : 3 variantes (A par défaut) ---- */
+/* ---- halo de sélection : 3 variantes (C par défaut) ---- */
 html.halo-A button:focus{box-shadow:0 0 0 6px #ffd23f,0 0 28px 6px rgba(255,210,63,.5);transform:scale(1.06)}
 html.halo-B button:focus{background:#ffd23f!important;color:#23081d!important;box-shadow:0 0 0 4px #fff,0 0 26px 6px rgba(255,210,63,.35);transform:scale(1.04)}
 html.halo-B button:focus *{color:#23081d!important}
@@ -23,6 +23,7 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 .brand{display:flex;align-items:center;gap:8px;min-width:210px;font-family:Bungee,Impact,sans-serif;font-size:18px;line-height:1;color:#fff;white-space:nowrap}
 .brand .mic{font-size:20px}
 .hd-title{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center;font-family:Bungee,Impact,sans-serif;font-size:34px;line-height:1;color:#ffd23f;letter-spacing:.04em;pointer-events:none;text-shadow:0 2px 0 rgba(35,8,29,.35);white-space:nowrap}
+.hd-title.long{font-size:30px;letter-spacing:.03em}
 .hd-right{margin-left:auto;min-width:210px;text-align:right;font-size:15px;font-weight:600;color:#ffe3ef;white-space:nowrap}
 
 /* ---- zone centrale ---- */
@@ -99,16 +100,22 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 .sra{display:block;font-size:15px;color:#bca8b4;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .letter-badge{position:absolute;right:18px;bottom:14px;width:58px;height:58px;border-radius:50%;background:#ffd23f;color:#23081d;display:flex;align-items:center;justify-content:center;font-family:Bungee,Impact,sans-serif;font-size:26px;box-shadow:0 8px 20px rgba(0,0,0,.45);z-index:4;pointer-events:none}
 
-/* ---- ajouter ---- */
-.add{height:100%;overflow-y:auto;padding:16px 28px 22px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none}
+/* ---- ajouter / trouver des chansons ---- */
+.add{height:100%;overflow-y:auto;padding:16px 28px 22px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none;scroll-padding:8px}
 .add::-webkit-scrollbar{display:none}
-.add .bigline{justify-content:flex-start;padding:0 20px;gap:12px;background:#35112c;min-height:50px;font-size:19px}
-.searchfield{flex:none;height:46px;width:100%;border-radius:12px;background:#14040f;border:1px solid #4a2240;color:#f7eaf2;padding:0 14px;font-size:17px;font-family:inherit;pointer-events:none}
-.searchfield::placeholder{color:#8a7280}
+.add .searchfield,.add .dict,.add .plusbtn,.add .manual{scroll-margin:8px}
+/* champ large : pas d'agrandissement, sinon le halo (et sa flèche) est rogné par le bord */
+.add .searchfield:focus{transform:none}
+.add-top{flex:none;display:flex;align-items:center;gap:12px}
+.searchfield{display:flex;align-items:center;flex:1 1 auto;min-width:0;height:48px;border-radius:12px;background:#14040f;border:1px solid #4a2240;color:#f7eaf2;padding:0 16px;font-size:18px;font-family:inherit;text-align:left;white-space:nowrap}
+.searchfield .sfph{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8a7280;font-weight:400}
+.searchfield .sfval{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.dict{flex:0 0 auto;min-height:48px;padding:0 20px;font-size:18px}
 .sect{margin:6px 0 0;font-family:Bungee,Impact,sans-serif;font-size:17px;color:#ffd23f;letter-spacing:.04em}
 .arow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;background:#2c0e25;border-radius:12px;padding:6px 12px;min-height:56px;flex:none}
 .arow .cov{width:44px;height:44px;font-size:18px;border-radius:10px}
-.plusbtn{width:48px;height:42px;border-radius:10px;background:#ffd23f;color:#23081d;font-size:22px;font-weight:700;line-height:1}
+.plusbtn{display:inline-flex;align-items:center;justify-content:center;width:48px;height:42px;padding:0;border-radius:10px;background:#ffd23f;color:#23081d;font-size:22px;font-weight:700;line-height:1;text-align:center}
+.manual{align-self:center;margin-top:6px;padding:10px 16px;border-radius:12px;font-size:16px;font-weight:600;color:#bca8b4;text-decoration:underline;text-underline-offset:3px}
 
 /* ---- réglages ---- */
 .settings{height:100%;display:flex;flex-direction:column;gap:8px;padding:20px 34px}
