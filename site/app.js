@@ -2187,6 +2187,7 @@ if(app){
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
   if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
   if(A)A.addListener('backButton',()=>{
+    /* [DEBUG-yt18] */ if(window.KARA_DG&&window.KARA_DG.retour())return;
     if(askNo)askNo();
     else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
     else if(!$('#sheet').hidden)closeSheet();
@@ -2211,9 +2212,10 @@ if(pv&&pn){
 
 /* [DEBUG-yt18] début */
 /* Version d'ESSAI (on MESURE, on ne corrige rien) : chronos et interrupteurs pour comprendre la lenteur
-   du lecteur YouTube sur la box Android TV (image figée alors que le son continue, télécommande qui
-   répond mal). Actif seulement sur un aperçu Netlify (adresse deploy-preview-…) ou avec ?diag=1 dans
+   de l'appli sur la box Android TV (peu de mémoire, GPU faible : 13 images/s et des trous de 1,5 s même
+   sans vidéo). Actif seulement sur un aperçu Netlify (adresse deploy-preview-…) ou avec ?diag=1 dans
    l'adresse (gardé pour l'onglet). Sinon : rien n'est créé, rien ne tourne.
+   La mesure tourne en permanence (pas seulement dans le lecteur) et la surimpression est en bas à gauche.
    Tout se supprime d'un bloc : ce bloc, le bloc [DEBUG-yt18] de style.css, le fichier diag-video.* et
    les lignes marquées [DEBUG-yt18] ailleurs dans app.js. */
 var DG=(function(){
@@ -2225,13 +2227,23 @@ var DG=(function(){
   if(!on)return null;
 
   var doc=document,html=doc.documentElement,P=$('#player'),win=window;
-  /* interrupteurs d'essai : rien n'est enregistré (mémoire seulement) */
+  /* interrupteurs d'essai : rien n'est enregistré (mémoire seulement)
+     — « lecteur » : seulement l'écran vidéo ; « global » : une classe sur <html>, tous les écrans */
   var TOG={bulbs:false,noframe:false,nocover:false,freeze:false,ignore:false,lowq:false,flat:false,nocalque:false};
   var CLS={bulbs:'dg-nobulbs',noframe:'dg-noframe',nocover:'dg-nocover',flat:'dg-flat',nocalque:'dg-nocalque'};
-  var LAB=[['bulbs','Ampoules sans animation'],['noframe',"Sans cadre d'ampoules"],['nocover','Sans vitre ni rideau'],
-    ['freeze','Barre et temps figés'],['ignore','Ignorer les infos de YouTube'],['lowq','Qualité basse'],
-    ['flat','Sans fond ni lueurs'],['nocalque','Pas de calque sur la vidéo']];
-  var BT={},N={},running=false,rafId=0,lastT=0,winStart=0,startAt=0,panel,pre,warn;
+  var LAB=[['bulbs','Ampoules sans animation','ampoules'],['noframe',"Sans cadre d'ampoules",'cadre'],
+    ['nocover','Sans vitre ni rideau','vitre'],['freeze','Barre et temps figés','lecteur figé'],
+    ['ignore','Ignorer les infos de YouTube','infos YT ignorées'],['lowq','Qualité basse','qualité basse'],
+    ['flat','Sans fond ni lueurs (lecteur)','lecteur aplati'],['nocalque','Pas de calque sur la vidéo','calque lecteur']];
+  var GTOG={gflat:false,gnoanim:false,gnoradius:false,gnosplash:false,gnolayer:false};
+  var GCLS={gflat:'dg-g-flat',gnoanim:'dg-g-noanim',gnoradius:'dg-g-noradius',gnosplash:'dg-g-nosplash',gnolayer:'dg-g-nolayer'};
+  var GLAB=[['gflat','Sans dégradés ni ombres (toute la page)','aplati'],
+    ['gnoanim','Sans aucune animation','sans anim'],
+    ['gnoradius','Coins carrés (sans arrondis)','coins carrés'],
+    ['gnosplash','Sans décor ni écran de démarrage','sans décor'],
+    ['gnolayer','Sans calques ni transformations','sans calque']];
+  var GALL=['gflat','gnoanim','gnoradius','gnosplash'];
+  var BT={},N={},chronos=true,running=false,rafId=0,lastT=0,winStart=0,startAt=0,panel,pre,fpsEl,warn,link,empty,openBtn,frozen=[];
 
   function reset(){
     var t=performance.now();
@@ -2243,7 +2255,7 @@ var DG=(function(){
   }
   reset();
 
-  /* 1. images : boucle requestAnimationFrame, seulement pendant que le lecteur est ouvert */
+  /* 1. images : boucle requestAnimationFrame, en permanence (on mesure n'importe quel écran, vidéo ou pas) */
   function frame(t){
     if(!running)return;
     if(lastT>0){
@@ -2273,17 +2285,26 @@ var DG=(function(){
     N.clickDelay=d;if(d>N.clickDelayMax)N.clickDelayMax=d;
   },false);
 
-  /* surimpression #diag */
+  /* surimpression #diag : bas à gauche, compacte, avec le chiffre d'images/s en premier et en gros */
   pre=doc.createElement('pre');
+  fpsEl=doc.createElement('p');fpsEl.className='dg-fps';
   warn=doc.createElement('p');warn.className='dw';
-  var dg=doc.createElement('div');dg.id='diag';dg.hidden=true;dg.setAttribute('aria-hidden','true');
-  dg.appendChild(pre);dg.appendChild(warn);doc.body.appendChild(dg);
+  var dg=doc.createElement('div');dg.id='diag';dg.setAttribute('aria-hidden','true');
+  dg.appendChild(fpsEl);dg.appendChild(pre);dg.appendChild(warn);doc.body.appendChild(dg);
 
-  /* 2. panneau d'essais, ouvert par « 🔧 Essais » dans le menu du lecteur (télé) */
+  /* 2. panneau d'essais : bouton « 🔧 Essais » dans l'en-tête (tous les écrans) et dans le menu du lecteur */
+  function mkOpen(text,id){
+    var b=doc.createElement('button');b.type='button';b.textContent=text;
+    if(id)b.id=id;
+    b.title='Essais et mesures';b.setAttribute('aria-label','Essais et mesures');
+    b.addEventListener('click',function(){openPanel()});
+    return b;
+  }
+  var top=doc.querySelector('header.top .topbar')||doc.querySelector('header.top');
+  openBtn=mkOpen('🔧 Essais','diag-open');
+  if(top)top.appendChild(openBtn);
   var tools=doc.createElement('div');tools.id='diag-tools';
-  var ob=doc.createElement('button');ob.type='button';ob.textContent='🔧 Essais';
-  ob.addEventListener('click',function(){openPanel()});
-  tools.appendChild(ob);P.appendChild(tools);
+  tools.appendChild(mkOpen('🔧 Essais'));P.appendChild(tools);
   /* bouton invisible mais focusable : la télécommande ne perd pas le focus quand tous les calques sont cachés */
   var hb=doc.createElement('button');hb.id='diag-back';hb.type='button';hb.textContent='Retour au panneau (essai)';
   hb.addEventListener('click',function(){openPanel()});P.appendChild(hb);
@@ -2291,18 +2312,34 @@ var DG=(function(){
   panel=doc.createElement('div');panel.id='diag-panel';panel.hidden=true;
   var box=doc.createElement('div');box.className='dg-box';
   box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','diag-h');
-  var h=doc.createElement('h2');h.id='diag-h';h.textContent='🔧 Essais du lecteur';box.appendChild(h);
-  LAB.forEach(function(x){
-    var b=doc.createElement('button');b.type='button';b.dataset.dg=x[0];b.setAttribute('aria-pressed','false');
-    b.textContent=x[1]+' — désactivé';b.addEventListener('click',function(){toggle(x[0])});
-    box.appendChild(b);BT[x[0]]=b;
-  });
-  var link=doc.createElement('a');link.className='dg-a';link.id='diag-link';link.href='diag-video.html';
+  var h=doc.createElement('h2');h.id='diag-h';h.textContent='🔧 Essais et mesures';box.appendChild(h);
+
+  function mkSec(t){var p=doc.createElement('p');p.className='dg-sec';p.textContent=t;box.appendChild(p)}
+  function mkTog(key,label,fn){
+    var b=doc.createElement('button');b.type='button';b.dataset.dg=key;b.setAttribute('aria-pressed','false');
+    b.textContent=label+' — désactivé';b.addEventListener('click',fn);box.appendChild(b);BT[key]=b;
+  }
+
+  mkSec('Sur tous les écrans');
+  GLAB.forEach(function(x){mkTog(x[0],x[1],function(){toggle(x[0])})});
+  var all=doc.createElement('button');all.type='button';all.id='diag-all';
+  all.addEventListener('click',allFlat);box.appendChild(all);
+  var ch=doc.createElement('button');ch.type='button';ch.id='diag-chronos';
+  ch.addEventListener('click',function(){chronos=!chronos;sync()});box.appendChild(ch);
+
+  mkSec('Lecteur de vidéo seulement');
+  LAB.forEach(function(x){mkTog(x[0],x[1],function(){toggle(x[0])})});
+
+  mkSec('Pages de comparaison');
+  link=doc.createElement('a');link.className='dg-a';link.id='diag-link';link.href='diag-video.html';
   link.textContent='▶ Page vidéo seule (sans l\'appli)';box.appendChild(link);
+  empty=doc.createElement('a');empty.className='dg-a';empty.id='diag-empty';empty.href='diag-video.html';
+  empty.textContent='⬛ Page vide (aucune vidéo, aucun effet) : la référence de la box';box.appendChild(empty);
+
   var rst=doc.createElement('button');rst.type='button';rst.textContent='↺ Remettre à zéro les compteurs';
   rst.addEventListener('click',reset);box.appendChild(rst);
   var hint=doc.createElement('p');hint.className='dg-hint';
-  hint.textContent='Les mesures restent en haut à gauche. Retour (ou Échap) ferme ce panneau ; la vidéo continue derrière.';
+  hint.textContent='Les mesures sont en bas à gauche (bouton « Chronos » pour les masquer). Retour (ou Échap) ferme ce panneau.';
   box.appendChild(hint);
   var cl=doc.createElement('button');cl.type='button';cl.className='dg-close';cl.textContent='Fermer';
   cl.addEventListener('click',function(){closePanel()});box.appendChild(cl);
@@ -2312,22 +2349,48 @@ var DG=(function(){
     LAB.forEach(function(x){var b=BT[x[0]];if(!b)return;
       b.setAttribute('aria-pressed',TOG[x[0]]?'true':'false');
       b.textContent=x[1]+(TOG[x[0]]?' — ACTIVÉ':' — désactivé')});
+    GLAB.forEach(function(x){var b=BT[x[0]];if(!b)return;
+      b.setAttribute('aria-pressed',GTOG[x[0]]?'true':'false');
+      b.textContent=x[1]+(GTOG[x[0]]?' — ACTIVÉ':' — désactivé')});
+    var allOn=GALL.every(function(k){return GTOG[k]});
+    all.setAttribute('aria-pressed',allOn?'true':'false');
+    all.textContent=allOn?'Tout aplatir d\'un coup — ACTIVÉ (touchez pour revenir)':'Tout aplatir d\'un coup (dégradés, ombres, animations, décor)';
+    ch.setAttribute('aria-pressed',chronos?'true':'false');
+    ch.textContent=chronos?'Chronos affichés (touchez pour les masquer)':'Chronos masqués (touchez pour les afficher)';
+    dg.hidden=!chronos;
   }
   function toggle(k){
+    if(Object.prototype.hasOwnProperty.call(GTOG,k)){
+      var gv=!GTOG[k];GTOG[k]=gv;html.classList.toggle(GCLS[k],gv);sync();return;
+    }
     var v=!TOG[k];TOG[k]=v;
     if(CLS[k])html.classList.toggle(CLS[k],v);
     if(k==='lowq')ytCmd('setPlaybackQuality',[v?'small':'default']);
     sync();
   }
+  function allFlat(){
+    var v=!GALL.every(function(k){return GTOG[k]});
+    GALL.forEach(function(k){GTOG[k]=v;html.classList.toggle(GCLS[k],v)});
+    sync();
+  }
+  function freeze(on){
+    if(!on){frozen.forEach(function(x){try{x[0].inert=x[1]}catch(e){}});frozen=[];return}
+    frozen=[];
+    [doc.querySelector('header.top'),doc.querySelector('main'),P].forEach(function(el){
+      if(!el)return;frozen.push([el,el.inert]);try{el.inert=true}catch(e){}
+    });
+  }
   function openPanel(){
     var v=yt&&yt.vid;
     link.href='diag-video.html'+(v?'?v='+encodeURIComponent(v):'');
-    panel.hidden=false;P.classList.add('menu');
-    try{P.inert=true}catch(e){} /* derrière le panneau, rien ne prend le focus (la vidéo continue) */
+    empty.href='diag-video.html';
+    panel.hidden=false;freeze(true);
+    if(!P.hidden)P.classList.add('menu'); /* le menu du lecteur reste ouvert pendant les essais */
     var b=panel.querySelector('button');if(b)b.focus({preventScroll:true});
   }
   function closePanel(){
-    panel.hidden=true;try{P.inert=false}catch(e){}
+    panel.hidden=true;freeze(false);
+    if(P.hidden){try{openBtn.focus({preventScroll:true})}catch(e){}return}
     if(TOG.nocalque){hb.focus({preventScroll:true});return}
     var b=[].slice.call(P.querySelectorAll('.pl-play,.pl-done,.pl-toggle,.pl-body button,.pl-body input'))
       .filter(function(x){return x.offsetParent!==null})[0];
@@ -2352,45 +2415,40 @@ var DG=(function(){
   }
   var ETAT={0:'fin',1:'lecture',2:'pause',3:'tampon'};
   function labelEssais(){
-    var l=LAB.filter(function(x){return TOG[x[0]]}).map(function(x){return x[1]});
+    var l=LAB.filter(function(x){return TOG[x[0]]}).map(function(x){return x[2]})
+      .concat(GLAB.filter(function(x){return GTOG[x[0]]}).map(function(x){return x[2]}));
     return l.length?l.join(' · '):'aucun';
   }
   function render(){
     var now=performance.now();
     var el=Math.max(0.5,(now-startAt)/1000),wl=Math.max(0.5,(now-winStart)/1000);
     var pm=win.performance&&performance.memory,heap=pm?Math.round(pm.usedJSHeapSize/1048576):0;
-    var a=doc.activeElement,inIf=a&&a.tagName==='IFRAME',has=doc.hasFocus();
-    var wt=inIf?'FOCUS DANS LA VIDÉO':(has?'':'PAGE SANS FOCUS');
-    warn.textContent=wt;warn.classList.toggle('on',!!wt);
-    var L=[
-      'MESURES KARAROULETTE — lecteur vidéo (essai)',
-      'IMAGES  '+Math.round(N.frameWin/wl)+'/s · plus long trou '+Math.round(N.maxGapWin)+' ms · >100 ms : '+N.slow100Win+' · >250 ms : '+N.slow250Win+'  [10 s]',
-      '        '+Math.round(N.frames/el)+'/s · plus long trou '+Math.round(N.maxGap)+' ms · >100 ms : '+N.slow100+' · >250 ms : '+N.slow250+'  [total]',
-      'TÂCHES  longues : '+N.lt+' · max '+Math.round(N.ltMax)+' ms',
-      'YOUTUBE '+Math.round(N.msgWin/wl)+' msg/s · dernier il y a '+(N.lastMsg?((now-N.lastMsg)/1000).toFixed(1)+' s':'—')+' · état '+(ETAT[N.state]||'—'),
-      'GEL VIDÉO '+N.freezeVideo+' · plus long '+Math.round(N.freezeVideoMax)+' ms · qualité : '+(N.quality||'?')+(N.frozenSince?' · ⛔ FIGÉE':'')+(inIf?' · ⚠ clé dans la vidéo':''),
-      'TOUCHES '+N.keys+' · dernière '+N.keyLast+' ('+N.keyCode+') · reçue +'+Math.round(N.keyDelay)+' ms · max +'+Math.round(N.keyDelayMax)+' ms',
-      '        clic +'+Math.round(N.clickDelay)+' ms · max +'+Math.round(N.clickDelayMax)+' ms · focus page '+(has?'oui':'NON')+' · actif '+actif(),
-      'APPAREIL '+dev+' · fenêtre '+innerWidth+'×'+innerHeight+(heap?' · tas '+heap+' Mo':''),
-      'ESSAIS  '+labelEssais(),
-      'RÉSUMÉ  gel image max '+Math.round(N.maxGap)+' ms · gel vidéo max '+Math.round(N.freezeVideoMax)+' ms · touche max +'+Math.round(N.keyDelayMax)+' ms'
-    ];
+    var inP=!P.hidden,inIf=doc.activeElement&&doc.activeElement.tagName==='IFRAME',has=doc.hasFocus();
+    var fps=Math.round(N.frameWin/wl),tot=Math.round(N.frames/el);
+    fpsEl.textContent=fps+' images/s — '+(fps>=25?'bon':fps>=15?'moyen':'très saccadé')+(tot!==fps?'  (moyenne '+tot+'/s)':'');
+    warn.textContent=inP&&!inIf&&!has?'PAGE SANS FOCUS':(inP&&inIf?'FOCUS DANS LA VIDÉO':'');
+    warn.classList.toggle('on',!!warn.textContent);
+    var L=['TROU    plus long '+Math.round(N.maxGapWin)+' ms · >100 ms : '+N.slow100Win+' · >250 ms : '+N.slow250Win+'  [10 s]'];
+    if(N.lt===0&&N.freezeVideo===0)L.push('TÂCHES  longues : 0 · vidéo figée : jamais');
+    else{
+      L.push('TÂCHES  longues : '+N.lt+' · max '+Math.round(N.ltMax)+' ms');
+      if(N.freezeVideo)L.push('GEL VIDÉO '+N.freezeVideo+' · plus long '+Math.round(N.freezeVideoMax)+' ms · qualité : '+(N.quality||'?')+(N.frozenSince?' · ⛔ FIGÉE':''));
+    }
+    if(inP){
+      L.push('YOUTUBE '+Math.round(N.msgWin/wl)+' msg/s · dernier il y a '+(N.lastMsg?((now-N.lastMsg)/1000).toFixed(1)+' s':'—')+' · état '+(ETAT[N.state]||'—'));
+      L.push('TOUCHES '+N.keys+' · dernière '+N.keyLast+' ('+N.keyCode+') · reçue +'+Math.round(N.keyDelay)+' ms · max +'+Math.round(N.keyDelayMax)+' ms · clic +'+Math.round(N.clickDelay)+' ms');
+    }else if(N.keys){
+      L.push('TOUCHES '+N.keys+' · dernière '+N.keyLast+' ('+N.keyCode+') · reçue +'+Math.round(N.keyDelay)+' ms · max +'+Math.round(N.keyDelayMax)+' ms');
+    }
+    L.push('ESSAIS  '+labelEssais());
+    L.push('APPAREIL '+dev+(inP?' · fenêtre '+innerWidth+'×'+innerHeight+(heap?' · tas '+heap+' Mo':'')+' · actif '+actif():''));
     if(N.infoKeys)L.push('CLÉS info YouTube : '+N.infoKeys.slice(0,120));
     pre.textContent=L.join('\n');
   }
 
-  function start(){
-    if(running)return;
-    running=true;reset();dg.hidden=false;rafId=requestAnimationFrame(frame);
-  }
-  function stop(){
-    running=false;cancelAnimationFrame(rafId);dg.hidden=true;lastT=0;
-    if(!panel.hidden){panel.hidden=true;try{P.inert=false}catch(e){}}
-  }
+  running=true;rafId=requestAnimationFrame(frame);
   function tick(){
     var now=performance.now();
-    if(P.hidden){if(running)stop();return}
-    if(!running)start();else if(!panel.hidden)P.classList.add('menu'); /* le menu reste ouvert pendant les essais */
     if(now-winStart>=10000){N.frameWin=0;N.maxGapWin=0;N.slow100Win=0;N.slow250Win=0;N.msgWin=0;winStart=now}
     if(N.enterAt&&now-N.enterAt>3000)N.enterAt=0;
     /* vidéo figée : état « lecture » mais currentTime ne bouge plus depuis plus de 2 s */
@@ -2398,9 +2456,11 @@ var DG=(function(){
       if(!N.frozenSince){N.frozenSince=N.lastCurAt;N.freezeVideo++}
       var fd=now-N.frozenSince;if(fd>N.freezeVideoMax)N.freezeVideoMax=fd;
     }else if(N.frozenSince)N.frozenSince=0;
-    render();
+    if(!panel.hidden&&!P.hidden)P.classList.add('menu'); /* le menu reste ouvert pendant les essais */
+    if(chronos)render();
   }
   setInterval(tick,500);
+  sync();
 
   /* 3. messages de YouTube : comptés ici ; en mode « ignorer les infos », on ne lit que l'état et le temps
      (détection de gel) puis on arrête tout : la page n'est plus modifiée à chaque message */

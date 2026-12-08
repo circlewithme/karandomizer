@@ -623,12 +623,20 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 .tv .pl-curtain .pl-c-btn{display:none}
 .tv .pl-cover[data-mode=end]::after{content:"La roue arrive…";position:absolute;left:0;right:0;bottom:12%;text-align:center;font:700 clamp(18px,3vw,30px) Inter,sans-serif;color:#fff}
 
-/* [DEBUG-yt18] début — version d'ESSAI : mesures et interrupteurs du lecteur (supprimable d'un bloc) */
-#diag{position:fixed;left:0;top:0;z-index:60;max-width:min(98vw,980px);max-height:100dvh;overflow:hidden;padding:6px 10px;background:rgba(0,0,0,.8);color:#fff;font:15px/1.3 ui-monospace,Consolas,"Courier New",monospace;pointer-events:none;user-select:none;text-align:left}
+/* [DEBUG-yt18] début — version d'ESSAI : mesures et interrupteurs (supprimable d'un bloc) */
+/* la surimpression : compacte, en bas à gauche (elle ne cachait que le haut de l'écran avant) */
+#diag{position:fixed;left:0;bottom:0;z-index:60;max-width:min(98vw,980px);max-height:70dvh;overflow:hidden;padding:4px 9px;background:rgba(0,0,0,.82);color:#fff;font:13px/1.28 ui-monospace,Consolas,"Courier New",monospace;pointer-events:none;user-select:none;text-align:left}
 #diag[hidden]{display:none}
+#diag .dg-fps{margin:0 0 2px;font:700 16px/1.15 Inter,sans-serif;color:#ffd23f}
 #diag pre{margin:0;white-space:pre-wrap;font:inherit}
-#diag .dw{display:none;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#ffd23f;color:#2a1600;font:700 19px/1.2 Inter,sans-serif}
+#diag .dw{display:none;margin:4px 0 0;padding:3px 8px;border-radius:6px;background:#ffd23f;color:#2a1600;font:700 17px/1.2 Inter,sans-serif}
 #diag .dw.on{display:inline-block}
+@media(max-width:760px){#diag{bottom:calc(var(--navh) + env(safe-area-inset-bottom))}}
+/* télé : au-dessus du bouton « Réglages du tirage », et au-dessus des commandes quand le lecteur est ouvert */
+html.tv #diag{bottom:58px}
+html.tv body:has(#player:not([hidden])) #diag{bottom:104px}
+/* le bouton « 🔧 Essais » de l'en-tête, à côté des autres */
+#diag-open{order:3;flex:none;min-height:40px;margin-left:4px;padding:0 12px;border-radius:999px;border:2px solid #ffd23f;background:rgba(255,210,63,.14);color:#fff;font:700 13px Inter,sans-serif;cursor:pointer}
 #diag-tools{position:absolute;top:10px;right:12px;z-index:6}
 #diag-tools button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid #ffd23f;background:rgba(35,8,29,.92);color:#ffd23f;font:700 14px Inter,sans-serif}
 .tv .player:not(.menu) #diag-tools{visibility:hidden;opacity:0}
@@ -638,11 +646,16 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 #diag-panel[hidden]{display:none}
 #diag-panel .dg-box{width:min(700px,94vw);max-height:92dvh;overflow:auto;padding:14px 16px 18px;border-radius:16px;background:#1a0616;box-shadow:0 0 0 2px #ffd23f,0 20px 60px #000;color:#fff;font:15px/1.3 Inter,sans-serif}
 #diag-panel h2{margin:0 0 10px;font:400 20px/1.1 Bungee,Impact,sans-serif;color:#ffd23f}
+#diag-panel .dg-sec{margin:12px 0 2px;font:700 13px Inter,sans-serif;color:#ffb6d6;text-transform:uppercase;letter-spacing:.04em}
 #diag-panel button,#diag-panel a.dg-a{display:block;box-sizing:border-box;width:100%;min-height:44px;margin:6px 0;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#fff;font:600 15px Inter,sans-serif;text-align:left;text-decoration:none}
 #diag-panel button[aria-pressed=true]{background:#ffd23f;color:#2a1600;border-color:#ffd23f}
+#diag-panel #diag-chronos[aria-pressed=true]{background:rgba(255,255,255,.14);color:#fff;border-color:#ffd23f}
+#diag-panel #diag-all{border-color:#ffd23f;color:#ffd23f;font-weight:700}
+#diag-panel #diag-all[aria-pressed=true]{background:#e0527a;border-color:#e0527a;color:#fff}
 #diag-panel button:focus-visible,#diag-panel a.dg-a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
 #diag-panel .dg-close{text-align:center;font-weight:700}
 #diag-panel .dg-hint{margin:10px 0 4px;font-size:13px;color:#f3d9e6}
+/* interrupteurs du lecteur */
 .dg-nobulbs .pl-frame{animation:none!important}
 .dg-noframe .pl-frame{background:#000!important;padding:0!important;box-shadow:none!important;animation:none!important}
 .dg-nocover .pl-cover{display:none!important}
@@ -650,4 +663,42 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 .dg-flat #player{background:#000!important}
 .dg-flat #player::before,.dg-flat #player::after{display:none!important}
 .dg-nocalque .pl-top,.dg-nocalque .pl-bar,.dg-nocalque .pl-body,.dg-nocalque #diag-tools{visibility:hidden!important}
+/* interrupteurs GLOBAUX (classes sur <html>) : on enlève une famille d'effets à toute la page */
+html.dg-g-flat *,html.dg-g-flat *::before,html.dg-g-flat *::after{background-image:none!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;clip-path:none!important;mask:none!important}
+html.dg-g-flat *::before,html.dg-g-flat *::after{content:none!important}
+/* fonds unis de secours pour que tout reste lisible */
+html.dg-g-flat body{background-color:#23081d!important}
+html.dg-g-flat .screen{background-color:#23081d!important}
+html.dg-g-flat .spot{background-color:#ffd23f!important;color:#2a1600!important}
+html.dg-g-flat .tile.hasard[aria-pressed=true]{background-color:#f2a516!important}
+html.dg-g-flat .pic{background-color:#3a1030!important}
+html.dg-g-flat .whub{background-color:#4a1640!important}
+html.dg-g-flat .spinbtn{background-color:#ffd23f!important;color:#2a1600!important}
+html.dg-g-flat .wwin{background-color:#3a1030!important}
+html.dg-g-flat .player{background-color:#1a0616!important}
+html.dg-g-flat .pl-frame{background-color:#2a0a24!important}
+html.dg-g-flat .pl-bar{background-color:#1f0619!important}
+html.dg-g-flat .pl-curtain{background-color:#3a0a29!important}
+html.dg-g-flat #diag-panel .dg-box{background-color:#1a0616!important}
+html.dg-g-noanim *,html.dg-g-noanim *::before,html.dg-g-noanim *::after{animation:none!important;transition:none!important}
+/* l'écran de démarrage n'a pas d'animation pour disparaître : sans animation il resterait devant l'appli */
+html.dg-g-noanim #splash,html.dg-g-nosplash #splash{display:none!important}
+html.dg-g-noradius *,html.dg-g-noradius *::before,html.dg-g-noradius *::after{border-radius:0!important}
+/* le décor (lueurs, projecteur, roue, cadre d'ampoules) sans le moindre dégradé animé */
+html.dg-g-nosplash .screen{background:#23081d!important;box-shadow:none!important;animation:none!important}
+html.dg-g-nosplash .spot{background:#ffd23f!important;box-shadow:none!important}
+html.dg-g-nosplash .whub{background:#4a1640!important;box-shadow:none!important}
+html.dg-g-nosplash .spinbtn{background:#ffd23f!important;box-shadow:none!important}
+html.dg-g-nosplash .wwin{background:#3a1030!important;box-shadow:none!important;animation:none!important}
+html.dg-g-nosplash .drum.winner h2{animation:none!important;text-shadow:none!important}
+html.dg-g-nosplash .player::before{display:none!important}
+html.dg-g-nosplash .pl-frame{background:#2a0a24!important;box-shadow:none!important;animation:none!important}
+html.dg-g-nosplash .pl-curtain{background:#3a0a29!important}
+/* calques et transformations : globalement enlevés, sauf les quelques éléments qui en ont besoin pour rester à leur place */
+html.dg-g-nolayer *,html.dg-g-nolayer *::before,html.dg-g-nolayer *::after{will-change:auto!important}
+html.dg-g-nolayer *{transform:none!important;opacity:1!important}
+html.dg-g-nolayer .wwin{transform:translate(-50%,-50%) scale(.8)!important}
+html.dg-g-nolayer #tv-letter{transform:translateY(-50%)!important}
+html.dg-g-nolayer .draw>.filters{transform:translateX(105%)!important}
+html.dg-g-nolayer #v-tirage.opts .draw>.filters{transform:none!important}
 /* [DEBUG-yt18] fin */
