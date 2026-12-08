@@ -112,6 +112,7 @@ async function startServer() {
 // ---------- Faux iTunes / ReccoBeats / Wikipédia ----------
 const ITUNES = {
   africa: [{ trackName: "Africa", artistName: "Toto", releaseDate: "1982-04-08T07:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/test/100x100bb.jpg" }],
+  bohemian: [{ trackName: "Bohemian Rhapsody", artistName: "Queen", releaseDate: "1975-10-31T07:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/test/100x100bb.jpg" }],
 };
 
 let browser, dzQuota = 0;
@@ -366,8 +367,10 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await ctx.close();
 });
 
-test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ base }) => {
-  const { ctx, page } = await newPhone(base, SEED);
+test("Appli Android TV : accueil à tuiles, Retour vers l'accueil, quitter", async ({ base }) => {
+  // une vidéo YouTube valide pour la dernière chanson : le lecteur a une vidéo et une liste d'autres vidéos
+  const SEED_TV = { ...SEED, s6: { ...SEED.s6, link: "https://www.youtube.com/watch?v=aaaaaaaaaa1" } };
+  const { ctx, page } = await newPhone(base, SEED_TV);
   // on fait croire à la page qu'elle tourne dans l'enveloppe Android (fausse extension « App » de Capacitor)
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
@@ -376,17 +379,307 @@ test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ ba
     Object.defineProperty(screen, "height", { get: () => 540 });
     window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
   });
+  await page.setViewportSize({ width: 960, height: 540 });
   await page.reload();
-  await page.waitForSelector("#screen");
+  await page.waitForSelector("#v-accueil", { state: "visible" });
+  const clean = (s) => s.replace(/\s+/g, " ").trim();
   check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode TV (sans écran tactile) n'est pas activé");
   check(await page.locator("#acc-google").isHidden(), "le bouton Google reste visible dans l'appli");
-  await tab(page, "catalogue");
-  await page.locator("#list [data-open], #list .row, #list li").first().click();
+  await until(() => page.locator("#v-accueil").isVisible(), 5000, "accueil affiché à l'ouverture");
+  check(await page.locator("#v-tirage").isHidden(), "le tirage ne devrait pas être affiché à l'ouverture");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.hv === "tirage"), "« Tirer au sort » devrait avoir le focus à l'ouverture");
+  const noms = (await page.locator("#v-accueil .nm").allInnerTexts()).map(clean);
+  check(JSON.stringify(noms) === JSON.stringify(["Tirer au sort", "Qui chante ?", "Catalogue", "Trouver des chansons", "Réglages"]), "tuiles inattendues : " + noms.join(" | "));
+  check(clean(await page.locator("#home-people").innerText()) === "Vous seul", "légende « Qui chante ? » inattendue");
+  check(clean(await page.locator("#home-count").innerText()) === "6 chansons", "légende du catalogue inattendue");
+  check((await page.locator('#v-accueil [data-hv="ajouter"] .cap, #v-accueil [data-hv="reglages"] .cap').count()) === 0, "« Trouver des chansons » et « Réglages » ne devraient pas avoir de légende");
+  check(await page.locator("nav.tabs").isHidden(), "les onglets devraient être cachés sur la télé");
+  check(await page.locator("#t-reglages").isHidden(), "le bouton ⚙ de l'en-tête devrait être caché sur la télé");
+
+  // chaque tuile ouvre son écran ; Échap revient à l'accueil, sur la tuile quittée
+  for (const [sel, view] of [['[data-hv="tirage"]', "#v-tirage"], ['[data-hv="catalogue"]', "#v-catalogue"], ['[data-hv="ajouter"]', "#v-ajouter"], ['[data-hv="reglages"]', "#v-reglages"]]) {
+    await page.click("#v-accueil " + sel);
+    check(await page.locator(view).isVisible(), sel + " n'ouvre pas " + view);
+    await page.keyboard.press("Escape");
+    check(await page.locator("#v-accueil").isVisible(), "Échap ne ramène pas à l'accueil depuis " + view);
+    check(await page.evaluate((s) => document.activeElement && document.activeElement.closest("#v-accueil") && document.activeElement.dataset.hv === s, sel.match(/data-hv="([^"]+)"/)[1]), "le focus devrait revenir sur la tuile quittée (" + view + ")");
+  }
+
+  // en mode télé, le bouton ← de Réglages ramène à l'accueil (comme Retour)
+  await page.click('#v-accueil [data-hv="reglages"]');
+  await page.click("#back");
+  check(await page.locator("#v-accueil").isVisible(), "le bouton ← de Réglages devrait ramener à l'accueil sur la télé");
+
+  // « Qui chante ? » ouvre la feuille des participants ; Échap la ferme et on reste sur l'accueil (un seul niveau)
+  await page.click('#v-accueil [data-home="people"]');
+  check(await page.locator("#sheet").isVisible(), "« Qui chante ? » devrait ouvrir la feuille des participants");
+  check(/Qui chante/.test(await page.locator("#sheet-box h2").innerText()), "la feuille ouverte n'est pas « Qui chante ? »");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#sheet").isHidden(), "Échap devrait fermer la feuille des participants");
+  check(await page.locator("#v-accueil").isVisible(), "on devrait rester sur l'accueil après la fermeture de la feuille");
+
+  // panneau des réglages du tirage : Échap le ferme et on reste sur le tirage ; un autre Échap ramène à l'accueil
+  await page.click('#v-accueil [data-hv="tirage"]');
+  await page.click("#tv-opts");
+  check(await page.evaluate(() => document.querySelector("#v-tirage").classList.contains("opts")), "le panneau des réglages du tirage devrait s'ouvrir");
+  await page.keyboard.press("Escape");
+  check(!(await page.evaluate(() => document.querySelector("#v-tirage").classList.contains("opts"))), "Échap devrait fermer le panneau des réglages");
+  check(await page.locator("#v-tirage").isVisible(), "fermer le panneau ne devrait pas quitter le tirage");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#v-accueil").isVisible(), "un second Échap devrait ramener à l'accueil");
+
+  // Échap sur l'accueil : « Quitter ? », « Non » sélectionné ; Non reste sur l'accueil, Oui quitte
+  await page.keyboard.press("Escape");
+  check(await page.locator(".ask").isVisible(), "Échap sur l'accueil devrait demander « Quitter ? »");
+  check(/Quitter Kararoulette/.test(await page.locator(".ask").innerText()), "texte de la fenêtre « Quitter ? » inattendu");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.ask === "0"), "« Non » devrait être sélectionné d'emblée");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".ask").count()) === 0, "Échap devrait fermer la fenêtre « Quitter ? »");
+  check(await page.locator("#v-accueil").isVisible(), "« Non » devrait laisser sur l'accueil");
+  await page.keyboard.press("Escape");
+  await page.click('.ask [data-ask="1"]');
+  check(await page.evaluate(() => window.__exited === true), "« Oui » devrait quitter l'appli");
+
+  // lecteur : Échap fait exactement comme le bouton Retour (liste des vidéos → menu → fermeture), puis la fiche
+  await page.click('#v-accueil [data-hv="catalogue"]');
+  await page.locator("#list .card", { hasText: "Ne me quitte pas" }).click();
   await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  await page.click("#sheet [data-yt]");
+  check(await page.locator("#player").isVisible(), "la vidéo devrait s'ouvrir depuis la fiche");
+  await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 3000, "menu du lecteur ouvert");
+  await page.evaluate(() => document.querySelector("#player [data-ytmore]").click());
+  check(await page.evaluate(() => document.querySelector("#player [data-ytmore]").getAttribute("aria-expanded") === "true"), "la liste des vidéos devrait être dépliée");
+  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => document.querySelector("#player [data-ytmore]").getAttribute("aria-expanded") === "false"), "Échap devrait d'abord replier la liste des vidéos");
+  check(await page.locator("#player").isVisible(), "le lecteur devrait rester ouvert après la liste");
+  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => !document.querySelector("#player").classList.contains("menu")), "Échap devrait ensuite fermer le menu du lecteur");
+  check(await page.locator("#player").isVisible(), "le lecteur devrait rester ouvert après le menu");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#player").isHidden(), "un troisième Échap devrait fermer le lecteur");
+  check(await page.locator("#sheet").isVisible(), "la fiche devrait rester ouverte après le lecteur");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#sheet").isHidden(), "Échap devrait ensuite fermer la fiche");
+
+  // le bouton Retour de la télécommande suit la même règle (on est encore sur le catalogue)
   await page.evaluate(() => window.__back());
-  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "« retour » ne ferme pas la fiche");
+  check(await page.locator("#v-accueil").isVisible(), "le bouton Retour de la télécommande devrait ramener à l'accueil");
+  await ctx.close();
+});
+
+test("Appli Android TV : titre d'écran, barre d'aide, halo de sélection", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    Object.defineProperty(screen, "width", { get: () => 960 });
+    Object.defineProperty(screen, "height", { get: () => 540 });
+  });
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.reload();
+  await page.waitForSelector("#v-accueil", { state: "visible" });
+  const clean = (s) => s.replace(/\s+/g, " ").trim();
+  const helpText = () => page.evaluate(() => document.querySelector("#tv-help").innerText.replace(/\s+/g, " ").trim());
+  await until(() => page.locator("#tv-help").isVisible(), 5000, "barre d'aide visible sur la télé");
+
+  // chaque écran : titre au centre et barre d'aide avec OK et le bon libellé de Retour
+  const screen = async (label, title, back) => {
+    check(await page.locator("#tv-title").isVisible(), label + " : titre d'écran absent");
+    check(clean(await page.locator("#tv-title").innerText()) === title, label + " : titre inattendu « " + clean(await page.locator("#tv-title").innerText()) + " »");
+    check(await page.locator("#tv-help").isVisible(), label + " : barre d'aide absente");
+    const t = await helpText();
+    check(/OK/.test(t) && /choisir/.test(t), label + " : la barre d'aide ne montre pas « OK choisir » : " + t);
+    check(t.includes("Retour : " + back), label + " : libellé de Retour inattendu : " + t);
+  };
+  await screen("Accueil", "ACCUEIL", "quitter");
+
+  // le halo de sélection (variante C) entoure la tuile sélectionnée, avec un triangle à gauche (ou dedans près du bord)
+  const halo = await page.evaluate(() => {
+    const a = document.activeElement, c = document.querySelector("#tv-cursor");
+    const r = a.getBoundingClientRect(), k = c.getBoundingClientRect();
+    return { w: getComputedStyle(a).outlineWidth, hidden: c.hidden, k: k.toJSON(), r: r.toJSON(), ww: innerWidth, wh: innerHeight };
+  });
+  check(halo.w === "5px", "l'élément actif devrait avoir un anneau de 5 px (outline), il a " + halo.w);
+  check(!halo.hidden, "le triangle de sélection devrait être visible sur l'accueil");
+  check(halo.k.left >= 0 && halo.k.top >= 0 && halo.k.right <= halo.ww && halo.k.bottom <= halo.wh, "le triangle de sélection sort de l'écran : " + JSON.stringify(halo.k));
+  check(halo.k.right <= halo.r.left || halo.k.left >= halo.r.left, "le triangle devrait être à gauche de l'élément, ou dedans près du bord : " + JSON.stringify(halo));
+
+  for (const [hv, title] of [["tirage", "TIRAGE"], ["catalogue", "CATALOGUE"], ["ajouter", "TROUVER DES CHANSONS"], ["reglages", "RÉGLAGES"]]) {
+    await page.click(`#v-accueil [data-hv="${hv}"]`);
+    await until(() => page.locator("#v-" + hv).isVisible(), 3000, hv + " affiché");
+    await screen(hv, title, "accueil");
+    if (hv === "catalogue") {
+      check(/lettre précédente \/ suivante/.test(await helpText()), "le catalogue devrait rappeler ◀ ▶ lettre précédente / suivante : " + (await helpText()));
+      await page.selectOption("#c-sort", "recent");
+      await page.waitForTimeout(120);
+      check(!/lettre précédente/.test(await helpText()), "l'aide ◀ ▶ devrait disparaître avec le tri « Ajoutées récemment » : " + (await helpText()));
+      await page.selectOption("#c-sort", "title");
+      await page.waitForTimeout(120);
+      // feuille des filtres : son bouton de fermeture prend le focus, le triangle doit être replacé après l'animation
+      await page.click("#c-toggle");
+      await until(() => page.locator("#sheet").isVisible(), 3000, "feuille des filtres ouverte");
+      await page.waitForTimeout(500);
+      const fc = await page.evaluate(() => {
+        const a = document.activeElement, c = document.querySelector("#tv-cursor");
+        const r = a.getBoundingClientRect(), k = c.getBoundingClientRect();
+        return { hidden: c.hidden, k: k.toJSON(), r: r.toJSON(), ww: innerWidth, wh: innerHeight };
+      });
+      check(!fc.hidden && fc.k.left >= 0 && fc.k.top >= 0 && fc.k.right <= fc.ww && fc.k.bottom <= fc.wh, "le triangle de la feuille des filtres est mal placé : " + JSON.stringify(fc));
+      check(fc.k.right <= fc.r.left, "le triangle devrait être à gauche du bouton de fermeture : " + JSON.stringify(fc));
+      await page.keyboard.press("Escape");
+      await until(() => page.locator("#sheet").isHidden(), 3000, "feuille des filtres fermée");
+    }
+    await page.keyboard.press("Escape");
+    await until(() => page.locator("#v-accueil").isVisible(), 3000, "retour à l'accueil depuis " + hv);
+  }
+
+  // accueil et tirage tiennent dans 960 × 540 sans défiler, résultat d'un tirage compris
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "l'accueil dépasse 540 px de haut");
+  await page.click('#v-accueil [data-hv="tirage"]');
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "l'écran de tirage dépasse 540 px de haut");
+  await page.click("#screen #spot");
+  await until(() => page.locator("#screen [data-pdone]").isVisible(), 8000, "résultat du tirage affiché");
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "le tirage avec son résultat dépasse 540 px de haut");
+  const res = await page.evaluate(() => {
+    const b = document.querySelector("#screen [data-pdone]").getBoundingClientRect(), h = document.querySelector("#tv-help").getBoundingClientRect();
+    return { visible: b.bottom <= innerHeight && b.top >= 0, above: b.bottom <= h.top };
+  });
+  check(res.visible && res.above, "le bouton « J'ai chanté » du résultat n'est pas entièrement visible au-dessus de la barre d'aide");
+
+  // catalogue : le dernier élément atteint au focus reste au-dessus de la barre d'aide
+  await page.keyboard.press("Escape");
+  await page.click('#v-accueil [data-hv="catalogue"]');
+  await until(() => page.locator("#v-catalogue").isVisible(), 3000, "catalogue affiché");
+  const last = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("#list .card")], a = cards[cards.length - 1];
+    a.focus();
+    const r = a.getBoundingClientRect(), h = document.querySelector("#tv-help").getBoundingClientRect();
+    return { hidden: a !== document.activeElement, bottom: r.bottom, top: h.top, ok: r.bottom <= h.top };
+  });
+  check(!last.hidden && last.ok, "le dernier élément du catalogue passe sous la barre d'aide (" + JSON.stringify(last) + ")");
+  // champ de saisie en édition : « Retour : fermer le clavier » ; on sort : libellé normal
+  await page.evaluate(() => document.querySelector("#q").focus());
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  check((await helpText()).includes("Retour : fermer le clavier"), "un champ en édition devrait afficher « Retour : fermer le clavier » : " + (await helpText()));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(150);
+  check(!/fermer le clavier/.test(await helpText()), "le libellé « fermer le clavier » devrait disparaître après la sortie du champ : " + (await helpText()));
+
+  // feuille ouverte, panneau des réglages du tirage : « Retour : fermer » ; fermés : on revient au libellé de l'écran
+  await page.keyboard.press("Escape");
+  await page.click('#v-accueil [data-home="people"]');
+  await until(() => page.locator("#sheet").isVisible(), 3000, "feuille « Qui chante ? » ouverte");
+  check((await helpText()).includes("Retour : fermer"), "une feuille ouverte devrait afficher « Retour : fermer » : " + (await helpText()));
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#sheet").isHidden(), 3000, "feuille fermée");
+  check((await helpText()).includes("Retour : quitter"), "feuille fermée : « Retour : quitter » attendu sur l'accueil : " + (await helpText()));
+  await page.click('#v-accueil [data-hv="tirage"]');
+  await page.click("#tv-opts");
+  await until(() => page.evaluate(() => document.querySelector("#v-tirage").classList.contains("opts")), 3000, "panneau des réglages ouvert");
+  check((await helpText()).includes("Retour : fermer"), "le panneau des réglages devrait afficher « Retour : fermer » : " + (await helpText()));
+  // le panneau glisse en translateX : le triangle doit être replacé après le glissement, juste à gauche du bouton sélectionné
+  await page.waitForTimeout(500);
+  const pc = await page.evaluate(() => {
+    const a = document.activeElement, c = document.querySelector("#tv-cursor");
+    const r = a.getBoundingClientRect(), k = c.getBoundingClientRect();
+    return { hidden: c.hidden, k: k.toJSON(), r: r.toJSON(), ww: innerWidth, wh: innerHeight };
+  });
+  check(!pc.hidden && pc.k.left >= 0 && pc.k.top >= 0 && pc.k.right <= pc.ww && pc.k.bottom <= pc.wh, "le triangle du panneau des réglages est mal placé : " + JSON.stringify(pc));
+  check(pc.k.right <= pc.r.left && pc.r.left - pc.k.right <= 12, "le triangle devrait être juste à gauche du bouton du panneau : " + JSON.stringify(pc));
+  await page.keyboard.press("Escape");
+  await until(() => page.evaluate(() => !document.querySelector("#v-tirage").classList.contains("opts")), 3000, "panneau des réglages fermé");
+  check((await helpText()).includes("Retour : accueil"), "panneau fermé : « Retour : accueil » attendu sur le tirage : " + (await helpText()));
+
+  // lecteur ouvert : pas de barre d'aide par-dessus la vidéo ; fermé : elle revient
+  await page.keyboard.press("Escape");
+  await page.click('#v-accueil [data-hv="catalogue"]');
+  await page.locator("#list .card", { hasText: "Ne me quitte pas" }).click();
+  await until(() => page.locator("#sheet").isVisible(), 3000, "fiche ouverte");
+  await page.click("#sheet [data-yt]");
+  await until(() => page.locator("#player").isVisible(), 3000, "lecteur ouvert");
+  check(await page.locator("#tv-help").isHidden(), "la barre d'aide devrait être cachée pendant le lecteur");
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#player").isHidden(), 3000, "lecteur fermé");
+  check(await page.locator("#tv-help").isVisible(), "la barre d'aide devrait revenir après le lecteur");
+  check((await helpText()).includes("Retour : fermer"), "la fiche toujours ouverte devrait afficher « Retour : fermer » : " + (await helpText()));
+  await page.keyboard.press("Escape");
+
+  // soirée à deux : un invité, le chanteur et les quatre boutons du résultat tiennent dans l'écran
+  await page.evaluate(() => localStorage.removeItem("karaoke-party"));
+  await page.reload();
+  await until(() => page.locator("#v-accueil").isVisible(), 5000, "accueil après remise à zéro de la soirée");
+  await page.click('#v-accueil [data-home="people"]');
+  await until(() => page.locator("#sheet").isVisible(), 3000, "feuille des participants ouverte");
+  await page.evaluate(() => { const i = document.querySelector("#p-guest"); i.readOnly = false; i.value = "Léa"; });
+  await page.click("[data-pguest]");
+  await until(() => page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-party") || "{}").people || []).some((p) => p.name === "Léa")), 3000, "invitée ajoutée à la soirée");
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.locator("#sheet").isHidden(), 3000, "feuille des participants fermée");
+  await page.click('#v-accueil [data-hv="tirage"]');
+  await page.click("#screen #spot");
+  await until(() => page.locator("#screen [data-pskip]").isVisible(), 8000, "résultat de la soirée à deux affiché");
+  const two = await page.evaluate(() => {
+    const sc = document.querySelector("#screen"), h = document.querySelector("#tv-help").getBoundingClientRect();
+    const btns = [...sc.querySelectorAll("button")], last = btns[btns.length - 1];
+    const r = last.getBoundingClientRect();
+    return { singer: !!sc.querySelector(".singer"), last: last.textContent.replace(/\s+/g, " ").trim(), bottom: r.bottom, helpTop: h.top, all: btns.every((b) => { const x = b.getBoundingClientRect(); return x.top >= 0 && x.bottom <= h.top; }) };
+  });
+  check(two.singer, "le résultat de la soirée devrait montrer le chanteur");
+  check(two.all && two.bottom <= two.helpTop, "un bouton du résultat de la soirée est coupé ou passe sous la barre d'aide : " + JSON.stringify(two));
+  // bandeau d'aperçu : 29 px de moins pour l'écran de tirage et le panneau
+  await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+  await page.waitForTimeout(200);
+  const pv = await page.evaluate(() => {
+    const sc = document.querySelector("#screen"), h = document.querySelector("#tv-help").getBoundingClientRect();
+    const btns = [...sc.querySelectorAll("button")], last = btns[btns.length - 1];
+    return { scrollH: document.documentElement.scrollHeight, innerH: innerHeight, screenH: sc.getBoundingClientRect().height, lastBottom: last.getBoundingClientRect().bottom, helpTop: h.top };
+  });
+  check(pv.scrollH <= pv.innerH, "avec le bandeau d'aperçu, la page de tirage dépasse 540 px : " + JSON.stringify(pv));
+  check(pv.screenH < 422, "le bandeau d'aperçu devrait réduire la hauteur de l'écran de tirage : " + JSON.stringify(pv));
+  check(pv.lastBottom <= pv.helpTop, "avec le bandeau d'aperçu, le dernier bouton du résultat passe sous la barre d'aide : " + JSON.stringify(pv));
+  await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; });
+  await ctx.close();
+});
+
+test("Téléphone : onglets alignés sur l'accueil télé, rien de coupé", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  const tabs = await page.evaluate(() =>
+    [...document.querySelectorAll("nav.tabs button")].map((b) => {
+      const em = b.querySelector(".em");
+      const box = b.getBoundingClientRect();
+      return { id: b.id, label: b.textContent.replace(em ? em.textContent : "", "").trim(), em: em ? em.textContent : "", height: box.height, cut: b.scrollWidth > b.clientWidth };
+    })
+  );
+  check(JSON.stringify(tabs.map((t) => t.id)) === JSON.stringify(["t-tirage", "t-catalogue", "t-ajouter"]), "onglets inattendus : " + tabs.map((t) => t.id).join(" | "));
+  check(JSON.stringify(tabs.map((t) => t.label)) === JSON.stringify(["Tirer au sort", "Catalogue", "Trouver des chansons"]), "libellés d'onglets inattendus : " + tabs.map((t) => t.label).join(" | "));
+  check(JSON.stringify(tabs.map((t) => t.em)) === JSON.stringify(["🎡", "📚", "🔎"]), "émojis d'onglets inattendus : " + tabs.map((t) => t.em).join(" | "));
+  check(tabs.every((t) => !t.cut), "un libellé d'onglet est coupé : " + JSON.stringify(tabs));
+  check(tabs.every((t) => t.height >= 44), "un onglet fait moins de 44 px de haut : " + JSON.stringify(tabs));
+  const box = await page.locator("#spot").boundingBox();
+  check(box && box.y >= 0 && box.y + box.height <= 844 - 70, "le bouton « Tirer au sort » devrait rester visible sans faire défiler");
+  await tab(page, "ajouter");
+  check((await page.locator("#search h3").innerText()).trim() === "Trouver des chansons", "le titre de l'écran n'est pas « Trouver des chansons »");
+  await ctx.close();
+});
+
+test("Appli Android téléphone : onglets visibles, bouton retour inchangé", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check(!(await page.evaluate(() => document.documentElement.classList.contains("tv"))), "un téléphone ne devrait pas être pris pour une télé");
+  check(await page.locator("#v-accueil").isHidden(), "l'accueil ne devrait pas apparaître sur téléphone");
+  check(await page.locator("#tv-title").isHidden(), "le titre d'écran de la télé ne devrait pas apparaître sur téléphone");
+  check(await page.locator("#tv-help").isHidden(), "la barre d'aide de la télé ne devrait pas apparaître sur téléphone");
+  check(await page.locator("#tv-cursor").isHidden(), "le triangle de sélection de la télé ne devrait pas apparaître sur téléphone");
+  check(await page.locator("nav.tabs").isVisible(), "les onglets devraient rester visibles sur téléphone");
+  check(await page.locator("#t-reglages").isVisible(), "le bouton ⚙ devrait rester visible sur téléphone");
+  await tab(page, "catalogue");
   await page.evaluate(() => window.__back());
-  check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage");
+  check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage sur téléphone");
   await page.evaluate(() => window.__back());
   check(await page.evaluate(() => window.__exited === true), "« retour » sur le tirage ne quitte pas l'appli");
   await ctx.close();
@@ -710,6 +1003,104 @@ test("Compte : connexion Google native dans l'appli Android", async ({ base }) =
   await until(() => page.locator("#acc-on").isVisible(), 15000, "connecté avec Google via le jeton natif");
   check(/chanteur@exemple\.fr/.test(await page.locator("#acc-on").innerText()), "l'e-mail Google devrait s'afficher");
   await ctx.close();
+});
+
+test("Dicter : le bouton remplit la recherche et lance iTunes, messages simples", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  // fausse enveloppe Android avec un faux module de reconnaissance vocale (aucun micro ici)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    const st = (window.__speech = { permission: "granted", matches: ["Bohemian Rhapsody"], options: null });
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "appStateChange") window.__appState = f; }, exitApp() {} },
+      SpeechRecognition: {
+        available: async () => ({ available: true }),
+        checkPermissions: async () => ({ speechRecognition: st.permission }),
+        requestPermissions: async () => ({ speechRecognition: st.permission }),
+        start: (o) => {
+          st.options = o;
+          if (!st.defer) return Promise.resolve({ matches: st.matches });
+          return new Promise((res) => { st.finish = () => res({ matches: st.matches }); });
+        },
+      } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "ajouter");
+  await until(() => page.locator("#dictate").isVisible(), 5000, "« 🎤 Dicter » visible quand le module existe");
+  await page.click("#dictate");
+  await until(async () => (await page.inputValue("#s-q")) === "Bohemian Rhapsody", 5000, "le champ devrait contenir la phrase dictée");
+  await until(async () => (await page.locator("#results li").count()) > 0, 10000, "la recherche iTunes devrait s'afficher après la dictée");
+  check(/Queen/.test(await page.locator("#results").innerText()), "les résultats iTunes devraient s'afficher après la dictée");
+  check((await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", "le bouton devrait revenir à « 🎤 Dicter »");
+  check(!(await page.locator("#dictate").isDisabled()), "le bouton devrait être réactivé après la dictée");
+  check(await page.evaluate(() => window.__speech.options && window.__speech.options.language) === "fr-FR", "la dictée devrait être demandée en français");
+
+  // pendant la dictée, l'appli passe en arrière-plan (fenêtre système) : la soirée ne doit pas être vidée
+  await page.evaluate(() => localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Vous" }, { id: "g1", kind: "guest", name: "Léa" }], round: [], done: [], cur: null })));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "ajouter");
+  await page.evaluate(() => { window.__speech.defer = true; });
+  await page.click("#dictate");
+  await until(() => page.evaluate(() => typeof window.__speech.finish === "function"), 5000, "dictée en attente (fenêtre système ouverte)");
+  await page.evaluate(() => window.__appState({ isActive: false }));
+  check(await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-party") || "{}").people || []).some((p) => p.name === "Léa")), "la soirée ne devrait pas être remise à zéro pendant la dictée");
+  await page.evaluate(() => { window.__speech.finish(); window.__speech.defer = false; });
+  await until(async () => (await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", 5000, "bouton remis en état après la dictée en attente");
+
+  // micro refusé : message clair, champ inchangé
+  await page.evaluate(() => { window.__speech.permission = "denied"; });
+  await page.fill("#s-q", "Africa");
+  await page.click("#dictate");
+  await until(async () => /Autorisez le micro/.test(await page.locator("#s-status").innerText()), 5000, "message « autorisez le micro »");
+  check((await page.inputValue("#s-q")) === "Africa", "le champ ne devrait pas changer quand le micro est refusé");
+  check((await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", "le bouton devrait revenir à « 🎤 Dicter » après un refus");
+
+  // rien compris : message simple, bouton remis en état
+  await page.evaluate(() => { window.__speech.permission = "granted"; window.__speech.matches = []; });
+  await page.click("#dictate");
+  await until(async () => /Je n'ai pas compris/.test(await page.locator("#s-status").innerText()), 5000, "message « je n'ai pas compris »");
+  check((await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", "le bouton devrait revenir à « 🎤 Dicter » après un échec");
+  await ctx.close();
+});
+
+test("Dicter : bouton caché sans module, et sur la télé après le champ", async ({ base }) => {
+  // navigateur normal : pas de module
+  const A = await newPhone(base, SEED);
+  await tab(A.page, "ajouter");
+  check(await A.page.locator("#dictate").isHidden(), "dans un navigateur, « 🎤 Dicter » doit rester caché");
+  await A.ctx.close();
+
+  // appli Android d'avant le module : le bouton reste caché aussi
+  const B = await newPhone(base, SEED);
+  await B.ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener() {}, exitApp() {} } } };
+  });
+  await B.page.reload();
+  await B.page.waitForSelector("#screen");
+  await tab(B.page, "ajouter");
+  check(await B.page.locator("#dictate").isHidden(), "dans l'appli sans module, « 🎤 Dicter » doit rester caché");
+  await B.ctx.close();
+
+  // télé : le bouton existe et la télécommande passe du champ à « 🎤 Dicter »
+  const T = await newPhone(base, SEED);
+  await T.ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    Object.defineProperty(screen, "width", { get: () => 960 });
+    Object.defineProperty(screen, "height", { get: () => 540 });
+    window.Capacitor = { Plugins: { App: { addListener() {}, exitApp() {} },
+      SpeechRecognition: { available: async () => ({ available: true }), checkPermissions: async () => ({ speechRecognition: "granted" }), requestPermissions: async () => ({ speechRecognition: "granted" }), start: async () => ({ matches: ["Africa"] }) } } };
+  });
+  await T.page.setViewportSize({ width: 960, height: 540 });
+  await T.page.reload();
+  await T.page.waitForSelector("#v-accueil", { state: "visible" });
+  await T.page.click('#v-accueil [data-hv="ajouter"]');
+  await until(() => T.page.locator("#dictate").isVisible(), 5000, "« 🎤 Dicter » visible sur la télé");
+  await T.page.focus("#s-q");
+  await T.page.keyboard.press("Tab");
+  check(await T.page.evaluate(() => document.activeElement && document.activeElement.id) === "dictate", "sur la télé, la touche Tab devrait passer du champ à « 🎤 Dicter »");
+  await T.ctx.close();
 });
 
 test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé", async ({ base }) => {
