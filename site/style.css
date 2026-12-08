@@ -201,6 +201,9 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .search input{padding-left:42px}
 .ctrow{display:flex;align-items:center;gap:8px}
 .ctrow .count{flex:1}
+/* écran Ajouter : le champ garde une largeur lisible, « 🎤 Dicter » et « Chercher » passent dessous sur téléphone */
+#v-ajouter .ctrow{flex-wrap:wrap}
+#v-ajouter .ctrow .search{flex:1 1 240px}
 .sortlab select{width:auto;min-height:44px;padding:6px 10px;font-size:15px}
 .list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
 .list li.hint{grid-column:1/-1;padding:12px 0}

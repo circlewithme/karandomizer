@@ -100,7 +100,8 @@
   <form class="panel" id="search">
     <h3>Ajouter une chanson</h3>
     <div class="ctrow">
-      <label class="search" style="flex:1"><span class="sr">Titre ou artiste</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="s-q" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"></label>
+      <label class="search"><span class="sr">Titre ou artiste</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="s-q" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"></label>
+      <button class="btn" type="button" id="dictate" hidden aria-label="Dicter le titre ou l'artiste">🎤 Dicter</button>
       <button class="btn main" type="submit" id="s-go">Chercher</button>
     </div>
     <p class="hint" id="s-hint">Les classiques s'affichent pendant que vous tapez. « Chercher » interroge aussi iTunes pour trouver la pochette et l'année.</p>

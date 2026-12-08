@@ -112,6 +112,7 @@ async function startServer() {
 // ---------- Faux iTunes / ReccoBeats / Wikipédia ----------
 const ITUNES = {
   africa: [{ trackName: "Africa", artistName: "Toto", releaseDate: "1982-04-08T07:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/test/100x100bb.jpg" }],
+  bohemian: [{ trackName: "Bohemian Rhapsody", artistName: "Queen", releaseDate: "1975-10-31T07:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/test/100x100bb.jpg" }],
 };
 
 let browser, dzQuota = 0;
@@ -981,6 +982,104 @@ test("Compte : connexion Google native dans l'appli Android", async ({ base }) =
   await until(() => page.locator("#acc-on").isVisible(), 15000, "connecté avec Google via le jeton natif");
   check(/chanteur@exemple\.fr/.test(await page.locator("#acc-on").innerText()), "l'e-mail Google devrait s'afficher");
   await ctx.close();
+});
+
+test("Dicter : le bouton remplit la recherche et lance iTunes, messages simples", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  // fausse enveloppe Android avec un faux module de reconnaissance vocale (aucun micro ici)
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    const st = (window.__speech = { permission: "granted", matches: ["Bohemian Rhapsody"], options: null });
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "appStateChange") window.__appState = f; }, exitApp() {} },
+      SpeechRecognition: {
+        available: async () => ({ available: true }),
+        checkPermissions: async () => ({ speechRecognition: st.permission }),
+        requestPermissions: async () => ({ speechRecognition: st.permission }),
+        start: (o) => {
+          st.options = o;
+          if (!st.defer) return Promise.resolve({ matches: st.matches });
+          return new Promise((res) => { st.finish = () => res({ matches: st.matches }); });
+        },
+      } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "ajouter");
+  await until(() => page.locator("#dictate").isVisible(), 5000, "« 🎤 Dicter » visible quand le module existe");
+  await page.click("#dictate");
+  await until(async () => (await page.inputValue("#s-q")) === "Bohemian Rhapsody", 5000, "le champ devrait contenir la phrase dictée");
+  await until(async () => (await page.locator("#results li").count()) > 0, 10000, "la recherche iTunes devrait s'afficher après la dictée");
+  check(/Queen/.test(await page.locator("#results").innerText()), "les résultats iTunes devraient s'afficher après la dictée");
+  check((await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", "le bouton devrait revenir à « 🎤 Dicter »");
+  check(!(await page.locator("#dictate").isDisabled()), "le bouton devrait être réactivé après la dictée");
+  check(await page.evaluate(() => window.__speech.options && window.__speech.options.language) === "fr-FR", "la dictée devrait être demandée en français");
+
+  // pendant la dictée, l'appli passe en arrière-plan (fenêtre système) : la soirée ne doit pas être vidée
+  await page.evaluate(() => localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Vous" }, { id: "g1", kind: "guest", name: "Léa" }], round: [], done: [], cur: null })));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "ajouter");
+  await page.evaluate(() => { window.__speech.defer = true; });
+  await page.click("#dictate");
+  await until(() => page.evaluate(() => typeof window.__speech.finish === "function"), 5000, "dictée en attente (fenêtre système ouverte)");
+  await page.evaluate(() => window.__appState({ isActive: false }));
+  check(await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-party") || "{}").people || []).some((p) => p.name === "Léa")), "la soirée ne devrait pas être remise à zéro pendant la dictée");
+  await page.evaluate(() => { window.__speech.finish(); window.__speech.defer = false; });
+  await until(async () => (await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", 5000, "bouton remis en état après la dictée en attente");
+
+  // micro refusé : message clair, champ inchangé
+  await page.evaluate(() => { window.__speech.permission = "denied"; });
+  await page.fill("#s-q", "Africa");
+  await page.click("#dictate");
+  await until(async () => /Autorisez le micro/.test(await page.locator("#s-status").innerText()), 5000, "message « autorisez le micro »");
+  check((await page.inputValue("#s-q")) === "Africa", "le champ ne devrait pas changer quand le micro est refusé");
+  check((await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", "le bouton devrait revenir à « 🎤 Dicter » après un refus");
+
+  // rien compris : message simple, bouton remis en état
+  await page.evaluate(() => { window.__speech.permission = "granted"; window.__speech.matches = []; });
+  await page.click("#dictate");
+  await until(async () => /Je n'ai pas compris/.test(await page.locator("#s-status").innerText()), 5000, "message « je n'ai pas compris »");
+  check((await page.locator("#dictate").innerText()).trim() === "🎤 Dicter", "le bouton devrait revenir à « 🎤 Dicter » après un échec");
+  await ctx.close();
+});
+
+test("Dicter : bouton caché sans module, et sur la télé après le champ", async ({ base }) => {
+  // navigateur normal : pas de module
+  const A = await newPhone(base, SEED);
+  await tab(A.page, "ajouter");
+  check(await A.page.locator("#dictate").isHidden(), "dans un navigateur, « 🎤 Dicter » doit rester caché");
+  await A.ctx.close();
+
+  // appli Android d'avant le module : le bouton reste caché aussi
+  const B = await newPhone(base, SEED);
+  await B.ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener() {}, exitApp() {} } } };
+  });
+  await B.page.reload();
+  await B.page.waitForSelector("#screen");
+  await tab(B.page, "ajouter");
+  check(await B.page.locator("#dictate").isHidden(), "dans l'appli sans module, « 🎤 Dicter » doit rester caché");
+  await B.ctx.close();
+
+  // télé : le bouton existe et la télécommande passe du champ à « 🎤 Dicter »
+  const T = await newPhone(base, SEED);
+  await T.ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    Object.defineProperty(screen, "width", { get: () => 960 });
+    Object.defineProperty(screen, "height", { get: () => 540 });
+    window.Capacitor = { Plugins: { App: { addListener() {}, exitApp() {} },
+      SpeechRecognition: { available: async () => ({ available: true }), checkPermissions: async () => ({ speechRecognition: "granted" }), requestPermissions: async () => ({ speechRecognition: "granted" }), start: async () => ({ matches: ["Africa"] }) } } };
+  });
+  await T.page.setViewportSize({ width: 960, height: 540 });
+  await T.page.reload();
+  await T.page.waitForSelector("#v-accueil", { state: "visible" });
+  await T.page.click('#v-accueil [data-hv="ajouter"]');
+  await until(() => T.page.locator("#dictate").isVisible(), 5000, "« 🎤 Dicter » visible sur la télé");
+  await T.page.focus("#s-q");
+  await T.page.keyboard.press("Tab");
+  check(await T.page.evaluate(() => document.activeElement && document.activeElement.id) === "dictate", "sur la télé, la touche Tab devrait passer du champ à « 🎤 Dicter »");
+  await T.ctx.close();
 });
 
 test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé", async ({ base }) => {

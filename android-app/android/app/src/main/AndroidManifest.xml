@@ -4,6 +4,15 @@
     <!-- Android TV : pas d'écran tactile obligatoire, lancement depuis l'écran d'accueil TV -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <!-- dictée : micro facultatif (certaines télés n'en déclarent pas) -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- dictée : voir les services de reconnaissance vocale installés (Android 11 et plus) -->
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="true"
@@ -44,4 +53,5 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 </manifest>

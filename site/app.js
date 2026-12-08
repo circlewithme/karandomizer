@@ -432,6 +432,52 @@ $('#results').addEventListener('click',e=>{
   else if(t.dataset.add!==undefined){const r=itemFor(t.dataset.add);if(!r)return;stopAudio();openEdit(addSuggestion(r),{note:'Ajoutée ! Vérifiez et complétez la fiche.',fromAdd:true});$('#s-status').textContent='Ajoutée : '+r.title+(r.artist?' – '+r.artist:'')+'. Elle est dans le catalogue.';renderResults()}
 
 });
+// Dictée du titre ou de l'artiste : module natif de reconnaissance vocale (l'appli Android seulement, la WebView ne sait pas écouter)
+let dictating=false;   // vrai pendant l'écoute : la fenêtre système met l'appli en pause, la soirée ne doit pas être remise à zéro
+{
+  const db=$('#dictate');
+  const SR=/KararouletteApp/.test(navigator.userAgent)&&window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition||null;
+  if(db&&SR){
+    const say=t=>{$('#s-status').textContent=t};
+    const busy=on=>{db.disabled=on;db.textContent=on?'🎤 Je vous écoute…':'🎤 Dicter'};
+    const MIC='Autorisez le micro pour dicter : Paramètres Android › Applications › Kararoulette › Autorisations.';
+    const MIS='Je n\'ai pas compris. Réessayez en parlant près du micro.';
+    const KO='La dictée n\'a pas marché. Tapez le titre à la place.';
+    const NET='Pas de connexion pour la dictée. Tapez le titre à la place.';
+    // à la télé, après la recherche, le focus revient sur le premier résultat (ou sur le bouton Dicter)
+    const focusBack=()=>{
+      if(!document.documentElement.classList.contains('tv'))return;
+      const end=Date.now()+8000;
+      (function wait(){
+        if($('#s-go').disabled&&Date.now()<end)return setTimeout(wait,200);
+        const b=$('#results button')||db;try{b.focus({preventScroll:true})}catch(e){}
+      })();
+    };
+    db.addEventListener('click',async()=>{
+      busy(true);
+      try{
+        let p=await SR.checkPermissions();
+        if(!p||p.speechRecognition!=='granted')p=await SR.requestPermissions();
+        if(!p||p.speechRecognition!=='granted'){say(MIC);return}
+        dictating=true;
+        let tm;   // délai de sécurité : si la fenêtre système ne répond jamais, le bouton revient en état
+        const r=await Promise.race([SR.start({language:'fr-FR',maxResults:1,partialResults:false,popup:true}),
+          new Promise((_,ko)=>{tm=setTimeout(()=>ko(new Error('timeout')),60000)})]).finally(()=>clearTimeout(tm));
+        const t=String(r&&r.matches&&r.matches[0]||'').trim();
+        if(!t){say(MIS);return}
+        const q=$('#s-q');q.value=t;q.dispatchEvent(new Event('input'));$('#search').requestSubmit();focusBack();
+      }catch(e){
+        const code=String(e&&(e.message||e.code)||'');
+        if(!code||/^0$|cancel|annul|dismiss|abort/i.test(code))return;   // l'utilisateur a annulé : rien à dire
+        if(/permission|denied|not granted|refus/i.test(code))say(MIC);
+        else if(/no match|no speech|understand/i.test(code))say(MIS);
+        else if(/network|server|busy/i.test(code))say(NET);
+        else say(KO);
+      }finally{dictating=false;busy(false)}
+    });
+    Promise.resolve().then(()=>SR.available()).then(r=>{if(r&&r.available===true)db.hidden=false}).catch(()=>{});
+  }
+}
 
 /* import + file d'attente iTunes */
 let qRun=false,qPause=false,qNote='',qTotal=0,seqN=Date.now();
@@ -2280,7 +2326,7 @@ if(app){
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
   // Bouton « retour » (télécommande et touche Échap) : une seule règle pour les deux
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
-  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
+  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false&&!dictating)partyReset()});
   function tvRetour(){
     if(askNo){askNo();return}                                                   // fenêtre Oui / Non : on répond Non
     if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer();return}       // lecteur : liste des vidéos, menu, puis fermeture
