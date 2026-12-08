@@ -34,9 +34,9 @@
   </div>
   <div id="tv-title"></div>
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>Tirage</button>
-    <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Catalogue</button>
-    <button role="tab" id="t-ajouter" aria-selected="false" data-v="ajouter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Ajouter</button>
+    <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><span class="em" aria-hidden="true">🎡</span>Tirer au sort</button>
+    <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><span class="em" aria-hidden="true">📚</span>Catalogue</button>
+    <button role="tab" id="t-ajouter" aria-selected="false" data-v="ajouter"><span class="em" aria-hidden="true">🔎</span>Trouver des chansons</button>
   </nav>
 </header>
 
@@ -98,7 +98,7 @@
 
 <section class="view" id="v-ajouter" hidden>
   <form class="panel" id="search">
-    <h3>Ajouter une chanson</h3>
+    <h3>Trouver des chansons</h3>
     <div class="ctrow">
       <label class="search"><span class="sr">Titre ou artiste</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="s-q" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"></label>
       <button class="btn" type="button" id="dictate" hidden aria-label="Dicter le titre ou l'artiste">🎤 Dicter</button>
