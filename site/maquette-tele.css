@@ -8,14 +8,17 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#f7ea
 
 #status{position:fixed;left:0;right:0;bottom:8px;text-align:center;font:12px/1.4 Inter,system-ui,sans-serif;color:#bca8b4;letter-spacing:.02em;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}
 
-button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;margin:0;padding:0;position:relative;cursor:pointer;transition:transform .12s ease;text-align:inherit;border-radius:0}
+button{font-family:inherit;font-size:inherit;color:inherit;border:0;background:none;margin:0;padding:0;position:relative;cursor:pointer;transition:transform .12s ease;text-align:inherit;border-radius:0;scroll-margin:16px}
 button:focus{outline:none;z-index:3}
 
 /* ---- halo de sélection : 3 variantes (C par défaut) ---- */
 html.halo-A button:focus{box-shadow:0 0 0 6px #ffd23f,0 0 28px 6px rgba(255,210,63,.5);transform:scale(1.06)}
 html.halo-B button:focus{background:#ffd23f!important;color:#23081d!important;box-shadow:0 0 0 4px #fff,0 0 26px 6px rgba(255,210,63,.35);transform:scale(1.04)}
 html.halo-B button:focus *{color:#23081d!important}
-html.halo-C button:focus{box-shadow:0 0 0 5px #ffd23f,0 12px 26px rgba(0,0,0,.65);transform:scale(1.05)}
+/* Gouttière : tout contenu sélectionnable commence à 42 px du bord gauche (triangle du
+   halo C = 24 px + anneau 5 px + agrandissement), et finit à 36 px du bord droit pour A/B.
+   Les zones défilantes ont un scroll-padding de 16 px pour que le halo ne soit pas rogné. */
+html.halo-C button:focus{box-shadow:0 0 0 5px #ffd23f,0 12px 26px rgba(0,0,0,.65);transform:scale(1.03)}
 html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:50%;transform:translateY(-50%);font-size:16px;line-height:1;color:#ffd23f;text-shadow:0 0 10px rgba(255,210,63,.8)}
 
 /* ---- bandeau du haut ---- */
@@ -44,7 +47,7 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 .btn.on{background:#ffd23f;color:#23081d}
 
 /* ---- accueil : grosses tuiles ---- */
-.home-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:18px;padding:28px;height:100%}
+.home-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:18px;padding:28px 24px 28px 42px;height:100%}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#35112c;border-radius:20px;padding:14px;text-align:center;min-height:0}
 .tile.wide{grid-column:span 2}
 .tile .emoji{font-size:56px;line-height:1}
@@ -77,7 +80,7 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 .tag.star{background:rgba(255,210,63,.12);border-color:rgba(255,210,63,.55);color:#ffd23f;letter-spacing:.08em}
 
 /* ---- qui chante ? ---- */
-.people{height:100%;padding:18px 32px 20px;display:flex;flex-direction:column;gap:12px}
+.people{height:100%;padding:18px 36px 20px 42px;display:flex;flex-direction:column;gap:12px}
 .plist{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
 .person{flex:1;min-height:0;display:grid;grid-template-columns:58px minmax(0,1fr) auto auto;align-items:center;gap:14px;background:#35112c;border-radius:18px;padding:0 20px}
 .pav{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:linear-gradient(135deg,var(--c1,#7b2d8e),var(--c2,#d4145a));font-size:26px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.18)}
@@ -89,9 +92,9 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 
 /* ---- catalogue ---- */
 .cat{height:100%;display:flex;flex-direction:column;min-height:0}
-.cat-top{flex:none;display:flex;gap:14px;padding:16px 28px 10px}
+.cat-top{flex:none;display:flex;gap:14px;padding:16px 36px 10px 42px}
 .cat-top .btn{min-height:50px;font-size:18px}
-.cat-list{flex:1;min-height:0;overflow-y:auto;padding:10px 28px 20px;display:flex;flex-direction:column;gap:8px;scrollbar-width:none}
+.cat-list{flex:1;min-height:0;overflow-y:auto;padding:10px 36px 20px 42px;display:flex;flex-direction:column;gap:8px;scrollbar-width:none;scroll-padding:16px}
 .cat-list::-webkit-scrollbar{display:none}
 .songrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto auto;align-items:center;gap:14px;background:#2c0e25;border-radius:14px;padding:8px 16px;min-height:64px;flex:none}
 .songrow .cov{width:48px;height:48px;font-size:20px}
@@ -101,11 +104,8 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 .letter-badge{position:absolute;right:18px;bottom:14px;width:58px;height:58px;border-radius:50%;background:#ffd23f;color:#23081d;display:flex;align-items:center;justify-content:center;font-family:Bungee,Impact,sans-serif;font-size:26px;box-shadow:0 8px 20px rgba(0,0,0,.45);z-index:4;pointer-events:none}
 
 /* ---- ajouter / trouver des chansons ---- */
-.add{height:100%;overflow-y:auto;padding:16px 28px 22px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none;scroll-padding:8px}
+.add{height:100%;overflow-y:auto;padding:16px 36px 22px 42px;display:flex;flex-direction:column;gap:10px;scrollbar-width:none;scroll-padding:16px}
 .add::-webkit-scrollbar{display:none}
-.add .searchfield,.add .dict,.add .plusbtn,.add .manual{scroll-margin:8px}
-/* champ large : pas d'agrandissement, sinon le halo (et sa flèche) est rogné par le bord */
-.add .searchfield:focus{transform:none}
 .add-top{flex:none;display:flex;align-items:center;gap:12px}
 .searchfield{display:flex;align-items:center;flex:1 1 auto;min-width:0;height:48px;border-radius:12px;background:#14040f;border:1px solid #4a2240;color:#f7eaf2;padding:0 16px;font-size:18px;font-family:inherit;text-align:left;white-space:nowrap}
 .searchfield .sfph{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#8a7280;font-weight:400}
@@ -115,10 +115,9 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 .arow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;background:#2c0e25;border-radius:12px;padding:6px 12px;min-height:56px;flex:none}
 .arow .cov{width:44px;height:44px;font-size:18px;border-radius:10px}
 .plusbtn{display:inline-flex;align-items:center;justify-content:center;width:48px;height:42px;padding:0;border-radius:10px;background:#ffd23f;color:#23081d;font-size:22px;font-weight:700;line-height:1;text-align:center}
-.manual{align-self:center;margin-top:6px;padding:10px 16px;border-radius:12px;font-size:16px;font-weight:600;color:#bca8b4;text-decoration:underline;text-underline-offset:3px}
 
 /* ---- réglages ---- */
-.settings{height:100%;display:flex;flex-direction:column;gap:8px;padding:20px 34px}
+.settings{height:100%;display:flex;flex-direction:column;gap:8px;padding:20px 36px 20px 42px}
 .setrow{flex:1;display:flex;align-items:center;gap:16px;background:#35112c;border-radius:16px;padding:0 24px;font-size:21px;font-weight:600;color:#f7eaf2;min-height:48px}
 .setrow .em{font-size:24px;line-height:1}
 .setrow .val{font-family:Bungee,Impact,sans-serif;font-weight:400;color:#ffd23f}
@@ -126,7 +125,7 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 /* ---- panneau des réglages du tirage ---- */
 #panel{position:absolute;inset:64px 0 46px 0;z-index:14}
 #panel .dim{position:absolute;inset:0;background:rgba(14,3,9,.68)}
-.panelbox{position:absolute;top:0;right:0;bottom:0;width:420px;background:#2a0d24;padding:18px 20px;display:flex;flex-direction:column;gap:12px;box-shadow:-18px 0 40px rgba(0,0,0,.55);overflow-y:auto;scrollbar-width:none}
+.panelbox{position:absolute;top:0;right:0;bottom:0;width:420px;background:#2a0d24;padding:18px 18px 18px 32px;display:flex;flex-direction:column;gap:12px;box-shadow:-18px 0 40px rgba(0,0,0,.55);overflow-y:auto;scrollbar-width:none;scroll-padding:16px}
 .panelbox::-webkit-scrollbar{display:none}
 .plabel{margin:0;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#bca8b4}
 .pseg{display:flex;gap:8px;flex-wrap:wrap}
@@ -137,7 +136,7 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 /* ---- fenêtres centrées ---- */
 #overlay{position:absolute;inset:64px 0 46px 0;z-index:16;display:flex;align-items:center;justify-content:center}
 #overlay .dim{position:absolute;inset:0;background:rgba(14,3,9,.72)}
-.win{position:relative;background:#2a0d24;border-radius:20px;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:14px;max-height:100%;overflow:auto;scrollbar-width:none}
+.win{position:relative;background:#2a0d24;border-radius:20px;padding:22px 24px 22px 34px;box-shadow:0 24px 60px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:14px;max-height:100%;overflow:auto;scrollbar-width:none;scroll-padding:16px}
 .win::-webkit-scrollbar{display:none}
 .win.fiche{width:620px}
 .win.small{width:430px;text-align:center}
@@ -158,10 +157,10 @@ html.halo-C button:focus::before{content:'▶';position:absolute;left:-24px;top:
 
 /* ---- faux lecteur ---- */
 #player{position:absolute;inset:0 0 46px 0;z-index:20;background:#0e0309;display:flex;flex-direction:column}
-.pl-top{flex:none;padding:12px 22px 6px;font-size:17px;color:#bca8b4;display:flex;align-items:center;gap:10px}
+.pl-top{flex:none;padding:12px 22px 6px 32px;font-size:17px;color:#bca8b4;display:flex;align-items:center;gap:10px}
 .pl-top b{font-family:Bungee,Impact,sans-serif;font-weight:400;font-size:18px;color:#ffd23f}
-.pl-video{flex:1;min-height:0;margin:8px 22px;background:#000;border:1px solid #26101f;display:flex;align-items:center;justify-content:center;color:#5f4a57;font-size:24px;font-weight:600}
-.pl-menu{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 22px 16px;background:#14040f}
+.pl-video{flex:1;min-height:0;margin:8px 22px 8px 32px;background:#000;border:1px solid #26101f;display:flex;align-items:center;justify-content:center;color:#5f4a57;font-size:24px;font-weight:600}
+.pl-menu{flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 22px 16px 32px;background:#14040f}
 .pl-left{display:flex;gap:10px}
 .plbtn{height:48px;min-width:96px;padding:0 16px;border-radius:12px;background:#2a0d24;border:1px solid #6b2a55;font-size:18px;font-weight:700}
 .plbtn.play{min-width:72px;background:#3a1430;font-size:20px}

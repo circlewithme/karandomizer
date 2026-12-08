@@ -206,6 +206,13 @@ function applyFocus(){
     el.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 }
+function overlapRatio(a,b,axis){
+  // Part du plus petit élément qui recouvre l'autre sur l'axe perpendiculaire au déplacement.
+  var lo,hi,m;
+  if(axis==='x'){lo=Math.max(a.left,b.left);hi=Math.min(a.right,b.right);m=Math.min(a.width,b.width)}
+  else{lo=Math.max(a.top,b.top);hi=Math.min(a.bottom,b.bottom);m=Math.min(a.height,b.height)}
+  return m>0?Math.max(0,hi-lo)/m:0;
+}
 function moveFocus(dir){
   var root=state.player?document.getElementById('player'):state.overlay?document.getElementById('overlay'):state.panel?document.getElementById('panel'):document.getElementById('screen');
   if(!root)return;
@@ -217,21 +224,22 @@ function moveFocus(dir){
   var cur=document.activeElement;
   if(els.indexOf(cur)<0){els[0].focus({preventScroll:true});els[0].scrollIntoView({block:'nearest'});return}
   var cr=cur.getBoundingClientRect();
-  var cx=cr.left+cr.width/2,cy=cr.top+cr.height/2;
   var best=null,bestScore=Infinity;
   for(var i=0;i<els.length;i++){
     var el=els[i];
     if(el===cur)continue;
     var r=el.getBoundingClientRect();
-    var ex=r.left+r.width/2,ey=r.top+r.height/2;
-    var dx=ex-cx,dy=ey-cy,primary=0,perp=0,ok=false;
-    if(dir==='left'){ok=ex<cx-4;primary=cx-ex;perp=Math.abs(dy)}
-    else if(dir==='right'){ok=ex>cx+4;primary=ex-cx;perp=Math.abs(dy)}
-    else if(dir==='up'){ok=ey<cy-4;primary=cy-ey;perp=Math.abs(dx)}
-    else{ok=ey>cy+4;primary=ey-cy;perp=Math.abs(dx)}
-    if(!ok)continue;
-    var score=primary+perp*1.7;
-    if(score<bestScore){bestScore=score;best=el}
+    var gap,axis;
+    if(dir==='left'){gap=cr.left-r.right;axis='y'}
+    else if(dir==='right'){gap=r.left-cr.right;axis='y'}
+    else if(dir==='up'){gap=cr.top-r.bottom;axis='x'}
+    else{gap=r.top-cr.bottom;axis='x'}
+    // il faut être dans cette direction (4 px de tolérance quand les bords se touchent)
+    if(gap<-4)continue;
+    // la distance d'abord, puis le recouvrement sur l'autre axe : une ligne juste
+    // en dessous passe avant un élément centré mais plus loin.
+    var score=Math.max(0,gap)+(1-overlapRatio(cr,r,axis))*60;
+    if(score<bestScore-0.0001){bestScore=score;best=el}
   }
   if(best){
     best.focus({preventScroll:true});
@@ -398,7 +406,6 @@ function ajouterHTML(){
     results+
     '<div class="sect">Idées du moment</div>'+
     IDEAS.map(function(r,i){return addRow(r,'idea'+i)}).join('')+
-    '<button class="manual" data-k="add-manual" data-act="stub" data-arg="Ajouter à la main" data-label="Ajouter à la main">✏️ Ajouter à la main</button>'+
   '</div>';
 }
 
