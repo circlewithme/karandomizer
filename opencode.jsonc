@@ -1,0 +1,26 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  // CLAUDE.md est la référence détaillée du projet : on le charge toujours,
+  // en plus de AGENTS.md, quel que soit le modèle utilisé (Claude, DeepSeek…).
+  "instructions": ["CLAUDE.md"],
+
+  // Garde-fous : ces actions sont bloquées pour tous les modèles,
+  // même s'ils oublient les consignes. Le propriétaire merge lui-même.
+  "permissions": [
+    // Fusionner une pull request (en ligne de commande ou via GitHub).
+    { "action": "shell", "resource": "gh pr merge *", "effect": "deny" },
+    { "action": "github_merge_pull_request", "resource": "*", "effect": "deny" },
+
+    // Envoyer directement sur main (= mise en ligne, 15 crédits Netlify).
+    { "action": "shell", "resource": "git push *main", "effect": "deny" },
+    { "action": "shell", "resource": "git push *main *", "effect": "deny" },
+
+    // Réécrire l'historique en ligne.
+    { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
+    { "action": "shell", "resource": "git push * -f*", "effect": "deny" },
+
+    // Les sauvegardes sont des données réelles : lecture seule.
+    { "action": "edit", "resource": "sauvegardes/*", "effect": "deny" }
+  ]
+}

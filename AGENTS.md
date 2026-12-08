@@ -41,3 +41,5 @@ Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait fo
 
 - `gh` est authentifié (compte `circlewithme`), protocole HTTPS.
 - Ouvrir la PR avec `gh pr create` ; ne pas merger.
+- `opencode.jsonc` bloque pour tous les modèles : le merge de PR, l'envoi direct sur `main`,
+  les `push --force` et la modification de `sauvegardes/`. Ne pas contourner ces blocages.
