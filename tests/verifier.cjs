@@ -466,6 +466,180 @@ test("Appli Android TV : accueil à tuiles, Retour vers l'accueil, quitter", asy
   await ctx.close();
 });
 
+test("Appli Android TV : titre d'écran, barre d'aide, halo de sélection", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    Object.defineProperty(screen, "width", { get: () => 960 });
+    Object.defineProperty(screen, "height", { get: () => 540 });
+  });
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.reload();
+  await page.waitForSelector("#v-accueil", { state: "visible" });
+  const clean = (s) => s.replace(/\s+/g, " ").trim();
+  const helpText = () => page.evaluate(() => document.querySelector("#tv-help").innerText.replace(/\s+/g, " ").trim());
+  await until(() => page.locator("#tv-help").isVisible(), 5000, "barre d'aide visible sur la télé");
+
+  // chaque écran : titre au centre et barre d'aide avec OK et le bon libellé de Retour
+  const screen = async (label, title, back) => {
+    check(await page.locator("#tv-title").isVisible(), label + " : titre d'écran absent");
+    check(clean(await page.locator("#tv-title").innerText()) === title, label + " : titre inattendu « " + clean(await page.locator("#tv-title").innerText()) + " »");
+    check(await page.locator("#tv-help").isVisible(), label + " : barre d'aide absente");
+    const t = await helpText();
+    check(/OK/.test(t) && /choisir/.test(t), label + " : la barre d'aide ne montre pas « OK choisir » : " + t);
+    check(t.includes("Retour : " + back), label + " : libellé de Retour inattendu : " + t);
+  };
+  await screen("Accueil", "ACCUEIL", "quitter");
+
+  // le halo de sélection (variante C) entoure la tuile sélectionnée, avec un triangle à gauche (ou dedans près du bord)
+  const halo = await page.evaluate(() => {
+    const a = document.activeElement, c = document.querySelector("#tv-cursor");
+    const r = a.getBoundingClientRect(), k = c.getBoundingClientRect();
+    return { w: getComputedStyle(a).outlineWidth, hidden: c.hidden, k: k.toJSON(), r: r.toJSON(), ww: innerWidth, wh: innerHeight };
+  });
+  check(halo.w === "5px", "l'élément actif devrait avoir un anneau de 5 px (outline), il a " + halo.w);
+  check(!halo.hidden, "le triangle de sélection devrait être visible sur l'accueil");
+  check(halo.k.left >= 0 && halo.k.top >= 0 && halo.k.right <= halo.ww && halo.k.bottom <= halo.wh, "le triangle de sélection sort de l'écran : " + JSON.stringify(halo.k));
+  check(halo.k.right <= halo.r.left || halo.k.left >= halo.r.left, "le triangle devrait être à gauche de l'élément, ou dedans près du bord : " + JSON.stringify(halo));
+
+  for (const [hv, title] of [["tirage", "TIRAGE"], ["catalogue", "CATALOGUE"], ["ajouter", "TROUVER DES CHANSONS"], ["reglages", "RÉGLAGES"]]) {
+    await page.click(`#v-accueil [data-hv="${hv}"]`);
+    await until(() => page.locator("#v-" + hv).isVisible(), 3000, hv + " affiché");
+    await screen(hv, title, "accueil");
+    if (hv === "catalogue") {
+      check(/lettre précédente \/ suivante/.test(await helpText()), "le catalogue devrait rappeler ◀ ▶ lettre précédente / suivante : " + (await helpText()));
+      await page.selectOption("#c-sort", "recent");
+      await page.waitForTimeout(120);
+      check(!/lettre précédente/.test(await helpText()), "l'aide ◀ ▶ devrait disparaître avec le tri « Ajoutées récemment » : " + (await helpText()));
+      await page.selectOption("#c-sort", "title");
+      await page.waitForTimeout(120);
+      // feuille des filtres : son bouton de fermeture prend le focus, le triangle doit être replacé après l'animation
+      await page.click("#c-toggle");
+      await until(() => page.locator("#sheet").isVisible(), 3000, "feuille des filtres ouverte");
+      await page.waitForTimeout(500);
+      const fc = await page.evaluate(() => {
+        const a = document.activeElement, c = document.querySelector("#tv-cursor");
+        const r = a.getBoundingClientRect(), k = c.getBoundingClientRect();
+        return { hidden: c.hidden, k: k.toJSON(), r: r.toJSON(), ww: innerWidth, wh: innerHeight };
+      });
+      check(!fc.hidden && fc.k.left >= 0 && fc.k.top >= 0 && fc.k.right <= fc.ww && fc.k.bottom <= fc.wh, "le triangle de la feuille des filtres est mal placé : " + JSON.stringify(fc));
+      check(fc.k.right <= fc.r.left, "le triangle devrait être à gauche du bouton de fermeture : " + JSON.stringify(fc));
+      await page.keyboard.press("Escape");
+      await until(() => page.locator("#sheet").isHidden(), 3000, "feuille des filtres fermée");
+    }
+    await page.keyboard.press("Escape");
+    await until(() => page.locator("#v-accueil").isVisible(), 3000, "retour à l'accueil depuis " + hv);
+  }
+
+  // accueil et tirage tiennent dans 960 × 540 sans défiler, résultat d'un tirage compris
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "l'accueil dépasse 540 px de haut");
+  await page.click('#v-accueil [data-hv="tirage"]');
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "l'écran de tirage dépasse 540 px de haut");
+  await page.click("#screen #spot");
+  await until(() => page.locator("#screen [data-pdone]").isVisible(), 8000, "résultat du tirage affiché");
+  check(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), "le tirage avec son résultat dépasse 540 px de haut");
+  const res = await page.evaluate(() => {
+    const b = document.querySelector("#screen [data-pdone]").getBoundingClientRect(), h = document.querySelector("#tv-help").getBoundingClientRect();
+    return { visible: b.bottom <= innerHeight && b.top >= 0, above: b.bottom <= h.top };
+  });
+  check(res.visible && res.above, "le bouton « J'ai chanté » du résultat n'est pas entièrement visible au-dessus de la barre d'aide");
+
+  // catalogue : le dernier élément atteint au focus reste au-dessus de la barre d'aide
+  await page.keyboard.press("Escape");
+  await page.click('#v-accueil [data-hv="catalogue"]');
+  await until(() => page.locator("#v-catalogue").isVisible(), 3000, "catalogue affiché");
+  const last = await page.evaluate(() => {
+    const cards = [...document.querySelectorAll("#list .card")], a = cards[cards.length - 1];
+    a.focus();
+    const r = a.getBoundingClientRect(), h = document.querySelector("#tv-help").getBoundingClientRect();
+    return { hidden: a !== document.activeElement, bottom: r.bottom, top: h.top, ok: r.bottom <= h.top };
+  });
+  check(!last.hidden && last.ok, "le dernier élément du catalogue passe sous la barre d'aide (" + JSON.stringify(last) + ")");
+  // champ de saisie en édition : « Retour : fermer le clavier » ; on sort : libellé normal
+  await page.evaluate(() => document.querySelector("#q").focus());
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  check((await helpText()).includes("Retour : fermer le clavier"), "un champ en édition devrait afficher « Retour : fermer le clavier » : " + (await helpText()));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(150);
+  check(!/fermer le clavier/.test(await helpText()), "le libellé « fermer le clavier » devrait disparaître après la sortie du champ : " + (await helpText()));
+
+  // feuille ouverte, panneau des réglages du tirage : « Retour : fermer » ; fermés : on revient au libellé de l'écran
+  await page.keyboard.press("Escape");
+  await page.click('#v-accueil [data-home="people"]');
+  await until(() => page.locator("#sheet").isVisible(), 3000, "feuille « Qui chante ? » ouverte");
+  check((await helpText()).includes("Retour : fermer"), "une feuille ouverte devrait afficher « Retour : fermer » : " + (await helpText()));
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#sheet").isHidden(), 3000, "feuille fermée");
+  check((await helpText()).includes("Retour : quitter"), "feuille fermée : « Retour : quitter » attendu sur l'accueil : " + (await helpText()));
+  await page.click('#v-accueil [data-hv="tirage"]');
+  await page.click("#tv-opts");
+  await until(() => page.evaluate(() => document.querySelector("#v-tirage").classList.contains("opts")), 3000, "panneau des réglages ouvert");
+  check((await helpText()).includes("Retour : fermer"), "le panneau des réglages devrait afficher « Retour : fermer » : " + (await helpText()));
+  // le panneau glisse en translateX : le triangle doit être replacé après le glissement, juste à gauche du bouton sélectionné
+  await page.waitForTimeout(500);
+  const pc = await page.evaluate(() => {
+    const a = document.activeElement, c = document.querySelector("#tv-cursor");
+    const r = a.getBoundingClientRect(), k = c.getBoundingClientRect();
+    return { hidden: c.hidden, k: k.toJSON(), r: r.toJSON(), ww: innerWidth, wh: innerHeight };
+  });
+  check(!pc.hidden && pc.k.left >= 0 && pc.k.top >= 0 && pc.k.right <= pc.ww && pc.k.bottom <= pc.wh, "le triangle du panneau des réglages est mal placé : " + JSON.stringify(pc));
+  check(pc.k.right <= pc.r.left && pc.r.left - pc.k.right <= 12, "le triangle devrait être juste à gauche du bouton du panneau : " + JSON.stringify(pc));
+  await page.keyboard.press("Escape");
+  await until(() => page.evaluate(() => !document.querySelector("#v-tirage").classList.contains("opts")), 3000, "panneau des réglages fermé");
+  check((await helpText()).includes("Retour : accueil"), "panneau fermé : « Retour : accueil » attendu sur le tirage : " + (await helpText()));
+
+  // lecteur ouvert : pas de barre d'aide par-dessus la vidéo ; fermé : elle revient
+  await page.keyboard.press("Escape");
+  await page.click('#v-accueil [data-hv="catalogue"]');
+  await page.locator("#list .card", { hasText: "Ne me quitte pas" }).click();
+  await until(() => page.locator("#sheet").isVisible(), 3000, "fiche ouverte");
+  await page.click("#sheet [data-yt]");
+  await until(() => page.locator("#player").isVisible(), 3000, "lecteur ouvert");
+  check(await page.locator("#tv-help").isHidden(), "la barre d'aide devrait être cachée pendant le lecteur");
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#player").isHidden(), 3000, "lecteur fermé");
+  check(await page.locator("#tv-help").isVisible(), "la barre d'aide devrait revenir après le lecteur");
+  check((await helpText()).includes("Retour : fermer"), "la fiche toujours ouverte devrait afficher « Retour : fermer » : " + (await helpText()));
+  await page.keyboard.press("Escape");
+
+  // soirée à deux : un invité, le chanteur et les quatre boutons du résultat tiennent dans l'écran
+  await page.evaluate(() => localStorage.removeItem("karaoke-party"));
+  await page.reload();
+  await until(() => page.locator("#v-accueil").isVisible(), 5000, "accueil après remise à zéro de la soirée");
+  await page.click('#v-accueil [data-home="people"]');
+  await until(() => page.locator("#sheet").isVisible(), 3000, "feuille des participants ouverte");
+  await page.evaluate(() => { const i = document.querySelector("#p-guest"); i.readOnly = false; i.value = "Léa"; });
+  await page.click("[data-pguest]");
+  await until(() => page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-party") || "{}").people || []).some((p) => p.name === "Léa")), 3000, "invitée ajoutée à la soirée");
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.locator("#sheet").isHidden(), 3000, "feuille des participants fermée");
+  await page.click('#v-accueil [data-hv="tirage"]');
+  await page.click("#screen #spot");
+  await until(() => page.locator("#screen [data-pskip]").isVisible(), 8000, "résultat de la soirée à deux affiché");
+  const two = await page.evaluate(() => {
+    const sc = document.querySelector("#screen"), h = document.querySelector("#tv-help").getBoundingClientRect();
+    const btns = [...sc.querySelectorAll("button")], last = btns[btns.length - 1];
+    const r = last.getBoundingClientRect();
+    return { singer: !!sc.querySelector(".singer"), last: last.textContent.replace(/\s+/g, " ").trim(), bottom: r.bottom, helpTop: h.top, all: btns.every((b) => { const x = b.getBoundingClientRect(); return x.top >= 0 && x.bottom <= h.top; }) };
+  });
+  check(two.singer, "le résultat de la soirée devrait montrer le chanteur");
+  check(two.all && two.bottom <= two.helpTop, "un bouton du résultat de la soirée est coupé ou passe sous la barre d'aide : " + JSON.stringify(two));
+  // bandeau d'aperçu : 29 px de moins pour l'écran de tirage et le panneau
+  await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+  await page.waitForTimeout(200);
+  const pv = await page.evaluate(() => {
+    const sc = document.querySelector("#screen"), h = document.querySelector("#tv-help").getBoundingClientRect();
+    const btns = [...sc.querySelectorAll("button")], last = btns[btns.length - 1];
+    return { scrollH: document.documentElement.scrollHeight, innerH: innerHeight, screenH: sc.getBoundingClientRect().height, lastBottom: last.getBoundingClientRect().bottom, helpTop: h.top };
+  });
+  check(pv.scrollH <= pv.innerH, "avec le bandeau d'aperçu, la page de tirage dépasse 540 px : " + JSON.stringify(pv));
+  check(pv.screenH < 422, "le bandeau d'aperçu devrait réduire la hauteur de l'écran de tirage : " + JSON.stringify(pv));
+  check(pv.lastBottom <= pv.helpTop, "avec le bandeau d'aperçu, le dernier bouton du résultat passe sous la barre d'aide : " + JSON.stringify(pv));
+  await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; });
+  await ctx.close();
+});
+
 test("Appli Android téléphone : onglets visibles, bouton retour inchangé", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await ctx.addInitScript(() => {
@@ -476,6 +650,9 @@ test("Appli Android téléphone : onglets visibles, bouton retour inchangé", as
   await page.waitForSelector("#screen");
   check(!(await page.evaluate(() => document.documentElement.classList.contains("tv"))), "un téléphone ne devrait pas être pris pour une télé");
   check(await page.locator("#v-accueil").isHidden(), "l'accueil ne devrait pas apparaître sur téléphone");
+  check(await page.locator("#tv-title").isHidden(), "le titre d'écran de la télé ne devrait pas apparaître sur téléphone");
+  check(await page.locator("#tv-help").isHidden(), "la barre d'aide de la télé ne devrait pas apparaître sur téléphone");
+  check(await page.locator("#tv-cursor").isHidden(), "le triangle de sélection de la télé ne devrait pas apparaître sur téléphone");
   check(await page.locator("nav.tabs").isVisible(), "les onglets devraient rester visibles sur téléphone");
   check(await page.locator("#t-reglages").isVisible(), "le bouton ⚙ devrait rester visible sur téléphone");
   await tab(page, "catalogue");
