@@ -7,6 +7,8 @@ const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara'
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let drawBusy=false,drawMode='party',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+// mode télé : écran d'accueil à tuiles (tvFocus est rempli par le bloc « Appli Android » plus bas)
+let tvFocus=null,homeFrom='tirage';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -142,6 +144,7 @@ function render(){
   {const n=all().filter(s=>!s.mood).length;$('#cls-row').hidden=!n&&!clsNote;$('#cls-text').textContent=clsNote||plural(n)+' sans ambiance';$('#cls-auto').hidden=!n;}
   if(current&&!songs[current])current=null;
   showScreen();
+  renderHome();
 }
 
 const WCOL={festif:['var(--festif)','#1d0f1a'],energie:['var(--energie)','#1d0f1a'],doux:['var(--doux)','#fff'],triste:['var(--triste)','#fff']};
@@ -280,13 +283,27 @@ function resetAddSearch(){
 }
 function closeSheet(){const e=edit;$('#sheet').hidden=true;$('#sheet-box').dataset.kind='';edit=null;if(e&&e.fromAdd&&e.id)resetAddSearch()}
 
+function renderHome(){
+  const who=$('#home-people'),cnt=$('#home-count');if(!who||!cnt)return;
+  partyEnsure();
+  const others=party.people.filter(p=>p.kind!=='me').map(p=>p.name);
+  const leg=others.length?'Vous + '+others.slice(0,3).join(' + ')+(others.length>3?' + '+(others.length-3):''):'Vous seul';
+  who.textContent=leg;
+  const pt=$('#v-accueil [data-home="people"]');if(pt)pt.setAttribute('aria-label','Qui chante ? — '+leg);
+  const n=all().length;cnt.textContent=plural(n);
+  const ct=$('#v-accueil [data-hv="catalogue"]');if(ct)ct.setAttribute('aria-label','Catalogue — '+plural(n));
+}
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
-  if(v!=='reglages'&&v!=='amis')lastView=v;
+  const cur=['tirage','catalogue','ajouter','reglages','amis'].find(x=>!$('#v-'+x).hidden);
+  if(v==='accueil'&&cur)homeFrom=cur==='amis'?'reglages':cur;
+  if(v!=='accueil'&&v!=='reglages'&&v!=='amis')lastView=v;
   if(v==='amis')renderAmis();
+  if(v==='accueil')renderHome();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
-  ['tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  ['accueil','tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
   scrollTo(0,0);
+  if(document.documentElement.classList.contains('tv')&&tvFocus)tvFocus(v);
 }
 
 
@@ -301,9 +318,14 @@ $('#f-open').addEventListener('click',()=>openFilters('T'));
 $('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff]');if(!b)return;fT.diff=fT.diff===b.dataset.fdiff?'':b.dataset.fdiff;render()});
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=fT.mood===b.dataset.fmood?'roue':b.dataset.fmood;render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
+$('#v-accueil').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.home==='people'){partyEnsure();renderPartySheet('people')}
+  else if(t.dataset.hv)setView(t.dataset.hv);
+});
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#app-version').textContent=APP_VERSION;
-$('#back').addEventListener('click',()=>setView(lastView));
+$('#back').addEventListener('click',()=>setView(document.documentElement.classList.contains('tv')?'accueil':lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
 $('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim(),fromAdd:true}));
@@ -1689,6 +1711,7 @@ function renderParty(){
       +'<span class="srct"><b>'+esc(name)+'</b><small>'+(!ids.length?'Touchez pour choisir':(busy?'chargement…':plural(n))+(partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:''))+'</small></span><span class="chev" aria-hidden="true">›</span></button>'}
   box.innerHTML=h;
   $('#diff-step').hidden=isPl;
+  renderHome();
   const kind=$('#sheet-box').dataset.kind;if(!$('#sheet').hidden&&/^party-/.test(kind||''))renderPartySheet(kind.slice(6));
 }
 function renderPartySheet(which){
@@ -1943,7 +1966,8 @@ $('#player').addEventListener('click',async e=>{
   else if(t.hasAttribute('data-ytdone')){closePlayer();const b=$('#screen [data-pdone]');if(b)b.click()}
 });
 $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pl-url'){e.preventDefault();$('#player [data-ytlink]').click()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){e.stopImmediatePropagation();closePlayer()}},true);
+// hors télé, Échap ferme le lecteur ; en mode télé, on laisse tvRetour faire comme le bouton Retour (liste, menu, fermeture)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){if(document.documentElement.classList.contains('tv'))return;e.stopImmediatePropagation();closePlayer()}},true);
 
 /* démarrage */
 loadLocal();
@@ -2114,7 +2138,14 @@ if(app){
     };
     $('#tv-opts').addEventListener('click',()=>opts(true));$('#tv-close').addEventListener('click',()=>opts(false));
     tvAux=()=>{if(!$('#sheet').hidden)return false;if(optsOpen()){opts(false);return true}return false};
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&optsOpen()&&$('#sheet').hidden&&$('#player').hidden&&!askNo){e.preventDefault();opts(false)}});
+    // écran d'accueil à tuiles : le focus de la télécommande vise une tuile ; en entrant dans un écran, il tombe sur son premier bouton
+    tvFocus=v=>{
+      let b=null;
+      if(v==='tirage')b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#screen button');
+      else if(v==='accueil')b=document.querySelector('#v-accueil [data-hv="'+homeFrom+'"]')||document.querySelector('#v-accueil [data-hv="tirage"]');
+      else{const box=$('#v-'+v);if(box){b=[...box.querySelectorAll('button:not(.iconbtn),a[href]')].find(x=>x.offsetParent!==null);if(!b)b=[...box.querySelectorAll('input,select,textarea')].find(x=>x.offsetParent!==null)}}
+      if(b)try{b.focus({preventScroll:true})}catch(e){}
+    };
     // catalogue : ◀ ▶ sautent à la lettre précédente / suivante (tri par titre ou artiste)
     const letterOf=c=>{const t=c.querySelector($('#c-sort').value==='artist'?'.a':'.t');const ch=((t&&t.textContent)||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return /[A-Z]/.test(ch)?ch:'#'};
     let lt=null;
@@ -2179,17 +2210,30 @@ if(app){
   // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
   // si la connexion Google native n'est pas disponible, on garde seulement e-mail + mot de passe
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
-  // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
+  // Bouton « retour » (télécommande et touche Échap) : une seule règle pour les deux
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
   if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
-  if(A)A.addListener('backButton',()=>{
-    if(askNo)askNo();
-    else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
-    else if(!$('#sheet').hidden)closeSheet();
-    else if(tvAux&&tvAux()){}
-    else if($('#v-tirage').hidden)setView('tirage');
-    else{partyReset();A.exitApp()}
-  });
+  function tvRetour(){
+    if(askNo){askNo();return}                                                   // fenêtre Oui / Non : on répond Non
+    if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer();return}       // lecteur : liste des vidéos, menu, puis fermeture
+    if(!$('#sheet').hidden){closeSheet();return}                                // fiche, feuille ou réglages du tirage
+    if(tvAux&&tvAux())return;
+    if(document.documentElement.classList.contains('tv')){
+      const a=document.activeElement;
+      if(a&&a.dataset&&a.dataset.tvl&&a.readOnly===false){a.blur();return}   // champ texte verrouillé par lock(), en cours de saisie : on en sort
+      if(!$('#v-accueil').hidden){askYesNo('Quitter Kararoulette ?').then(ok=>{if(ok&&A&&A.exitApp){partyReset();A.exitApp()}});return}
+      setView('accueil');return;                                                // depuis tout écran : retour à l'accueil
+    }
+    // téléphone : ancien comportement (retour au tirage, puis quitter)
+    if($('#v-tirage').hidden)setView('tirage');
+    else{partyReset();if(A&&A.exitApp)A.exitApp()}
+  }
+  if(A&&A.addListener)A.addListener('backButton',tvRetour);
+  if(document.documentElement.classList.contains('tv')){
+    // Échap = touche Retour : une seule action par appui (les anciens écouteurs Échap ne passent plus)
+    document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopImmediatePropagation();tvRetour()},true);
+    setView('accueil');   // à l'ouverture de la télé, l'accueil s'affiche (après l'écran de démarrage), « Tirer au sort » sélectionné
+  }
 }}
 
 // --- Aperçu : une adresse Netlify autre que la vraie (karandomizer.netlify.app) est une version d'essai, jamais publiée ---
