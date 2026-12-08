@@ -641,6 +641,27 @@ test("Appli Android TV : titre d'écran, barre d'aide, halo de sélection", asyn
   await ctx.close();
 });
 
+test("Téléphone : onglets alignés sur l'accueil télé, rien de coupé", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  const tabs = await page.evaluate(() =>
+    [...document.querySelectorAll("nav.tabs button")].map((b) => {
+      const em = b.querySelector(".em");
+      const box = b.getBoundingClientRect();
+      return { id: b.id, label: b.textContent.replace(em ? em.textContent : "", "").trim(), em: em ? em.textContent : "", height: box.height, cut: b.scrollWidth > b.clientWidth };
+    })
+  );
+  check(JSON.stringify(tabs.map((t) => t.id)) === JSON.stringify(["t-tirage", "t-catalogue", "t-ajouter"]), "onglets inattendus : " + tabs.map((t) => t.id).join(" | "));
+  check(JSON.stringify(tabs.map((t) => t.label)) === JSON.stringify(["Tirer au sort", "Catalogue", "Trouver des chansons"]), "libellés d'onglets inattendus : " + tabs.map((t) => t.label).join(" | "));
+  check(JSON.stringify(tabs.map((t) => t.em)) === JSON.stringify(["🎡", "📚", "🔎"]), "émojis d'onglets inattendus : " + tabs.map((t) => t.em).join(" | "));
+  check(tabs.every((t) => !t.cut), "un libellé d'onglet est coupé : " + JSON.stringify(tabs));
+  check(tabs.every((t) => t.height >= 44), "un onglet fait moins de 44 px de haut : " + JSON.stringify(tabs));
+  const box = await page.locator("#spot").boundingBox();
+  check(box && box.y >= 0 && box.y + box.height <= 844 - 70, "le bouton « Tirer au sort » devrait rester visible sans faire défiler");
+  await tab(page, "ajouter");
+  check((await page.locator("#search h3").innerText()).trim() === "Trouver des chansons", "le titre de l'écran n'est pas « Trouver des chansons »");
+  await ctx.close();
+});
+
 test("Appli Android téléphone : onglets visibles, bouton retour inchangé", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await ctx.addInitScript(() => {

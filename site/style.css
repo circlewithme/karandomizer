@@ -32,16 +32,16 @@ h1 .logo{width:auto;height:1.45em;margin:-4px 0 -4px -2px;filter:drop-shadow(0 2
 
 /* onglets : en bas sur téléphone, dans le bandeau sur ordinateur */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--nav);border-top:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;background:none;color:var(--muted);font:600 12px Inter,sans-serif;cursor:pointer;border-radius:14px}
-nav.tabs svg{width:52px;height:30px;padding:4px 14px;border-radius:99px}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:4px 2px;border:0;background:none;color:var(--muted);font:600 12px/1.15 Inter,sans-serif;text-align:center;cursor:pointer;border-radius:14px}
+nav.tabs .em{display:grid;place-items:center;height:24px;padding:0 10px;border-radius:99px;font-size:20px;line-height:1}
 nav.tabs button[aria-selected=true]{color:var(--bandink)}
-nav.tabs button[aria-selected=true] svg{background:color-mix(in srgb,var(--band) 18%,transparent)}
+nav.tabs button[aria-selected=true] .em{background:color-mix(in srgb,var(--band) 18%,transparent)}
 main{padding:16px max(4vw,16px) calc(var(--navh) + env(safe-area-inset-bottom) + 24px)}
 .wrap{max-width:1100px;margin:0 auto}
 @media(min-width:761px){
   nav.tabs{position:static;display:flex;gap:6px;max-width:1100px;margin:12px auto -10px;padding:0;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
   nav.tabs button{flex-direction:row;gap:8px;min-height:46px;padding:0 18px;color:#fff;font-size:16px;opacity:.85;border-radius:12px 12px 0 0}
-  nav.tabs svg{width:20px;height:20px;padding:0;background:none!important}
+  nav.tabs .em{height:auto;padding:0;background:none!important;font-size:18px}
   nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
   main{padding:28px max(4vw,16px) 48px}
 }
