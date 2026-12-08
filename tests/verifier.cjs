@@ -366,8 +366,10 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await ctx.close();
 });
 
-test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ base }) => {
-  const { ctx, page } = await newPhone(base, SEED);
+test("Appli Android TV : accueil à tuiles, Retour vers l'accueil, quitter", async ({ base }) => {
+  // une vidéo YouTube valide pour la dernière chanson : le lecteur a une vidéo et une liste d'autres vidéos
+  const SEED_TV = { ...SEED, s6: { ...SEED.s6, link: "https://www.youtube.com/watch?v=aaaaaaaaaa1" } };
+  const { ctx, page } = await newPhone(base, SEED_TV);
   // on fait croire à la page qu'elle tourne dans l'enveloppe Android (fausse extension « App » de Capacitor)
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
@@ -376,17 +378,109 @@ test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ ba
     Object.defineProperty(screen, "height", { get: () => 540 });
     window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
   });
+  await page.setViewportSize({ width: 960, height: 540 });
   await page.reload();
-  await page.waitForSelector("#screen");
+  await page.waitForSelector("#v-accueil", { state: "visible" });
+  const clean = (s) => s.replace(/\s+/g, " ").trim();
   check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode TV (sans écran tactile) n'est pas activé");
   check(await page.locator("#acc-google").isHidden(), "le bouton Google reste visible dans l'appli");
-  await tab(page, "catalogue");
-  await page.locator("#list [data-open], #list .row, #list li").first().click();
+  await until(() => page.locator("#v-accueil").isVisible(), 5000, "accueil affiché à l'ouverture");
+  check(await page.locator("#v-tirage").isHidden(), "le tirage ne devrait pas être affiché à l'ouverture");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.hv === "tirage"), "« Tirer au sort » devrait avoir le focus à l'ouverture");
+  const noms = (await page.locator("#v-accueil .nm").allInnerTexts()).map(clean);
+  check(JSON.stringify(noms) === JSON.stringify(["Tirer au sort", "Qui chante ?", "Catalogue", "Trouver des chansons", "Réglages"]), "tuiles inattendues : " + noms.join(" | "));
+  check(clean(await page.locator("#home-people").innerText()) === "Vous seul", "légende « Qui chante ? » inattendue");
+  check(clean(await page.locator("#home-count").innerText()) === "6 chansons", "légende du catalogue inattendue");
+  check((await page.locator('#v-accueil [data-hv="ajouter"] .cap, #v-accueil [data-hv="reglages"] .cap').count()) === 0, "« Trouver des chansons » et « Réglages » ne devraient pas avoir de légende");
+  check(await page.locator("nav.tabs").isHidden(), "les onglets devraient être cachés sur la télé");
+  check(await page.locator("#t-reglages").isHidden(), "le bouton ⚙ de l'en-tête devrait être caché sur la télé");
+
+  // chaque tuile ouvre son écran ; Échap revient à l'accueil, sur la tuile quittée
+  for (const [sel, view] of [['[data-hv="tirage"]', "#v-tirage"], ['[data-hv="catalogue"]', "#v-catalogue"], ['[data-hv="ajouter"]', "#v-ajouter"], ['[data-hv="reglages"]', "#v-reglages"]]) {
+    await page.click("#v-accueil " + sel);
+    check(await page.locator(view).isVisible(), sel + " n'ouvre pas " + view);
+    await page.keyboard.press("Escape");
+    check(await page.locator("#v-accueil").isVisible(), "Échap ne ramène pas à l'accueil depuis " + view);
+    check(await page.evaluate((s) => document.activeElement && document.activeElement.closest("#v-accueil") && document.activeElement.dataset.hv === s, sel.match(/data-hv="([^"]+)"/)[1]), "le focus devrait revenir sur la tuile quittée (" + view + ")");
+  }
+
+  // en mode télé, le bouton ← de Réglages ramène à l'accueil (comme Retour)
+  await page.click('#v-accueil [data-hv="reglages"]');
+  await page.click("#back");
+  check(await page.locator("#v-accueil").isVisible(), "le bouton ← de Réglages devrait ramener à l'accueil sur la télé");
+
+  // « Qui chante ? » ouvre la feuille des participants ; Échap la ferme et on reste sur l'accueil (un seul niveau)
+  await page.click('#v-accueil [data-home="people"]');
+  check(await page.locator("#sheet").isVisible(), "« Qui chante ? » devrait ouvrir la feuille des participants");
+  check(/Qui chante/.test(await page.locator("#sheet-box h2").innerText()), "la feuille ouverte n'est pas « Qui chante ? »");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#sheet").isHidden(), "Échap devrait fermer la feuille des participants");
+  check(await page.locator("#v-accueil").isVisible(), "on devrait rester sur l'accueil après la fermeture de la feuille");
+
+  // panneau des réglages du tirage : Échap le ferme et on reste sur le tirage ; un autre Échap ramène à l'accueil
+  await page.click('#v-accueil [data-hv="tirage"]');
+  await page.click("#tv-opts");
+  check(await page.evaluate(() => document.querySelector("#v-tirage").classList.contains("opts")), "le panneau des réglages du tirage devrait s'ouvrir");
+  await page.keyboard.press("Escape");
+  check(!(await page.evaluate(() => document.querySelector("#v-tirage").classList.contains("opts"))), "Échap devrait fermer le panneau des réglages");
+  check(await page.locator("#v-tirage").isVisible(), "fermer le panneau ne devrait pas quitter le tirage");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#v-accueil").isVisible(), "un second Échap devrait ramener à l'accueil");
+
+  // Échap sur l'accueil : « Quitter ? », « Non » sélectionné ; Non reste sur l'accueil, Oui quitte
+  await page.keyboard.press("Escape");
+  check(await page.locator(".ask").isVisible(), "Échap sur l'accueil devrait demander « Quitter ? »");
+  check(/Quitter Kararoulette/.test(await page.locator(".ask").innerText()), "texte de la fenêtre « Quitter ? » inattendu");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.ask === "0"), "« Non » devrait être sélectionné d'emblée");
+  await page.keyboard.press("Escape");
+  check((await page.locator(".ask").count()) === 0, "Échap devrait fermer la fenêtre « Quitter ? »");
+  check(await page.locator("#v-accueil").isVisible(), "« Non » devrait laisser sur l'accueil");
+  await page.keyboard.press("Escape");
+  await page.click('.ask [data-ask="1"]');
+  check(await page.evaluate(() => window.__exited === true), "« Oui » devrait quitter l'appli");
+
+  // lecteur : Échap fait exactement comme le bouton Retour (liste des vidéos → menu → fermeture), puis la fiche
+  await page.click('#v-accueil [data-hv="catalogue"]');
+  await page.locator("#list .card", { hasText: "Ne me quitte pas" }).click();
   await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  await page.click("#sheet [data-yt]");
+  check(await page.locator("#player").isVisible(), "la vidéo devrait s'ouvrir depuis la fiche");
+  await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 3000, "menu du lecteur ouvert");
+  await page.evaluate(() => document.querySelector("#player [data-ytmore]").click());
+  check(await page.evaluate(() => document.querySelector("#player [data-ytmore]").getAttribute("aria-expanded") === "true"), "la liste des vidéos devrait être dépliée");
+  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => document.querySelector("#player [data-ytmore]").getAttribute("aria-expanded") === "false"), "Échap devrait d'abord replier la liste des vidéos");
+  check(await page.locator("#player").isVisible(), "le lecteur devrait rester ouvert après la liste");
+  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => !document.querySelector("#player").classList.contains("menu")), "Échap devrait ensuite fermer le menu du lecteur");
+  check(await page.locator("#player").isVisible(), "le lecteur devrait rester ouvert après le menu");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#player").isHidden(), "un troisième Échap devrait fermer le lecteur");
+  check(await page.locator("#sheet").isVisible(), "la fiche devrait rester ouverte après le lecteur");
+  await page.keyboard.press("Escape");
+  check(await page.locator("#sheet").isHidden(), "Échap devrait ensuite fermer la fiche");
+
+  // le bouton Retour de la télécommande suit la même règle (on est encore sur le catalogue)
   await page.evaluate(() => window.__back());
-  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "« retour » ne ferme pas la fiche");
+  check(await page.locator("#v-accueil").isVisible(), "le bouton Retour de la télécommande devrait ramener à l'accueil");
+  await ctx.close();
+});
+
+test("Appli Android téléphone : onglets visibles, bouton retour inchangé", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => (window.__back = f), exitApp: () => (window.__exited = true) } } };
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check(!(await page.evaluate(() => document.documentElement.classList.contains("tv"))), "un téléphone ne devrait pas être pris pour une télé");
+  check(await page.locator("#v-accueil").isHidden(), "l'accueil ne devrait pas apparaître sur téléphone");
+  check(await page.locator("nav.tabs").isVisible(), "les onglets devraient rester visibles sur téléphone");
+  check(await page.locator("#t-reglages").isVisible(), "le bouton ⚙ devrait rester visible sur téléphone");
+  await tab(page, "catalogue");
   await page.evaluate(() => window.__back());
-  check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage");
+  check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage sur téléphone");
   await page.evaluate(() => window.__back());
   check(await page.evaluate(() => window.__exited === true), "« retour » sur le tirage ne quitte pas l'appli");
   await ctx.close();

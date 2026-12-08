@@ -622,3 +622,15 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 /* fin de chanson sur la télé : pas de bouton (inatteignable), un simple message */
 .tv .pl-curtain .pl-c-btn{display:none}
 .tv .pl-cover[data-mode=end]::after{content:"La roue arrive…";position:absolute;left:0;right:0;bottom:12%;text-align:center;font:700 clamp(18px,3vw,30px) Inter,sans-serif;color:#fff}
+
+/* ===== Mode télé, 7e passe : écran d'accueil à grosses tuiles, plus d'onglets ; Retour ramène à l'accueil ===== */
+.tv nav.tabs,.tv #t-reglages{display:none}
+.tv #v-accueil{height:calc(100dvh - 62px)}
+html.tv:has(#preview-bar:not([hidden])) #v-accueil{height:calc(100dvh - 91px)}
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:18px;height:100%}
+.home-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;padding:14px;border:0;border-radius:20px;background:#35112c;color:var(--ink);text-align:center;cursor:pointer}
+.home-tile.wide{grid-column:span 2}
+.home-tile .em{font-size:56px;line-height:1}
+.home-tile.wide .em{font-size:72px}
+.home-tile .nm{font:400 26px/1.1 Bungee,Impact,sans-serif;color:var(--ink)}
+.home-tile .cap{max-width:100%;font-size:17px;line-height:1.2;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
