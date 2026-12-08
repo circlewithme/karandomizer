@@ -1835,6 +1835,7 @@ function ytHello(){
 }
 const ytTime=t=>{t=Math.max(0,Math.floor(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 function ytBar(){
+  /* [DEBUG-yt18] */ if(window.KARA_DG&&window.KARA_DG.barreFigee())return;
   const b=$('#player .pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;
   const playing=ytP.state===1||ytP.state===3;
   const pb=b.querySelector('[data-yc="play"]');pb.innerHTML=playing?'❚❚':'▶';pb.setAttribute('aria-label',playing?'Pause':'Lecture');
@@ -1852,6 +1853,7 @@ function ytBar(){
 // après une pause, seulement deux bandes en haut et en bas (titre, « Plus de vidéos »), pour laisser voir les paroles au milieu
 const YT_HIDE_MS=5500; // YouTube laisse ses boutons 4 à 5 s après le lancement (vu sur les vidéos du propriétaire)
 function ytCover(){
+  /* [DEBUG-yt18] */ if(window.KARA_DG&&window.KARA_DG.barreFigee())return;
   const c=$('#player .pl-cover');if(!c||!yt)return;
   clearTimeout(ytP.coverT);
   if(!ytP.ready||ytP.noCover){c.hidden=true;return}
@@ -1874,6 +1876,7 @@ function ytWatchPlay(){clearTimeout(ytP.check);ytP.check=setTimeout(()=>{if(!(yt
 window.addEventListener('message',e=>{
   if(e.origin!==YT_HOST||!ytP.win||e.source!==ytP.win)return;
   let d;try{d=typeof e.data==='string'?JSON.parse(e.data):e.data}catch(x){return}if(!d||typeof d!=='object')return;
+  /* [DEBUG-yt18] */ if(window.KARA_DG&&window.KARA_DG.msg(d))return;
   if(!ytP.ready){ytP.ready=true;clearInterval(ytP.hello)}
   const i=d.info;
   const prev=ytP.real;
@@ -2148,7 +2151,7 @@ if(app){
       P.classList.toggle('menu',on);clearTimeout(mt);
       if(on){
         if(focus){const b=[...P.querySelectorAll('.pl-play,.pl-done,.pl-toggle,.pl-body button,.pl-body input')].find(x=>x.offsetParent!==null);if(b)b.focus({preventScroll:true})}
-        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},12000);
+        mt=setTimeout(()=>{/* [DEBUG-yt18] */ if(window.KARA_DG&&window.KARA_DG.garderMenu())return;if(yt&&yt.vid&&!yt.more)menu(false)},12000);
       }else{const a=document.activeElement;if(a&&P.contains(a)&&a!==P)a.blur();try{P.focus({preventScroll:true})}catch(e){}}
     };
     // sur la télé, la barre d'avancement ne prend pas le focus (les flèches servent à naviguer entre les boutons)
@@ -2170,6 +2173,7 @@ if(app){
     },true);
     // bouton « retour » : d'abord la liste des vidéos, puis le menu, puis le lecteur
     tvBack=()=>{
+      /* [DEBUG-yt18] */ if(window.KARA_DG&&window.KARA_DG.retour())return true;
       if(!yt)return false;
       if(yt.more){yt.more=false;renderPlayer();return true}
       if(yt.vid&&menuOn()){menu(false);return true}
@@ -2204,4 +2208,225 @@ if(pv&&pn){
   pv.addEventListener('click',()=>{const v=(pn.value||'').replace(/\D/g,'');if(!v)return;try{localStorage.setItem('karaoke-preview',v)}catch(e){}
     location.href='https://deploy-preview-'+v+'--karandomizer.netlify.app/'+(document.documentElement.classList.contains('tv')?'?tv=1':'')});
 }}
+
+/* [DEBUG-yt18] début */
+/* Version d'ESSAI (on MESURE, on ne corrige rien) : chronos et interrupteurs pour comprendre la lenteur
+   du lecteur YouTube sur la box Android TV (image figée alors que le son continue, télécommande qui
+   répond mal). Actif seulement sur un aperçu Netlify (adresse deploy-preview-…) ou avec ?diag=1 dans
+   l'adresse (gardé pour l'onglet). Sinon : rien n'est créé, rien ne tourne.
+   Tout se supprime d'un bloc : ce bloc, le bloc [DEBUG-yt18] de style.css, le fichier diag-video.* et
+   les lignes marquées [DEBUG-yt18] ailleurs dans app.js. */
+var DG=(function(){
+  var on=false;
+  try{
+    if(/^deploy-preview-/.test(location.hostname))on=true;
+    else{if(/[?&]diag=1/.test(location.search))sessionStorage.setItem('kara-diag','1');on=sessionStorage.getItem('kara-diag')==='1'}
+  }catch(e){on=/^deploy-preview-/.test(location.hostname)||/[?&]diag=1/.test(location.search)}
+  if(!on)return null;
+
+  var doc=document,html=doc.documentElement,P=$('#player'),win=window;
+  /* interrupteurs d'essai : rien n'est enregistré (mémoire seulement) */
+  var TOG={bulbs:false,noframe:false,nocover:false,freeze:false,ignore:false,lowq:false,flat:false,nocalque:false};
+  var CLS={bulbs:'dg-nobulbs',noframe:'dg-noframe',nocover:'dg-nocover',flat:'dg-flat',nocalque:'dg-nocalque'};
+  var LAB=[['bulbs','Ampoules sans animation'],['noframe',"Sans cadre d'ampoules"],['nocover','Sans vitre ni rideau'],
+    ['freeze','Barre et temps figés'],['ignore','Ignorer les infos de YouTube'],['lowq','Qualité basse'],
+    ['flat','Sans fond ni lueurs'],['nocalque','Pas de calque sur la vidéo']];
+  var BT={},N={},running=false,rafId=0,lastT=0,winStart=0,startAt=0,panel,pre,warn;
+
+  function reset(){
+    var t=performance.now();
+    N={frames:0,frameWin:0,maxGap:0,maxGapWin:0,slow100:0,slow100Win:0,slow250:0,slow250Win:0,
+      lt:0,ltMax:0,msg:0,msgWin:0,lastMsg:0,state:-1,prevState:-1,quality:'',infoKeys:'',
+      freezeVideo:0,freezeVideoMax:0,frozenSince:0,lastCur:-1,lastCurAt:0,
+      keys:0,keyLast:'—',keyCode:0,keyDelay:0,keyDelayMax:0,clickDelay:0,clickDelayMax:0,enterAt:0};
+    winStart=t;startAt=t;lastT=0;
+  }
+  reset();
+
+  /* 1. images : boucle requestAnimationFrame, seulement pendant que le lecteur est ouvert */
+  function frame(t){
+    if(!running)return;
+    if(lastT>0){
+      var d=t-lastT;
+      N.frames++;N.frameWin++;
+      if(d>N.maxGap)N.maxGap=d;
+      if(d>N.maxGapWin)N.maxGapWin=d;
+      if(d>100){N.slow100++;N.slow100Win++}
+      if(d>250){N.slow250++;N.slow250Win++}
+    }
+    lastT=t;rafId=requestAnimationFrame(frame);
+  }
+  /* 2. longues tâches (si le navigateur les donne) */
+  try{if(win.PerformanceObserver){new PerformanceObserver(function(l){l.getEntries().forEach(function(e){
+    if(e.duration>50){N.lt++;if(e.duration>N.ltMax)N.ltMax=e.duration}})}).observe({type:'longtask'})}}catch(e){}
+
+  /* 4. touches : compteur + délai de réception + délai jusqu'au clic du bouton */
+  function countKey(e){
+    N.keys++;N.keyLast=String(e.key);N.keyCode=e.keyCode||e.which||0;
+    var d=performance.now()-e.timeStamp;
+    if(d>=0&&d<60000){N.keyDelay=d;if(d>N.keyDelayMax)N.keyDelayMax=d}
+    if(e.key==='Enter'||e.keyCode===13)N.enterAt=performance.now();
+  }
+  doc.addEventListener('keydown',countKey,true);
+  win.addEventListener('click',function(){
+    if(!N.enterAt)return;var d=performance.now()-N.enterAt;N.enterAt=0;
+    N.clickDelay=d;if(d>N.clickDelayMax)N.clickDelayMax=d;
+  },false);
+
+  /* surimpression #diag */
+  pre=doc.createElement('pre');
+  warn=doc.createElement('p');warn.className='dw';
+  var dg=doc.createElement('div');dg.id='diag';dg.hidden=true;dg.setAttribute('aria-hidden','true');
+  dg.appendChild(pre);dg.appendChild(warn);doc.body.appendChild(dg);
+
+  /* 2. panneau d'essais, ouvert par « 🔧 Essais » dans le menu du lecteur (télé) */
+  var tools=doc.createElement('div');tools.id='diag-tools';
+  var ob=doc.createElement('button');ob.type='button';ob.textContent='🔧 Essais';
+  ob.addEventListener('click',function(){openPanel()});
+  tools.appendChild(ob);P.appendChild(tools);
+  /* bouton invisible mais focusable : la télécommande ne perd pas le focus quand tous les calques sont cachés */
+  var hb=doc.createElement('button');hb.id='diag-back';hb.type='button';hb.textContent='Retour au panneau (essai)';
+  hb.addEventListener('click',function(){openPanel()});P.appendChild(hb);
+
+  panel=doc.createElement('div');panel.id='diag-panel';panel.hidden=true;
+  var box=doc.createElement('div');box.className='dg-box';
+  box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','diag-h');
+  var h=doc.createElement('h2');h.id='diag-h';h.textContent='🔧 Essais du lecteur';box.appendChild(h);
+  LAB.forEach(function(x){
+    var b=doc.createElement('button');b.type='button';b.dataset.dg=x[0];b.setAttribute('aria-pressed','false');
+    b.textContent=x[1]+' — désactivé';b.addEventListener('click',function(){toggle(x[0])});
+    box.appendChild(b);BT[x[0]]=b;
+  });
+  var link=doc.createElement('a');link.className='dg-a';link.id='diag-link';link.href='diag-video.html';
+  link.textContent='▶ Page vidéo seule (sans l\'appli)';box.appendChild(link);
+  var rst=doc.createElement('button');rst.type='button';rst.textContent='↺ Remettre à zéro les compteurs';
+  rst.addEventListener('click',reset);box.appendChild(rst);
+  var hint=doc.createElement('p');hint.className='dg-hint';
+  hint.textContent='Les mesures restent en haut à gauche. Retour (ou Échap) ferme ce panneau ; la vidéo continue derrière.';
+  box.appendChild(hint);
+  var cl=doc.createElement('button');cl.type='button';cl.className='dg-close';cl.textContent='Fermer';
+  cl.addEventListener('click',function(){closePanel()});box.appendChild(cl);
+  panel.appendChild(box);doc.body.appendChild(panel);
+
+  function sync(){
+    LAB.forEach(function(x){var b=BT[x[0]];if(!b)return;
+      b.setAttribute('aria-pressed',TOG[x[0]]?'true':'false');
+      b.textContent=x[1]+(TOG[x[0]]?' — ACTIVÉ':' — désactivé')});
+  }
+  function toggle(k){
+    var v=!TOG[k];TOG[k]=v;
+    if(CLS[k])html.classList.toggle(CLS[k],v);
+    if(k==='lowq')ytCmd('setPlaybackQuality',[v?'small':'default']);
+    sync();
+  }
+  function openPanel(){
+    var v=yt&&yt.vid;
+    link.href='diag-video.html'+(v?'?v='+encodeURIComponent(v):'');
+    panel.hidden=false;P.classList.add('menu');
+    try{P.inert=true}catch(e){} /* derrière le panneau, rien ne prend le focus (la vidéo continue) */
+    var b=panel.querySelector('button');if(b)b.focus({preventScroll:true});
+  }
+  function closePanel(){
+    panel.hidden=true;try{P.inert=false}catch(e){}
+    if(TOG.nocalque){hb.focus({preventScroll:true});return}
+    var b=[].slice.call(P.querySelectorAll('.pl-play,.pl-done,.pl-toggle,.pl-body button,.pl-body input'))
+      .filter(function(x){return x.offsetParent!==null})[0];
+    if(b)b.focus({preventScroll:true});else try{P.focus({preventScroll:true})}catch(e){}
+  }
+  /* Échap ferme le panneau avant tout le reste (écoute sur window : passe avant celle de la page) */
+  win.addEventListener('keydown',function(e){
+    if(e.key!=='Escape'||panel.hidden)return;
+    countKey(e); /* la touche est comptée même si l'événement est arrêté ici */
+    e.preventDefault();e.stopImmediatePropagation();closePanel();
+  },true);
+
+  /* 5. appareil (ligne fixe, lue une fois) */
+  var ua=navigator.userAgent,m=ua.match(/Chrome\/([\d.]+)/);
+  var dev='Chrome/'+(m?m[1]:'?')+' · '+(navigator.hardwareConcurrency||'?')+' cœurs · '+
+    (navigator.deviceMemory||'?')+' Go · ×'+(win.devicePixelRatio||1)+' pixels · écran '+screen.width+'×'+screen.height;
+
+  function actif(){
+    var a=doc.activeElement;if(!a||a===doc.body)return 'body';
+    var c=(typeof a.className==='string'&&a.className.trim())?'.'+a.className.trim().split(/\s+/)[0]:'';
+    return a.tagName.toLowerCase()+(a.id?'#'+a.id:c);
+  }
+  var ETAT={0:'fin',1:'lecture',2:'pause',3:'tampon'};
+  function labelEssais(){
+    var l=LAB.filter(function(x){return TOG[x[0]]}).map(function(x){return x[1]});
+    return l.length?l.join(' · '):'aucun';
+  }
+  function render(){
+    var now=performance.now();
+    var el=Math.max(0.5,(now-startAt)/1000),wl=Math.max(0.5,(now-winStart)/1000);
+    var pm=win.performance&&performance.memory,heap=pm?Math.round(pm.usedJSHeapSize/1048576):0;
+    var a=doc.activeElement,inIf=a&&a.tagName==='IFRAME',has=doc.hasFocus();
+    var wt=inIf?'FOCUS DANS LA VIDÉO':(has?'':'PAGE SANS FOCUS');
+    warn.textContent=wt;warn.classList.toggle('on',!!wt);
+    var L=[
+      'MESURES KARAROULETTE — lecteur vidéo (essai)',
+      'IMAGES  '+Math.round(N.frameWin/wl)+'/s · plus long trou '+Math.round(N.maxGapWin)+' ms · >100 ms : '+N.slow100Win+' · >250 ms : '+N.slow250Win+'  [10 s]',
+      '        '+Math.round(N.frames/el)+'/s · plus long trou '+Math.round(N.maxGap)+' ms · >100 ms : '+N.slow100+' · >250 ms : '+N.slow250+'  [total]',
+      'TÂCHES  longues : '+N.lt+' · max '+Math.round(N.ltMax)+' ms',
+      'YOUTUBE '+Math.round(N.msgWin/wl)+' msg/s · dernier il y a '+(N.lastMsg?((now-N.lastMsg)/1000).toFixed(1)+' s':'—')+' · état '+(ETAT[N.state]||'—'),
+      'GEL VIDÉO '+N.freezeVideo+' · plus long '+Math.round(N.freezeVideoMax)+' ms · qualité : '+(N.quality||'?')+(N.frozenSince?' · ⛔ FIGÉE':'')+(inIf?' · ⚠ clé dans la vidéo':''),
+      'TOUCHES '+N.keys+' · dernière '+N.keyLast+' ('+N.keyCode+') · reçue +'+Math.round(N.keyDelay)+' ms · max +'+Math.round(N.keyDelayMax)+' ms',
+      '        clic +'+Math.round(N.clickDelay)+' ms · max +'+Math.round(N.clickDelayMax)+' ms · focus page '+(has?'oui':'NON')+' · actif '+actif(),
+      'APPAREIL '+dev+' · fenêtre '+innerWidth+'×'+innerHeight+(heap?' · tas '+heap+' Mo':''),
+      'ESSAIS  '+labelEssais(),
+      'RÉSUMÉ  gel image max '+Math.round(N.maxGap)+' ms · gel vidéo max '+Math.round(N.freezeVideoMax)+' ms · touche max +'+Math.round(N.keyDelayMax)+' ms'
+    ];
+    if(N.infoKeys)L.push('CLÉS info YouTube : '+N.infoKeys.slice(0,120));
+    pre.textContent=L.join('\n');
+  }
+
+  function start(){
+    if(running)return;
+    running=true;reset();dg.hidden=false;rafId=requestAnimationFrame(frame);
+  }
+  function stop(){
+    running=false;cancelAnimationFrame(rafId);dg.hidden=true;lastT=0;
+    if(!panel.hidden){panel.hidden=true;try{P.inert=false}catch(e){}}
+  }
+  function tick(){
+    var now=performance.now();
+    if(P.hidden){if(running)stop();return}
+    if(!running)start();else if(!panel.hidden)P.classList.add('menu'); /* le menu reste ouvert pendant les essais */
+    if(now-winStart>=10000){N.frameWin=0;N.maxGapWin=0;N.slow100Win=0;N.slow250Win=0;N.msgWin=0;winStart=now}
+    if(N.enterAt&&now-N.enterAt>3000)N.enterAt=0;
+    /* vidéo figée : état « lecture » mais currentTime ne bouge plus depuis plus de 2 s */
+    if(N.state===1&&N.lastCurAt&&now-N.lastCurAt>2000){
+      if(!N.frozenSince){N.frozenSince=N.lastCurAt;N.freezeVideo++}
+      var fd=now-N.frozenSince;if(fd>N.freezeVideoMax)N.freezeVideoMax=fd;
+    }else if(N.frozenSince)N.frozenSince=0;
+    render();
+  }
+  setInterval(tick,500);
+
+  /* 3. messages de YouTube : comptés ici ; en mode « ignorer les infos », on ne lit que l'état et le temps
+     (détection de gel) puis on arrête tout : la page n'est plus modifiée à chaque message */
+  return {
+    msg:function(d){
+      var i=d&&d.info,now=performance.now();
+      N.msg++;N.msgWin++;N.lastMsg=now;
+      if(d.event==='onStateChange'&&typeof i==='number')N.state=i;
+      else if(i&&typeof i==='object'){
+        if(typeof i.playerState==='number')N.state=i.playerState;
+        if(typeof i.currentTime==='number'&&i.currentTime!==N.lastCur){N.lastCur=i.currentTime;N.lastCurAt=now}
+      }
+      if(TOG.ignore)return true; /* essai « ignorer » : plus rien d'autre n'est lu, la page n'est pas touchée */
+      if(i&&typeof i==='object'){
+        if(typeof i.playbackQuality==='string'&&i.playbackQuality)N.quality=i.playbackQuality;
+        if(!N.infoKeys)N.infoKeys=Object.keys(i).join(', ');
+      }
+      if(TOG.lowq&&N.state!==N.prevState&&(N.state===1||N.state===3))ytCmd('setPlaybackQuality',['small']);
+      N.prevState=N.state;
+      return false;
+    },
+    barreFigee:function(){return !!TOG.freeze},
+    garderMenu:function(){return !panel.hidden},
+    retour:function(){if(panel.hidden)return false;closePanel();return true}
+  };
+})();
+if(DG)window.KARA_DG=DG;
+/* [DEBUG-yt18] fin */
 }
