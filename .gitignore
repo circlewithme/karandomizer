@@ -23,9 +23,14 @@ playwright-report/
 # Travail en cours des outils
 outils/.ambiances-en-cours.json
 
-# Musiques téléchargées pour le karaoké maison : elles restent sur l'ordinateur
+# Musiques du karaoké maison : elles restent sur l'ordinateur (droits d'auteur)
+Musique/
 outils/telechargement/Musique/
 outils/telechargement/a-telecharger.json
+
+# Modèle d'IA de séparation (64 Mo) : téléchargé par le script, jamais versionné
+outils/separation/modeles/
+*.onnx
 
 # Paquet d'essai local (outils/paquet-local.sh) : un fichier de travail, pas du code
 Kararoulette-local.zip
