@@ -30,12 +30,21 @@ Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait fo
   Java et `firebase-tools`).
 - Ouvrir `site/index.html` pour tester hors ligne (sans le catalogue en ligne).
 
-## Choix du modèle (OpenCode Go)
+## Organisation du travail : plan → code → vérification
 
-- Architecture, arbitrages Firebase/Netlify/Android, debug difficile : GLM-5.4,
-  Claude Haiku 5.5 ou GPT-6 Luna.
-- Implémentation et itérations : DeepSeek V4.1 Flash en effort `high` ou `max`.
-- Revue finale : un modèle plus fort que celui qui a codé.
+1. **Plan** — agent `plan`, Claude Opus 5.5 en effort `medium` (`/archi` = Opus `high`
+   pour les grosses décisions : Firebase, Netlify, Android TV). Ne modifie aucun fichier.
+   Le plan doit être autonome, car le codeur repart de zéro : fichiers à toucher, étapes,
+   vérifications à faire (tests, `npm test`). L'écrire dans l'issue ou la description de la PR.
+2. **Code** — agent `build`, DeepSeek V4.1 Flash en effort `high` (`/code`). Suit le plan
+   étape par étape, sans refonte non demandée, lance `npm test`, résume ce qui a été fait.
+3. **Vérification** — agent `reviewer`, Claude Sonnet 5.5, contexte neuf (`/verify`).
+   Compare le code au plan, liste les problèmes par gravité avec fichier:ligne, ne modifie rien.
+   `/check` (Flash) pour une vérification rapide en cours de route ; `/verify-go` (GLM-5.4)
+   si le quota Claude est épuisé.
+
+Règle d'escalade : si la vérification trouve encore un problème bloquant après deux
+corrections par DeepSeek, repasser la main à Opus (diagnostic et correction).
 
 ## Git / GitHub
 
