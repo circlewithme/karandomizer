@@ -8,7 +8,7 @@ const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let drawBusy=false,drawMode='party',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 // mode télé : écran d'accueil à tuiles (tvFocus est rempli par le bloc « Appli Android » plus bas)
-let tvFocus=null,homeFrom='tirage';
+let tvFocus=null,homeFrom='tirage',tvTitleUI=null,tvHelpUI=null;
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -303,6 +303,8 @@ function setView(v){
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
   ['accueil','tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
   scrollTo(0,0);
+  if(tvTitleUI)tvTitleUI(v);
+  if(tvHelpUI)tvHelpUI();
   if(document.documentElement.classList.contains('tv')&&tvFocus)tvFocus(v);
 }
 
@@ -1682,7 +1684,7 @@ function partyScreen(sc){
   if(c.none){sc.className='screen idle';sc.innerHTML=(many?'<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div>':'<h2>Plus rien à tirer</h2>')+'<p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson'+(many?' pour '+esc(p.name):'')+' avec ces filtres : élargissez l\'ambiance ou la difficulté'+(many?', ou passez son tour.':'.'))+'</p><div class="row3"><button class="btn" type="button" data-pskip>'+(many?'Passer son tour':'Retour')+'</button>'+(many?'<button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button>':'')+'</div>';return}
   sc.className='screen'+(justDrawn?' lights':'');
   const where=c.wheel==='none'?'La roue a choisi 🎲 Surprise':c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
-  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
+  sc.innerHTML='<div class="reswrap'+(justDrawn?' reveal':'')+'">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
    +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
    +'<div class="tags">'+tags(c)+'</div><button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
@@ -2146,6 +2148,72 @@ if(app){
       else{const box=$('#v-'+v);if(box){b=[...box.querySelectorAll('button:not(.iconbtn),a[href]')].find(x=>x.offsetParent!==null);if(!b)b=[...box.querySelectorAll('input,select,textarea')].find(x=>x.offsetParent!==null)}}
       if(b)try{b.focus({preventScroll:true})}catch(e){}
     };
+    // titre de l'écran et barre d'aide permanente en bas (« OK choisir », « Retour : … »)
+    const TITLES={accueil:'ACCUEIL',tirage:'TIRAGE',catalogue:'CATALOGUE',ajouter:'TROUVER DES CHANSONS',reglages:'RÉGLAGES',amis:'MES AMIS'};
+    const titleEl=$('#tv-title'),helpBox=$('#tv-help'),helpBack=$('#tv-help-back'),helpCtx=$('#tv-help-ctx');
+    const TXT_SEL='input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],input[type=number],textarea';
+    tvTitleUI=v=>{if(titleEl)titleEl.textContent=TITLES[v]||''};
+    let helpReady=false,cursorRefresh=()=>{},cursorLater=0;
+    const viewNow=()=>['accueil','tirage','catalogue','ajouter','reglages','amis'].find(x=>$('#v-'+x)&&!$('#v-'+x).hidden)||'accueil';
+    tvHelpUI=()=>{
+      if(!helpBox)return;
+      const a=document.activeElement;
+      const typing=!!a&&!!a.matches&&a.matches(TXT_SEL)&&!!a.dataset.tvl&&a.readOnly===false;
+      const v=viewNow(),closing=!!askNo||!$('#sheet').hidden||$('#v-tirage').classList.contains('opts');
+      const sorted=$('#c-sort')&&['title','artist'].includes($('#c-sort').value);
+      helpBack.textContent=typing?'Retour : fermer le clavier':closing?'Retour : fermer':v==='accueil'?'Retour : quitter':'Retour : accueil';
+      helpCtx.textContent=!typing&&!closing&&v==='catalogue'&&sorted?'◀ ▶ lettre précédente / suivante':'';
+      helpBox.hidden=!helpReady||!$('#player').hidden;
+      cursorRefresh();
+      // le triangle glisse avec l'animation des feuilles et du panneau : on le replace une seconde fois après l'ouverture
+      clearTimeout(cursorLater);cursorLater=setTimeout(()=>cursorRefresh(),320);
+    };
+    const helpIn=()=>{helpReady=true;tvHelpUI()};
+    const splash=$('#splash');
+    if(!splash||getComputedStyle(splash).display==='none')helpIn();
+    else{let done=false;const once=()=>{if(done)return;done=true;helpIn()};splash.addEventListener('animationend',e=>{if(e.target===splash)once()});setTimeout(once,3500)}
+    // la barre suit les fenêtres qui s'ouvrent et se ferment (attributs seulement : pas d'interrogation en boucle)
+    const watchHelp=(el,opts)=>{if(el)new MutationObserver(tvHelpUI).observe(el,opts)};
+    watchHelp($('#sheet'),{attributes:true,attributeFilter:['hidden','class']});
+    watchHelp($('#v-tirage'),{attributes:true,attributeFilter:['hidden','class']});
+    watchHelp($('#player'),{attributes:true,attributeFilter:['hidden']});
+    new MutationObserver(ms=>{
+      if(ms.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&n.classList&&n.classList.contains('ask'))))tvHelpUI();
+    }).observe(document.body,{childList:true});
+    // triangle ▶ de la variante C : un seul élément, placé à gauche de ce que la télécommande sélectionne
+    const cur=$('#tv-cursor');
+    const isTxt=a=>!!a&&!!a.matches&&a.matches(TXT_SEL);
+    const ctrl=a=>!!a&&!!a.matches&&a.matches('button,a[href],input,select,textarea,summary');
+    const placeCursor=()=>{
+      if(!cur)return;
+      const a=document.activeElement,playerOpen=!$('#player').hidden;
+      const underSheet=!!a&&!$('#sheet').hidden&&!a.closest('#sheet');
+      if(!a||a===document.body||!ctrl(a)||playerOpen||underSheet||(isTxt(a)&&!a.readOnly)){cur.hidden=true;return}
+      const r=a.getBoundingClientRect();
+      if((!r.width&&!r.height)||r.bottom<0||r.top>innerHeight){cur.hidden=true;return}
+      const W=16,H=24;
+      let left=r.left-W-8;
+      if(left<2)left=Math.max(2,r.left+8);   // pas la place dehors : le repli à l'intérieur, bord gauche + 8 px
+      left=Math.max(2,Math.min(innerWidth-W-2,left));
+      const top=Math.max(2,Math.min(innerHeight-H-2,r.top+r.height/2-H/2));
+      cur.style.left=left+'px';cur.style.top=top+'px';cur.hidden=false;
+    };
+    let cursorTick=0;
+    const scheduleCursor=()=>{
+      if(cursorTick)return;
+      cursorTick=requestAnimationFrame(()=>{cursorTick=0;placeCursor()});
+    };
+    cursorRefresh=placeCursor;
+    document.addEventListener('focusin',placeCursor,true);
+    document.addEventListener('focusout',()=>setTimeout(placeCursor,0),true);
+    document.addEventListener('focusin',e=>{if(isTxt(e.target))tvHelpUI()},true);
+    document.addEventListener('focusout',e=>{if(isTxt(e.target))setTimeout(tvHelpUI,0)},true);
+    document.addEventListener('scroll',scheduleCursor,true);
+    window.addEventListener('resize',placeCursor);
+    // à la fin du glissement du panneau ou de l'animation d'une feuille, on replace le triangle
+    document.addEventListener('transitionend',e=>{if(e.target&&e.target.matches&&e.target.matches('.draw>.filters'))cursorRefresh()},true);
+    document.addEventListener('animationend',e=>{if(e.target&&e.target.closest&&e.target.closest('#sheet'))cursorRefresh()},true);
+    const sortEl=$('#c-sort');if(sortEl)sortEl.addEventListener('change',tvHelpUI);
     // catalogue : ◀ ▶ sautent à la lettre précédente / suivante (tri par titre ou artiste)
     const letterOf=c=>{const t=c.querySelector($('#c-sort').value==='artist'?'.a':'.t');const ch=((t&&t.textContent)||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return /[A-Z]/.test(ch)?ch:'#'};
     let lt=null;
@@ -2162,7 +2230,7 @@ if(app){
       e.preventDefault();cards[j].focus();cards[j].scrollIntoView({block:'center'});badge(letterOf(cards[j]));
     },true);
     // champs de saisie : fermés tant qu'on n'appuie pas sur OK, pour que le clavier ne surgisse pas en passant dessus avec les flèches
-    const TXT='input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],input[type=number],textarea';
+    const TXT=TXT_SEL;
     const lock=()=>{
       document.querySelectorAll(TXT).forEach(e=>{if(!e.dataset.tvl){e.dataset.tvl='1';e.readOnly=true}});
       document.querySelectorAll('.favb:not([inert])').forEach(b=>{b.inert=true}); // le ♥ ne prend pas le focus : une seule étape par chanson

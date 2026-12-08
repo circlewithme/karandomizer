@@ -455,8 +455,8 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.55);letter-spacing:.02em}
 @media(max-width:760px){.pl-c-yt{right:10px;bottom:6px;font-size:11px}}
 
-/* Android TV (appli) : le halo de sélection doit se voir de loin */
-.tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:5px solid #ffd23f;outline-offset:3px;box-shadow:0 0 0 9px rgba(255,210,63,.35)}
+/* Android TV (appli) : halo de sélection variante C (anneau jaune + ombre sombre, sans gros flou lumineux) */
+.tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:5px solid #ffd23f;outline-offset:3px;box-shadow:0 3px 6px rgba(0,0,0,.6)}
 .tv{scroll-padding:80px}
 
 /* ===== Mode télé (appli Android TV, classe .tv) : écran de salon, vu de loin, télécommande =====
@@ -546,7 +546,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .player .pl-done{min-height:46px;font:400 15px/1.1 Bungee,Impact,sans-serif}
 .tv .player .pl-toggle{min-height:38px}
 .tv .player .msg{font-size:12px;margin:0}
-.tv .player button:focus-visible,.tv .player a:focus-visible{outline-width:3px;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,210,63,.35)}
+.tv .player button:focus-visible,.tv .player a:focus-visible{outline:5px solid #ffd23f;outline-offset:2px;box-shadow:0 3px 6px rgba(0,0,0,.6)}
 /* catalogue : une seule étape par chanson (le ♥ ne prend pas le focus), pas de bascule liste/grille */
 .tv #c-view{display:none}
 .tv .card .t{font-size:17px}
@@ -634,3 +634,48 @@ html.tv:has(#preview-bar:not([hidden])) #v-accueil{height:calc(100dvh - 91px)}
 .home-tile.wide .em{font-size:72px}
 .home-tile .nm{font:400 26px/1.1 Bungee,Impact,sans-serif;color:var(--ink)}
 .home-tile .cap{max-width:100%;font-size:17px;line-height:1.2;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Mode télé, 8e passe : titre d'écran, barre d'aide, halo C et mise en page (960 x 540) =====
+   Rien de tout ceci sur téléphone ni sur ordinateur : les nouveaux éléments sont cachés par défaut
+   et n'apparaissent que sous html.tv. Le lecteur et la fenêtre Oui / Non passent au-dessus. */
+html.tv{--tvhd:52px;--tvhelp:40px}
+#tv-title,#tv-help,#tv-cursor{display:none}
+.tv header.top{height:var(--tvhd);min-height:var(--tvhd);padding:0 24px;gap:16px;align-items:center}
+.tv .brand h1{font-size:22px}
+.tv #tv-title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:400 30px/1 Bungee,Impact,sans-serif;letter-spacing:.04em;color:#ffd23f;text-shadow:0 2px 0 rgba(35,8,29,.35);white-space:nowrap}
+.tv #tv-help{position:fixed;left:0;right:0;bottom:0;z-index:12;display:flex;align-items:center;gap:12px;height:var(--tvhelp);padding:0 24px;background:#14040f;border-top:1px solid rgba(255,255,255,.08);color:#f7eaf2;font:500 18px/1 Inter,system-ui,sans-serif;white-space:nowrap}
+#tv-help .hitem{display:inline-flex;align-items:center;gap:8px;flex:none}
+#tv-help .hkey{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:42px;padding:0 8px;border-radius:7px;background:#ffd23f;color:#23081d;font:400 13px Bungee,Impact,sans-serif;letter-spacing:.03em;flex:none}
+#tv-help .hkey.arrow{background:#3a1f33;color:#f7eaf2;font:700 15px Inter,system-ui,sans-serif}
+#tv-help .hsep{color:#6f5664}
+#tv-help .hright{margin-left:auto;color:#bca8b4;font:500 15px Inter,system-ui,sans-serif}
+#tv-help .hright:empty{display:none}
+.tv #tv-cursor{display:block;position:fixed;z-index:45;width:0;height:0;border-style:solid;border-width:12px 0 12px 16px;border-color:transparent transparent transparent #ffd23f;pointer-events:none}
+/* léger agrandissement seulement sur ce qui ne déborde pas (tuiles, lignes et boutons), jamais sur les champs larges ;
+   pas de transition : le téléviseur est lent (environ 13 images par seconde) */
+.tv main :is(.tile,.home-tile,.card,.btn,.iconbtn,.srcbtn,.stepcard,.fline,.chip,.dzrow):focus-visible{transform:scale(1.03)}
+.tv main :is(.tile,.home-tile,.card,.btn,.iconbtn,.srcbtn,.stepcard,.fline,.chip,.dzrow){transition:none}
+/* l'en-tête et la barre d'aide prennent de la hauteur : le tirage et l'accueil tiennent toujours dans 960 x 540 */
+.tv main{padding:10px 24px calc(var(--tvhelp) + 16px) 40px}
+.tv #v-accueil{height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 26px)}
+html.tv:has(#preview-bar:not([hidden])) #v-accueil{height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 55px)}
+.tv .draw>#screen{top:calc(var(--tvhd) + 10px);min-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 26px);max-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 26px);padding:9px 22px}
+html.tv:has(#preview-bar:not([hidden])) .draw>#screen{min-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 55px);max-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 55px)}
+.tv #tv-opts{left:auto;right:24px;bottom:auto;top:6px;z-index:7;min-height:40px;padding:0 16px;font-size:14px;border-radius:999px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.3);color:#fff}
+html.tv:has(#preview-bar:not([hidden])) #tv-opts{top:36px}
+.tv .draw>.filters{top:var(--tvhd);bottom:auto;height:calc(100dvh - var(--tvhd) - var(--tvhelp));padding-bottom:18px}
+html.tv:has(#preview-bar:not([hidden])) .draw>.filters{top:calc(var(--tvhd) + 29px);height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 29px)}
+/* soirée à deux : le chanteur et les quatre boutons du résultat tiennent dans l'écran */
+.reswrap{display:grid;gap:14px}
+.tv .reswrap{gap:8px}
+.tv .screen .res{grid-template-columns:170px minmax(0,1fr);gap:20px}
+.tv .screen .res .pic{width:170px;height:170px}
+.tv .screen .res .pic b{font-size:70px}
+.tv .screen .singer .av{width:32px;height:32px}
+.tv .screen .singer p{font-size:16px}
+/* catalogue : le dernier élément atteint au focus reste au-dessus de la barre d'aide */
+.tv{scroll-padding-bottom:calc(var(--tvhelp) + 16px)}
+.tv #list li{scroll-margin-bottom:calc(var(--tvhelp) + 16px)}
+/* les feuilles restent lisibles au-dessus de la barre et ne passent pas dessous */
+.tv .sheet{padding-bottom:calc(var(--tvhelp) + 8px)}
+.tv .sheet .box{max-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 24px)}
