@@ -32,16 +32,16 @@ h1 .logo{width:auto;height:1.45em;margin:-4px 0 -4px -2px;filter:drop-shadow(0 2
 
 /* onglets : en bas sur téléphone, dans le bandeau sur ordinateur */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--nav);border-top:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
-nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;border:0;background:none;color:var(--muted);font:600 12px Inter,sans-serif;cursor:pointer;border-radius:14px}
-nav.tabs svg{width:52px;height:30px;padding:4px 14px;border-radius:99px}
+nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;padding:4px 2px;border:0;background:none;color:var(--muted);font:600 12px/1.15 Inter,sans-serif;text-align:center;cursor:pointer;border-radius:14px}
+nav.tabs .em{display:grid;place-items:center;height:24px;padding:0 10px;border-radius:99px;font-size:20px;line-height:1}
 nav.tabs button[aria-selected=true]{color:var(--bandink)}
-nav.tabs button[aria-selected=true] svg{background:color-mix(in srgb,var(--band) 18%,transparent)}
+nav.tabs button[aria-selected=true] .em{background:color-mix(in srgb,var(--band) 18%,transparent)}
 main{padding:16px max(4vw,16px) calc(var(--navh) + env(safe-area-inset-bottom) + 24px)}
 .wrap{max-width:1100px;margin:0 auto}
 @media(min-width:761px){
   nav.tabs{position:static;display:flex;gap:6px;max-width:1100px;margin:12px auto -10px;padding:0;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
   nav.tabs button{flex-direction:row;gap:8px;min-height:46px;padding:0 18px;color:#fff;font-size:16px;opacity:.85;border-radius:12px 12px 0 0}
-  nav.tabs svg{width:20px;height:20px;padding:0;background:none!important}
+  nav.tabs .em{height:auto;padding:0;background:none!important;font-size:18px}
   nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
   main{padding:28px max(4vw,16px) 48px}
 }
@@ -201,6 +201,9 @@ legend{font-weight:600;font-size:14px;margin-bottom:6px}
 .search input{padding-left:42px}
 .ctrow{display:flex;align-items:center;gap:8px}
 .ctrow .count{flex:1}
+/* écran Ajouter : le champ garde une largeur lisible, « 🎤 Dicter » et « Chercher » passent dessous sur téléphone */
+#v-ajouter .ctrow{flex-wrap:wrap}
+#v-ajouter .ctrow .search{flex:1 1 240px}
 .sortlab select{width:auto;min-height:44px;padding:6px 10px;font-size:15px}
 .list{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:8px}
 .list li.hint{grid-column:1/-1;padding:12px 0}
@@ -455,8 +458,8 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px Inter,sans-serif;color:rgba(255,255,255,.55);letter-spacing:.02em}
 @media(max-width:760px){.pl-c-yt{right:10px;bottom:6px;font-size:11px}}
 
-/* Android TV (appli) : le halo de sélection doit se voir de loin */
-.tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:5px solid #ffd23f;outline-offset:3px;box-shadow:0 0 0 9px rgba(255,210,63,.35)}
+/* Android TV (appli) : halo de sélection variante C (anneau jaune + ombre sombre, sans gros flou lumineux) */
+.tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:5px solid #ffd23f;outline-offset:3px;box-shadow:0 3px 6px rgba(0,0,0,.6)}
 .tv{scroll-padding:80px}
 
 /* ===== Mode télé (appli Android TV, classe .tv) : écran de salon, vu de loin, télécommande =====
@@ -546,7 +549,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .player .pl-done{min-height:46px;font:400 15px/1.1 Bungee,Impact,sans-serif}
 .tv .player .pl-toggle{min-height:38px}
 .tv .player .msg{font-size:12px;margin:0}
-.tv .player button:focus-visible,.tv .player a:focus-visible{outline-width:3px;outline-offset:2px;box-shadow:0 0 0 6px rgba(255,210,63,.35)}
+.tv .player button:focus-visible,.tv .player a:focus-visible{outline:5px solid #ffd23f;outline-offset:2px;box-shadow:0 3px 6px rgba(0,0,0,.6)}
 /* catalogue : une seule étape par chanson (le ♥ ne prend pas le focus), pas de bascule liste/grille */
 .tv #c-view{display:none}
 .tv .card .t{font-size:17px}
@@ -622,3 +625,60 @@ body:has(#preview-bar:not([hidden])) header.top{top:30px}
 /* fin de chanson sur la télé : pas de bouton (inatteignable), un simple message */
 .tv .pl-curtain .pl-c-btn{display:none}
 .tv .pl-cover[data-mode=end]::after{content:"La roue arrive…";position:absolute;left:0;right:0;bottom:12%;text-align:center;font:700 clamp(18px,3vw,30px) Inter,sans-serif;color:#fff}
+
+/* ===== Mode télé, 7e passe : écran d'accueil à grosses tuiles, plus d'onglets ; Retour ramène à l'accueil ===== */
+.tv nav.tabs,.tv #t-reglages{display:none}
+.tv #v-accueil{height:calc(100dvh - 62px)}
+html.tv:has(#preview-bar:not([hidden])) #v-accueil{height:calc(100dvh - 91px)}
+.home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:18px;height:100%}
+.home-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0;padding:14px;border:0;border-radius:20px;background:#35112c;color:var(--ink);text-align:center;cursor:pointer}
+.home-tile.wide{grid-column:span 2}
+.home-tile .em{font-size:56px;line-height:1}
+.home-tile.wide .em{font-size:72px}
+.home-tile .nm{font:400 26px/1.1 Bungee,Impact,sans-serif;color:var(--ink)}
+.home-tile .cap{max-width:100%;font-size:17px;line-height:1.2;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ===== Mode télé, 8e passe : titre d'écran, barre d'aide, halo C et mise en page (960 x 540) =====
+   Rien de tout ceci sur téléphone ni sur ordinateur : les nouveaux éléments sont cachés par défaut
+   et n'apparaissent que sous html.tv. Le lecteur et la fenêtre Oui / Non passent au-dessus. */
+html.tv{--tvhd:52px;--tvhelp:40px}
+#tv-title,#tv-help,#tv-cursor{display:none}
+.tv header.top{height:var(--tvhd);min-height:var(--tvhd);padding:0 24px;gap:16px;align-items:center}
+.tv .brand h1{font-size:22px}
+.tv #tv-title{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none;font:400 30px/1 Bungee,Impact,sans-serif;letter-spacing:.04em;color:#ffd23f;text-shadow:0 2px 0 rgba(35,8,29,.35);white-space:nowrap}
+.tv #tv-help{position:fixed;left:0;right:0;bottom:0;z-index:12;display:flex;align-items:center;gap:12px;height:var(--tvhelp);padding:0 24px;background:#14040f;border-top:1px solid rgba(255,255,255,.08);color:#f7eaf2;font:500 18px/1 Inter,system-ui,sans-serif;white-space:nowrap}
+#tv-help .hitem{display:inline-flex;align-items:center;gap:8px;flex:none}
+#tv-help .hkey{display:inline-flex;align-items:center;justify-content:center;height:26px;min-width:42px;padding:0 8px;border-radius:7px;background:#ffd23f;color:#23081d;font:400 13px Bungee,Impact,sans-serif;letter-spacing:.03em;flex:none}
+#tv-help .hkey.arrow{background:#3a1f33;color:#f7eaf2;font:700 15px Inter,system-ui,sans-serif}
+#tv-help .hsep{color:#6f5664}
+#tv-help .hright{margin-left:auto;color:#bca8b4;font:500 15px Inter,system-ui,sans-serif}
+#tv-help .hright:empty{display:none}
+.tv #tv-cursor{display:block;position:fixed;z-index:45;width:0;height:0;border-style:solid;border-width:12px 0 12px 16px;border-color:transparent transparent transparent #ffd23f;pointer-events:none}
+/* léger agrandissement seulement sur ce qui ne déborde pas (tuiles, lignes et boutons), jamais sur les champs larges ;
+   pas de transition : le téléviseur est lent (environ 13 images par seconde) */
+.tv main :is(.tile,.home-tile,.card,.btn,.iconbtn,.srcbtn,.stepcard,.fline,.chip,.dzrow):focus-visible{transform:scale(1.03)}
+.tv main :is(.tile,.home-tile,.card,.btn,.iconbtn,.srcbtn,.stepcard,.fline,.chip,.dzrow){transition:none}
+/* l'en-tête et la barre d'aide prennent de la hauteur : le tirage et l'accueil tiennent toujours dans 960 x 540 */
+.tv main{padding:10px 24px calc(var(--tvhelp) + 16px) 40px}
+.tv #v-accueil{height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 26px)}
+html.tv:has(#preview-bar:not([hidden])) #v-accueil{height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 55px)}
+.tv .draw>#screen{top:calc(var(--tvhd) + 10px);min-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 26px);max-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 26px);padding:9px 22px}
+html.tv:has(#preview-bar:not([hidden])) .draw>#screen{min-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 55px);max-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 55px)}
+.tv #tv-opts{left:auto;right:24px;bottom:auto;top:6px;z-index:7;min-height:40px;padding:0 16px;font-size:14px;border-radius:999px;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.3);color:#fff}
+html.tv:has(#preview-bar:not([hidden])) #tv-opts{top:36px}
+.tv .draw>.filters{top:var(--tvhd);bottom:auto;height:calc(100dvh - var(--tvhd) - var(--tvhelp));padding-bottom:18px}
+html.tv:has(#preview-bar:not([hidden])) .draw>.filters{top:calc(var(--tvhd) + 29px);height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 29px)}
+/* soirée à deux : le chanteur et les quatre boutons du résultat tiennent dans l'écran */
+.reswrap{display:grid;gap:14px}
+.tv .reswrap{gap:8px}
+.tv .screen .res{grid-template-columns:170px minmax(0,1fr);gap:20px}
+.tv .screen .res .pic{width:170px;height:170px}
+.tv .screen .res .pic b{font-size:70px}
+.tv .screen .singer .av{width:32px;height:32px}
+.tv .screen .singer p{font-size:16px}
+/* catalogue : le dernier élément atteint au focus reste au-dessus de la barre d'aide */
+.tv{scroll-padding-bottom:calc(var(--tvhelp) + 16px)}
+.tv #list li{scroll-margin-bottom:calc(var(--tvhelp) + 16px)}
+/* les feuilles restent lisibles au-dessus de la barre et ne passent pas dessous */
+.tv .sheet{padding-bottom:calc(var(--tvhelp) + 8px)}
+.tv .sheet .box{max-height:calc(100dvh - var(--tvhd) - var(--tvhelp) - 24px)}

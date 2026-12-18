@@ -7,6 +7,8 @@ const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara'
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let drawBusy=false,drawMode='party',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+// mode télé : écran d'accueil à tuiles (tvFocus est rempli par le bloc « Appli Android » plus bas)
+let tvFocus=null,homeFrom='tirage',tvTitleUI=null,tvHelpUI=null;
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -136,12 +138,13 @@ function render(){
   $('#count2').textContent=total?plural(list.length):'';
   $('#list').className='list '+viewMode;
   $('#c-view').innerHTML=viewMode==='rows'?IC.grid:IC.rows;$('#c-view').setAttribute('aria-label',viewMode==='rows'?'Afficher en grandes cartes':'Afficher en liste');
-  $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button><button class="favb" type="button" data-lfav="'+esc(s.id)+'" aria-pressed="'+!!s.fav+'" aria-label="'+(s.fav?'Retirer des favoris':'Ajouter aux favoris')+'">'+(s.fav?'♥':'♡')+'</button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Ajoutez des chansons dans l\'onglet Ajouter.')+'</li>';
+  $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button><button class="favb" type="button" data-lfav="'+esc(s.id)+'" aria-pressed="'+!!s.fav+'" aria-label="'+(s.fav?'Retirer des favoris':'Ajouter aux favoris')+'">'+(s.fav?'♥':'♡')+'</button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Ajoutez des chansons dans l\'onglet Trouver des chansons.')+'</li>';
   if(typeof renderSugg==='function'&&!$('#v-ajouter').hidden)try{renderSugg()}catch(e){}
   {const k=['mood','style','diff','era','lang'].filter(x=>fC[x]).length+(fC.check?1:0);$('#c-active').textContent=k?String(k):'';const f=['style','era','lang'].filter(x=>fT[x]).length+(fT.fav?1:0);$('#f-active').textContent=f?String(f):'';}
   {const n=all().filter(s=>!s.mood).length;$('#cls-row').hidden=!n&&!clsNote;$('#cls-text').textContent=clsNote||plural(n)+' sans ambiance';$('#cls-auto').hidden=!n;}
   if(current&&!songs[current])current=null;
   showScreen();
+  renderHome();
 }
 
 const WCOL={festif:['var(--festif)','#1d0f1a'],energie:['var(--energie)','#1d0f1a'],doux:['var(--doux)','#fff'],triste:['var(--triste)','#fff']};
@@ -280,13 +283,29 @@ function resetAddSearch(){
 }
 function closeSheet(){const e=edit;$('#sheet').hidden=true;$('#sheet-box').dataset.kind='';edit=null;if(e&&e.fromAdd&&e.id)resetAddSearch()}
 
+function renderHome(){
+  const who=$('#home-people'),cnt=$('#home-count');if(!who||!cnt)return;
+  partyEnsure();
+  const others=party.people.filter(p=>p.kind!=='me').map(p=>p.name);
+  const leg=others.length?'Vous + '+others.slice(0,3).join(' + ')+(others.length>3?' + '+(others.length-3):''):'Vous seul';
+  who.textContent=leg;
+  const pt=$('#v-accueil [data-home="people"]');if(pt)pt.setAttribute('aria-label','Qui chante ? — '+leg);
+  const n=all().length;cnt.textContent=plural(n);
+  const ct=$('#v-accueil [data-hv="catalogue"]');if(ct)ct.setAttribute('aria-label','Catalogue — '+plural(n));
+}
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
-  if(v!=='reglages'&&v!=='amis')lastView=v;
+  const cur=['tirage','catalogue','ajouter','reglages','amis'].find(x=>!$('#v-'+x).hidden);
+  if(v==='accueil'&&cur)homeFrom=cur==='amis'?'reglages':cur;
+  if(v!=='accueil'&&v!=='reglages'&&v!=='amis')lastView=v;
   if(v==='amis')renderAmis();
+  if(v==='accueil')renderHome();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
-  ['tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
+  ['accueil','tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
   scrollTo(0,0);
+  if(tvTitleUI)tvTitleUI(v);
+  if(tvHelpUI)tvHelpUI();
+  if(document.documentElement.classList.contains('tv')&&tvFocus)tvFocus(v);
 }
 
 
@@ -301,9 +320,14 @@ $('#f-open').addEventListener('click',()=>openFilters('T'));
 $('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff]');if(!b)return;fT.diff=fT.diff===b.dataset.fdiff?'':b.dataset.fdiff;render()});
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=fT.mood===b.dataset.fmood?'roue':b.dataset.fmood;render()});
 $('#t-reglages').addEventListener('click',()=>setView('reglages'));
+$('#v-accueil').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.home==='people'){partyEnsure();renderPartySheet('people')}
+  else if(t.dataset.hv)setView(t.dataset.hv);
+});
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#app-version').textContent=APP_VERSION;
-$('#back').addEventListener('click',()=>setView(lastView));
+$('#back').addEventListener('click',()=>setView(document.documentElement.classList.contains('tv')?'accueil':lastView));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
 $('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim(),fromAdd:true}));
@@ -408,6 +432,52 @@ $('#results').addEventListener('click',e=>{
   else if(t.dataset.add!==undefined){const r=itemFor(t.dataset.add);if(!r)return;stopAudio();openEdit(addSuggestion(r),{note:'Ajoutée ! Vérifiez et complétez la fiche.',fromAdd:true});$('#s-status').textContent='Ajoutée : '+r.title+(r.artist?' – '+r.artist:'')+'. Elle est dans le catalogue.';renderResults()}
 
 });
+// Dictée du titre ou de l'artiste : module natif de reconnaissance vocale (l'appli Android seulement, la WebView ne sait pas écouter)
+let dictating=false;   // vrai pendant l'écoute : la fenêtre système met l'appli en pause, la soirée ne doit pas être remise à zéro
+{
+  const db=$('#dictate');
+  const SR=/KararouletteApp/.test(navigator.userAgent)&&window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition||null;
+  if(db&&SR){
+    const say=t=>{$('#s-status').textContent=t};
+    const busy=on=>{db.disabled=on;db.textContent=on?'🎤 Je vous écoute…':'🎤 Dicter'};
+    const MIC='Autorisez le micro pour dicter : Paramètres Android › Applications › Kararoulette › Autorisations.';
+    const MIS='Je n\'ai pas compris. Réessayez en parlant près du micro.';
+    const KO='La dictée n\'a pas marché. Tapez le titre à la place.';
+    const NET='Pas de connexion pour la dictée. Tapez le titre à la place.';
+    // à la télé, après la recherche, le focus revient sur le premier résultat (ou sur le bouton Dicter)
+    const focusBack=()=>{
+      if(!document.documentElement.classList.contains('tv'))return;
+      const end=Date.now()+8000;
+      (function wait(){
+        if($('#s-go').disabled&&Date.now()<end)return setTimeout(wait,200);
+        const b=$('#results button')||db;try{b.focus({preventScroll:true})}catch(e){}
+      })();
+    };
+    db.addEventListener('click',async()=>{
+      busy(true);
+      try{
+        let p=await SR.checkPermissions();
+        if(!p||p.speechRecognition!=='granted')p=await SR.requestPermissions();
+        if(!p||p.speechRecognition!=='granted'){say(MIC);return}
+        dictating=true;
+        let tm;   // délai de sécurité : si la fenêtre système ne répond jamais, le bouton revient en état
+        const r=await Promise.race([SR.start({language:'fr-FR',maxResults:1,partialResults:false,popup:true}),
+          new Promise((_,ko)=>{tm=setTimeout(()=>ko(new Error('timeout')),60000)})]).finally(()=>clearTimeout(tm));
+        const t=String(r&&r.matches&&r.matches[0]||'').trim();
+        if(!t){say(MIS);return}
+        const q=$('#s-q');q.value=t;q.dispatchEvent(new Event('input'));$('#search').requestSubmit();focusBack();
+      }catch(e){
+        const code=String(e&&(e.message||e.code)||'');
+        if(!code||/^0$|cancel|annul|dismiss|abort/i.test(code))return;   // l'utilisateur a annulé : rien à dire
+        if(/permission|denied|not granted|refus/i.test(code))say(MIC);
+        else if(/no match|no speech|understand/i.test(code))say(MIS);
+        else if(/network|server|busy/i.test(code))say(NET);
+        else say(KO);
+      }finally{dictating=false;busy(false)}
+    });
+    Promise.resolve().then(()=>SR.available()).then(r=>{if(r&&r.available===true)db.hidden=false}).catch(()=>{});
+  }
+}
 
 /* import + file d'attente iTunes */
 let qRun=false,qPause=false,qNote='',qTotal=0,seqN=Date.now();
@@ -1660,7 +1730,7 @@ function partyScreen(sc){
   if(c.none){sc.className='screen idle';sc.innerHTML=(many?'<div class="res">'+avatarHTML(personOf(p),'av-party')+'<div><p class="lab">Au tour de</p><h2>'+esc(p.name)+'</h2></div></div>':'<h2>Plus rien à tirer</h2>')+'<p class="empty">'+(partyMoodBusy&&fT.mood?'Analyse des ambiances de la playlist en cours : réessayez dans un instant, ou choisissez « Toutes ».':'Plus aucune chanson'+(many?' pour '+esc(p.name):'')+' avec ces filtres : élargissez l\'ambiance ou la difficulté'+(many?', ou passez son tour.':'.'))+'</p><div class="row3"><button class="btn" type="button" data-pskip>'+(many?'Passer son tour':'Retour')+'</button>'+(many?'<button class="btn" type="button" data-pnext>Quelqu\'un d\'autre</button>':'')+'</div>';return}
   sc.className='screen'+(justDrawn?' lights':'');
   const where=c.wheel==='none'?'La roue a choisi 🎲 Surprise':c.wheel&&MOODL[c.wheel]?'La roue a choisi '+MOODE[c.wheel]+' '+MOODL[c.wheel]:c.pl?'Playlist '+esc(c.pl):!many?'Prochaine chanson':p.kind==='guest'?'Dans les catalogues de la soirée':p.kind==='me'?'Dans votre catalogue':'Dans son catalogue';
-  sc.innerHTML='<div class="'+(justDrawn?'reveal':'')+'" style="display:grid;gap:14px">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
+  sc.innerHTML='<div class="reswrap'+(justDrawn?' reveal':'')+'">'+(many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'')
    +'<div class="res">'+coverHTML(c)+'<div><p class="lab">'+where+'</p><h2>'+esc(c.title)+'</h2><p class="art">'+esc(c.artist||'Artiste inconnu')+'</p></div></div>'
    +'<div class="tags">'+tags(c)+'</div><button class="btn yt big" type="button" data-ytdraw>'+IC.yt+'Lancer la vidéo karaoké</button>'
    +'<button class="btn next" type="button" data-pdone>'+IC.check+(many?'Chanté ! Au suivant':'J\'ai chanté')+'</button>'
@@ -1678,7 +1748,7 @@ function renderParty(){
   else if(pl&&!busy&&!partyMoodBusy)setTimeout(partyMoodScan,0);
   const many=party.people.length>1,n=poolFor(many?party.people[1]:party.people[0]).length,tot=pl?plSongs(pl).length:0,isPl=party.source==='pl';
   // étape 1 : qui chante (grands avatars + bouton « + »)
-  let h='<h3 class="step"><span class="num">1</span>Qui chante&#8239;?</h3><button class="stepcard people" type="button" data-psheet="people"><span class="faces">'
+  let h='<h3 class="step"><span class="num">1</span>👥 Qui chante&#8239;?</h3><button class="stepcard people" type="button" data-psheet="people"><span class="faces">'
     +party.people.slice(0,5).map(p=>'<span class="face">'+avatarHTML(personOf(p),'av-row')+'<small>'+esc(p.kind==='me'&&!profile?'Vous':p.name)+'</small></span>').join('')
     +(party.people.length>5?'<span class="face more">+'+(party.people.length-5)+'</span>':'')
     +'<span class="face add"><span class="plus" aria-hidden="true">+</span><small>'+(many?'Gérer':'Ajouter')+'</small></span></span></button>';
@@ -1689,6 +1759,7 @@ function renderParty(){
       +'<span class="srct"><b>'+esc(name)+'</b><small>'+(!ids.length?'Touchez pour choisir':(busy?'chargement…':plural(n))+(partyMoodBusy&&tot?' · ambiances '+partyMoodDone+'/'+tot:''))+'</small></span><span class="chev" aria-hidden="true">›</span></button>'}
   box.innerHTML=h;
   $('#diff-step').hidden=isPl;
+  renderHome();
   const kind=$('#sheet-box').dataset.kind;if(!$('#sheet').hidden&&/^party-/.test(kind||''))renderPartySheet(kind.slice(6));
 }
 function renderPartySheet(which){
@@ -1943,7 +2014,8 @@ $('#player').addEventListener('click',async e=>{
   else if(t.hasAttribute('data-ytdone')){closePlayer();const b=$('#screen [data-pdone]');if(b)b.click()}
 });
 $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pl-url'){e.preventDefault();$('#player [data-ytlink]').click()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){e.stopImmediatePropagation();closePlayer()}},true);
+// hors télé, Échap ferme le lecteur ; en mode télé, on laisse tvRetour faire comme le bouton Retour (liste, menu, fermeture)
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden){if(document.documentElement.classList.contains('tv'))return;e.stopImmediatePropagation();closePlayer()}},true);
 
 /* démarrage */
 loadLocal();
@@ -2114,7 +2186,80 @@ if(app){
     };
     $('#tv-opts').addEventListener('click',()=>opts(true));$('#tv-close').addEventListener('click',()=>opts(false));
     tvAux=()=>{if(!$('#sheet').hidden)return false;if(optsOpen()){opts(false);return true}return false};
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&optsOpen()&&$('#sheet').hidden&&$('#player').hidden&&!askNo){e.preventDefault();opts(false)}});
+    // écran d'accueil à tuiles : le focus de la télécommande vise une tuile ; en entrant dans un écran, il tombe sur son premier bouton
+    tvFocus=v=>{
+      let b=null;
+      if(v==='tirage')b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#screen button');
+      else if(v==='accueil')b=document.querySelector('#v-accueil [data-hv="'+homeFrom+'"]')||document.querySelector('#v-accueil [data-hv="tirage"]');
+      else{const box=$('#v-'+v);if(box){b=[...box.querySelectorAll('button:not(.iconbtn),a[href]')].find(x=>x.offsetParent!==null);if(!b)b=[...box.querySelectorAll('input,select,textarea')].find(x=>x.offsetParent!==null)}}
+      if(b)try{b.focus({preventScroll:true})}catch(e){}
+    };
+    // titre de l'écran et barre d'aide permanente en bas (« OK choisir », « Retour : … »)
+    const TITLES={accueil:'ACCUEIL',tirage:'TIRAGE',catalogue:'CATALOGUE',ajouter:'TROUVER DES CHANSONS',reglages:'RÉGLAGES',amis:'MES AMIS'};
+    const titleEl=$('#tv-title'),helpBox=$('#tv-help'),helpBack=$('#tv-help-back'),helpCtx=$('#tv-help-ctx');
+    const TXT_SEL='input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],input[type=number],textarea';
+    tvTitleUI=v=>{if(titleEl)titleEl.textContent=TITLES[v]||''};
+    let helpReady=false,cursorRefresh=()=>{},cursorLater=0;
+    const viewNow=()=>['accueil','tirage','catalogue','ajouter','reglages','amis'].find(x=>$('#v-'+x)&&!$('#v-'+x).hidden)||'accueil';
+    tvHelpUI=()=>{
+      if(!helpBox)return;
+      const a=document.activeElement;
+      const typing=!!a&&!!a.matches&&a.matches(TXT_SEL)&&!!a.dataset.tvl&&a.readOnly===false;
+      const v=viewNow(),closing=!!askNo||!$('#sheet').hidden||$('#v-tirage').classList.contains('opts');
+      const sorted=$('#c-sort')&&['title','artist'].includes($('#c-sort').value);
+      helpBack.textContent=typing?'Retour : fermer le clavier':closing?'Retour : fermer':v==='accueil'?'Retour : quitter':'Retour : accueil';
+      helpCtx.textContent=!typing&&!closing&&v==='catalogue'&&sorted?'◀ ▶ lettre précédente / suivante':'';
+      helpBox.hidden=!helpReady||!$('#player').hidden;
+      cursorRefresh();
+      // le triangle glisse avec l'animation des feuilles et du panneau : on le replace une seconde fois après l'ouverture
+      clearTimeout(cursorLater);cursorLater=setTimeout(()=>cursorRefresh(),320);
+    };
+    const helpIn=()=>{helpReady=true;tvHelpUI()};
+    const splash=$('#splash');
+    if(!splash||getComputedStyle(splash).display==='none')helpIn();
+    else{let done=false;const once=()=>{if(done)return;done=true;helpIn()};splash.addEventListener('animationend',e=>{if(e.target===splash)once()});setTimeout(once,3500)}
+    // la barre suit les fenêtres qui s'ouvrent et se ferment (attributs seulement : pas d'interrogation en boucle)
+    const watchHelp=(el,opts)=>{if(el)new MutationObserver(tvHelpUI).observe(el,opts)};
+    watchHelp($('#sheet'),{attributes:true,attributeFilter:['hidden','class']});
+    watchHelp($('#v-tirage'),{attributes:true,attributeFilter:['hidden','class']});
+    watchHelp($('#player'),{attributes:true,attributeFilter:['hidden']});
+    new MutationObserver(ms=>{
+      if(ms.some(m=>[...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&n.classList&&n.classList.contains('ask'))))tvHelpUI();
+    }).observe(document.body,{childList:true});
+    // triangle ▶ de la variante C : un seul élément, placé à gauche de ce que la télécommande sélectionne
+    const cur=$('#tv-cursor');
+    const isTxt=a=>!!a&&!!a.matches&&a.matches(TXT_SEL);
+    const ctrl=a=>!!a&&!!a.matches&&a.matches('button,a[href],input,select,textarea,summary');
+    const placeCursor=()=>{
+      if(!cur)return;
+      const a=document.activeElement,playerOpen=!$('#player').hidden;
+      const underSheet=!!a&&!$('#sheet').hidden&&!a.closest('#sheet');
+      if(!a||a===document.body||!ctrl(a)||playerOpen||underSheet||(isTxt(a)&&!a.readOnly)){cur.hidden=true;return}
+      const r=a.getBoundingClientRect();
+      if((!r.width&&!r.height)||r.bottom<0||r.top>innerHeight){cur.hidden=true;return}
+      const W=16,H=24;
+      let left=r.left-W-8;
+      if(left<2)left=Math.max(2,r.left+8);   // pas la place dehors : le repli à l'intérieur, bord gauche + 8 px
+      left=Math.max(2,Math.min(innerWidth-W-2,left));
+      const top=Math.max(2,Math.min(innerHeight-H-2,r.top+r.height/2-H/2));
+      cur.style.left=left+'px';cur.style.top=top+'px';cur.hidden=false;
+    };
+    let cursorTick=0;
+    const scheduleCursor=()=>{
+      if(cursorTick)return;
+      cursorTick=requestAnimationFrame(()=>{cursorTick=0;placeCursor()});
+    };
+    cursorRefresh=placeCursor;
+    document.addEventListener('focusin',placeCursor,true);
+    document.addEventListener('focusout',()=>setTimeout(placeCursor,0),true);
+    document.addEventListener('focusin',e=>{if(isTxt(e.target))tvHelpUI()},true);
+    document.addEventListener('focusout',e=>{if(isTxt(e.target))setTimeout(tvHelpUI,0)},true);
+    document.addEventListener('scroll',scheduleCursor,true);
+    window.addEventListener('resize',placeCursor);
+    // à la fin du glissement du panneau ou de l'animation d'une feuille, on replace le triangle
+    document.addEventListener('transitionend',e=>{if(e.target&&e.target.matches&&e.target.matches('.draw>.filters'))cursorRefresh()},true);
+    document.addEventListener('animationend',e=>{if(e.target&&e.target.closest&&e.target.closest('#sheet'))cursorRefresh()},true);
+    const sortEl=$('#c-sort');if(sortEl)sortEl.addEventListener('change',tvHelpUI);
     // catalogue : ◀ ▶ sautent à la lettre précédente / suivante (tri par titre ou artiste)
     const letterOf=c=>{const t=c.querySelector($('#c-sort').value==='artist'?'.a':'.t');const ch=((t&&t.textContent)||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return /[A-Z]/.test(ch)?ch:'#'};
     let lt=null;
@@ -2131,7 +2276,7 @@ if(app){
       e.preventDefault();cards[j].focus();cards[j].scrollIntoView({block:'center'});badge(letterOf(cards[j]));
     },true);
     // champs de saisie : fermés tant qu'on n'appuie pas sur OK, pour que le clavier ne surgisse pas en passant dessus avec les flèches
-    const TXT='input:not([type]),input[type=text],input[type=search],input[type=url],input[type=email],input[type=password],input[type=number],textarea';
+    const TXT=TXT_SEL;
     const lock=()=>{
       document.querySelectorAll(TXT).forEach(e=>{if(!e.dataset.tvl){e.dataset.tvl='1';e.readOnly=true}});
       document.querySelectorAll('.favb:not([inert])').forEach(b=>{b.inert=true}); // le ♥ ne prend pas le focus : une seule étape par chanson
@@ -2179,17 +2324,30 @@ if(app){
   // Google refuse la connexion dans une appli intégrée : on garde e-mail + mot de passe
   // si la connexion Google native n'est pas disponible, on garde seulement e-mail + mot de passe
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connectez-vous avec votre e-mail et votre mot de passe.';g.after(n)}
-  // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
+  // Bouton « retour » (télécommande et touche Échap) : une seule règle pour les deux
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
-  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
-  if(A)A.addListener('backButton',()=>{
-    if(askNo)askNo();
-    else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
-    else if(!$('#sheet').hidden)closeSheet();
-    else if(tvAux&&tvAux()){}
-    else if($('#v-tirage').hidden)setView('tirage');
-    else{partyReset();A.exitApp()}
-  });
+  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false&&!dictating)partyReset()});
+  function tvRetour(){
+    if(askNo){askNo();return}                                                   // fenêtre Oui / Non : on répond Non
+    if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer();return}       // lecteur : liste des vidéos, menu, puis fermeture
+    if(!$('#sheet').hidden){closeSheet();return}                                // fiche, feuille ou réglages du tirage
+    if(tvAux&&tvAux())return;
+    if(document.documentElement.classList.contains('tv')){
+      const a=document.activeElement;
+      if(a&&a.dataset&&a.dataset.tvl&&a.readOnly===false){a.blur();return}   // champ texte verrouillé par lock(), en cours de saisie : on en sort
+      if(!$('#v-accueil').hidden){askYesNo('Quitter Kararoulette ?').then(ok=>{if(ok&&A&&A.exitApp){partyReset();A.exitApp()}});return}
+      setView('accueil');return;                                                // depuis tout écran : retour à l'accueil
+    }
+    // téléphone : ancien comportement (retour au tirage, puis quitter)
+    if($('#v-tirage').hidden)setView('tirage');
+    else{partyReset();if(A&&A.exitApp)A.exitApp()}
+  }
+  if(A&&A.addListener)A.addListener('backButton',tvRetour);
+  if(document.documentElement.classList.contains('tv')){
+    // Échap = touche Retour : une seule action par appui (les anciens écouteurs Échap ne passent plus)
+    document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;e.preventDefault();e.stopImmediatePropagation();tvRetour()},true);
+    setView('accueil');   // à l'ouverture de la télé, l'accueil s'affiche (après l'écran de démarrage), « Tirer au sort » sélectionné
+  }
 }}
 
 // --- Aperçu : une adresse Netlify autre que la vraie (karandomizer.netlify.app) est une version d'essai, jamais publiée ---

@@ -32,14 +32,25 @@
     </div>
     <button class="iconbtn" id="t-reglages" type="button" aria-label="Réglages" title="Réglages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   </div>
+  <div id="tv-title"></div>
   <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>Tirage</button>
-    <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Catalogue</button>
-    <button role="tab" id="t-ajouter" aria-selected="false" data-v="ajouter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Ajouter</button>
+    <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><span class="em" aria-hidden="true">🎡</span>Tirer au sort</button>
+    <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><span class="em" aria-hidden="true">📚</span>Catalogue</button>
+    <button role="tab" id="t-ajouter" aria-selected="false" data-v="ajouter"><span class="em" aria-hidden="true">🔎</span>Trouver des chansons</button>
   </nav>
 </header>
 
 <main><div class="wrap">
+
+<section class="view" id="v-accueil" hidden>
+  <div class="home-grid">
+    <button class="home-tile wide" type="button" data-hv="tirage" aria-label="Tirer au sort — Le hasard choisit pour vous"><span class="em" aria-hidden="true">🎡</span><span class="nm">Tirer au sort</span><span class="cap">Le hasard choisit pour vous</span></button>
+    <button class="home-tile" type="button" data-home="people" aria-label="Qui chante ? — Vous seul"><span class="em" aria-hidden="true">👥</span><span class="nm">Qui chante&#8239;?</span><span class="cap" id="home-people">Vous seul</span></button>
+    <button class="home-tile" type="button" data-hv="catalogue" aria-label="Catalogue — 0 chanson"><span class="em" aria-hidden="true">📚</span><span class="nm">Catalogue</span><span class="cap" id="home-count">0 chanson</span></button>
+    <button class="home-tile" type="button" data-hv="ajouter" aria-label="Trouver des chansons"><span class="em" aria-hidden="true">🔎</span><span class="nm">Trouver des chansons</span></button>
+    <button class="home-tile" type="button" data-hv="reglages" aria-label="Réglages"><span class="em" aria-hidden="true">⚙</span><span class="nm">Réglages</span></button>
+  </div>
+</section>
 
 <section class="view" id="v-tirage">
   <div class="draw">
@@ -81,16 +92,16 @@
     </div>
   </div>
   <p class="count" id="count2" style="margin-top:10px"></p>
-  <p class="hint tv-only" id="tv-hint">◀ ▶ : lettre précédente / suivante (tri par titre ou artiste)</p>
   <div class="classify" id="cls-row" hidden><span id="cls-text"></span><span class="actions"><button class="btn small" type="button" id="cls-auto">✨ Proposer</button><button class="btn small" type="button" id="cls-go">Classer moi-même</button></span></div>
   <ul class="list rows" id="list"></ul>
 </section>
 
 <section class="view" id="v-ajouter" hidden>
   <form class="panel" id="search">
-    <h3>Ajouter une chanson</h3>
+    <h3>Trouver des chansons</h3>
     <div class="ctrow">
-      <label class="search" style="flex:1"><span class="sr">Titre ou artiste</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="s-q" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"></label>
+      <label class="search"><span class="sr">Titre ou artiste</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="s-q" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"></label>
+      <button class="btn" type="button" id="dictate" hidden aria-label="Dicter le titre ou l'artiste">🎤 Dicter</button>
       <button class="btn main" type="submit" id="s-go">Chercher</button>
     </div>
     <p class="hint" id="s-hint">Les classiques s'affichent pendant que vous tapez. « Chercher » interroge aussi iTunes pour trouver la pochette et l'année.</p>
@@ -195,6 +206,14 @@
 </section>
 
 </div></main>
+
+<div id="tv-help">
+  <span class="hitem"><span class="hkey">OK</span> choisir</span>
+  <span class="hsep" aria-hidden="true">·</span>
+  <span class="hitem"><span class="hkey arrow" aria-hidden="true">⬅</span> <span id="tv-help-back">Retour : accueil</span></span>
+  <span class="hright" id="tv-help-ctx"></span>
+</div>
+<div id="tv-cursor" hidden aria-hidden="true"></div>
 
 <div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="pl-h" hidden>
   <div class="pl-top"><div class="pl-title"></div><button class="iconbtn" type="button" data-ytclose aria-label="Fermer la vidéo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>

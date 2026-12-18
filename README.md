@@ -80,7 +80,7 @@ L'ancienne variable Netlify `CATALOGUE_CODE` ne sert plus : vous pouvez la suppr
 
 ## Le tirage (seul ou en soirée) 🎤
 
-Onglet **Tirage** : un seul gros bouton, et en dessous quelques lignes.
+Onglet **🎡 Tirer au sort** : un seul gros bouton, et en dessous quelques lignes.
 
 - **🎵 Chansons** : votre catalogue, ou **une playlist Deezer** (17 sélections faites par les équipes de Deezer — karaoké, variété française, duos, années 80 à 2020, slows, Disney… — ou n'importe quelle autre trouvée avec **Chercher** ; il faut une connexion).
 - **👥 Qui chante ?** : vous seul par défaut. Ajoutez des **invités** (juste un prénom) ou vos **amis** (ils chantent dans leur propre catalogue ; les invités piochent dans tous les catalogues) : le bouton devient **À qui le tour ?**, la roue des participants choisit qui chante (chacun passe une fois avant que le tour recommence).
