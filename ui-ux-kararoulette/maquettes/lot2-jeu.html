@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
 <style>
+:root{--podium-bronze:#c8834a} /* décor du podium seulement */
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--neutral-950);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal);padding:var(--space-6) var(--space-6) var(--space-8)}
@@ -67,10 +68,11 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .av32{width:var(--space-6);height:var(--space-6)}
 .av48{width:var(--target-touch);height:var(--target-touch)}
 .av56{width:var(--target-tv);height:var(--target-tv)}
-/* tailles d'avatar (dessin) : 64, 72, 80, 96 px */
+/* tailles d'avatar (dessin) : 64, 72, 80, 88, 96 px */
 .av64{width:var(--space-8);height:var(--space-8)}
 .av72{width:72px;height:72px}
 .av80{width:80px;height:80px}
+.av88{width:88px;height:88px}
 .av96{width:96px;height:96px}
 .cover{display:flex;align-items:center;justify-content:center;flex:none;width:var(--poc,160px);height:var(--poc,160px);background:var(--neutral-700);border-radius:var(--radius-sm);font-family:var(--font-heading);font-weight:400;line-height:1;color:var(--accent);font-size:calc(var(--poc,160px) * 0.34)}
 .cover200{--poc:200px}
@@ -104,7 +106,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .gift-ico{font-size:96px;line-height:1;color:var(--accent)}
 .gift-title{font-size:var(--f5);margin-bottom:var(--space-2)}
 .gift-text{margin:0 0 var(--space-4);font-size:var(--f2);line-height:var(--leading-tight);max-width:800px;text-wrap:balance}
-.ask{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);margin-bottom:var(--space-2)}
+.ask{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);margin-bottom:var(--space-5)}
 .blind-title{font-size:var(--f5);margin-bottom:var(--space-4)}
 .blind .pill{margin-bottom:var(--space-4)}
 .blind-q{font-size:var(--f2);font-weight:var(--weight-strong);margin-bottom:var(--space-5)}
@@ -237,36 +239,39 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .c-d{background:var(--state-success)}
 
 /* ---------- podium ---------- */
-.podium{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
-.pod-title{margin:0;font-size:var(--f5)}
-.pod-row{display:flex;align-items:flex-end;justify-content:center;gap:var(--space-6);position:relative;z-index:1}
+.podium{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
+.pod-title{margin:0 0 calc(var(--space-1) * -1);font-size:var(--f4);line-height:1}
+.pod-row{display:flex;align-items:flex-end;justify-content:center;gap:var(--space-5);position:relative;z-index:1}
 .pod-col{display:flex;align-items:flex-end}
+/* hauteurs visibles (cadre d'ampoules compris pour la 1re) : 318 / 229 / 165 px = 100 / 72 / 52 % */
 .step{position:relative;display:flex;overflow:hidden;background:var(--bg-elevated);border-radius:var(--radius-sm) var(--radius-sm) 0 0}
-.step.s1{width:220px;height:210px}
-.step.s2{width:180px;height:192px}
-.step.s3{width:180px;height:184px}
-.step-in{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:var(--space-1);width:100%;height:100%;padding:var(--space-1) var(--space-2)}
+.step.s1{width:200px;height:254px}
+.step.s2{width:184px;height:229px;box-shadow:inset 0 var(--space-1) 0 var(--neutral-200)}
+.step.s3{width:168px;height:165px;box-shadow:inset 0 var(--space-1) 0 var(--podium-bronze)}
+.step-in{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);width:100%;height:100%;padding:0 var(--space-2)}
 .pod-av{position:relative;display:inline-flex;flex:none}
 .pod-crown{position:absolute;top:calc(var(--space-2) * -1);right:calc(var(--space-2) * -1);font-size:var(--ic);line-height:1;color:var(--accent)}
-.step-name{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
-.step-pts{font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--accent)}
-.step-rank{font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--text-muted)}
-.step.s1 .step-rank{color:var(--accent)}
-.pod-note{font-size:var(--f1);color:var(--text-muted);text-align:center}
-.podium .btn-main{font-size:var(--f1);padding:0 var(--space-6)}
+.step-name{font-size:var(--f1);font-weight:var(--weight-strong);line-height:1}
+.step-pts{font-family:var(--font-heading);font-weight:400;font-size:var(--f1);line-height:1;color:var(--accent)}
+.step-medal{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-full);font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;background:var(--accent);color:var(--text-on-accent)}
+.s2 .step-medal{background:var(--neutral-200);color:var(--neutral-900)}
+.s3 .step-medal{background:var(--podium-bronze);color:var(--neutral-950)}
+.pod-note{font-size:var(--f1);color:var(--text-muted);text-align:center;line-height:1}
+.podium .btn-main{font-size:var(--f1);padding:0 var(--space-6);margin-top:var(--space-4)}
 
 /* podium téléphone */
 .phone.podium{justify-content:flex-start;gap:0;padding:var(--space-5) var(--space-2) var(--space-4)}
 .pod-center{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.phone .pod-title{font-size:var(--f5)}
+.phone .pod-title{font-size:var(--f5);margin-bottom:0}
 .phone .pod-row{gap:var(--space-2);margin-top:var(--space-6)}
-.phone .step.s1{width:120px;height:196px}
-.phone .step.s2{width:86px;height:174px}
-.phone .step.s3{width:86px;height:162px}
-.phone .step-in{padding:var(--space-2) var(--space-1)}
+.phone .step.s1{width:120px;height:246px}
+.phone .step.s2{width:88px;height:223px}
+.phone .step.s3{width:84px;height:161px}
+.phone .step-in{padding:var(--space-1);gap:var(--space-1)}
 .phone .step-name{font-size:var(--f2)}
-.phone .step-pts,.phone .step-rank{font-size:var(--f3)}
-.phone .pod-note{margin-top:var(--space-5)}
+.phone .step-pts{font-size:var(--f3)}
+.phone .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f3)}
+.phone .pod-note{margin-top:var(--space-5);line-height:var(--leading-normal)}
 .phone.podium .btn-main{width:auto;align-self:stretch;margin:0 var(--space-2);min-height:var(--target-touch);font-size:var(--f2)}
 </style>
 </head>
@@ -299,7 +304,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
     <div class="win tv-win">
       <span class="pill soft"><i class="ph-fill ph-star"></i>Défi Scène</span>
       <div class="defi-text">Fais chanter le refrain au public.</div>
-      <div class="win-sub">Réussi si tu vas jusqu'au bout : +10 et un joker</div>
+      <span class="pill soft"><i class="ph-fill ph-trophy"></i>+10 points et un joker</span>
       <div class="win-row">
         <button class="btn btn-main tv-focus"><i class="ph-fill ph-play"></i>C'est parti</button>
         <button class="btn btn-sec"><i class="ph-fill ph-shield"></i>Bouclier</button>
@@ -339,7 +344,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
     <div class="win ph-win">
       <span class="pill soft"><i class="ph-fill ph-smiley-wink"></i>Défi Délire</span>
       <div class="defi-text">Chante comme un robot.</div>
-      <div class="win-sub">Réussi si tu vas jusqu'au bout : +10 et un joker</div>
+      <span class="pill soft"><i class="ph-fill ph-trophy"></i>+10 points et un joker</span>
       <button class="btn btn-main btn-full">C'est parti</button>
     </div>
   </div>
@@ -680,21 +685,21 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       <div class="pod-col">
         <div class="step s2">
           <div class="step-in">
-            <span class="pod-av"><span class="av av72" data-av="micro:magenta"></span></span>
+            <span class="pod-av"><span class="av av64" data-av="micro:magenta"></span></span>
             <div class="step-name">Toi</div>
             <div class="step-pts">70</div>
-            <div class="step-rank">2</div>
+            <span class="step-medal">2</span>
           </div>
         </div>
       </div>
-      <div class="pod-col">
+      <div class="pod-col one">
         <div class="bulbs">
           <div class="step s1">
             <div class="step-in">
-              <span class="pod-av"><span class="av av96" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
+              <span class="pod-av"><span class="av av80" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
               <div class="step-name">Léa</div>
               <div class="step-pts">85</div>
-              <div class="step-rank">1</div>
+              <span class="step-medal">1</span>
             </div>
           </div>
         </div>
@@ -702,10 +707,10 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       <div class="pod-col">
         <div class="step s3">
           <div class="step-in">
-            <span class="pod-av"><span class="av av72" data-av="guitare:orange"></span></span>
+            <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
             <div class="step-name">Karim</div>
             <div class="step-pts">55</div>
-            <div class="step-rank">3</div>
+            <span class="step-medal">3</span>
           </div>
         </div>
       </div>
@@ -737,18 +742,18 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
             <span class="pod-av"><span class="av av72" data-av="micro:magenta"></span></span>
             <div class="step-name">Toi</div>
             <div class="step-pts">70</div>
-            <div class="step-rank">2</div>
+            <span class="step-medal">2</span>
           </div>
         </div>
       </div>
-      <div class="pod-col">
+      <div class="pod-col one">
         <div class="bulbs">
           <div class="step s1">
             <div class="step-in">
-              <span class="pod-av"><span class="av av96" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
+              <span class="pod-av"><span class="av av88" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
               <div class="step-name">Léa</div>
               <div class="step-pts">85</div>
-              <div class="step-rank">1</div>
+              <span class="step-medal">1</span>
             </div>
           </div>
         </div>
@@ -756,10 +761,10 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       <div class="pod-col">
         <div class="step s3">
           <div class="step-in">
-            <span class="pod-av"><span class="av av72" data-av="guitare:orange"></span></span>
+            <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
             <div class="step-name">Karim</div>
             <div class="step-pts">55</div>
-            <div class="step-rank">3</div>
+            <span class="step-medal">3</span>
           </div>
         </div>
       </div>
