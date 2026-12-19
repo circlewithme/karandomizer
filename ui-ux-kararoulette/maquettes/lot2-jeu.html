@@ -89,7 +89,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .tv .pill{height:var(--target-tv);padding:0 var(--space-5)}
 .pill.soft{background:var(--accent-soft);border-color:transparent;color:var(--text)}
 .pill.soft i{color:var(--accent)}
-.pill.avpill{padding:var(--space-1) var(--space-4) var(--space-1) var(--space-1);font-size:var(--f2);color:var(--text)}
+.pill.avpill{padding:var(--space-1) var(--space-4) var(--space-1) var(--space-3);font-size:var(--f2);color:var(--text)}
 
 .tile{display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
 .tile i{font-size:var(--ic);line-height:1}
@@ -136,7 +136,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .tagpill.has-av{padding:var(--space-1) var(--space-3) var(--space-1) var(--space-1)}
 .res-p{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding:var(--space-4)}
 .res-p.myst{justify-content:center}
-.rest{display:flex;flex-direction:column;align-items:center;gap:var(--space-1)}
+.rest{display:flex;flex-direction:column;align-items:center;gap:var(--space-2)}
 .res-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
 .res-artist{font-size:var(--f2);color:var(--text-muted);text-align:center}
 .hintline{font-size:var(--f1);color:var(--text-muted);text-align:center}
@@ -193,10 +193,10 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 /* ---------- jokers ---------- */
 .jc{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg)}
 .jc-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-full);background:var(--accent-soft);color:var(--accent);font-size:var(--space-6);line-height:1}
-.jc-txt{flex:1;min-width:0}
+.jc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)}
 .jname{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
 .jhelp{font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
-.jc .btn{padding:0 var(--space-3)}
+.jc .btn{padding:0 var(--space-4)}
 .credit{font-size:var(--f1);color:var(--text-muted)}
 
 .jokertv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
@@ -264,7 +264,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 /* podium téléphone */
 .phone.podium{align-items:stretch;padding:var(--space-5) var(--space-4) var(--space-4)}
 .pod-center{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.phone .pod-row{gap:var(--space-2);margin-top:var(--space-6)}
+.phone .pod-row{gap:var(--space-2);margin-top:var(--space-7)}
 .phone .step.s1{width:92px;height:116px}
 .phone .step.s2{width:92px;height:130px}
 .phone .step.s3{width:92px;height:90px}
@@ -273,6 +273,12 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .phone .step-medal,.phone .step.s3 .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f3)}
 .phone .step.s3{padding-top:var(--space-4);align-items:flex-start}
 .phone.podium .btn-main{width:100%;min-height:var(--target-touch);font-size:var(--f2);margin-top:0}
+
+/* ---------- correctifs espacement téléphone (ne touchent pas la télé) ---------- */
+.phone .pod-crown{top:calc(var(--space-6) * -1);right:auto;left:50%;transform:translateX(-50%)}
+.phone .step-pts{margin-top:var(--space-2)}
+.phone .row2{flex-direction:column}
+.phone .row2 .btn{flex:none;width:100%;padding:0 var(--space-4);gap:var(--space-2)}
 </style>
 </head>
 <body>

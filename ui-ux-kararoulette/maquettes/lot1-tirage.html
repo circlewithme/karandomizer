@@ -68,6 +68,12 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .btn-main{background:var(--bg-accent);color:var(--text-on-accent);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
 .btn-sec{background:transparent;border:var(--border-width) solid var(--border-strong);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950))}
 .btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:4px;padding:var(--space-2) var(--space-3);font-size:var(--f1)}
+.btn-quiet-danger{background:transparent;border:0;box-shadow:none;color:var(--text-muted);font-size:var(--f1);font-weight:var(--weight-regular);text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.pc .btn-quiet-danger{min-height:56px}
+.phone .quiet-end{margin-top:16px;margin-bottom:16px}
+.reglages-sheet .sheet-title{padding-bottom:var(--space-2)}
+.reglages-sheet .sheet-body.tight{gap:var(--space-2);padding-top:var(--space-2)}
+.reglages-sheet .quiet-end{margin-top:24px;margin-bottom:0}
 .btn-full{display:flex;width:100%}
 .btn-hero{min-height:var(--space-8);font-size:var(--f4);padding:0 var(--space-5)}
 .tv .btn-hero{font-size:var(--f3)}
@@ -111,7 +117,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .tv .roulette.tv-focus{box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950)),var(--focus-ring);transform:scale(var(--focus-scale))}
 
 /* ---------- bouton des réglages : libellé + pastilles ---------- */
-.setbtn{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);width:100%;padding:var(--space-3) var(--space-4);border-radius:var(--radius-sm);text-align:left}
+.setbtn{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);width:100%;padding:var(--space-4);border-radius:var(--radius-sm);text-align:left}
 .setbtn .sl{display:flex;align-items:center;gap:var(--space-2);font-size:var(--f2);font-weight:var(--weight-strong);min-width:0;line-height:var(--leading-tight)}
 .setbtn .sl i{font-size:var(--ic);color:var(--text-muted);flex:none}
 .setbtn .sp{display:flex;align-items:center;gap:var(--space-2);flex-wrap:nowrap}
@@ -135,11 +141,11 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .rk-av{position:relative;display:inline-flex}
 .rk-row.first .av{box-shadow:0 0 16px color-mix(in srgb,var(--accent) 50%,transparent)}
 .rk-crown{position:absolute;top:calc(var(--space-2) * -1);right:calc(var(--space-2) * -1);font-size:var(--f3);line-height:1;color:var(--accent)}
-.rk-mid{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.rk-mid{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
 .rk-name{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
 .rk-bar{display:block;height:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden}
 .rk-bar i{display:block;height:100%;border-radius:var(--radius-full);background:var(--accent)}
-.rk-jk{display:inline-flex;align-items:center;gap:var(--space-1);font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-tight)}
+.rk-jk{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-tight)}
 .rk-jk i{font-size:1em;line-height:1}
 .rk-pts{font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--accent)}
 
@@ -192,7 +198,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .sec{display:flex;flex-direction:column;gap:var(--space-2)}
 .sec-label{font-size:var(--f2);font-weight:var(--weight-strong)}
 .who-row{display:flex;gap:var(--space-3);align-items:flex-start}
-.who{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);width:var(--target-tv);font-size:var(--f1);line-height:var(--leading-normal)}
+.who{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);width:var(--target-tv);font-size:var(--f1);line-height:var(--leading-normal)}
 .add-circle{display:flex;align-items:center;justify-content:center;width:var(--target-tv);height:var(--target-tv);border-radius:var(--radius-full);border:var(--border-width-strong) dashed var(--border-strong);color:var(--text-muted);font-size:var(--ic)}
 .seg2{display:flex;gap:var(--space-2)}
 .seg{flex:1;display:flex;align-items:center;justify-content:center;min-height:var(--target-touch);padding:0 var(--space-2);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);font-size:var(--f2);font-weight:var(--weight-strong);text-align:center;line-height:var(--leading-normal)}
@@ -209,11 +215,38 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .filtres{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target-touch);border-top:var(--border-width) solid var(--border-subtle);border-bottom:var(--border-width) solid var(--border-subtle);font-size:var(--f2);font-weight:var(--weight-strong)}
 .filtres .fv{margin-left:auto;font-weight:var(--weight-regular);color:var(--text-muted)}
 .filtres i{font-size:var(--ic);color:var(--text-muted)}
-.endrow{display:flex;align-items:center;gap:var(--space-2);min-height:var(--target-touch);padding-top:var(--space-2);border-top:var(--border-width) solid var(--border-subtle);font-size:var(--f2);font-weight:var(--weight-strong);color:var(--text-error)}
-.endrow i{font-size:var(--ic);line-height:1}
 
 /* ---------- réglages du tirage sur la télé (plein écran, 2 colonnes) ---------- */
-.tvset-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:var(--leading-tight);color:var(--brand-contrast)}
+.tvset-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--f4);line-height:var(--leading-tight);color:var(--brand-contrast)}
+
+/* ---------- télé : liste à gauche, choix à droite (modèle unique) ---------- */
+.tvs-body{flex:1;min-height:0;display:flex;align-items:flex-start;gap:48px;padding:40px var(--layout-tv-safe) 0}
+.tvs-b .tvs-body{padding-top:48px}
+.tvs-fiche .tvs-body{padding-top:0}
+.tvs-left{flex:none;width:432px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tvs-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tvs-head{display:flex;align-items:center;gap:16px;height:72px;flex:none}
+.tvs-id{display:flex;align-items:baseline;gap:12px;min-width:0;white-space:nowrap}
+.tvs-song{font-size:32px;font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text)}
+.tvs-artist{font-size:28px;color:var(--text-muted);line-height:var(--leading-tight)}
+.tvs-list,.tvs-choices{display:flex;flex-direction:column;gap:8px}
+.lrow{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;border-radius:var(--radius-sm);font-size:28px;line-height:var(--leading-normal);color:var(--text);background:transparent;white-space:nowrap}
+.lrow>i{font-size:32px;line-height:1;flex:none}
+.lrow .ltxt{flex:1;min-width:0}
+.lrow .lval{flex:none;display:inline-flex;align-items:center;gap:8px;color:var(--text-muted)}
+.lrow .lval>i{font-size:32px;line-height:1;display:none}
+.lrow.tv-focus .lval>i{display:inline-block}
+.tv .lrow.tv-focus{background:var(--bg-elevated);box-shadow:inset 0 0 0 3px var(--focus-ring-color);transform:none}
+.lrow.sm{font-size:24px}
+.tvs-colhead{font-size:24px;line-height:var(--leading-normal);color:var(--text-muted)}
+.tv .crow{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border-radius:var(--radius-sm);font-size:28px;line-height:var(--leading-normal);color:var(--text);white-space:nowrap}
+.crow .chk{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--radius-full);font-size:24px;line-height:1}
+.crow .chk i{font-size:24px;line-height:1;visibility:hidden}
+.crow.on .chk{background:var(--accent);color:var(--text-on-accent)}
+.crow.on .chk i{visibility:visible}
+.tvs-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:8px var(--layout-tv-safe) var(--layout-tv-safe-y)}
+.tvs-foot .btn-main{min-height:var(--target-tv);font-size:var(--f1);padding:0 var(--space-6)}
+.tvs-foot .btn-link{padding:0 16px}
 .tvset-body{flex:1;min-height:0;display:flex;gap:var(--space-6);padding:var(--space-6) var(--layout-tv-safe) var(--space-2)}
 .tvset-col:first-child .tvset-sec:first-child{gap:var(--space-3)}
 .tvset-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:var(--space-6)}
@@ -237,12 +270,11 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .foottile{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;min-height:var(--target-tv);padding:0 var(--space-4);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950));font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f1);line-height:var(--leading-normal);white-space:nowrap}
 .foottile i{font-size:var(--ic);line-height:1;flex:none;color:var(--text-muted)}
 .foottile .fv{font-weight:var(--weight-regular);color:var(--text-muted)}
-.foottile.end,.foottile.end i{color:var(--text-error)}
 .tvset-foot .btn-main{margin-left:auto;min-height:var(--target-tv);font-size:var(--f1);padding:0 var(--space-6)}
 
 /* ---------- participants / playlists ---------- */
 .person{display:flex;align-items:center;gap:var(--space-3);min-height:var(--target-touch)}
-.pinfo{flex:1;min-width:0}
+.pinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)}
 .pname{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
 .pkind{font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);font-size:var(--ic);line-height:1}
@@ -284,14 +316,14 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .drum-row{width:100%;text-align:center;font-weight:var(--weight-strong);line-height:var(--leading-normal)}
 .drum-row.far{font-size:var(--f2);color:var(--text-muted);opacity:.45}
 .drum-row.near{font-size:var(--f3);color:var(--text-muted);opacity:.8}
-.drum-row.win{font-size:var(--f5);color:var(--text);background:var(--accent-soft);border:var(--border-width-strong) solid var(--accent);border-radius:var(--radius-sm);padding:var(--space-4);line-height:var(--leading-tight)}
+.drum-row.win{font-size:var(--f5);color:var(--text);background:var(--accent-soft);border:var(--border-width-strong) solid var(--accent);border-radius:var(--radius-sm);padding:var(--space-5);line-height:var(--leading-tight)}
 .anim-hint-p{font-size:var(--f1);color:var(--text-muted);text-align:center}
 
 /* ---------- résultats ---------- */
 .tagpill{display:inline-flex;align-items:center;gap:var(--space-2);height:var(--target-pc);padding:0 var(--space-3);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-full);font-size:var(--f2);font-weight:var(--weight-strong);white-space:nowrap}
-.tagpill.has-av{padding:var(--space-1) var(--space-3) var(--space-1) var(--space-1)}
+.tagpill.has-av{padding:var(--space-1) var(--space-3) var(--space-1) var(--space-3)}
 .result-p{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:var(--space-4);gap:var(--space-3)}
-.rtitle-block{display:flex;flex-direction:column;align-items:center;gap:var(--space-1);margin-top:var(--space-1)}
+.rtitle-block{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);margin-top:var(--space-1)}
 .rtitle{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center;color:var(--text)}
 .rartist{font-size:var(--f2);color:var(--text-muted);text-align:center}
 .result-p .btn-full{margin-top:var(--space-1)}
@@ -317,7 +349,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .pcres{flex:1;min-height:0;width:100%;max-width:var(--layout-content-max);margin:0 auto;display:flex;align-items:center;justify-content:center;gap:var(--space-7);padding:var(--space-6) var(--space-5)}
 .pres-col{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-3);min-width:0}
 .pres-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text)}
-.pres-artist{font-size:var(--f3);color:var(--text-muted);margin-top:calc(var(--space-2) * -1)}
+.pres-artist{font-size:var(--f3);color:var(--text-muted);margin-top:0}
 .pres-actions{display:flex;align-items:center;gap:var(--space-5);margin-top:var(--space-2)}
 .pres-actions .btn{min-height:var(--space-7);padding:0 var(--space-5)}
 
@@ -327,6 +359,25 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .modal-title{margin:0;font-size:var(--f3);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
 .modal-text{margin:0;font-size:var(--f2);color:var(--text-muted)}
 .modal .btn-main{margin-top:var(--space-1)}
+
+/* ---------- correctifs espacement téléphone / PC (ne touchent pas la télé) ---------- */
+.phone .avstack{gap:var(--space-2)}
+.phone .avstack .av + .av{margin-left:0}
+.pc .avstack{gap:var(--space-3)}
+.pc .avstack .av + .av{margin-left:0}
+.pc .rk-mid{gap:var(--space-3)}
+.pc .rk-jk{gap:var(--space-3)}
+.phone .rk-row.first,.pc .rk-row.first{margin-top:var(--space-6)}
+.phone .rk-crown,.pc .rk-crown{top:calc(var(--space-6) * -1);right:auto;left:50%;transform:translateX(-50%)}
+.phone .tile,.pc .tile{gap:var(--space-2);padding:var(--space-4)}
+.phone .tiles4 .tile > span{min-width:0;max-width:100%}
+.phone .row2{flex-direction:column}
+.phone .row2 .btn{flex:none;width:100%;padding:0 var(--space-4);gap:var(--space-2)}
+.pc .setbtn{padding:var(--space-3) var(--space-5)}
+.pc .setbtn .sp{gap:var(--space-3)}
+.pc .tagpill{padding:0 var(--space-4)}
+.pc .tabs-top{gap:var(--space-3)}
+.pc .pres-actions .btn{min-height:var(--space-8)}
 </style>
 </head>
 <body>
@@ -598,7 +649,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       </nav>
     </div>
     <div class="scrim"></div>
-    <section class="sheet tall">
+    <section class="sheet tall reglages-sheet">
       <div class="handle"></div>
       <h2 class="sheet-title">Réglages du tirage</h2>
       <div class="sheet-body tight">
@@ -641,7 +692,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
           <span class="fv">Aucun</span>
           <i class="ph-fill ph-caret-right"></i>
         </div>
-        <div class="endrow"><i class="ph-fill ph-flag-checkered"></i>Terminer la soirée</div>
+        <a class="btn btn-quiet-danger quiet-end" href="#">Terminer la soirée</a>
       </div>
       <div class="sheet-foot">
         <button class="btn btn-main btn-full">C'est réglé</button>
@@ -655,57 +706,37 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 <!-- 6. Réglages du tirage — télé -->
 <div class="row">
 <figure data-inventaire="Réglages du tirage">
-  <div class="ecran tv tvset">
+  <div class="ecran tv tvs tvs-a">
     <header class="topbar">
       <span class="logo l40" data-logo></span>
       <h2 class="tvset-title">Réglages du tirage</h2>
     </header>
-    <div class="tvset-body">
-      <div class="tvset-col">
-        <div class="tvset-sec">
-          <div class="tvset-lab" data-audit-label>Qui chante ?</div>
-          <div class="who-row">
-            <div class="who"><span class="av av56" data-av="chat:turquoise"></span><span>Léa</span></div>
-            <div class="who"><span class="av av56" data-av="guitare:orange"></span><span>Karim</span></div>
-            <div class="who"><span class="av av56" data-av="micro:magenta"></span><span>Toi</span></div>
-            <div class="who"><span class="add-circle"><i class="ph-fill ph-plus"></i></span><span>Ajouter</span></div>
-          </div>
-        </div>
-        <div class="tvset-sec">
-          <div class="tvset-lab" data-audit-label>Chansons</div>
-          <div class="seg2">
-            <span class="seg on">Mes chansons</span>
-            <span class="seg">Playlists</span>
-          </div>
+    <div class="tvs-body">
+      <div class="tvs-left">
+        <div class="tvs-list">
+          <div class="lrow"><i class="ph-fill ph-users"></i><span class="ltxt">Qui chante ?</span><span class="lval">Léa, Toi, Karim</span></div>
+          <div class="lrow"><i class="ph-fill ph-music-notes"></i><span class="ltxt">Chansons</span><span class="lval">Mes chansons</span></div>
+          <div class="lrow tv-focus"><i class="ph-fill ph-shuffle"></i><span class="ltxt">Ambiance</span><span class="lval">Au hasard<i class="ph-fill ph-caret-right"></i></span></div>
+          <div class="lrow"><i class="ph-fill ph-trophy"></i><span class="ltxt">Mode de soirée</span><span class="lval">Show</span></div>
+          <div class="lrow"><i class="ph-fill ph-sliders-horizontal"></i><span class="ltxt">Filtres avancés</span><span class="lval">1 actif</span></div>
         </div>
       </div>
-      <div class="tvset-col">
-        <div class="tvset-sec">
-          <div class="tvset-lab" data-audit-label>Ambiance</div>
-          <div class="tiles2">
-            <span class="tile on"><i class="ph-fill ph-shuffle"></i><span>Au hasard</span></span>
-            <span class="tile"><span class="emo">🕺</span><span>Ça danse</span></span>
-            <span class="tile"><span class="emo">🎸</span><span>Ça envoie</span></span>
-            <span class="tile"><span class="emo">💔</span><span>Émotion</span></span>
-          </div>
-        </div>
-        <div class="tvset-sec">
-          <div class="tvset-lab" data-audit-label>Mode de soirée</div>
-          <div class="tiles3">
-            <span class="tile">Tranquille</span>
-            <span class="tile on tv-focus">Show</span>
-            <span class="tile">Délire</span>
-          </div>
+      <div class="tvs-right">
+        <div class="tvs-colhead" data-audit-label>Ambiance</div>
+        <div class="tvs-choices">
+          <div class="crow on"><span class="chk"><i class="ph-fill ph-check"></i></span>Au hasard</div>
+          <div class="crow"><span class="chk"><i class="ph-fill ph-check"></i></span>🕺 Ça danse</div>
+          <div class="crow"><span class="chk"><i class="ph-fill ph-check"></i></span>🎸 Ça envoie</div>
+          <div class="crow"><span class="chk"><i class="ph-fill ph-check"></i></span>💔 Émotion</div>
         </div>
       </div>
     </div>
-    <div class="tvset-foot">
-      <button class="foottile">Filtres avancés<span class="fv">Aucun</span><i class="ph-fill ph-caret-right"></i></button>
-      <button class="foottile end"><i class="ph-fill ph-flag-checkered"></i>Terminer la soirée</button>
+    <div class="tvs-foot">
       <button class="btn btn-main">C'est réglé</button>
+      <a class="btn btn-quiet-danger" href="#">Terminer la soirée</a>
     </div>
   </div>
-  <figcaption>Réglages du tirage — télé 960×540</figcaption>
+  <figcaption>Réglages du tirage — télé 960×540<span class="capnote">Une seule ligne en focus ; → ouvre ses choix, OK choisit.</span></figcaption>
 </figure>
 </div>
 
@@ -1090,3 +1121,4 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 </script>
 </body>
 </html>
+

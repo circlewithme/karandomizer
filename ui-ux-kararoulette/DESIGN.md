@@ -4,11 +4,11 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 3/5 · Réglages UI (étape 4 en cours : paquet 1 Tirage validé ; paquet 2 Jeu de soirée maquetté, podium validé, écrans télé des paquets 1 et 2 passés à l'audit d'espacement) |
-| Mode | conception |
-| Prochaine action | étape 4 · même audit d'espacement (règles du podium) sur les écrans téléphone et PC des paquets 1 et 2, puis validation finale du paquet 2, puis paquets 3 Télé et lecteur, 4 Mes chansons, 5 Profil |
-| Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
-| Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
+| Dernière étape terminée | 5/5 · Livraison (conception terminée : 5 paquets de maquettes validés, plan des lots écrit) |
+| Mode | livraison |
+| Prochaine action | créer les issues de travail avec le skill to-tickets à partir du « Plan des lots d'application » (une issue par lot, dans l'ordre), puis faire réaliser chaque lot par l'agent Chef (branche issue-<n>-<mot-clé>) |
+| Statut d'avancement (sortie de `avancement.py`) | 5/5 étapes terminées, 7 lots à appliquer |
+| Phrase pour reprendre dans une nouvelle conversation | Crée les issues de mon DESIGN.md (dossier ui-ux-kararoulette/) avec to-tickets |
 | Mis à jour le | 2026-12-19 |
 
 > Ce carnet est rempli **au fur et à mesure** des décisions. Chaque choix est
@@ -122,7 +122,7 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 | Écran / fenêtre / menu | Famille | Objectif | Capture avant | Statut | Lot d'application | Remarque |
 |---|---|---|---|---|---|---|
 | Navigation 3 rubriques | onglets | Passer entre Tirage, Mes chansons et Profil | tel-clair-01-tirage.png, pc-clair-01-tirage.png | validé | maquettes/lot1-tirage.html | barre en bas sur téléphone, en haut sur PC et télé |
-| Écran de démarrage télé | écran | Faire patienter avec le logo au lancement sur la télé | aucune | à traiter | | |
+| Écran de démarrage télé | écran | Faire patienter avec le logo au lancement sur la télé | aucune | validé | maquettes/lot3-lecteur.html | |
 | Tirage · accueil | écran | Lancer un tirage d'un seul geste et voir le résumé des réglages | tel-clair-01-tirage.png, tv-01-tirage.png | validé | maquettes/lot1-tirage.html | + mini-classement en soirée |
 | Tirage · animation | écran | Faire le spectacle (roue des participants, roue des ambiances, défilement) et pouvoir le sauter | aucune | validé | maquettes/lot1-tirage.html | |
 | Tirage · résultat | écran | Voir la chanson tirée et lancer la vidéo | tel-clair-02-resultat.png | validé | maquettes/lot1-tirage.html | seul : Autre chanson ; à plusieurs : jokers, Passer son tour |
@@ -130,28 +130,28 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 | Participants | fenêtre | Ajouter ou retirer des amis et des invités | tel-clair-05-participants.png | validé | maquettes/lot1-tirage.html | |
 | Playlists | fenêtre | Choisir une ou plusieurs playlists Deezer | tel-clair-06-playlists.png | validé | maquettes/lot1-tirage.html | |
 | Pas de version karaoké | message | Expliquer qu'aucune vidéo karaoké n'existe et tirer une autre chanson sans joker | aucune | validé | maquettes/lot1-tirage.html | |
-| Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) ; fenêtre à part après “Lancer la vidéo”, bouton “C'est parti” |
-| Rebondissements | fenêtre | Annoncer et jouer un rebondissement (mystère, cadeau, relais, chœur, blind test, roue de la fortune, vol de joker) | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
-| Jokers | panneau | Voir ses jokers et en utiliser un (dont « Au choix » : 3 chansons proposées) | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
-| Points gagnés | message | Montrer « +15 » après chaque chanson | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
-| Mini-classement | panneau | Voir les points de la soirée depuis le tirage | aucune | validé | maquettes/lot1-tirage.html | nouveau (jeu) |
-| Terminer la soirée et podium | fenêtre | Confirmer la fin de soirée et fêter le podium | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
-| Lecteur vidéo | écran | Chanter sur la vidéo karaoké (lecture/pause, −10 s, +10 s, Autre vidéo, rappel du défi) | tel-clair-03-lecteur.png | à traiter | | rideaux de démarrage, pause et fin |
-| Mes chansons | liste | Chercher, retrouver et ajouter des chansons, puis piocher dans « Idées pour vous » | tel-clair-07-catalogue.png, tel-clair-10-ajouter.png, pc-clair-02-catalogue.png | à traiter | | |
-| Filtres et tri | panneau | Filtrer et trier mes chansons (dont « Sans ambiance ») | tel-clair-04-filtres.png | à traiter | | |
-| Fiche chanson | formulaire | Voir et modifier une chanson au même endroit | tel-clair-08-fiche.png, tel-clair-09-edition.png | à traiter | | version télé à choix (favori, ambiance, difficulté, sans karaoké, supprimer) |
-| Message « Ajoutée · Modifier » | message | Confirmer un ajout et ouvrir la fiche d'un appui | aucune | à traiter | | |
-| Saisie télé (Dicter) | fenêtre | Écrire à la télécommande : dictée d'abord, clavier en secours | aucune | à traiter | | |
-| Profil | écran | Retrouver compte, pseudo, avatar, amis, import, réglages, sauvegarde, À propos | tel-clair-11-reglages.png | à traiter | | |
-| Connexion | formulaire | Se connecter ou créer un compte (Google ou e-mail) | tel-clair-11-reglages.png | à traiter | | |
-| Modifier le profil | formulaire | Choisir pseudo et avatar (personnage ou photo cadrée) | aucune | à traiter | | dont « Bienvenue » au premier compte |
-| Amis | liste | Chercher un ami, répondre aux demandes, voir ses amis | aucune | à traiter | | |
-| Chansons d'un ami | fenêtre | Parcourir les chansons d'un ami et en copier | aucune | à traiter | | |
-| Importer | écran | Importer un fichier ou une playlist YouTube, mettre à jour les playlists importées | tel-clair-11-reglages.png | à traiter | | |
-| Options développeur | écran | Tester une version avant publication et régler le jeu | tel-clair-11-reglages.png | à traiter | | cachées (7 appuis) |
-| Fenêtre Oui / Non | fenêtre | Confirmer une action importante (supprimer, terminer, se déconnecter) | aucune | maquetté | maquettes/lot2-jeu.html | |
-| Bandeau d'aperçu | message | Signaler qu'on est sur une version de test | aucune | à traiter | | |
-| États vides, chargement et erreur | état vide / chargement / erreur | Dire quoi faire quand il n'y a rien, que ça charge ou que ça échoue (hors ligne, synchronisation) | aucune | à traiter | | |
+| Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | validé | maquettes/lot2-jeu.html | nouveau (jeu) ; fenêtre à part après “Lancer la vidéo”, bouton “C'est parti” |
+| Rebondissements | fenêtre | Annoncer et jouer un rebondissement (mystère, cadeau, relais, chœur, blind test, roue de la fortune, vol de joker) | aucune | validé | maquettes/lot2-jeu.html | nouveau (jeu) |
+| Jokers | panneau | Voir ses jokers et en utiliser un (dont « Au choix » : 3 chansons proposées) | aucune | validé | maquettes/lot2-jeu.html | nouveau (jeu) |
+| Points gagnés | message | Montrer « +15 » après chaque chanson | aucune | validé | maquettes/lot2-jeu.html | nouveau (jeu) |
+| Mini-classement | panneau | Voir les points de la soirée depuis le tirage | aucune | validé | maquettes/lot1-tirage.html | nouveau (jeu) ; couvert dans Tirage · accueil |
+| Terminer la soirée et podium | fenêtre | Confirmer la fin de soirée et fêter le podium | aucune | validé | maquettes/lot2-jeu.html | nouveau (jeu) |
+| Lecteur vidéo | écran | Chanter sur la vidéo karaoké (lecture/pause, −10 s, +10 s, Autre vidéo, rappel du défi) | tel-clair-03-lecteur.png | validé | maquettes/lot3-lecteur.html | rideaux de démarrage, pause et fin |
+| Mes chansons | liste | Chercher, retrouver et ajouter des chansons, puis piocher dans « Idées pour vous » | tel-clair-07-catalogue.png, tel-clair-10-ajouter.png, pc-clair-02-catalogue.png | validé | maquettes/lot4-chansons.html | |
+| Filtres et tri | panneau | Filtrer et trier mes chansons (dont « Sans ambiance ») | tel-clair-04-filtres.png | validé | maquettes/lot4-chansons.html | |
+| Fiche chanson | formulaire | Voir et modifier une chanson au même endroit | tel-clair-08-fiche.png, tel-clair-09-edition.png | validé | maquettes/lot4-chansons.html | version télé à choix (favori, ambiance, difficulté, sans karaoké, supprimer) |
+| Message « Ajoutée · Modifier » | message | Confirmer un ajout et ouvrir la fiche d'un appui | aucune | validé | maquettes/lot4-chansons.html | |
+| Saisie télé (Dicter) | fenêtre | Écrire à la télécommande : dictée d'abord, clavier en secours | aucune | validé | maquettes/lot3-lecteur.html | |
+| Profil | écran | Retrouver compte, pseudo, avatar, amis, import, réglages, sauvegarde, À propos | tel-clair-11-reglages.png | validé | maquettes/lot5-profil.html | |
+| Connexion | formulaire | Se connecter ou créer un compte (Google ou e-mail) | tel-clair-11-reglages.png | validé | maquettes/lot5-profil.html | |
+| Modifier le profil | formulaire | Choisir pseudo et avatar (personnage ou photo cadrée) | aucune | validé | maquettes/lot5-profil.html | dont « Bienvenue » au premier compte |
+| Amis | liste | Chercher un ami, répondre aux demandes, voir ses amis | aucune | validé | maquettes/lot5-profil.html | |
+| Chansons d'un ami | fenêtre | Parcourir les chansons d'un ami et en copier | aucune | validé | maquettes/lot5-profil.html | |
+| Importer | écran | Importer un fichier ou une playlist YouTube, mettre à jour les playlists importées | tel-clair-11-reglages.png | validé | maquettes/lot5-profil.html | |
+| Options développeur | écran | Tester une version avant publication et régler le jeu | tel-clair-11-reglages.png | validé | maquettes/lot5-profil.html | cachées (7 appuis) |
+| Fenêtre Oui / Non | fenêtre | Confirmer une action importante (supprimer, terminer, se déconnecter) | aucune | validé | maquettes/lot2-jeu.html, lot4-chansons.html, lot5-profil.html | |
+| Bandeau d'aperçu | message | Signaler qu'on est sur une version de test | aucune | validé | maquettes/lot5-profil.html | |
+| États vides, chargement et erreur | état vide / chargement / erreur | Dire quoi faire quand il n'y a rien, que ça charge ou que ça échoue (hors ligne, synchronisation) | aucune | validé | maquettes/lot4-chansons.html | |
 
 ## Inventaire des fonctionnalités
 
@@ -159,10 +159,17 @@ Sans objet : les décisions garder / fusionner / supprimer sont déjà prises da
 
 ## Plan des lots d'application (hors skill)
 
-(étape 5)
+Rédigé à l'étape 5 ; chaque lot sera une issue GitHub (to-tickets), à réaliser par l'agent Chef. Ordre de réalisation = ordre des lots.
 
 | Lot | Contenu (lignes d'inventaire) | Fichiers cibles | Critères de réussite (commande du script + captures) | Dépendances | Phrase pour le lancer | Statut |
 |---|---|---|---|---|---|---|
+| Lot 1 · Socle | Navigation 3 rubriques, Bandeau d'aperçu, Fenêtre Oui / Non (composant), styles de base : variables de tokens.css (couleurs, Manrope + Bungee, grille 4/8, 3 styles de boutons, focus télé double anneau, focus de liste inset, lien discret .btn-quiet-danger), icônes Phosphor fill en fichiers locaux (CSP), thème sombre seul, renommages du lexique (Tirage, Mes chansons, Profil…) | site/style.css, site/index.html, site/app.js (navigation, bandeau), nouveaux fichiers d'icônes/polices dans site/ | npm test vert ; plus aucune couleur écrite en dur hors variables ; captures 390×844, 1280×800, 960×540 (?tv=1) de la navigation ; contrôle d'espacement sans violation | aucune | Applique le lot 1 de mon DESIGN.md | à faire |
+| Lot 2 · Tirage | Tirage · accueil, Tirage · animation, Tirage · résultat, Réglages du tirage (liste + choix sur télé), Participants, Playlists, Pas de version karaoké, Mini-classement | site/index.html, site/style.css, site/app.js (bloc Tirage) | maquettes/lot1-tirage.html comme référence ; npm test (tests du tirage mis à jour) ; captures des 3 formats comparées aux maquettes ; « Tirer au sort » visible sans défiler sur téléphone ; contrôle d'espacement 0 violation | Lot 1 | Applique le lot 2 de mon DESIGN.md | à faire |
+| Lot 3 · Lecteur et télé | Écran de démarrage télé, Lecteur vidéo (télé, téléphone paysage, PC, rideaux), Saisie télé (Dicter) | site/style.css, site/app.js (lecteur, mode télé, bloc Appli Android), site/boot.js | maquettes/lot3-lecteur.html ; npm test (lecteur, mode télé simulé) ; captures 960×540 ?tv=1, 844×390, 1280×800 ; le lecteur reste léger sur la télé (pas d'effets lourds) ; à faire vérifier sur la vraie télé par le propriétaire | Lot 1 | Applique le lot 3 de mon DESIGN.md | à faire |
+| Lot 4 · Mes chansons | Mes chansons (liste, recherche, idées pour vous), Filtres et tri, Fiche chanson (enregistrement automatique + Annuler), Message « Ajoutée · Modifier », États vides, chargement et erreur | site/index.html, site/style.css, site/app.js (catalogue, filtres, fiche d'édition, ajouter) | maquettes/lot4-chansons.html ; npm test (ajout, modification, filtres, import) ; captures 3 formats ; PC en deux volets ; télé en liste + choix ; fusion des rubriques Catalogue et Ajouter | Lot 1 | Applique le lot 4 de mon DESIGN.md | à faire |
+| Lot 5 · Profil | Profil, Connexion, Modifier le profil (dont Bienvenue et cadrage de photo), Amis, Chansons d'un ami, Importer, Options développeur, Fenêtres Oui / Non du profil | site/index.html, site/style.css, site/app.js (comptes, amis, import, réglages) | maquettes/lot5-profil.html ; npm test (comptes, amis, import YouTube) ; captures 3 formats ; Google et Android TV vérifiés par le propriétaire (non testables en local) | Lots 1 et 4 | Applique le lot 5 de mon DESIGN.md | à faire |
+| Lot 6 · Jeu de soirée | Carte défi, Rebondissements, Jokers, Points gagnés, Terminer la soirée et podium (+ moteur de jeu : modes Tranquille / Show / Délire, points, jokers, rebondissements, défis) | site/app.js (nouveau bloc jeu), site/style.css, site/index.html | maquettes/lot2-jeu.html ; nouveaux tests dans tests/verifier.cjs (points, jokers, podium) ; captures 3 formats ; le spectacle (confettis) reste hors du lecteur sur télé ; fonctions nouvelles : prévoir un cahier des charges dans l'issue #26 | Lots 2 et 3 | Applique le lot 6 de mon DESIGN.md | à faire |
+| Lot 7 · Finitions | nettoyage de l'ancien CSS et des anciens noms, vérification finale sur 3 largeurs PC (1280, 1440, 1920), accessibilité (focus, contrastes AA, mouvement réduit), ajout du script d'audit d'espacement dans outils/, mise à jour de CLAUDE.md et README, APP_VERSION | site/, outils/, CLAUDE.md, README.md | npm test vert ; script d'audit d'espacement à 0 violation sur les 3 formats ; aucun mot du lexique interdit | Lots 1 à 6 | Applique le lot 7 de mon DESIGN.md | à faire |
 
 ## Audit UX de l'existant (refonte et mode UX)
 
@@ -342,12 +349,18 @@ Rien n'est retiré sans accord.
 | Styles de boutons | 3 : principal jaune en relief, secondaire contour clair, petit lien souligné | ✅ réglé d'office |
 | Focus télé | halo jaune 3 px + agrandissement ×1,05, un seul élément à la fois, toujours un élément sélectionné | ✅ réglé d'office |
 | Navigation | barre d'onglets en bas sur téléphone, en haut sur PC et télé (Tirage, Mes chansons, Profil) | 💬 étape 0 |
+| Réglages sur télé | modèle unique « liste à gauche, choix à droite » : lignes de 56 px (intitulé + valeur actuelle), focus inset jaune 3 px sans agrandissement (8 px entre lignes), choix de la ligne en cours en colonne à droite avec ✓ sur le choix actuel, un seul bouton principal en bas à gauche ; utilisé par Réglages du tirage, Filtres et tri, Fiche chanson | 💬 demandé |
+| Actions destructrices | lien souligné discret (couleur atténuée, taille de légende, sans icône), placé en bas et loin du bouton principal ; le rouge n'apparaît que dans la fenêtre de confirmation | ✅ réglé d'office (bonne pratique, demandée par le propriétaire) |
 
 ---
 
 ## Stratégie d'application (si livraison = application au code ; remplie à l'étape 5, pour l'application hors skill)
 
-Sans objet (livraison : maquettes, puis issues de travail).
+- Livraison : maquettes puis issues de travail ; l'application se code hors du skill, lot par lot.
+- Méthode : to-tickets crée une issue par lot (étiquettes interface et télé), l'agent Chef réalise chaque issue sur une branche issue-<n>-<mot-clé> et ouvre une PR (Closes #n) ; le propriétaire merge. Chaque lot touche site/ : grouper les merges pour économiser les crédits Netlify (15 crédits par déploiement de production), utiliser l'aperçu gratuit de la PR et l'adresse ?tv=1 pour la télé.
+- Référence visuelle : les cinq maquettes ui-ux-kararoulette/maquettes/lot1…lot5 et tokens.css ; en cas d'écart, la maquette fait foi.
+- Contrôle : npm test, captures 390×844 / 1280×800 / 960×540 ?tv=1, audit d'espacement (scripts de travail dans le dossier temporaire du projet : à copier dans outils/ au lot 7).
+- Hors maquettes (à décider avant le lot concerné) : moteur de jeu du lot 6 (nouvelles fonctions), connexion Google native sur Android TV, vérification sur la vraie télé.
 
 ---
 
@@ -391,6 +404,14 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 4 | Décision | Télé : 24 px minimum entre deux éléments sélectionnables, 32 px entre groupes ; on retire du contenu plutôt que de serrer | le focus agrandi empiétait sur les voisins (retour du propriétaire) | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Podium : gagnants posés sur leur marche (la marche ne porte que la médaille), plus de ligne « Bonus courage » ; écarts minimum 8 px entre éléments, 16 px dans un bloc, 24 px entre groupes | podium jugé « cheap », espaces trop serrés (retour du propriétaire) | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Règles d'espacement télé vérifiées par un script d'audit : 8 px entre éléments, 16 px dans tuiles/cartes/fenêtres (4 côtés), 32 px entre groupes, intitulé 2 fois plus près de son contenu, 24 px entre éléments sélectionnables ; téléphone et PC à faire ensuite | demande du propriétaire après le podium | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Audit d'espacement étendu au téléphone et au PC (8 px entre éléments, 16 px de marge dans boutons/tuiles/cartes, 12 px pour petites pastilles, cibles 48 px tél / 40 px PC) ; sur téléphone, « Jokers » et « Passer son tour » sont empilés en pleine largeur (deux boutons côte à côte ne tenaient pas avec 16 px de marge) ; couronne du classement et du podium posée au-dessus de l'avatar | corrections de 17 cadres des paquets 1 et 2, contrôle à 0 violation | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Paquet 2 Jeu de soirée validé (dont jokers et « Passer son tour » empilés sur téléphone, boutons PC plus hauts) | validation du propriétaire | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Lecteur télé : vidéo plein écran dans son cadre d'ampoules, menu en bas ouvert par n'importe quelle touche (−10 s, lecture/pause, +10 s, titre, Autre vidéo, rappel du défi), rideaux Prêt ? / En pause / Bravo ! ; saisie télé : dictée d'abord, clavier de secours (touches espacées de 24 px) ; plus de bouton « Chantée » dans le lecteur (comptée aux deux tiers) | cohérent avec le lexique et le journal précédent | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Lecteur : télé = vidéo la plus grande possible avec barre de menu basse de 88 px et défi en pastille en haut ; téléphone = bascule automatique en paysage (écran « Tourne ton téléphone » si l'iPhone reste à la verticale) ; PC = vidéo sur toute la largeur, commandes en une bande dessous | retours du propriétaire (menu trop grand, vue portrait serrée) | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Paquet 3 Télé et lecteur validé | validation du propriétaire (l'icône étoile du défi gardée ; remplaçable par une icône plus sobre si elle gêne) | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Écrans de réglages télé (Réglages du tirage, Filtres et tri, Fiche chanson) refaits en « liste à gauche, choix à droite » | retour du propriétaire : écrans brouillons, trop de choix à la fois, pas de hiérarchie | 💬 demandé |
+| 2026-12-19 | 4 | Décision | « Supprimer cette chanson » et « Terminer la soirée » en lien discret, rouge seulement à la confirmation | retour du propriétaire (bonne pratique : action destructrice peu visible) ; appliqué sur télé, téléphone et PC | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Paquet 4 Mes chansons validé (PC en deux volets liste + fiche ; télé en liste + choix) | validation du propriétaire | 💬 demandé |
 
 ## Journal de preuves
 
@@ -404,11 +425,16 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 3 série 3 | 05, 08 | contrastes WCAG calculés (tous ≥ 4,5:1) | travail/variantes-couleurs.html (capture 1440 px regardée) | terminée | oui |
 | 3 série 4 | 06, 08, 09 | — | travail/variantes-forme.html (capture 1440 px regardée) | terminée | oui |
 | 4 paquet 1 Tirage | 00, 06 | generer.py --strict : 0 slot non rempli ; controle.py : 12 ✅ 1 ⚠️ 0 ❌ (lexique : « titre » dans des noms de champs) ; vérifications Playwright du paquet : 0 erreur, 0 débordement, focus télé ≥ 13 px de ses voisins | maquettes/lot1-tirage.html (15 puis 14 cadres, 3 tours de retours du propriétaire, captures regardées à 1440 px) | terminée | oui |
-| 4 paquet 2 Jeu de soirée (en cours) | 00, 06 | audit Playwright des espacements télé (12 cadres, lots 1 et 2) : 0 violation | maquettes/lot2-jeu.html (15 cadres), captures regardées à 1440 px | en cours | non |
+| 4 paquet 2 Jeu de soirée | 00, 06 | audit Playwright des espacements télé (12 cadres) puis téléphone et PC (17 cadres, lots 1 et 2) : 0 violation après corrections | maquettes/lot2-jeu.html (15 cadres), captures regardées à 1440 px | terminée | oui |
+| 4 paquet 3 Télé et lecteur | 00, 06 | audits Playwright d'espacement : télé 9 cadres, téléphone 1, PC 1 : 0 violation ; 0 erreur de console | maquettes/lot3-lecteur.html (13 cadres après 2 tours de retours du propriétaire), captures regardées | terminée | oui |
+| 4 paquet 4 Mes chansons | 00, 06 | audits Playwright d'espacement : télé 5 cadres, téléphone/PC 13 cadres : 0 violation après 3 tours de retours ; 0 erreur de console | maquettes/lot4-chansons.html (18 cadres), captures regardées | terminée | oui |
+| 4 paquet 5 Profil | 00, 06 | audits Playwright d'espacement : télé 5 cadres, téléphone/PC 19 cadres : 0 violation ; controle.py sur les 5 maquettes : faux positifs expliqués (focus = classe .tv-focus, mots du lexique en usage normal), vrais défauts corrigés (« Valider », lien de 5 mots, « catalogue », « Import ») ; couverture : 30 lignes d'inventaire sur 31 ont leur cadre, Mini-classement couvert dans Tirage · accueil | maquettes/lot5-profil.html (24 cadres), captures regardées | terminée | oui |
+| 4 contrôle final | 00, 06, 10-liste-noire | voir ligne précédente ; lots 1 à 5 : 0 violation d'espacement | maquettes/lot1…lot5 | terminée | oui |
+| 5 Livraison | aucune | — | — | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
-(étape 4)
+Fait : audits d'espacement (télé, téléphone, PC) à 0 violation sur les 5 maquettes ; script controle.py : faux positifs expliqués, vrais défauts corrigés ; couverture de l'inventaire vérifiée (voir Journal de preuves).
 
 ## Fichier de réglages généré
 
@@ -418,10 +444,11 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | Version Tailwind (si le projet l'utilise) | sans objet | |
 | Page d'aperçu (`apercu.html`) | ui-ux-kararoulette/apercu.html | 2026-12-19 |
 | Écrans (`ecrans.html`) | ui-ux-kararoulette/ecrans.html (générique) + maquettes/lot1-tirage.html | 2026-12-19 |
+| Maquettes validées | ui-ux-kararoulette/maquettes/lot1-tirage.html, lot2-jeu.html, lot3-lecteur.html, lot4-chansons.html, lot5-profil.html | 2026-12-19 |
 
 ## Livré réellement
 
-Hors skill.
+Hors skill : l'application se code lot par lot à partir de ce carnet (voir Plan des lots).
 
 ## Mesure de séance
 
@@ -429,7 +456,10 @@ Hors skill.
 |---|---|---|---|---|
 | conversation 1 | étape 0 | en cours | non donnée | cadrage commencé en mode Plan |
 | conversation 2 | étape 4 : paquet 1 validé, paquet 2 maquetté, audit télé | — | non donnée | 4 tours de retours sur le paquet 1, 4 sur le paquet 2 |
+| conversation 3 | étape 4 : paquets 2 à 5, contrôle final, étape 5 | — | non donnée | 5 paquets validés, 3 tours de retours sur les écrans télé, reprise « liste + choix » |
 
 ## À retenir
 
-1. (étape 5)
+1. Sombre, prune/jaune/magenta, Bungee pour les titres et les points, Manrope pour tout le texte : une couleur = un sens (jaune = agir, magenta = marque).
+2. Un seul bouton principal par écran ; sur télé, réglages en « liste à gauche, choix à droite » ; actions destructrices en lien discret, rouge seulement à la confirmation.
+3. Un mot = une chose (voir Lexique) ; cibles 48 px téléphone, 40 px PC, 56 px télé ; ampoules seulement sur la vidéo, la pochette tirée et le podium.
