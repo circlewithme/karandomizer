@@ -44,4 +44,6 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- dictée vocale de la saisie télé (plugin @capacitor-community/speech-recognition) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 </manifest>

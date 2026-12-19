@@ -67,7 +67,7 @@
 <symbol id="i-dots-three" viewBox="0 0 256 256"><path d="M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z"/></symbol>
 </svg>
 <div id="preview-bar" hidden><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg><span>Version de test</span><a href="https://karandomizer.netlify.app/">Revenir à la vraie version</a></div>
-<div id="splash" aria-hidden="true"><img class="sp-logo" src="icon-512.png" alt=""><p class="sp-name"><span style="--i:0">K</span><span style="--i:1">A</span><span style="--i:2">R</span><span style="--i:3">A</span><span style="--i:4">R</span><span style="--i:5">O</span><span style="--i:6">U</span><span style="--i:7">L</span><span style="--i:8">E</span><span style="--i:9">T</span><span style="--i:10">T</span><span style="--i:11">E</span></p><p class="sp-tag">Le karaoké au hasard&#8239;!</p><div class="sp-bulbs"></div></div>
+<div id="splash" aria-hidden="true"><img class="sp-logo" src="icon-512.png" alt=""><p class="sp-name">KARAROULETTE</p><p class="sp-tag">Le karaoké au hasard&#8239;!</p><div class="sp-bar"><span></span></div></div>
 <header class="top">
   <div class="topbar">
     <div class="brand">
@@ -229,22 +229,66 @@
 
 </div></main>
 
-<div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="pl-h" hidden>
-  <div class="pl-top"><div class="pl-title"></div><button class="iconbtn" type="button" data-ytclose aria-label="Fermer la vidéo"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Lecteur vidéo" hidden>
   <div class="pl-stage">
-    <div class="pl-frame"><div class="pl-video"></div></div>
-    <div class="pl-bar" hidden>
-      <input class="pl-seek" type="range" min="0" max="1" value="0" step="1" aria-label="Avancer ou reculer dans la chanson">
-      <span class="pl-time">0:00 / 0:00</span>
-      <div class="pl-ctrl"><button type="button" data-yc="restart" aria-label="Recommencer depuis le début">⏮</button><button type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10</button><button class="pl-play" type="button" data-yc="play" aria-label="Lecture">▶</button><button type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10</button><button type="button" data-yc="mute" aria-label="Couper le son">🔊</button></div>
+    <div class="pl-outer">
+      <div class="pl-frame bulbs" id="pl-frame">
+        <div class="pl-video"></div>
+        <span class="pill soft pvdefi" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span class="pvdefi-t"></span></span>
+        <div class="pvbar" id="pl-bar" hidden>
+          <div class="pvctl">
+            <button class="btn" type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10 s</button>
+            <button class="btn main btn-ic pl-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
+            <button class="btn" type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10 s</button>
+          </div>
+          <div class="pvsong"><b id="pl-h"></b> · <span class="pvsong-a"></span></div>
+          <button class="btn-link" type="button" data-ytmore>Autre vidéo</button>
+        </div>
+      </div>
+      <div class="pcp-band" id="pl-band" hidden>
+        <div class="pcp-left"><span class="pcp-title" id="pl-pc-h"></span><span class="pcp-artist" id="pl-pc-a"></span><span class="tagpill has-av" id="pl-who" hidden></span></div>
+        <div class="pcp-ctl">
+          <button class="btn" type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10 s</button>
+          <button class="btn main pcp-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
+          <button class="btn" type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10 s</button>
+        </div>
+        <div class="pcp-right">
+          <span class="pill soft pvdefi" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span class="pvdefi-t"></span></span>
+          <button class="btn-link" type="button" data-ytmore>Autre vidéo</button>
+        </div>
+      </div>
+    </div>
+    <div class="rot" id="pl-rot" hidden>
+      <svg class="ic rot-ico" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>
+      <div class="bungee rot-h">Tourne ton téléphone</div>
+      <div class="rot-t">La vidéo passe en grand</div>
+    </div>
+    <button class="pl-x iconbtn" type="button" data-ytclose aria-label="Fermer la vidéo"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    <div class="pl-more" id="pl-more" hidden></div>
+    <p class="pl-msg msg" id="pl-msg" role="status"></p>
+  </div>
+</div>
+
+<div class="saisie" id="saisie" role="dialog" aria-modal="true" aria-labelledby="saisie-h" hidden>
+  <div class="dict" id="dict-view">
+    <button class="mic" type="button" id="dict-mic" aria-label="Dicter"><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"></use></svg></button>
+    <div class="bungee dict-h" id="saisie-h">Parle, je t'écoute</div>
+    <div class="wavebars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="dict-field" id="dict-text" aria-live="polite"></div>
+    <div class="dict-btns">
+      <button class="btn" type="button" id="dict-kb">Écrire au clavier</button>
+      <button class="btn main" type="button" id="dict-use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button>
     </div>
   </div>
-  <div class="pl-body"></div>
+  <div class="kb" id="kb-view" hidden>
+    <div class="kb-field" id="kb-text" aria-live="polite"></div>
+    <div class="kb-rows" id="kb-rows"></div>
+  </div>
 </div>
 
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="s-title" id="sheet-box"></div></div>
 
-<div class="novideo" id="novideo" hidden><div class="scrim"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="nv-title"><svg class="ic modal-ico" aria-hidden="true"><use href="#i-warning-circle"></use></svg><h3 class="modal-title" id="nv-title">Pas de version karaoké pour cette chanson</h3><p class="modal-text">Elle ne sortira plus au tirage. Ça ne coûte pas de joker.</p><button class="btn main btn-full" type="button" data-nvok>Tirer une autre chanson</button></div></div>
+<div class="novideo" id="novideo" hidden><div class="scrim"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="nv-title"><svg class="ic modal-ico" aria-hidden="true"><use href="#i-warning-circle"></use></svg><h3 class="modal-title" id="nv-title">Pas de vidéo pour cette chanson</h3><p class="modal-text">Choisis une autre vidéo ou tire une autre chanson.</p><div class="modal-row"><button class="btn main" type="button" data-nvother><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg>Autre vidéo</button><button class="btn" type="button" data-nvok><svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>Autre chanson</button></div></div></div>
 
 <script src="avatars.js"></script>
 <script src="ambiances-deezer.js"></script>
