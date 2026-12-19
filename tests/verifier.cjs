@@ -721,7 +721,7 @@ test("Playlists Deezer : fenêtre Playlists, ambiance, ajout, recherche, retour 
 test("Jokers et classement : cachés sans moteur, affichés avec party.game", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.evaluate(() => {
-    const p = { people: [{ id: "me", kind: "me", name: "Vous" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: { pts: 20, jokers: 2 }, g1: { pts: 35, jokers: 1 } } } };
+    const p = { people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: { pts: 20, jokers: 2 }, g1: { pts: 35, jokers: 1 } } } };
     localStorage.setItem("karaoke-party", JSON.stringify(p));
   });
   await page.reload();
