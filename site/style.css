@@ -392,7 +392,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv nav.tabs button[aria-selected=true]:focus{box-shadow:inset 0 0 0 var(--border-width-strong) var(--text-on-accent)}
 /* contenu défilé sous la barre du haut : garder la place de l'en-tête (et du bandeau d'essai) */
 .tv{scroll-padding:var(--layout-tv-safe);scroll-padding-top:calc(var(--space-2) * 2 + var(--control-height) + var(--space-2))}
-.tv:has(#preview-bar:not([hidden])){scroll-padding-top:calc(var(--space-7) + var(--space-2) * 2 + var(--control-height) + var(--space-2))}
+.tv:has(#preview-bar:not([hidden])){scroll-padding-top:calc(var(--layout-tv-safe-y) + var(--space-2) * 2 + var(--control-height) + var(--space-2))}
 /* télé : 24 px entre deux éléments sélectionnables, pour que le halo de 8 px ne touche pas le voisin */
 .tv .ctrow,.tv .actions,.tv .grid2,.tv .seg3,.tv .row3,.tv .results .acts,.tv .avgrid,.tv .swatches,.tv .dzlist{gap:var(--space-5)}
 .tv .panel,.tv .ytsaved,.tv .ytsaved li,.tv .ffoot{gap:var(--space-5)}
@@ -489,6 +489,11 @@ body:has(#player:not([hidden])){overflow:hidden}
 #preview-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--space-7);padding:var(--space-2) var(--space-4);background:color-mix(in srgb,var(--state-warning) 18%,var(--bg));color:var(--state-warning);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);white-space:nowrap}
 #preview-bar a{color:inherit;text-underline-offset:4px}
 body:has(#preview-bar:not([hidden])) header.top{top:var(--space-7)}
+/* télé : une seule ligne compacte (≈ 28 px de haut, texte 20 px), sans faire déborder la page */
+.tv #preview-bar{min-height:var(--layout-tv-safe-y);height:var(--layout-tv-safe-y);padding:0 var(--space-4);gap:var(--space-2);font-size:var(--text-size-tv-1);line-height:var(--layout-tv-safe-y)}
+.tv #preview-bar .ic{width:var(--space-5);height:var(--space-5)}
+html.tv body:has(#preview-bar:not([hidden])) header.top{top:var(--layout-tv-safe-y)}
+html.tv:has(#preview-bar:not([hidden])) #tvset{top:var(--layout-tv-safe-y)}
 
 /* ===== Mode télé, 5e passe : lecteur allégé (menu en une seule rangée) ===== */
 /* lecteur : plus de croix, plus de barre d'avancement ni de temps, plus de « Changer de vidéo » (sauf s'il n'y a aucune vidéo) */
@@ -622,7 +627,7 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .screen .actions{display:flex;flex-wrap:wrap;gap:var(--space-2);justify-content:center}
 .screen .btn{min-height:var(--tbtn);font-size:var(--tf2)}
 .tv .screen.idle{padding:var(--space-4) 0}
-.tv .screen.idle h2{font-size:var(--tf5)}
+.tv .screen.idle h2{font-size:var(--tf4)}
 
 /* onglet caché des réglages sur téléphone / PC : fenêtre haute */
 .sheet .sheet-title{margin:0;padding:0 var(--space-4) var(--space-2);font:var(--weight-strong) var(--tf4)/var(--leading-normal) var(--font-body);color:var(--text);flex:none}
@@ -711,7 +716,8 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .singer p{margin:0;font-size:18px}
 .drum .singer{justify-content:center;margin-bottom:8px}
 .drum .singer p{margin:0}
-.tv .screen.anim{min-height:calc(100dvh - 150px);padding:0}
+.tv .screen.anim{min-height:calc(100dvh - 150px);padding:0;overflow:clip;overflow-clip-margin:12px}
+.tv .anim-phase,.tv .phase-content{gap:var(--space-3)}
 .tv .screen.anim .wheelbox{width:min(100%,calc(100dvh - 190px))}
 .tv .screen.anim .anim-hint{position:static}
 .tv .screen .drum h2{font-size:34px}
@@ -858,3 +864,8 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
   html:not(.tv) #v-tirage:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
   html:not(.tv) #v-tirage .tirage{flex:1 0 auto;min-height:0}
 }
+
+/* ===== Télé (essai sur vraie télé) : titres d'accueil sur une ligne, texte courant ≤ 28 px ===== */
+.tv .screen.idle h2{font-size:var(--tf4);white-space:nowrap}
+.tv .screen.idle .empty.tv-line{white-space:nowrap}
+.tv .pl-c-big{font-size:clamp(24px,4vw,36px)}

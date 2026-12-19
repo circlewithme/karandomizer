@@ -112,12 +112,12 @@
   --text-pc-4: 1.5rem;   /* 24 px : titre de section */
   --text-pc-5: 2rem;     /* 32 px : grand titre */
 
-  /* Échelle TV dédiée : 24 / 28 / 32 / 40 / 56 px. Tout texte TV fait au moins 24 px (lecture à 3 m). */
-  --text-size-tv-1: 24px;   /* légende */
-  --text-size-tv-2: 28px;   /* texte courant */
-  --text-size-tv-3: 32px;   /* titre de carte */
-  --text-size-tv-4: 40px;   /* titre de section */
-  --text-size-tv-5: 56px;   /* grand titre */
+  /* Échelle TV dédiée : 20 / 24 / 28 / 36 / 48 px (ajustée après essai sur télé réelle : ~20 % plus petite). */
+  --text-size-tv-1: 20px;   /* légende */
+  --text-size-tv-2: 24px;   /* texte courant */
+  --text-size-tv-3: 28px;   /* titre de carte */
+  --text-size-tv-4: 36px;   /* titre de section */
+  --text-size-tv-5: 48px;   /* grand titre (résultat) */
 
   /* Interlignes : 1,4 texte courant ; 1,1 titres Bungee. Aide d'une ligne maximum. */
   --leading-tight: 1.1;   /* titres */
@@ -185,11 +185,11 @@
   --target-min: 48px;        /* minimum tactile (téléphone) */
   --target-touch: 48px;      /* téléphone : 48 px */
   --target-pc: 40px;         /* PC : 40 px */
-  --target-tv: 56px;         /* télé : 56 px (télécommande, à 3 m) */
+  --target-tv: 48px;         /* télé : 48 px (télécommande, à 3 m) — ajusté après essai sur télé réelle */
   --control-height: var(--target-pc); /* boutons et champs sur PC ; passe à --target-touch sur écran tactile ou sous 640 px */
-  --control-height-tv: 56px; /* boutons et champs sur télé */
+  --control-height-tv: 48px; /* boutons et champs sur télé */
   --icon-size: 24px;         /* icônes Phosphor pleines : 24 px téléphone et PC */
-  --icon-size-tv: 32px;      /* icônes sur télé : 32 px */
+  --icon-size-tv: 28px;      /* icônes sur télé : 28 px */
   --list-row-height: 64px;   /* ligne « Mes chansons » sur téléphone (≈ 8 chansons à l'écran) */
   --list-row-height-pc: 56px; /* ligne « Mes chansons » sur PC */
   --list-row-gap: 12px;      /* écart de liste (12–16 px), 8 px minimum entre deux cibles */

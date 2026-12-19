@@ -926,6 +926,34 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
   await ctx.close();
 });
 
+test("Mode télé : échelle réduite, bandeau d'aperçu compact et état vide sans débordement", async ({ base }) => {
+  for (const viewport of [{ width: 960, height: 540 }, { width: 1280, height: 720 }]) {
+    const { ctx, page } = await newPhone(base + "?tv=1", null, null, { viewport });
+    await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+    await page.waitForSelector("#screen h2");
+    const m = await page.evaluate(() => {
+      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, height: b.height, width: b.width, left: b.left, right: b.right, sw: e.scrollWidth, cw: e.clientWidth }; };
+      const btns = [...document.querySelectorAll("#screen .actions .btn")].map((e) => e.getBoundingClientRect());
+      const tk = getComputedStyle(document.documentElement);
+      return {
+        sh: document.documentElement.scrollHeight, ih: innerHeight,
+        pv: r("#preview-bar"), h2: r("#screen h2"), em: r("#screen .empty"), set: r("#set-open"),
+        btns: btns.map((b) => ({ top: b.top, bottom: b.bottom, left: b.left, right: b.right })),
+        h2text: document.querySelector("#screen h2").innerText, emtext: document.querySelector("#screen .empty").innerText,
+        fs: { h2: parseFloat(getComputedStyle(document.querySelector("#screen h2")).fontSize), em: parseFloat(getComputedStyle(document.querySelector("#screen .empty")).fontSize), t2: parseFloat(tk.getPropertyValue("--text-size-tv-2")), t5: parseFloat(tk.getPropertyValue("--text-size-tv-5")) },
+      };
+    });
+    check(m.sh <= m.ih, "débordement en mode télé (" + viewport.width + "×" + viewport.height + ") : " + m.sh + " > " + m.ih);
+    check(m.pv.height <= 30 && m.pv.width > 0, "bandeau d'aperçu télé compact attendu (≈ 28 px) : " + m.pv.height);
+    check(m.h2text === "Rien à chanter pour l'instant" && m.fs.h2 <= 36 && m.h2.height <= 42 && m.h2.sw <= m.h2.cw, "titre d'accueil télé sur une ligne (≤ 36 px) attendu : " + m.h2text + " " + m.fs.h2 + "px h=" + m.h2.height);
+    check(m.emtext === "Ajoute des chansons ou choisis une playlist Deezer." && m.em.height <= 40 && m.em.sw <= m.em.cw, "texte d'accueil télé sur une ligne attendu : " + m.emtext);
+    check(m.btns.length === 2 && Math.abs(m.btns[0].top - m.btns[1].top) < 2 && m.btns[1].left > m.btns[0].right, "deux boutons côte à côte attendus");
+    check(m.set.bottom <= m.ih - 28, "« Réglages du tirage » devrait rester visible avec 28 px de marge basse : " + Math.round(m.ih - m.set.bottom));
+    check(m.fs.em <= 24 && m.fs.t2 === 24 && m.fs.t5 === 48, "échelle de texte télé réduite attendue (24 / 48 px) : " + JSON.stringify(m.fs));
+    await ctx.close();
+  }
+});
+
 test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
   const spot = await page.locator("#spot").boundingBox();
