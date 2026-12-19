@@ -6,7 +6,7 @@ const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','An
 const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara','Michel Sardou',1981,'Variété française',2],['I Will Survive','Gloria Gaynor',1978,'Disco / Funk',2],['Wonderwall','Oasis',1995,'Rock',1],['Alexandrie Alexandra','Claude François',1978,'Variété française',1],['Dancing Queen','ABBA',1976,'Disco / Funk',2],['Toxic','Britney Spears',2003,'Pop',2],['Shallow','Lady Gaga & Bradley Cooper',2018,'Pop',3]];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let drawBusy=false,drawMode='party',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,lastView='tirage',viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+let drawBusy=false,drawMode='party',wheelRot=0,wheelBusy=false,wheelMood=null,filterFor='T',filterOpen='',remaining=null,songs={},current=null,sungNow=null,justDrawn=false,viewMode='rows',last=null,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -64,7 +64,7 @@ function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
 const APP_VERSION='2026.11.29';
-function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-reglages').classList.toggle('alert',st==='warn')}
+function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
 var saveErr=false;
@@ -128,7 +128,7 @@ function render(){
   $('#count2').textContent=total?plural(list.length):'';
   $('#list').className='list '+viewMode;
   $('#c-view').innerHTML=viewMode==='rows'?IC.grid:IC.rows;$('#c-view').setAttribute('aria-label',viewMode==='rows'?'Afficher en grandes cartes':'Afficher en liste');
-  $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button><button class="favb" type="button" data-lfav="'+esc(s.id)+'" aria-pressed="'+!!s.fav+'" aria-label="'+(s.fav?'Retirer des favoris':'Ajouter aux favoris')+'">'+(s.fav?'♥':'♡')+'</button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Ajoutez des chansons dans l\'onglet Ajouter.')+'</li>';
+  $('#list').innerHTML=list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button><button class="favb" type="button" data-lfav="'+esc(s.id)+'" aria-pressed="'+!!s.fav+'" aria-label="'+(s.fav?'Retirer des favoris':'Ajouter aux favoris')+'">'+(s.fav?'♥':'♡')+'</button></li>').join(''):'<li class="hint">'+(total?'Aucune chanson ne correspond à ces filtres.':'Votre catalogue est vide. Touchez « Ajouter une chanson » pour en ajouter.')+'</li>';
   if(typeof renderSugg==='function'&&!$('#v-ajouter').hidden)try{renderSugg()}catch(e){}
   {const k=['mood','style','diff','era','lang'].filter(x=>fC[x]).length+(fC.check?1:0);$('#c-active').textContent=k?String(k):'';const f=['style','era','lang'].filter(x=>fT[x]).length+(fT.fav?1:0);$('#f-active').textContent=f?String(f):'';}
   {const n=all().filter(s=>!s.mood).length;$('#cls-row').hidden=!n&&!clsNote;$('#cls-text').textContent=clsNote||plural(n)+' sans ambiance';$('#cls-auto').hidden=!n;}
@@ -274,9 +274,10 @@ function closeSheet(){const e=edit;$('#sheet').hidden=true;$('#sheet-box').datas
 
 function setView(v){
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
-  if(v!=='reglages'&&v!=='amis')lastView=v;
   if(v==='amis')renderAmis();
-  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
+  // les vues Ajouter (provisoire) et Amis gardent leur onglet de rattachement
+  const tabV=v==='ajouter'?'catalogue':v==='amis'?'reglages':v;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===tabV)));
   ['tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
   scrollTo(0,0);
 }
@@ -292,10 +293,11 @@ document.querySelector('nav').addEventListener('click',e=>{const b=e.target.clos
 $('#f-open').addEventListener('click',()=>openFilters('T'));
 $('#f-diffs').addEventListener('click',e=>{const b=e.target.closest('[data-fdiff]');if(!b)return;fT.diff=fT.diff===b.dataset.fdiff?'':b.dataset.fdiff;render()});
 $('#f-moods').addEventListener('click',e=>{const b=e.target.closest('[data-fmood]');if(!b)return;fT.mood=fT.mood===b.dataset.fmood?'roue':b.dataset.fmood;render()});
-$('#t-reglages').addEventListener('click',()=>setView('reglages'));
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#app-version').textContent=APP_VERSION;
-$('#back').addEventListener('click',()=>setView(lastView));
+/* provisoire, lot 4 : bouton « Ajouter une chanson » et son retour (remplacés quand Mes chansons et Ajouter seront fusionnés) */
+$('#add-open').addEventListener('click',()=>setView('ajouter'));
+$('#add-back').addEventListener('click',()=>setView('catalogue'));
 try{if(localStorage.getItem('karaoke-view')==='grid')viewMode='grid'}catch(e){}
 $('#c-view').addEventListener('click',()=>{viewMode=viewMode==='rows'?'grid':'rows';try{localStorage.setItem('karaoke-view',viewMode)}catch(e){}render()});
 $('#manual-open').addEventListener('click',()=>openEdit(null,{title:$('#s-q').value.trim(),fromAdd:true}));
@@ -1198,13 +1200,13 @@ function startSocial(user){
   watch(fb.query(fb.collection(db,'demandes'),fb.where('de','==',uid)),true,s=>list(s,'out'));
 }
 function stopSocial(){socialUnsubs.forEach(u=>{try{u()}catch(e){}});socialUnsubs=[];reqIn=[];reqOut=[];friendIds=[];people={}}
-const GEAR=$('#t-reglages').innerHTML;
+const PROF_IC=$('#t-profil .tico').innerHTML;
 function renderSocial(){
   const on=!!fbUser;
-  $('#t-reglages').innerHTML=on&&profile?avatarHTML(profile,'av-top'):GEAR;
-  $('#t-reglages').classList.toggle('has-av',on&&!!profile);
-  $('#t-reglages').classList.toggle('dot',on&&reqIn.length>0);
-  $('#t-reglages').setAttribute('aria-label',on&&reqIn.length?'Réglages (demande d\'ami en attente)':'Réglages');
+  $('#t-profil .tico').innerHTML=on&&profile?avatarHTML(profile,'av-top'):PROF_IC;
+  $('#t-profil').classList.toggle('has-av',on&&!!profile);
+  $('#t-profil').classList.toggle('dot',on&&reqIn.length>0);
+  $('#t-profil').setAttribute('aria-label',on&&reqIn.length?'Profil (demande d\'ami en attente)':'Profil');
   if(on){
     $('#acc-av').innerHTML=avatarHTML(profile,'av-me');
     $('#acc-name').textContent=profile?profile.pseudo:'Choisissez votre pseudo';
@@ -1336,7 +1338,7 @@ $('#sheet').addEventListener('click',e=>{
 /* --- vue « Mes amis » --- */
 function amRow(uid,acts){const p=people[uid]||{};return '<li>'+avatarHTML(p,'av-row')+'<div><div class="t">'+esc(p.pseudo||'Profil sans pseudo')+'</div></div><div class="acts">'+acts+'</div></li>'}
 function renderAmis(){
-  const box=$('#am-body');if(!fbUser){box.innerHTML='<p class="hint">Connectez-vous à votre compte (Réglages → Mon compte) pour ajouter des amis.</p>';return}
+  const box=$('#am-body');if(!fbUser){box.innerHTML='<p class="hint">Connectez-vous à votre compte (Profil → Compte) pour ajouter des amis.</p>';return}
   let h='';
   if(!profile)h+='<div class="panel"><p>Pour que vos amis vous trouvent, choisissez d\'abord votre pseudo.</p><button class="btn main" type="button" data-amprof style="justify-self:start">Choisir mon pseudo</button></div>';
   if(reqIn.length)h+='<div class="panel"><h3>Demandes reçues</h3><ul class="results">'+reqIn.map(u=>amRow(u,'<button class="btn small main" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('')+'</ul></div>';
@@ -1440,7 +1442,10 @@ function partyReset(){if(partyBusy)return;stopAudio();party=null;partySave();clo
 let askNo=null;
 function askYesNo(text){return new Promise(res=>{
   const d=document.createElement('div');d.className='ask';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
-  d.innerHTML='<div class="ask-box"><p>'+esc(text)+'</p><div class="ask-row"><button class="btn" type="button" data-ask="0">Non</button><button class="btn main" type="button" data-ask="1">Oui</button></div></div>';
+  // texte en deux parties comme la maquette : la question (titre), puis l'explication si elle est là
+  const m=String(text).match(/^(.*?\?)\s+(.+)$/);
+  const body=m?'<div class="win-h">'+esc(m[1])+'</div><div class="win-sub">'+esc(m[2])+'</div>':'<div class="win-h">'+esc(text)+'</div>';
+  d.innerHTML='<div class="ask-box">'+body+'<div class="ask-row"><button class="btn" type="button" data-ask="0">Non</button><button class="btn main" type="button" data-ask="1">Oui</button></div></div>';
   const prev=document.activeElement;
   const end=v=>{d.remove();document.removeEventListener('keydown',key,true);askNo=null;try{prev&&prev.focus&&prev.focus()}catch(e){}res(v)};
   const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false)}};

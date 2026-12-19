@@ -170,7 +170,7 @@ async function newPhone(base, seed, testOptions) {
 }
 
 const songsOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-songs") || "{}"));
-const tab = (page, v) => page.click(v === "reglages" ? "#t-reglages" : `#t-${v}`);
+const tab = (page, v) => page.click(v === "ajouter" ? "#add-open" : v === "reglages" ? "#t-profil" : `#t-${v}`);
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
   for (;;) {
@@ -363,6 +363,11 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await page.locator("#list [data-lfav]").first().click();
   const favs = Object.values(await songsOf(page)).filter((s) => s.fav).length;
   check(favs === 2, "il devrait y avoir 2 favoris, il y en a " + favs);
+  // provisoire (lot 4) : « Ajouter une chanson » ouvre la vue Ajouter, le retour ramène à Mes chansons
+  await page.click("#add-open");
+  check(await page.locator("#v-ajouter").isVisible(), "« Ajouter une chanson » devrait ouvrir la vue Ajouter");
+  await page.click("#add-back");
+  check(await page.locator("#v-catalogue").isVisible(), "le retour devrait ramener à Mes chansons");
   await ctx.close();
 });
 
@@ -432,7 +437,6 @@ test("Import d'une liste CSV + infos iTunes + pochette absente", async ({ base }
   await page.waitForTimeout(500);
   check(Object.keys(await songsOf(page)).length === 8, "le deuxième import a créé des doublons");
   // pochette impossible à charger : l'initiale reste, pas d'image cassée
-  await page.click("#back");
   await tab(page, "catalogue");
   await page.waitForTimeout(800);
   check((await page.locator("#list .pic img").count()) === 0, "une image de pochette cassée reste affichée");
@@ -479,7 +483,7 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
   check(Object.keys(await songsOf(page)).length === 9, "le deuxième import a créé des doublons");
   // la playlist est retenue : « Mettre à jour » n'ajoute que la nouvelle chanson mise sur YouTube
   await page.click("#sheet [data-close]");
-  check(/Soirée karaoké/.test(await page.locator("#yt-saved").innerText()), "la playlist importée n'est pas retenue dans Réglages");
+  check(/Soirée karaoké/.test(await page.locator("#yt-saved").innerText()), "la playlist importée n'est pas retenue dans Profil");
   nouvelle = true;
   await page.click('#yt-saved [data-ytup="0"]');
   await until(async () => /1 chanson ajoutée/.test(await page.locator("#imp-msg").innerText()), 5000, "mise à jour de la playlist : " + (await page.locator("#imp-msg").innerText()));
@@ -667,7 +671,6 @@ test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour 
   await welcome(B.page);
 
   // A met un favori : B le voit tout seul, sans rien toucher
-  await A.page.click("#back");
   await tab(A.page, "catalogue");
   await A.page.locator("#list [data-lfav]").first().click();
   const favA = Object.values(await songsOf(A.page)).filter((s) => s.fav).map((s) => s.title).sort().join();
@@ -742,7 +745,6 @@ test("Compte : sans mise à jour en direct, la synchronisation marche quand mêm
   await signUp(B.page, EMAIL, PASS, false);
   await until(async () => Object.keys(await songsOf(B.page)).length === 6, 15000, "B reçoit les 6 chansons sans le direct");
   await welcome(B.page);
-  await A.page.click("#back");
   await tab(A.page, "catalogue");
   await A.page.locator("#list [data-lfav]").first().click();
   await until(async () => Object.values((await onlineSongs(uid)) || {}).filter((s) => s.fav === true).length === 2, 10000, "le favori de A arrive en ligne");
@@ -759,8 +761,8 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await signUp(A.page, EMAIL, PASS, true);
   await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte A créé");
   await welcome(A.page, "Julie_K", "disco");
-  await until(async () => (await A.page.locator("#acc-name").innerText()) === "Julie_K", 8000, "pseudo affiché dans Mon compte");
-  check(await A.page.locator("#t-reglages.has-av .av svg").count() === 1, "l'avatar devrait remplacer la roue crantée en haut");
+  await until(async () => (await A.page.locator("#acc-name").innerText()) === "Julie_K", 8000, "pseudo affiché dans Compte");
+  check(await A.page.locator("#t-profil.has-av .av svg").count() === 1, "l'avatar devrait remplacer l'icône de l'onglet Profil");
   const uidA = await uidOf(A.page);
   await until(async () => ((await rawDoc("pseudos/julie_k")) || {}).uid === uidA, 8000, "le pseudo devrait être réservé pour A");
 
@@ -789,11 +791,11 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(async () => /Demande envoyée/.test(await C.page.locator("#am-msg").innerText()), 8000, "demande envoyée");
 
   // A voit la demande (pastille en haut) et l'accepte
-  await until(() => A.page.locator("#t-reglages.dot").count(), 10000, "pastille « demande d'ami » chez A");
+  await until(() => A.page.locator("#t-profil.dot").count(), 10000, "pastille « demande d'ami » chez A");
   await A.page.click("#acc-friends");
   await A.page.click("#am-body [data-amacc]");
   await until(async () => /maintenant amis/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
-  check(await A.page.locator("#t-reglages.dot").count() === 0, "la pastille devrait disparaître");
+  check(await A.page.locator("#t-profil.dot").count() === 0, "la pastille devrait disparaître");
 
   // C voit Julie dans ses amis, ouvre son catalogue et lui emprunte une chanson
   await until(async () => (await C.page.locator("#am-body [data-amopen]").count()) === 1, 10000, "Julie apparaît dans les amis de C");
@@ -853,7 +855,7 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await A.page.click("#sheet-box [data-psave]");
   await until(async () => /^data:image\/jpeg;base64,/.test(((await rawDoc(`profils/${uidA}`)) || {}).photo || ""), 8000, "photo enregistrée dans le profil");
   check(((await rawDoc(`profils/${uidA}`)).photo || "").length <= 40000, "la photo devrait être réduite (40 000 caractères au plus)");
-  await until(() => A.page.locator("#t-reglages.has-av img").count(), 5000, "la photo s'affiche en haut");
+  await until(() => A.page.locator("#t-profil.has-av img").count(), 5000, "la photo s'affiche sur l'onglet Profil");
   const couleur = await A.page.evaluate(async (src) => {
     const i = new Image(); i.src = src; await i.decode();
     const c = document.createElement("canvas"); c.width = c.height = 160; const x = c.getContext("2d"); x.drawImage(i, 0, 0);

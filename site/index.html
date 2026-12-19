@@ -59,7 +59,7 @@
 <symbol id="i-caret-right" viewBox="0 0 256 256"><path d="M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z"/></symbol>
 <symbol id="i-dots-three" viewBox="0 0 256 256"><path d="M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z"/></symbol>
 </svg>
-<div id="preview-bar" hidden>🧪 Version d'essai : rien n'est publié. <a href="https://karandomizer.netlify.app/">Revenir à la vraie version</a></div>
+<div id="preview-bar" hidden><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg><span>Version de test</span><a href="https://karandomizer.netlify.app/">Revenir à la vraie version</a></div>
 <div id="splash" aria-hidden="true"><img class="sp-logo" src="icon-512.png" alt=""><p class="sp-name"><span style="--i:0">K</span><span style="--i:1">A</span><span style="--i:2">R</span><span style="--i:3">A</span><span style="--i:4">R</span><span style="--i:5">O</span><span style="--i:6">U</span><span style="--i:7">L</span><span style="--i:8">E</span><span style="--i:9">T</span><span style="--i:10">T</span><span style="--i:11">E</span></p><p class="sp-tag">Le karaoké au hasard&#8239;!</p><div class="sp-bulbs"></div></div>
 <header class="top">
   <div class="topbar">
@@ -67,13 +67,12 @@
       <h1><svg class="logo" viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg><span>Kararoulette</span></h1>
       <p class="tagline">Le karaoké au hasard !</p>
     </div>
-    <button class="iconbtn" id="t-reglages" type="button" aria-label="Réglages" title="Réglages"><svg class="ic" aria-hidden="true"><use href="#i-gear-six"></use></svg></button>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"></use></svg>Tirage</button>
+      <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"></use></svg>Mes chansons</button>
+      <button role="tab" id="t-profil" aria-selected="false" data-v="reglages"><span class="tico"><svg class="ic" aria-hidden="true"><use href="#i-user-circle"></use></svg></span>Profil</button>
+    </nav>
   </div>
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"></use></svg>Tirage</button>
-    <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"></use></svg>Catalogue</button>
-    <button role="tab" id="t-ajouter" aria-selected="false" data-v="ajouter"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Ajouter</button>
-  </nav>
 </header>
 
 <main><div class="wrap">
@@ -110,6 +109,8 @@
 
 <section class="view" id="v-catalogue" hidden>
   <div class="ctools">
+    <!-- provisoire, lot 4 : bouton pour ouvrir la vue Ajouter, retiré quand Catalogue et Ajouter seront fusionnés -->
+    <button class="btn main" type="button" id="add-open"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Ajouter une chanson</button>
     <label class="search"><span class="sr">Rechercher</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="q" placeholder="Titre, artiste ou style" autocomplete="off"></label>
     <div class="ctrow">
       <button class="btn small" type="button" id="c-toggle">Filtres <span class="badge" id="c-active"></span></button>
@@ -124,6 +125,8 @@
 </section>
 
 <section class="view" id="v-ajouter" hidden>
+  <!-- provisoire, lot 4 : retour vers Mes chansons -->
+  <div class="viewhead"><button class="iconbtn" type="button" id="add-back" aria-label="Retour à Mes chansons"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button></div>
   <form class="panel" id="search">
     <h3>Ajouter une chanson</h3>
     <div class="ctrow">
@@ -156,10 +159,10 @@
 </section>
 
 <section class="view" id="v-reglages" hidden>
-  <div class="viewhead"><button class="iconbtn" type="button" id="back" aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Réglages</h2></div>
+  <div class="viewhead"><h2>Profil</h2></div>
 
   <div class="panel" id="account">
-    <h3>Mon compte</h3>
+    <h3>Compte</h3>
     <p class="hint" id="acc-intro">Avec un compte, votre catalogue est gardé en ligne et vous le retrouvez sur tous vos appareils : téléphone, ordinateur, tablette. Sans compte, les chansons restent seulement sur cet appareil.</p>
     <div id="acc-off" class="filters">
       <button class="btn gbtn" type="button" id="acc-google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
