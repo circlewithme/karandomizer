@@ -117,8 +117,8 @@ const ITUNES = {
 let browser, dzQuota = 0;
 const problems = []; // erreurs de la page, toutes vérifications confondues
 
-async function newPhone(base, seed, testOptions) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", acceptDownloads: true, locale: "fr-FR" });
+async function newPhone(base, seed, testOptions, ctxOptions) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", acceptDownloads: true, locale: "fr-FR", ...(ctxOptions || {}) });
   await ctx.route("https://itunes.apple.com/**", (route) => {
     const u = new URL(route.request().url());
     const term = (u.searchParams.get("term") || "").toLowerCase();
@@ -171,6 +171,32 @@ async function newPhone(base, seed, testOptions) {
 
 const songsOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-songs") || "{}"));
 const tab = (page, v) => page.click(v === "ajouter" ? "#add-open" : v === "reglages" ? "#t-profil" : `#t-${v}`);
+async function openSettings(page) {
+  await page.click("#set-open");
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+}
+async function closeSettings(page) {
+  await page.click('#sheet-box[data-kind="party-settings"] .sheet-foot [data-close]');
+  await until(() => page.locator("#sheet").isHidden(), 3000, "fenêtre des réglages fermée");
+}
+async function setMood(page, mood) {
+  await openSettings(page);
+  await page.click(`#sheet-box [data-fmood="${mood}"]`);
+  await closeSettings(page);
+}
+async function goHome(page) {
+  if (await page.locator("#home-bar").isHidden()) { await page.click("#t-tirage"); await page.waitForSelector("#spot"); }
+}
+// joue « J'ai chanté » dans le lecteur sans clé YouTube : colle un lien, puis valide
+async function singViaPlayer(page) {
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
+  await page.click("#player [data-ytlink]");
+  await page.waitForSelector("#player [data-ytdone]");
+  await page.click("#player [data-ytdone]");
+  await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé après « J'ai chanté »");
+}
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
   for (;;) {
@@ -196,37 +222,44 @@ test("L'appli s'ouvre aussi en fichier, sans serveur", async () => {
   page.on("pageerror", (e) => errs.push(e.message));
   page.on("console", (m) => m.type() === "error" && /Content Security Policy/i.test(m.text()) && errs.push(m.text()));
   await page.goto(pathToFileURL(path.join(SITE, "index.html")).href);
-  await page.waitForSelector("#screen h2, #screen .spot");
+  await page.waitForSelector("#screen h2, #screen #spot");
   await ctx.close();
   check(!errs.length, errs.join(" | "));
 });
 
 test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
+  check(await page.locator("#spot").isVisible(), "le bouton « Tirer au sort » devrait être visible");
   const box = await page.locator("#spot").boundingBox();
   check(box && box.y + box.height <= 844 - 70, "le bouton « Tirer au sort » devrait être visible sans faire défiler");
+  check(!(await page.locator(".step, #party-tools, #f-moods, #diff-step, #f-diffs, #tv-opts, #tv-close").count()), "les anciens réglages en 4 étapes devraient avoir disparu");
   // l'extrait de la chanson tirée est cherché sur Deezer et lancé tout seul
   const extraits = [];
   page.on("request", (r) => { if (/dzcdn\.net\/test-extrait/.test(r.url())) extraits.push(r.url()); });
   await page.click("#spot");
   await until(async () => extraits.length > 0, 8000, "extrait de la chanson tirée lancé automatiquement");
-  const seen = [];
-  for (let i = 0; i < 6; i++) {
-    if (i) { await page.click("#screen [data-pdone]"); await page.click("#spot"); }
+  const seen = [await page.locator("#screen h2").innerText()];
+  for (let i = 1; i < 6; i++) {
+    await goHome(page);
+    await page.click("#spot");
     seen.push(await page.locator("#screen h2").innerText());
   }
   check(new Set(seen).size === 6, "une chanson est sortie deux fois : " + seen.join(", "));
   await ctx.close();
 });
 
-test("« J'ai chanté » compte la chanson", async ({ base }) => {
+test("Résultat du tirage : pastille, pochette en ampoules, actions (ni Chanté, ni étiquettes)", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click("#spot");
-  const t = await page.locator("#screen h2").innerText();
-  await page.click("#screen [data-pdone]");
-  const s = Object.values(await songsOf(page)).find((x) => x.title === t);
-  check(s.sung === (SEED[Object.keys(SEED).find((k) => SEED[k].title === t)].sung || 0) + 1, "le compteur « chantée » n'a pas augmenté");
-  check(/^\d{4}-\d\d-\d\d$/.test(s.lastSung || ""), "la date « dernière fois » n'a pas été notée");
+  check(/À toi de chanter\s*!/.test(await page.locator("#screen .tagpill").innerText()), "pastille « À toi de chanter ! » absente");
+  check((await page.locator("#screen .bulbs .bulb").count()) > 0 && (await page.locator("#screen .cover .pic").count()) === 1, "pochette dans son cadre d'ampoules absente");
+  check((await page.locator("#screen .rtitle").count()) === 1 && (await page.locator("#screen .rartist").count()) === 1, "titre ou artiste absent");
+  check(/Lancer la vidéo/.test(await page.locator("#screen [data-ytdraw]").innerText()), "bouton « Lancer la vidéo » absent");
+  check((await page.locator("#screen [data-pagain]").count()) === 1 && (await page.locator("#screen [data-pagain]").innerText()).trim() === "Autre chanson", "bouton « Autre chanson » absent");
+  check(!(await page.locator("#screen [data-pdone], #screen .tags, #screen .jk-count, #screen [data-pskip]").count()), "le résultat seul ne devrait ni compter ni afficher d'étiquettes, de jokers ou « Passer son tour »");
+  const txt = await page.locator("#screen").innerText();
+  check(!/Chanté|chanté !|Ajouter à mon catalogue|Playlist|ambiance|difficulté/i.test(txt), "texte en trop sur le résultat : " + txt);
+  // seul, pas de « Passer son tour » ; à plusieurs il apparaît
   await ctx.close();
 });
 
@@ -335,23 +368,60 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   await B.ctx.close();
 });
 
-test("Filtres du tirage et du catalogue indépendants", async ({ base }) => {
+test("Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; difficulté dans les filtres avancés", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
-  await page.click('[data-fmood="festif"]');
+  await openSettings(page);
+  check((await page.locator('#sheet-box .tiles4 [data-fmood]').count()) === 4, "4 tuiles d'ambiance attendues");
+  check((await page.locator('#sheet-box [data-fmood="roue"]').innerText()).includes("Au hasard"), "« Au hasard » attendu en premier");
+  await page.click('#sheet-box [data-fmood="festif"]');
+  check((await page.locator('#sheet-box [data-fmood="festif"]').getAttribute("aria-pressed")) === "true", "l'ambiance choisie devrait être sélectionnée");
+  await page.click('#sheet-box [data-fmood="festif"]');
+  check((await page.locator('#sheet-box [data-fmood="roue"]').getAttribute("aria-pressed")) === "true", "toucher l'ambiance choisie devrait revenir à « Au hasard »");
+  await page.click('#sheet-box [data-fmood="festif"]');
+  await closeSettings(page);
   for (let i = 0; i < 4; i++) {
-    await page.click(i ? "#screen [data-pagain]" : "#spot");
+    await goHome(page);
+    await page.click("#spot");
     const t = await page.locator("#screen h2").innerText();
     check(["Dancing Queen", "Le Lion est mort ce soir"].includes(t), "le tirage « Ça danse » a donné : " + t);
   }
-  // « 🎡 Au hasard » : la roue choisit l'ambiance, puis une chanson de cette ambiance
-  await page.click('[data-fmood="roue"]');
+  // « Au hasard » : la roue choisit l'ambiance, puis une chanson de cette ambiance
+  await goHome(page);
+  await setMood(page, "roue");
   for (let i = 0; i < 3; i++) {
-    await page.click("#screen [data-pagain]");
+    await goHome(page);
+    await page.click("#spot");
     const c = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
     check(["festif", "energie", "doux"].includes(c.wheel) && c.mood === c.wheel, "la chanson devrait avoir l'ambiance choisie par la roue : " + JSON.stringify(c));
-    check(/La roue a choisi/.test(await page.locator("#screen").innerText()), "l'écran devrait dire « La roue a choisi … »");
   }
-  await page.click('[data-fmood="festif"]');
+  // filtres avancés : la difficulté y est ; choisir « Facile » filtre le tirage
+  await goHome(page);
+  await openSettings(page);
+  await page.click('#sheet-box [data-fmood="festif"]');
+  await page.click('#sheet-box [data-pfilters]');
+  await page.waitForSelector('#sheet-box[data-kind="filters"]');
+  check((await page.locator('#sheet-box [data-fopen="diff"]').count()) === 1, "la difficulté devrait être dans les filtres avancés");
+  check((await page.locator('#sheet-box [data-fopen="diff"]').innerText()).includes("Difficulté"), "libellé « Difficulté » attendu");
+  await page.click('#sheet-box [data-fopen="diff"]');
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  await page.click('#sheet-box .ffoot [data-close]');
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  check(/1 actif/.test(await page.locator('#sheet-box [data-pfilters]').innerText()), "la ligne « Filtres avancés » devrait indiquer « 1 actif »");
+  await closeSettings(page);
+  await page.click("#spot");
+  const t1 = await page.locator("#screen h2").innerText();
+  check(t1 === "Le Lion est mort ce soir", "avec la difficulté Facile, seule cette chanson devrait sortir : " + t1);
+  // le catalogue garde ses propres filtres
+  await goHome(page);
+  await openSettings(page);
+  await page.click('#sheet-box [data-fmood="festif"]');
+  await page.click('#sheet-box [data-fmood="roue"]');
+  await page.click('#sheet-box [data-pfilters]');
+  await page.waitForSelector('#sheet-box[data-kind="filters"]');
+  await page.click('#sheet-box .ffoot [data-freset]');
+  await page.click('#sheet-box .ffoot [data-close]');
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  await closeSettings(page);
   await tab(page, "catalogue");
   check((await page.locator("#list > li").count()) === 6, "le catalogue devrait montrer les 6 chansons, sans le filtre du tirage");
   await ctx.close();
@@ -516,27 +586,49 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   await ctx.close();
 });
 
-test("Soirée : participants, chacun son tour, pas de répétition, historique", async ({ base }) => {
+test("Soirée : participants, chacun son tour, pas de répétition, ambiance, historique", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
-  const spot = await page.locator("#screen [data-pnext]").boundingBox();
-  check(spot && spot.y + spot.height <= 844 - 70, "« À qui le tour ? » devrait être visible sans faire défiler");
-  check((await page.locator("#party-tools .srcbtn").count()) === 2 && (await page.locator(".step").count()) === 4, "sous l'écran : 4 étapes (qui chante, les chansons, l'ambiance, la difficulté)");
-  check(!/Ce soir/.test(await page.locator("#party-tools").innerText()), "« Ce soir » ne devrait pas apparaître sous l'écran");
-  const sheet = (w) => page.click(`[data-psheet="${w}"]`);
-  const close = () => page.click("#sheet-box [data-close]");
-  await sheet("people");
+  await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<p>video</p>" }));
+  await ctx.route("https://i.ytimg.com/**", (route) => route.fulfill({ status: 404, body: "" }));
+  check(await page.locator("#spot").isVisible(), "« Tirer au sort » visible");
+  const spot = await page.locator("#spot").boundingBox();
+  check(spot && spot.y + spot.height <= 844 - 70, "« Tirer au sort » devrait être visible sans faire défiler");
+  check((await page.locator("#set-sum .avstack .av").count()) === 1 && (await page.locator("#set-sum .pip").count()) === 2, "résumé : 1 avatar, 2 pastilles (source et ambiance)");
+  await openSettings(page);
+  check((await page.locator("#sheet-box .sheet-title").innerText()) === "Réglages du tirage", "titre « Réglages du tirage »");
+  check(!/Mode de soirée/.test(await page.locator("#sheet-box").innerText()), "« Mode de soirée » ne doit pas apparaître sans moteur de jeu");
+  await page.click('#sheet-box [data-psheet="people"]');
+  await page.waitForSelector('#sheet-box[data-kind="party-people"]');
   for (const n of ["Léa", "Tom"]) { await page.fill("#p-guest", n); await page.click("[data-pguest]"); }
-  check((await page.locator("#sheet-box .results li").count()) === 3, "il devrait y avoir 3 participants (moi + 2 invités)");
-  await close();
-  check((await page.locator("#party-tools .faces .face .av").count()) === 3, "les 3 avatars devraient apparaître à l'étape « Qui chante ? »");
+  check((await page.locator("#sheet-box .person").count()) === 3, "il devrait y avoir 3 participants (moi + 2 invités)");
+  const kinds = await page.locator("#sheet-box .person .pkind").allInnerTexts();
+  check(kinds[0] === "Toi" && kinds.filter((x) => x === "Invité").length === 2, "types des participants incorrects : " + kinds.join(", "));
+  check((await page.locator("#sheet-box .person [data-prm]").count()) === 2, "✕ seulement sur les invités (pas sur « Toi »)");
+  await page.fill("#p-guest", "Zoé"); await page.click("[data-pguest]");
+  check((await page.locator("#sheet-box .person").count()) === 4, "l'invité ajouté n'apparaît pas");
+  await page.locator("#sheet-box .person").last().locator("[data-prm]").click();
+  check((await page.locator("#sheet-box .person").count()) === 3, "l'invité retiré reste dans la liste");
+  await page.click("#sheet-box .sheet-foot [data-close]");
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  check((await page.locator("#sheet-box .who .av").count()) === 3, "3 avatars attendus dans « Qui chante ? »");
+  await page.click('#sheet-box [data-fmood="doux"]');
+  check((await page.locator('#sheet-box [data-fmood="doux"]').getAttribute("aria-pressed")) === "true", "l'ambiance choisie devrait être sélectionnée");
+  await page.click('#sheet-box [data-fmood="doux"]');
+  check((await page.locator('#sheet-box [data-fmood="roue"]').getAttribute("aria-pressed")) === "true", "toucher à nouveau l'ambiance choisie devrait revenir à « Au hasard »");
+  await closeSettings(page);
+  check((await page.locator("#set-sum .avstack .av").count()) === 3, "3 avatars attendus dans le résumé de l'accueil");
   const party = () => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")));
   const sungBefore = Object.values(await songsOf(page)).reduce((n, s) => n + (s.sung || 0), 0);
   const singers = [];
   for (let i = 0; i < 4; i++) {
-    await page.click("#screen [data-pnext]");
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    check((await page.locator("#screen [data-pjokers]").count()) === 0, "« Jokers » ne doit pas apparaître sans moteur de jeu");
+    check((await page.locator("#screen [data-pskip]").count()) === 1, "« Passer son tour » absent à plusieurs");
+    check(await page.locator("#screen .tagpill.has-av .av").count() === 1, "pastille du chanteur avec avatar absente");
     const st = await party();
     singers.push(st.cur.p);
-    await page.click("#screen [data-pdone]");
+    await singViaPlayer(page);
   }
   check(new Set(singers.slice(0, 3)).size === 3, "chacun devrait chanter une fois par tour : " + singers.join(", "));
   check(singers[3] !== singers[2], "la même personne ne devrait pas chanter deux fois de suite");
@@ -544,89 +636,243 @@ test("Soirée : participants, chacun son tour, pas de répétition, historique",
   check(new Set(st.done.map((d) => d.key)).size === 4, "une chanson est sortie deux fois dans la soirée");
   const mine = st.done.filter((d) => d.p === "me").length;
   const sungAfter = Object.values(await songsOf(page)).reduce((n, s) => n + (s.sung || 0), 0);
-  check(sungAfter - sungBefore === mine, "« Chanté ! » devrait compter mes chansons dans mon catalogue");
+  check(sungAfter - sungBefore === mine, "« J'ai chanté » devrait compter mes chansons dans mon catalogue");
   // filtre d'ambiance : seulement des chansons 💔 Émotion, puis plus rien quand elles sont toutes chantées
-  await page.click('[data-fmood="doux"]');
-  for (let i = 0; i < 3; i++) {
-    await page.click("#screen [data-pnext]");
-    const c = (await party()).cur;
-    if (c.none) break;
-    check(["Hallelujah", "Ne me quitte pas"].includes(c.title), "le filtre d'ambiance n'est pas respecté : " + c.title);
-    await page.click("#screen [data-pdone]");
+  await setMood(page, "doux");
+  let noneSeen = false;
+  for (let i = 0; i < 4; i++) {
+    await page.click("#spot");
+    const q = await party();
+    if (q.cur.none) { noneSeen = true; break; }
+    check(["Hallelujah", "Ne me quitte pas"].includes(q.cur.title), "le filtre d'ambiance n'est pas respecté : " + q.cur.title);
+    await singViaPlayer(page);
   }
-  check((await party()).cur && (await party()).cur.none, "quand tout est chanté, l'appli devrait le dire");
-  check(/Plus aucune chanson/.test(await page.locator("#screen").innerText()), "message « plus aucune chanson » absent");
-  // ambiance déjà connue pour « Halo » (comme si l'appli l'avait analysée) ; la soirée survit à une réouverture
-  await page.evaluate(() => localStorage.setItem("karaoke-moods2", JSON.stringify({ "halo|beyonce": "doux" })));
+  check(noneSeen, "quand toutes les chansons Émotion sont chantées, l'appli devrait le dire");
+  check(/Plus aucune chanson/.test(await page.locator("#screen").innerText()), "message « Plus aucune chanson » absent");
+  await page.click("#screen [data-pskip]");
+  // la soirée (participants et chansons chantées) survit à une réouverture
   await page.reload();
-  await sheet("people");
-  check((await page.locator("#sheet-box .results li").count()) === 3 && (await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).done.length)) >= 4, "la soirée (participants et chansons chantées) devrait être gardée après réouverture");
-  check(!/Ce soir/.test(await page.locator("#sheet-box").innerText()) && (await page.locator("#sheet-box [data-pfor]").count()) === 0, "plus de liste « Ce soir » ni de 🎤 dans « Qui chante ? »");
-  await close();
-  await page.click('[data-fmood="roue"]');
-  // étape 2 : deux boutons « Catalogue » / « Playlist » ; « Playlist » ouvre la liste des playlists Deezer
-  await page.click("#screen [data-pskip]");
-  check((await page.locator("[data-pcat]").count()) === 1 && (await page.locator("[data-pplay]").count()) === 1, "l'étape 2 devrait proposer « Catalogue » et « Playlist »");
-  await page.click("[data-pplay]");
-  check(/Playlists/.test(await page.locator("#sheet-box h2").innerText()) && (await page.locator("[data-ppl],[data-psrc]").count()) === 0, "la fenêtre « Playlists » ne devrait proposer que des playlists Deezer");
-  await page.click('[data-pdz="7280809544"]');
-  check(await page.locator('[data-pdz="7280809544"][aria-pressed="true"]').count() === 1 && !(await page.locator("#sheet").isHidden()), "la playlist devrait être cochée, la fenêtre reste ouverte (plusieurs choix possibles)");
+  await page.waitForSelector("#screen");
+  check((await party()).done.length >= 4, "la soirée devrait être gardée après réouverture");
+  check((await page.locator("#set-sum .avstack .av").count()) === 3, "les 3 participants devraient être gardés après réouverture");
+  await openSettings(page);
+  check((await page.locator("#sheet-box .who .av").count()) === 3, "les 3 avatars devraient être dans les réglages après réouverture");
+  await closeSettings(page);
+  await ctx.close();
+});
+
+test("Playlists Deezer : fenêtre Playlists, ambiance, ajout, recherche, retour aux réglages", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await page.evaluate(() => localStorage.setItem("karaoke-moods2", JSON.stringify({ "halo|beyonce": "doux", "take on me|a-ha": "festif" })));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await openSettings(page);
+  await page.click('#sheet-box [data-pplay]');
+  await page.waitForSelector('#sheet-box[data-kind="party-songs"]');
+  check((await page.locator("#sheet-box .sheet-title").innerText()) === "Playlists", "titre « Playlists »");
+  check((await page.locator("#sheet-box #dz-q").getAttribute("placeholder")) === "Chercher une playlist Deezer", "placeholdrice de recherche");
+  await page.click('#sheet-box [data-pdz="7280809544"]');
+  check((await page.locator('#sheet-box [data-pdz="7280809544"]').getAttribute("aria-pressed")) === "true" && !(await page.locator("#sheet").isHidden()), "la playlist devrait être cochée, la fenêtre reste ouverte");
+  check((await page.locator("#sheet-box [data-pdz] .plstate.on").count()) === 1, "coche ronde pleine attendue sur la playlist choisie");
   await until(async () => (await page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["7280809544"] || {}).items?.length)) === 2, 8000, "playlist Deezer chargée (2 titres, doublon retiré)");
-  await close();
-  check(/Karaoke Hits[\s\S]*2 chansons/.test(await page.locator("#party-tools").innerText()), "l'étape « Les chansons » devrait résumer le choix");
-  // ambiance : seules les chansons dont l'ambiance est connue (ou analysée) sortent avec un filtre
-  await until(async () => !/ambiances/.test(await page.locator("#party-tools").innerText()), 8000, "fin de l'analyse des ambiances de la playlist");
-  await page.click('[data-fmood="doux"]');
-  await page.click("#screen [data-pnext]");
-  check((await party()).cur.title === "Halo" && (await party()).cur.mood === "doux", "avec « Émotion », la playlist devrait donner « Halo » : " + (await party()).cur.title);
-  await page.click("#screen [data-pskip]");
-  await page.click('[data-fmood="doux"]');
-  check(await page.locator('[data-fmood="roue"][aria-pressed="true"]').count() === 1, "toucher à nouveau l'ambiance choisie devrait revenir à « Au hasard »");
-  check((await page.locator('[data-fmood=""]').count()) === 0 && (await page.locator('#f-diffs [data-fdiff=""]').textContent()).includes("Au hasard"), "plus de « Toutes » : « Au hasard » à la place");
-  check(await page.locator("#diff-step").isHidden(), "avec une playlist, l'étape « La difficulté » devrait être masquée");
-  await page.click("#screen [data-pnext]");
-  const cd = (await party()).cur;
-  check(/^Deezer · /.test(cd.pl) && ["Halo", "Take on Me"].includes(cd.title), "la chanson devrait venir de la playlist Deezer : " + JSON.stringify(cd));
+  check(/Choisir 1 playlist/.test(await page.locator("#sheet-box .sheet-foot").innerText()), "pied « Choisir 1 playlist » attendu");
+  check(/fournies par Deezer/.test(await page.locator("#sheet-box .credit").innerText()), "crédit Deezer absent");
+  await page.click("#sheet-box .sheet-foot [data-close]");
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  check((await page.locator('#sheet-box [data-pplay]').getAttribute("aria-pressed")) === "true", "le segment « Playlists » devrait être sélectionné au retour");
+  await page.click('#sheet-box [data-fmood="doux"]');
+  await closeSettings(page);
+  check(/#i-playlist/.test(await page.locator("#set-sum").innerHTML()), "pastille Playlists attendue dans le résumé");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  const cur = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+  check(cur.title === "Halo" && cur.mood === "doux" && /^Deezer · /.test(cur.pl), "la playlist douce devrait donner « Halo » (Deezer) : " + JSON.stringify(cur));
   const avant = Object.keys(await songsOf(page)).length;
   await page.click("#screen [data-padd]");
-  check(Object.keys(await songsOf(page)).length === avant + 1, "« Ajouter à mon catalogue » n'a pas ajouté la chanson");
+  check(Object.keys(await songsOf(page)).length === avant + 1, "« Ajouter à mes chansons » n'a pas ajouté la chanson");
   await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "edit"), 5000, "la fiche s'ouvre pour choisir la difficulté");
   await page.click("#sheet-box [data-ecancel]");
-  await page.click("#screen [data-pskip]");
-  await sheet("songs");
-  // une deuxième playlist, trouvée par la recherche : les chansons des deux sont mises en commun
+  await goHome(page);
+  // deuxième playlist trouvée par la recherche
+  await openSettings(page);
+  await page.click('#sheet-box [data-pplay]');
+  await page.waitForSelector('#sheet-box[data-kind="party-songs"]');
   await page.fill("#dz-q", "disney");
-  await page.click("[data-pdzq]");
-  await until(async () => (await page.locator("[data-pdzf]").count()) === 1, 8000, "résultat de recherche Deezer (les playlists trop courtes sont écartées)");
-  await page.click("[data-pdzf]");
-  await until(async () => ((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["555"])) || {}).items?.length === 2, 8000, "playlist Disney chargée");
-  await close();
-  check(/2 playlists[\s\S]*\d chansons/.test(await page.locator("#party-tools").innerText()), "deux playlists choisies : « 2 playlists »");
-  check(/2 playlists[\s\S]*4 chansons/.test(await page.locator("#party-tools").innerText()), "les chansons des deux playlists devraient être réunies (2 + 2 = 4)");
-  await page.click("#screen [data-pnext]");
-  check(["Libérée, délivrée", "Hakuna Matata", "Halo", "Take on Me"].includes((await party()).cur.title), "la chanson devrait venir d'une des deux playlists");
-  await page.click("#screen [data-pskip]");
-  await page.click("[data-pcat]");
-  check(await page.locator("#diff-step").isVisible(), "avec le catalogue, l'étape « La difficulté » devrait revenir");
-  // un extrait qui joue s'arrête quand on termine la soirée
+  await page.press("#dz-q", "Enter");
+  await until(async () => (await page.locator("#sheet-box [data-pdzf]").count()) === 1, 8000, "résultat de recherche Deezer (playlists trop courtes écartées)");
+  await page.click("#sheet-box [data-pdzf]");
+  await until(async () => ((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-deezer") || "{}")["555"])) || {}).items?.length === 2, 10000, "playlist Disney chargée (2e essai après quota)");
+  check(/Choisir 2 playlists/.test(await page.locator("#sheet-box .sheet-foot").innerText()), "pied « Choisir 2 playlists » attendu");
+  const pls = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).pls);
+  check(pls.length === 2 && pls.includes("555"), "les deux playlists devraient être retenues : " + pls.join(", "));
+  await page.click("#sheet-box .sheet-foot [data-close]");
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  await page.click('#sheet-box [data-fmood="doux"]'); // revient à Au hasard
+  await page.click('#sheet-box [data-pcat]');
+  check((await page.locator('#sheet-box [data-pcat]').getAttribute("aria-pressed")) === "true", "le segment « Mes chansons » devrait être sélectionné");
+  await closeSettings(page);
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  const cur2 = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+  check(cur2.pl === "" && Object.values(SEED).map((s) => s.title).concat(["Halo"]).includes(cur2.title), "avec « Mes chansons », le tirage devrait venir du catalogue : " + JSON.stringify(cur2));
+  await ctx.close();
+});
+
+test("Jokers et classement : cachés sans moteur, affichés avec party.game", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
   await page.evaluate(() => {
-    window.__plays = 0;
-    const M = HTMLMediaElement.prototype, play = M.play, pause = M.pause;
-    M.play = function () { window.__plays++; window.__last = this; this.__paused = false; return play.call(this); };
-    M.pause = function () { this.__paused = true; return pause.call(this); };
+    const p = { people: [{ id: "me", kind: "me", name: "Vous" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: { pts: 20, jokers: 2 }, g1: { pts: 35, jokers: 1 } } } };
+    localStorage.setItem("karaoke-party", JSON.stringify(p));
   });
-  await page.click("#screen [data-pnext]");
-  await until(() => page.evaluate(() => window.__plays > 0), 8000, "l'extrait devrait se lancer après le tirage");
-  await page.waitForTimeout(800);
-  check(await page.evaluate(() => !window.__last.__paused), "l'extrait devrait encore jouer avant la fin de soirée");
-  // fin de soirée
-  await sheet("people");
-  await page.click("[data-pend]");
-  await page.click("[data-ask=\"1\"]");
-  await until(() => page.evaluate(() => window.__last.__paused), 3000, "l'extrait devrait s'arrêter quand on termine la soirée");
-  const fresh = await party();
-  check(!fresh || (fresh.done.length === 0 && fresh.people.length === 1), "la soirée devrait être terminée (une nouvelle soirée vide, avec seulement moi)");
-  check((await page.locator("#party-tools .faces .face .av").count()) === 1, "après la fin, il ne reste que vous");
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
+  const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
+  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
+  check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
+  const rank = await page.locator("#rank-wrap").boundingBox();
+  check(rank && rank.width > 100, "zone classement vide");
+  await openSettings(page);
+  check(/Mode de soirée/.test(await page.locator("#sheet-box").innerText()), "« Mode de soirée » devrait apparaître avec le moteur");
+  check((await page.locator("#sheet-box [data-pmode]").count()) === 3, "3 modes de soirée attendus");
+  check((await page.locator('#sheet-box [data-pmode="show"]').getAttribute("aria-pressed")) === "true", "mode Show sélectionné");
+  await page.click('#sheet-box [data-pmode="delire"]');
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.mode)) === "delire", "le mode choisi n'est pas enregistré");
+  check((await page.locator("#sheet-box [data-fmood]").count()) === 4, "4 ambiances");
+  await closeSettings(page);
+  check((await page.locator("#set-sum .pipmode").innerText()) === "Délire", "nom du mode attendu dans le résumé");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  check((await page.locator("#screen [data-pjokers]").count()) === 1, "bouton « Jokers » absent avec le moteur");
+  check(/Jokers\s*\d+/.test(await page.locator("#screen [data-pjokers]").innerText()), "compte de jokers absent : " + (await page.locator("#screen [data-pjokers]").innerText()));
+  check((await page.locator("#rank-wrap .rank").count()) === 0, "le classement ne devrait pas rester sur le résultat");
+  // sans moteur : rien
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); delete p.game; p.cur = null; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check((await page.locator("#rank-wrap .rank").count()) === 0 && (await page.locator("#rank-wrap").isHidden()), "classement visible sans moteur");
+  await ctx.close();
+});
+
+test("Animation du tirage : un appui ou une touche la passe tout de suite", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await page.click("#spot");
+  await page.waitForSelector("#screen .anim-hint");
+  check(/Touche l'écran pour passer/.test(await page.locator("#screen").innerText()), "indication pour passer l'animation absente");
+  const t0 = Date.now();
+  await page.click("#screen");
+  await page.waitForSelector("#screen.result", { timeout: 2500 });
+  check(Date.now() - t0 < 2000, "le clic devrait passer l'animation tout de suite");
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur && JSON.parse(localStorage.getItem("karaoke-party")).cur.title)) !== undefined, "résultat non enregistré après saut");
+  // avec la barre Espace
+  await goHome(page);
+  await page.click("#spot");
+  await page.waitForSelector("#screen .anim-hint");
+  const t1 = Date.now();
+  await page.keyboard.press("Space");
+  await page.waitForSelector("#screen.result", { timeout: 2500 });
+  check(Date.now() - t1 < 2000, "Espace devrait passer l'animation tout de suite");
+  // à plusieurs : roue des participants + roue des ambiances + titres, tout passe d'un appui
+  await goHome(page);
+  await openSettings(page);
+  await page.click('#sheet-box [data-psheet="people"]');
+  await page.waitForSelector('#sheet-box[data-kind="party-people"]');
+  await page.fill("#p-guest", "Léa"); await page.click("[data-pguest]");
+  await page.click("#sheet-box .sheet-foot [data-close]");
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  await closeSettings(page);
+  await page.click("#spot");
+  await page.waitForSelector("#screen .anim-hint");
+  const t2 = Date.now();
+  await page.click("#screen");
+  await page.waitForSelector("#screen.result", { timeout: 3000 });
+  check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
+  // sans appui, la durée totale reste sous 6 s
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await page.reload();
+  await page.waitForSelector("#spot");
+  const t3 = Date.now();
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result", { timeout: 7000 });
+  check(Date.now() - t3 < 6000, "l'animation complète devrait durer moins de 6 s (" + (Date.now() - t3) + " ms)");
+  await ctx.close();
+});
+
+test("« Pas de version karaoké » : message, chanson exclue du tirage, autre tirage pour la même personne", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  const titre = await page.locator("#screen .rtitle").innerText();
+  const singerBefore = (await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur.p));
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#novideo:not([hidden])", { timeout: 6000 });
+  const box = await page.locator("#novideo .modal").boundingBox();
+  check(box && box.width > 250, "fenêtre « Pas de version karaoké » absente");
+  check(/Pas de version karaoké pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()) && /Elle ne sortira plus au tirage\. Ça ne coûte pas de joker\./.test(await page.locator("#novideo .modal-text").innerText()), "textes du message incorrects");
+  const nv = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
+  check(nv.length === 1, "la chanson devrait être notée dans karaoke-novideo");
+  await page.click("#novideo [data-nvok]");
+  await until(() => page.locator("#player").isHidden(), 3000, "le lecteur devrait se fermer");
+  await page.waitForSelector("#screen.result", { timeout: 4000 });
+  const titre2 = await page.locator("#screen .rtitle").innerText();
+  const singerAfter = (await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur.p));
+  check(titre2 !== titre, "une autre chanson devrait être tirée : " + titre2);
+  check(singerAfter === singerBefore, "le nouveau tirage devrait être pour la même personne");
+  // l'exclusion est bien appliquée : si toutes les chansons sauf une sont dans karaoke-novideo, seule celle-là sort
+  const restante = await page.evaluate(() => {
+    const norm = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\b(feat|ft)\b.*$/, " ").replace(/[^a-z0-9]+/g, " ").trim();
+    const seed = { "Dancing Queen": "ABBA", "Le Lion est mort ce soir": "Pow Wow", "Highway to Hell": "AC/DC", "Zombie": "The Cranberries", "Hallelujah": "Leonard Cohen", "Ne me quitte pas": "Jacques Brel" };
+    const keep = "Ne me quitte pas";
+    const list = Object.entries(seed).filter(([t]) => t !== keep).map(([t, a]) => norm(t) + "|" + norm(a));
+    localStorage.setItem("karaoke-novideo", JSON.stringify(list));
+    localStorage.removeItem("karaoke-party");
+    return keep;
+  });
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  check((await page.locator("#screen .rtitle").innerText()) === restante, "les chansons de karaoke-novideo devraient être exclues du tirage");
+  await ctx.close();
+});
+
+test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode télé (?tv=1) devrait s'activer");
+  const spot = await page.locator("#spot").boundingBox();
+  check(spot && spot.y + spot.height <= 540 && spot.width >= 200, "« Tirer au sort » devrait être grand et visible sur la télé");
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  check((await page.locator("#tvset .tvset-title").innerText()) === "Réglages du tirage", "titre des réglages télé absent");
+  check((await page.locator("#tvset .lrow").count()) === 4, "4 lignes attendues sans moteur (Qui chante ?, Chansons, Ambiance, Filtres avancés)");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mood", "la ligne Ambiance devrait avoir le focus");
+  check((await page.locator("#tvset .crow.on").innerText()).includes("Au hasard"), "choix « Au hasard » coché par défaut");
+  await page.keyboard.press("ArrowRight");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "roue", "flèche droite : les choix s'ouvrent");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  check((await page.locator("#tvset .crow.on").innerText()).includes("Ça danse"), "OK choisit « Ça danse »");
+  await page.click("#tvset [data-tvclose]");
+  check(await page.locator("#tvset").isHidden(), "« C'est réglé » devrait fermer les réglages télé");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  check((await page.locator("#screen .rtitle").count()) === 1, "résultat illisible sur la télé");
+  check((await page.locator("#screen .bulbs .bulb").count()) > 0, "pochette en ampoules absente sur la télé");
+  const sc = await page.locator("#screen").boundingBox();
+  check(sc && sc.y + sc.height <= 540, "le résultat devrait tenir à l'écran de la télé");
+  await ctx.close();
+});
+
+test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
+  const spot = await page.locator("#spot").boundingBox();
+  check(spot && spot.width >= 240 && spot.y + spot.height <= 800, "gros bouton rond visible sur ordinateur");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  check((await page.locator("#screen .rtitle").count()) === 1 && (await page.locator("#screen .res-buttons").isVisible()), "résultat ou actions absents sur ordinateur");
+  const doc = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.documentElement.scrollHeight, innerHeight]);
+  check(doc[0] <= doc[1] && doc[2] <= doc[3], "débordement sur ordinateur : " + doc.join(","));
   await ctx.close();
 });
 
@@ -813,20 +1059,37 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   // soirée : C ajoute Julie, qui chante dans son propre catalogue
   await C.page.click("#sheet-box [data-close]");
   await tab(C.page, "tirage");
-  await C.page.click('[data-psheet="people"]');
+  await openSettings(C.page);
+  await C.page.click('#sheet-box [data-psheet="people"]');
+  await C.page.waitForSelector('#sheet-box[data-kind="party-people"]');
   await C.page.click(`[data-pfriend="${uidA}"]`);
-  await until(async () => /Julie_K[\s\S]*Son catalogue · 6 chansons/.test(await C.page.locator("#sheet-box").innerText()), 10000, "Julie dans la soirée avec ses 6 chansons");
-  await C.page.click("#sheet-box [data-close]");
-  // à deux, un tour complet : Julie chante une fois
-  for (let i = 0; i < 2; i++) { await C.page.click("#screen [data-pnext]"); if ((await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur.p)) === `f:${uidA}`) break; await C.page.click("#screen [data-pdone]"); }
-  // un invité pioche dans tous les catalogues présents : 6 chansons sans doublon (celle empruntée par Marco est déjà chez Julie)
-  await C.page.click('[data-psheet="people"]');
+  await until(async () => /Julie_K/.test(await C.page.locator("#sheet-box").innerText()) && /Ami/.test(await C.page.locator("#sheet-box").innerText()), 10000, "Julie ajoutée comme amie dans la soirée");
+  await C.page.click('#sheet-box .sheet-foot [data-close]');
+  await C.page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  await closeSettings(C.page);
+  // à deux, un tour complet : Julie chante une fois (son tour arrive après moi ou avant)
+  let vuJulie = false;
+  for (let i = 0; i < 2; i++) {
+    await C.page.click("#spot");
+    const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+    if (cJ.p === `f:${uidA}`) { vuJulie = Object.values(SEED_TITLES).includes(cJ.title); break; }
+    await C.page.click("#screen [data-pskip]");
+  }
+  check(vuJulie, "Julie devrait chanter une chanson de son catalogue");
+  if ((await C.page.locator("#screen.result").count()) > 0) await C.page.click("#screen [data-pskip]");
+  // un invité pioche dans tous les catalogues présents
+  await openSettings(C.page);
+  await C.page.click('#sheet-box [data-psheet="people"]');
+  await C.page.waitForSelector('#sheet-box[data-kind="party-people"]');
   await C.page.fill("#p-guest", "Léa");
   await C.page.click("[data-pguest]");
-  check(/Léa[\s\S]*Invité · [56] chansons/.test(await C.page.locator("#sheet-box").innerText()), "l'invité devrait avoir les 6 chansons de la soirée, sans doublon");
-  await C.page.click("#sheet-box [data-close]");
+  check(/Léa[\s\S]*Invité/.test(await C.page.locator("#sheet-box").innerText()) && (await C.page.locator("#sheet-box .person").count()) === 3, "l'invité Léa devrait être marqué « Invité »");
+  await C.page.click('#sheet-box .sheet-foot [data-close]');
+  await C.page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  await closeSettings(C.page);
+  await C.page.click("#spot");
   const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
-  check(Object.values(SEED_TITLES).includes(cJ.title), "la chanson de Julie devrait venir de son catalogue : " + cJ.title);
+  check(Object.values(SEED_TITLES).concat(["Pour que tu m'aimes encore", "Halo"]).includes(cJ.title), "la chanson devrait venir des catalogues présents : " + cJ.title);
   await tab(C.page, "reglages");
   await C.page.click("#acc-friends");
   await C.page.click("#am-body [data-amopen]");
