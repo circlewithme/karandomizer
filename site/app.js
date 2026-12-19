@@ -391,20 +391,35 @@ function stopAudio(){if(audio){const a=audio;audio=null;a.ontimeupdate=null;fade
 function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio();const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=stopAudio}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
+function bulbsRing(W,H,d,base){
+  const kx=Math.max(2,Math.round(W/(2.5*d))),ky=Math.max(2,Math.round(H/(2.5*d))),sx=W/kx,sy=H/ky;
+  let h='',idx=0;
+  for(let side=0;side<4;side++){
+    const horiz=side===0||side===2,k=horiz?kx:ky,s=horiz?sx:sy;
+    for(let j=0;j<k;j++){
+      let x,y;
+      if(side===0){x=base+j*s;y=base}else if(side===1){x=base+W;y=base+j*s}else if(side===2){x=base+W-j*s;y=base+H}else{x=base;y=base+H-j*s}
+      h+='<span class="bulb'+(idx%2?' dim':'')+'" style="left:'+x.toFixed(1)+'px;top:'+y.toFixed(1)+'px"></span>';
+      idx++;
+    }
+  }
+  return h;
+}
 function placeBulbs(sc){
   sc.querySelectorAll('.bulbs').forEach(b=>{
     const cover=b.querySelector('.cover');if(!cover)return;
     const wide=document.documentElement.classList.contains('tv')||matchMedia('(min-width:761px)').matches;
-    const d=wide?16:12,W=cover.offsetWidth+32,k=Math.max(2,Math.round(W/(2.5*d))),s=W/k,base=16;
-    let h='';
-    for(let side=0;side<4;side++)for(let j=0;j<k;j++){
-      const t=base+j*s;let x,y;
-      if(side===0){x=t;y=base}else if(side===1){x=base+W;y=t}else if(side===2){x=base+W-(t-base);y=base+W}else{x=base;y=base+W-(t-base)}
-      const idx=side*k+j;
-      h+='<span class="bulb'+(idx%2?' dim':'')+'" style="left:'+x.toFixed(1)+'px;top:'+y.toFixed(1)+'px"></span>';
-    }
-    b.insertAdjacentHTML('beforeend',h);
+    const d=wide?16:12,W=cover.offsetWidth+32;
+    b.insertAdjacentHTML('beforeend',bulbsRing(W,W,d,16));
   });
+}
+/* télé : le cadre vidéo réutilise exactement le composant .bulbs de la pochette, adapté au rectangle 16:9 */
+function placeVideoBulbs(){
+  const f=document.querySelector('#player .pl-frame');if(!f||!document.documentElement.classList.contains('tv'))return;
+  [...f.children].forEach(c=>{if(c.classList&&c.classList.contains('bulb'))c.remove()});
+  const v=f.querySelector('.pl-video');if(!v)return;
+  const W=v.offsetWidth+32,H=v.offsetHeight+32;if(W<2||H<2)return;
+  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,16,16));
 }
 /* l'extrait de 30 s se lance tout seul après le tirage (sans bouton visible sur le résultat) */
 function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';playExtract(t)}
@@ -2178,7 +2193,9 @@ function renderPlayer(){
       +'<div class="pl-paste"><label class="pl-lab" for="pl-url">'+(y.vid?'Ou collez le lien d\'une vidéo':'Lien de la vidéo YouTube')+'</label><div class="pl-row"><input type="url" id="pl-url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="btn" type="button" data-ytlink>Lire</button></div>'+(clip?'<button class="btn ghost" type="button" data-ytclip>📋 Coller le lien copié</button>':'')+'</div>'
       +(y.vid?'<div class="row2"><a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">🔎 Chercher sur YouTube</a><a class="btn" href="'+ytWatch(y.vid)+'" target="_blank" rel="noopener">Ouvrir dans YouTube</a></div>':ytKey()&&!y.busy?'<button class="btn" type="button" data-ytfind>Rechercher à nouveau</button>':'')
       +'</div>':'');
+  if(document.documentElement.classList.contains('tv')){box.querySelector('.pl-frame').classList.add('bulbs');placeVideoBulbs()}
 }
+window.addEventListener('resize',()=>{if(document.documentElement.classList.contains('tv')&&!$('#player').hidden)placeVideoBulbs()});
 // plein écran : la vidéo seule, téléphone basculé à l'horizontale (Android, ordinateur) ; sur iPhone, on explique de tourner le téléphone
 async function ytFull(){
   const v=$('#player .pl-frame'),req=v.requestFullscreen||v.webkitRequestFullscreen;
@@ -2379,6 +2396,15 @@ if(app){
       return b||null;
     };
     tvFocus=allowTab=>{const b=tvMain(allowTab!==false);if(b)b.focus({preventScroll:true})};
+    // accueil : flèche bas depuis la roulette -> « Réglages du tirage » (et flèche haut pour revenir)
+    document.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+      if(!$('#player').hidden||!$('#sheet').hidden||tvSet.open||askNo||!$('#novideo').hidden)return;
+      const a=document.activeElement,spot=$('#screen #spot'),set=$('#set-open');
+      if(!spot||!set||!tvVis(spot)||!tvVis(set))return;
+      if(e.key==='ArrowDown'&&a===spot){e.preventDefault();set.focus({preventScroll:true})}
+      else if(e.key==='ArrowUp'&&a===set){e.preventDefault();spot.focus({preventScroll:true})}
+    },true);
     // au lancement, quelques essais (la page et le tirage peuvent arriver après) : d'abord l'action principale,
     // puis l'onglet actif en dernier recours ; on s'arrête dès qu'un élément a le focus
     const tvTries=[[0,false],[150,false],[400,false],[800,false],[1600,true],[2600,true],[3600,true]].map(([t,allow])=>setTimeout(()=>{
@@ -2435,16 +2461,22 @@ if(app){
       P.querySelectorAll('.pl-seek').forEach(e=>{e.tabIndex=-1});
       if(!yt)return;
       if(!yt.vid){if(!menuOn())menu(true,true);return}      // pas de vidéo : le menu reste ouvert (coller un lien, choisir une vidéo)
-      if(mvid!==ytShown){mvid=ytShown;menu(true,false)}      // nouvelle vidéo : titre et boutons visibles quelques secondes
+      if(mvid!==ytShown){mvid=ytShown;menu(false)}           // vidéo : plein écran, le menu s'ouvre à la première touche
     }).observe(P,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
     document.addEventListener('keydown',e=>{
       if(P.hidden||!yt||!yt.vid)return;
       if(e.key==='Escape')return;
       // touches multimédia de la télécommande (si elle en a) : lecture/pause et ±10 s sans ouvrir le menu
       const mk={MediaPlayPause:'play',MediaPlay:'play',MediaPause:'play',MediaFastForward:'fwd',MediaTrackNext:'fwd',MediaRewind:'back',MediaTrackPrevious:'back'}[e.key];
-      if(mk){e.preventDefault();ytControl(mk);return}
-      if(!menuOn()){e.preventDefault();e.stopPropagation();menu(true,true)}   // menu caché : n'importe quelle touche l'ouvre
-      else if(!yt.more){menu(true,false)}                                      // menu ouvert : on repousse la fermeture automatique
+      if(mk){e.preventDefault();ytControl(mk);if(menuOn()&&!yt.more)menu(true,false);return}
+      const ok=e.key==='Enter'||e.keyCode===13||e.keyCode===23;
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');if(menuOn()&&!yt.more)menu(true,false);return}
+      if(!menuOn()){
+        if(ok){e.preventDefault();e.stopPropagation();ytControl('play');return}  // menu fermé : OK/Entrée = pause/lecture
+        e.preventDefault();e.stopPropagation();menu(true,true);return          // menu caché : n'importe quelle touche l'ouvre
+      }
+      if(ok)return;                                                            // menu ouvert : OK active le bouton focalisé
+      if(!yt.more)menu(true,false);                                             // menu ouvert : on repousse la fermeture automatique
     },true);
     // bouton « retour » : d'abord la liste des vidéos, puis le menu, puis le lecteur
     tvBack=()=>{

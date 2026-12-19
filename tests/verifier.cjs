@@ -904,7 +904,18 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
   check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode télé (?tv=1) devrait s'activer");
   const spot = await page.locator("#spot").boundingBox();
   check(spot && spot.y + spot.height <= 540 && spot.width >= 200, "« Tirer au sort » devrait être grand et visible sur la télé");
-  await page.click("#set-open");
+  const tvHome = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
+    return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize), cx: (r("#spot").left + r("#spot").right) / 2 };
+  });
+  check(tvHome.set && Math.abs(tvHome.set.left - 48) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.height <= 48 && tvHome.set.width <= 300, "« Réglages du tirage » discret en bas à gauche attendu : " + JSON.stringify(tvHome.set));
+  check(tvHome.sum === "none" && tvHome.setFont <= 20, "sans résumé et en 20 px sur la télé : " + JSON.stringify(tvHome));
+  check(tvHome.font >= 28 && tvHome.font <= 32, "texte « TIRER AU SORT » attendu vers 28-32 px : " + tvHome.font);
+  check(Math.abs(tvHome.cx - 480) <= 1, "la roulette devrait rester centrée sur la télé : " + tvHome.cx);
+  await page.focus("#spot");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "set-open", "flèche bas depuis la roulette : « Réglages du tirage » attendu");
+  await page.keyboard.press("Enter");
   await page.waitForSelector("#tvset:not([hidden])");
   check((await page.locator("#tvset .tvset-title").innerText()) === "Réglages du tirage", "titre des réglages télé absent");
   check((await page.locator("#tvset .lrow").count()) === 4, "4 lignes attendues sans moteur (Qui chante ?, Chansons, Ambiance, Filtres avancés)");
@@ -952,6 +963,95 @@ test("Mode télé : échelle réduite, bandeau d'aperçu compact et état vide s
     check(m.fs.em <= 24 && m.fs.t2 === 24 && m.fs.t5 === 48, "échelle de texte télé réduite attendue (24 / 48 px) : " + JSON.stringify(m.fs));
     await ctx.close();
   }
+});
+
+test("Mode télé : lecteur en cadre d'ampoules, menu et télécommande", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytKey: "cle-test" }, { viewport: { width: 960, height: 540 }, reducedMotion: "no-preference" });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+    const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
+  });
+  const FAKE_PLAYER = `<p>vidéo</p><script>
+    let st = 1, t = 0, mu = false;
+    const send = (o) => parent.postMessage(JSON.stringify(o), "*");
+    addEventListener("message", (e) => {
+      const d = JSON.parse(e.data);
+      if (d.event === "listening") send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: 180, muted: mu } });
+      if (d.event === "command") {
+        if (d.func === "pauseVideo") st = 2;
+        if (d.func === "playVideo") st = 1;
+        if (d.func === "seekTo") t = d.args[0];
+        if (d.func === "mute") mu = true;
+        if (d.func === "unMute") mu = false;
+        send({ event: "infoDelivery", info: { playerState: st, currentTime: t, muted: mu } });
+      }
+    });
+  </script>`;
+  await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: FAKE_PLAYER }));
+  await ctx.route("https://i.ytimg.com/**", (route) => route.fulfill({ status: 404, body: "" }));
+  await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } }; });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await page.locator("#player iframe").getAttribute("src")), 8000, "vidéo karaoké choisie");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#player .pl-bar"); return b && !b.hidden; }), 6000, "lecteur prêt");
+  check(await page.evaluate(() => !document.querySelector("#player").classList.contains("menu")), "le menu devrait être fermé à l'ouverture de la vidéo");
+  const closed = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
+    const g = (e, p) => getComputedStyle(e)[p];
+    const bv = document.querySelector("#player .pl-frame .bulb"), br = document.querySelector("#screen .bulbs .bulb");
+    const fv = document.querySelector("#player .pl-frame"), fr = document.querySelector("#screen .bulbs");
+    return {
+      sh: document.documentElement.scrollHeight, ih: innerHeight, frame: r("#player .pl-frame"), video: r("#player .pl-video"),
+      topVis: g(document.querySelector("#player .pl-top"), "visibility"), bodyVis: g(document.querySelector("#player .pl-body"), "visibility"),
+      cls: fv.className, bulbs: fv.querySelectorAll(".bulb").length, dims: fv.querySelectorAll(".bulb.dim").length,
+      bv: [g(bv, "width"), g(bv, "height"), g(bv, "animationName"), g(bv, "animationDuration"), g(bv, "backgroundColor"), g(bv, "borderRadius")],
+      br: [g(br, "width"), g(br, "height"), g(br, "animationName"), g(br, "animationDuration"), g(br, "backgroundColor"), g(br, "borderRadius")],
+      fv: [g(fv, "padding"), g(fv, "borderRadius"), g(fv, "backgroundColor")],
+      fr: [g(fr, "padding"), g(fr, "borderRadius"), g(fr, "backgroundColor")],
+    };
+  });
+  check(closed.sh <= closed.ih && closed.frame.bottom <= 540 - 28 + 1 && closed.frame.top >= 28 - 1, "cadre vidéo dans les marges télé : " + JSON.stringify(closed.frame));
+  check(closed.topVis === "hidden" && closed.bodyVis === "hidden", "sans menu, ni titre ni boutons ne doivent apparaître sur la vidéo");
+  check(/bulbs/.test(closed.cls) && JSON.stringify(closed.bv) === JSON.stringify(closed.br), "mêmes ampoules que la pochette attendues : " + JSON.stringify([closed.bv, closed.br]));
+  check(JSON.stringify(closed.fv) === JSON.stringify(closed.fr) && closed.bv[2] === "bulbBlink" && closed.bv[3] === "1.6s" && closed.bulbs > 20 && closed.dims > 0, "cadre d'ampoules identique à la pochette (1,6 s, une sur deux) : " + JSON.stringify(closed));
+  for (const sel of ['#player .pl-bar', '#player .pl-bar [data-yc="back"]', '#player .pl-bar [data-yc="fwd"]', '#player .pl-bar [data-yc="play"]', '#player .pl-toggle', '#player [data-ytfull]']) {
+    check(await page.locator(sel).isHidden(), "commande télé en trop dans le menu : " + sel);
+  }
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator('#player .pl-bar [data-yc="play"]').getAttribute("aria-label")) === "Lecture", 3000, "OK/Entrée met en pause");
+  check(!(await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))), "OK sur le menu fermé ne doit pas l'ouvrir");
+  await page.keyboard.press("ArrowRight");
+  await until(async () => /^0:10 /.test(await page.locator("#player .pl-time").innerText()), 3000, "flèche droite = +10 s");
+  await page.keyboard.press("ArrowLeft");
+  await until(async () => /^0:00 /.test(await page.locator("#player .pl-time").innerText()), 3000, "flèche gauche = −10 s");
+  await page.keyboard.press("ArrowDown");
+  await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu ouvert par la télécommande");
+  const opened = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, height: b.height }; };
+    const ti = document.querySelector("#player .pl-title"), h2 = document.querySelector("#player #pl-h");
+    return {
+      top: r("#player .pl-top"), done: r("#player [data-ytdone]"), who: r("#player .pl-who"), h2: r("#player #pl-h"),
+      titleVis: getComputedStyle(document.querySelector("#player .pl-top")).visibility,
+      white: getComputedStyle(h2).whiteSpace, ell: getComputedStyle(h2).textOverflow, titleH: ti.getBoundingClientRect().height,
+      active: (document.activeElement && document.activeElement.textContent || "").trim(), text: document.querySelector("#player .pl-title").innerText,
+    };
+  });
+  check(opened.titleVis === "visible" && /À toi de chanter/.test(opened.text), "titre et pastille attendus dans le menu : " + opened.text);
+  check(/J'ai chanté/.test(opened.active), "le menu ouvert devrait sélectionner « J'ai chanté » : " + opened.active);
+  check(opened.top.left >= 48 - 1 && opened.top.right <= 960 - 48 + 1 && opened.top.bottom <= 540 - 28 + 1 && opened.done && opened.done.bottom <= 540 - 28 + 1, "menu du bas dans les marges de sécurité : " + JSON.stringify([opened.top, opened.done]));
+  check(opened.white === "nowrap" && opened.ell === "ellipsis" && opened.h2.height <= 40, "titre sur une ligne avec ellipse attendu : " + JSON.stringify(opened));
+  await page.evaluate(() => window.__back());
+  await page.waitForTimeout(50);
+  check(!(await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))) && !(await page.locator("#player").isHidden()), "Retour menu ouvert : ferme le menu, pas le lecteur");
+  await page.keyboard.press("ArrowDown");
+  await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu rouvert");
+  await page.keyboard.press("Enter");
+  await until(() => page.locator("#player").isHidden(), 3000, "OK sur « J'ai chanté » ferme le lecteur");
+  await ctx.close();
 });
 
 test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async ({ base }) => {
