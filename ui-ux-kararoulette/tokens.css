@@ -1,0 +1,245 @@
+/* Réglages de Kararoulette · refonte #26 · source : DESIGN.md */
+/* ==========================================================================
+   tokens.css : réglages de l'interface (une seule source des valeurs)
+   --------------------------------------------------------------------------
+   CE FICHIER EST LA SEULE SOURCE DES VALEURS.
+   Toute taille, couleur, espacement, arrondi, ombre ou durée utilisée dans le
+   projet doit venir d'une variable écrite ici. Aucune valeur inventée ailleurs.
+
+   Thème sombre seul, sur toutes les plateformes, pas de bascule (étape 0).
+   Support : téléphone (principal), PC, télé. Retirer les blocs inutiles si un
+   support disparaît.
+   ========================================================================== */
+
+:root {
+  /* ---------------------------------------------------------------------
+     1. COULEURS : ACCENT (la couleur pour agir, une seule)
+     --------------------------------------------------------------------- */
+  --accent: #ffd23f;              /* jaune : bouton principal, sélection, onglet actif, focus télé (12,9:1 avec #23081d) */
+  --accent-hover: #ffdd66;        /* accent au survol */
+  --accent-soft: #3a1532;         /* accent très discret : badge, fond teinté */
+  --accent-contrast: #23081d;     /* texte posé sur l'accent (12,9:1) */
+  --brand: #d4145a;               /* magenta de marque : bandeau du haut et logo seulement, jamais pour agir */
+  --brand-contrast: #ffffff;      /* texte posé sur la marque (5,2:1) */
+
+  /* ---------------------------------------------------------------------
+     2. COULEURS : NEUTRES (gris teintés prune, du plus clair au plus foncé)
+     --------------------------------------------------------------------- */
+  --neutral-50: #f6ebf2;
+  --neutral-100: #ecdbe5;
+  --neutral-200: #d8b9cc;
+  --neutral-300: #b99bb0;
+  --neutral-400: #a9889b;
+  --neutral-500: #8a6a7d;
+  --neutral-600: #6e4f63;
+  --neutral-700: #4a2540;
+  --neutral-800: #34112c;
+  --neutral-900: #23081d;
+  --neutral-950: #12050f;
+
+  /* ---------------------------------------------------------------------
+     3. COULEURS : ÉTATS (chaque couleur n'a qu'un seul sens, toujours avec
+     un mot ou une icône). Contrastes calculés (formule WCAG) sur le fond
+     #23081d et sur la surface #34112c ; seuil 4,5:1 pour le texte.
+     --------------------------------------------------------------------- */
+  --state-success: #5ee6a0;       /* réussite, validation (11,8:1 sur fond, 10,5:1 sur surface) */
+  --state-warning: #ff9f43;       /* attention, action à confirmer (9,2:1 sur fond, 8,2:1 sur surface) — distinct du jaune d'accent */
+  --state-error: #ff6b5b;         /* erreur, suppression, danger (6,7:1 sur fond, 6,0:1 sur surface) */
+  --state-info: #7cc4ff;          /* information neutre (10,0:1 sur fond, 8,9:1 sur surface) */
+
+  /* Rôles de fond */
+  --bg: #23081d;                  /* fond de la page (prune) */
+  --bg-subtle: #1a0616;           /* fond secondaire (barre d'onglets, pied de feuille) */
+  --bg-elevated: #34112c;         /* fond d'un panneau, d'une fenêtre (une seule ombre douce) */
+  --bg-selected: var(--accent-soft); /* fond d'une ligne ou d'un panneau sélectionné (#3a1532 : texte 13,6:1, atténué 8,8:1) */
+  --bg-disabled: #2b0d24;         /* fond d'un contrôle désactivé */
+  --bg-error-soft: #3a1a1a;       /* fond teinté d'un message d'erreur */
+  --bg-accent: var(--accent);     /* fond du bouton principal, de l'onglet actif et de la tuile sélectionnée */
+  --bg-accent-hover: var(--accent-hover);
+  --bg-success: var(--state-success);
+  --bg-warning: var(--state-warning);
+  --bg-error: var(--state-error);
+  --bg-info: var(--state-info);
+
+  /* Rôles de texte */
+  --text: #f6ebf2;                   /* texte courant (16,1:1 sur fond, 14,3:1 sur surface) */
+  --text-muted: #d8b9cc;             /* texte secondaire (10,4:1 sur fond, 9,3:1 sur surface) */
+  --text-accent: var(--accent);      /* lien, action discrète (12,9:1 sur fond) */
+  --text-success: var(--state-success);
+  --text-warning: var(--state-warning);
+  --text-error: var(--state-error);
+  --text-info: var(--state-info);
+  --text-on-accent: var(--accent-contrast); /* texte sur bouton principal */
+  --text-on-state: #23081d;          /* texte sur un fond d'état */
+  --text-disabled: #8a6a7d;          /* texte désactivé (exempté de contraste) */
+
+  /* Bordures et anneau de focus
+     - décoratives (séparateurs fins) : pas de seuil de contraste ;
+     - d'interface (champs, boutons secondaires) : ≥ 3:1 sur les fonds (WCAG 1.4.11).
+     --border-strong (#a9889b) : 6,0:1 sur --bg, 5,3:1 sur --bg-elevated ; --border en est l'alias. */
+  --border-subtle: #4a2540;            /* séparateurs décoratifs */
+  --border: var(--neutral-400);        /* alias de --border-strong (≥ 3:1) */
+  --border-strong: var(--neutral-400); /* champs et boutons secondaires (≥ 3:1) */
+  --focus-ring-color: var(--accent);   /* anneau autour de l'élément sélectionné (télécommande) */
+  --focus-ring: 0 0 0 3px var(--focus-ring-color);
+  --focus-scale: 1.05;                 /* agrandissement du focus télé, un seul élément à la fois */
+
+  /* ---------------------------------------------------------------------
+     4. POLICES (2 familles maximum : Bungee + Manrope ; jamais de 3e)
+     --------------------------------------------------------------------- */
+  --font-heading: "Bungee", system-ui, sans-serif; /* titres courts, chiffres des points, podium */
+  --font-body: "Manrope", system-ui, sans-serif;   /* tout le texte, boutons compris */
+
+  /* Graisses : 400 et 600 seulement (jamais 300 ni de 3e graisse) */
+  --weight-regular: 400;  /* texte courant */
+  --weight-strong: 600;   /* boutons, libellés, chiffres */
+
+  /* ---------------------------------------------------------------------
+     5. ÉCHELLE DE TAILLES DE TEXTE (5 tailles, pas plus)
+     Base = téléphone : légende 13, texte 17, titre de carte 20,
+     titre de section 22, grand titre 28 px.
+     --------------------------------------------------------------------- */
+  --text-size-1: 0.8125rem;  /* 13 px : légende, aide, mention */
+  --text-size-2: 1.0625rem;  /* 17 px : texte courant, boutons */
+  --text-size-3: 1.25rem;    /* 20 px : titre de carte */
+  --text-size-4: 1.375rem;   /* 22 px : titre de section */
+  --text-size-5: 1.75rem;    /* 28 px : grand titre (un seul par écran) */
+
+  /* Échelle PC dédiée : 14 / 16 / 20 / 24 / 32 px (soirée possible sur grand écran). */
+  --text-pc-1: 0.875rem; /* 14 px : légende */
+  --text-pc-2: 1rem;     /* 16 px : texte courant */
+  --text-pc-3: 1.25rem;  /* 20 px : titre de carte */
+  --text-pc-4: 1.5rem;   /* 24 px : titre de section */
+  --text-pc-5: 2rem;     /* 32 px : grand titre */
+
+  /* Échelle TV dédiée : 24 / 28 / 32 / 40 / 56 px. Tout texte TV fait au moins 24 px (lecture à 3 m). */
+  --text-size-tv-1: 24px;   /* légende */
+  --text-size-tv-2: 28px;   /* texte courant */
+  --text-size-tv-3: 32px;   /* titre de carte */
+  --text-size-tv-4: 40px;   /* titre de section */
+  --text-size-tv-5: 56px;   /* grand titre */
+
+  /* Interlignes : 1,4 texte courant ; 1,1 titres Bungee. Aide d'une ligne maximum. */
+  --leading-tight: 1.1;   /* titres */
+  --leading-normal: 1.4;  /* texte courant */
+
+  /* Longueur de ligne confortable pour la lecture */
+  --measure: 65ch;
+
+  /* ---------------------------------------------------------------------
+     6. ÉCHELLE D'ESPACEMENTS (base 4 px, grille 8 px)
+     Échelle : 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px. Aucune valeur hors grille.
+     Densité C · Aérée partout : padding 16–24 px, écart de liste 12–16 px,
+     sections 40–64 px. Proximité : écart dans un groupe ≥ 2 fois plus petit
+     qu'entre groupes (ex. 8 px / 24 px).
+     --------------------------------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* ---------------------------------------------------------------------
+     7. RAYONS (arrondis : 16 px partout, ronds pour les avatars)
+     --------------------------------------------------------------------- */
+  --radius-sm: 16px;     /* boutons, tuiles, champs */
+  --radius-md: 16px;     /* cartes, panneaux */
+  --radius-lg: 16px;     /* fenêtres */
+  --radius-full: 999px;  /* avatars, pastilles rondes */
+
+  /* ---------------------------------------------------------------------
+     8. OMBRES (aucune ombre sauf fenêtres par-dessus : une seule ombre douce ;
+        jamais de contour ni d'ombre portée sur les blocs posés dans la page)
+     --------------------------------------------------------------------- */
+  --shadow-none: none;
+  --shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.35);  /* fenêtres par-dessus (une seule ombre douce) */
+
+  /* ---------------------------------------------------------------------
+     9. BORDURES ET RELIEF (épaisseurs)
+     --------------------------------------------------------------------- */
+  --border-width: 1px;
+  --border-width-strong: 3px; /* contour de sélection, halo de focus télé */
+  --relief: 4px;              /* bord inférieur plus foncé, réservé aux boutons */
+
+  /* ---------------------------------------------------------------------
+     10. MOUVEMENT (durées 150 / 200 / 250 / 300 ms ; spectacle 400 ms)
+     Sobre partout (fondus courts, glissement de 8 px) ; spectacle réservé aux
+     moments forts : points, podium, roues. Jamais pendant la vidéo.
+     --------------------------------------------------------------------- */
+  --duration-fast: 150ms;   /* changement de couleur, survol (PC) */
+  --duration-normal: 200ms; /* apparition d'un panneau */
+  --duration-mobile: 250ms; /* téléphone : fondus, glissements (200–300 ms) */
+  --duration-tv: 200ms;     /* télé : déplacements et focus (150–250 ms) */
+  --duration-spin: 300ms;   /* rotation d'un indicateur, pulsation */
+  --duration-show: 400ms;   /* « spectacle » : rebond du +N (points, podium, roues) */
+  --easing: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------------------------------------------------------------------
+     11. CIBLES (règle unique)
+     Téléphone 48 px, PC 40 px, télé 56 px ; 8 px minimum entre deux cibles
+     sur téléphone.
+     --------------------------------------------------------------------- */
+  --target-min: 48px;        /* minimum tactile (téléphone) */
+  --target-touch: 48px;      /* téléphone : 48 px */
+  --target-pc: 40px;         /* PC : 40 px */
+  --target-tv: 56px;         /* télé : 56 px (télécommande, à 3 m) */
+  --control-height: var(--target-pc); /* boutons et champs sur PC ; passe à --target-touch sur écran tactile ou sous 640 px */
+  --control-height-tv: 56px; /* boutons et champs sur télé */
+  --icon-size: 24px;         /* icônes Phosphor pleines : 24 px téléphone et PC */
+  --icon-size-tv: 32px;      /* icônes sur télé : 32 px */
+  --list-row-height: 64px;   /* ligne « Mes chansons » sur téléphone (≈ 8 chansons à l'écran) */
+  --list-row-height-pc: 56px; /* ligne « Mes chansons » sur PC */
+  --list-row-gap: 12px;      /* écart de liste (12–16 px), 8 px minimum entre deux cibles */
+
+  /* ---------------------------------------------------------------------
+     12. MISE EN PAGE (largeurs et marges de sécurité)
+     --------------------------------------------------------------------- */
+  --layout-content-max: 1120px; /* largeur maximale du contenu de la page */
+  --layout-pc-min: 960px;       /* largeur minimale d'un écran PC (défilement en dessous) */
+  --layout-tv: 960px;           /* cadre d'écran télé 16:9 (base 960 × 540) */
+  --layout-tv-safe: 48px;       /* marge de sécurité télé horizontale (48 px à gauche et à droite) */
+  --layout-tv-safe-y: 28px;     /* marge de sécurité télé verticale (28 px en haut et en bas) */
+  --layout-phone: 390px;        /* cadre d'écran téléphone */
+  --layout-spec: 256px;         /* colonne des libellés d'un aperçu */
+  --layout-token: 160px;        /* colonne des noms de variables */
+  --layout-swatch-min: 176px;   /* largeur minimale d'une pastille de palette */
+  --layout-variant-min: 240px;  /* largeur minimale d'une colonne de variante */
+}
+
+/* Mode tactile ou écran de téléphone (640 px et moins) : les contrôles passent
+   à --target-touch (48 px). */
+@media (pointer: coarse) {
+  :root {
+    --control-height: var(--target-touch);
+  }
+}
+@media (max-width: 640px) {
+  :root {
+    --control-height: var(--target-touch);
+  }
+}
+
+/* Focus clavier et télécommande : halo jaune 3 px + agrandissement ×1,05,
+   un seul élément à la fois (toujours un élément sélectionné). */
+:focus-visible {
+  outline: var(--border-width-strong) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+.tv-focus,
+[data-focus] {
+  box-shadow: var(--focus-ring);
+  transform: scale(var(--focus-scale));
+}
+
+/* Réglages « réduire les animations » (accessibilité) : tout s'arrête. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

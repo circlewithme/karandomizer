@@ -4,9 +4,9 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 2/5 · Profil de départ (+ schéma du déroulé de soirée validé) |
+| Dernière étape terminée | 3/5 · Réglages UI |
 | Mode | conception |
-| Prochaine action | étape 3 · série 4 : icônes, logo, ton du mouvement (travail/variantes-forme.html) |
+| Prochaine action | étape 4 · Contrôle : contenu.json puis maquettes des écrans par familles |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -323,12 +323,17 @@ Rien n'est retiré sans accord.
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Style | Phosphor, version pleine (fill), une seule famille partout ; remplacent tous les emojis sauf 🕺 🎸 💔 des ambiances ; à intégrer en fichiers locaux dans `site/` (pas de CDN : la CSP l'interdirait) | 💬 demandé |
+| Tailles | 24 px téléphone et PC, 32 px télé ; toujours avec un libellé dans la navigation | ✅ réglé d'office |
+| Logo | gardé tel quel (micro-dé, lueur, étincelles) ; conseil donné : le simplifier pour le petit format | 💬 demandé |
 
 ### Mouvement
 
 | Réglage | Contenu | Statut |
 |---|---|---|
 | Durées | 200–300 ms téléphone, 150–250 ms télé ; tout s'arrête si « réduire les animations » est activé | ✅ réglé d'office |
+| Ton | spectacle aux moments forts seulement : rebond du « +N », confettis et ampoules sur les points, le podium et les roues ; partout ailleurs fondus courts (250 ms, glissement de 8 px) | 💬 demandé |
+| Télé lente | sur la télé, pas de confettis ni d'effets lourds pendant la vidéo ; le spectacle reste hors du lecteur | ✅ réglé d'office |
 
 ### Composants
 
@@ -372,6 +377,9 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 3 | Décision | Jaune pour agir, magenta = marque | un seul sens par couleur (le magenta est proche du rouge d'erreur) (conseil suivi) | 💬 demandé |
 | 2026-12-19 | 3 | Décision | Ambiances sans couleur (l'emoji suffit) | moins de couleurs à l'écran (conseil suivi) | 💬 demandé |
 | 2026-12-19 | 3 | Décision | Fond prune (#23081d) | l'ambiance actuelle, chaleureuse (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Icônes pleines (Phosphor fill) | se voient mieux de loin, une seule famille (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Logo gardé tel quel | conseil : simplifier pour le petit format ; choix du propriétaire | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Spectacle aux moments forts (points, podium, roues ; sobre ailleurs) | ambiance jeu télévisé sans gêner la vidéo (conseil suivi) | 💬 demandé |
 
 ## Journal de preuves
 
@@ -383,6 +391,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 1b Schéma de soirée | 01 | — | travail/parcours-soiree.html (capture 1440 px regardée) | terminée | oui |
 | 3 séries 1-2 | 03, 09, 04 | — | travail/variantes-typo.html (capture 1440 px regardée) | terminée | oui |
 | 3 série 3 | 05, 08 | contrastes WCAG calculés (tous ≥ 4,5:1) | travail/variantes-couleurs.html (capture 1440 px regardée) | terminée | oui |
+| 3 série 4 | 06, 08, 09 | — | travail/variantes-forme.html (capture 1440 px regardée) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
@@ -392,7 +401,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 
 | Fichier | Chemin | Date |
 |---|---|---|
-| Variables CSS (`tokens.css`) | (étape 3) | |
+| Variables CSS (`tokens.css`) | ui-ux-kararoulette/tokens.css | 2026-12-19 |
 | Version Tailwind (si le projet l'utilise) | sans objet | |
 | Page d'aperçu (`apercu.html`) | (étape 4) | |
 | Écrans (`ecrans.html`) | (étape 4) | |
