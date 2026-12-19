@@ -6,7 +6,7 @@
 |---|---|
 | Dernière étape terminée | 2/5 · Profil de départ (+ schéma du déroulé de soirée validé) |
 | Mode | conception |
-| Prochaine action | étape 3 · Réglages UI, série 1 (densité) |
+| Prochaine action | étape 3 · séries 1-2 : choix de la police du texte et de la place de Bungee (travail/variantes-typo.html) |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -276,11 +276,24 @@ Rien n'est retiré sans accord.
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Grille | base 4 px, grille 8 px ; échelle 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px, aucune valeur hors grille | ✅ réglé d'office |
+| Densité | C · Aérée partout (divertissement, télé et téléphone) : padding 16–24 px, écart de liste 12–16 px, sections 40–64 px | 🔒 l'usage l'impose (télé à 3 m, soirée) |
+| Proximité | écart dans un groupe ≥ 2 fois plus petit qu'entre groupes (ex. 8 px / 24 px) | ✅ réglé d'office |
+| Cibles | téléphone 48 px, PC 40 px, télé 56 px ; 8 px minimum entre deux cibles sur téléphone | 🔒 supports (étape 0) |
+| Lignes de liste « Mes chansons » | 64 px sur téléphone (≈ 8 chansons à l'écran), 56 px sur PC, rangées horizontales sur la télé | ✅ réglé d'office |
+| Télé | marges de sécurité 48 px à gauche et à droite, 28 px en haut et en bas (base 960×540) ; le focus agrandi (×1,05) reste dans les marges | ✅ réglé d'office |
 
 ### Typographie
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Polices | 2 maximum : Bungee (titres, 🔒 issue #26) + une police de texte à choisir | ✅ / 🔒 |
+| Graisses | 400 texte courant, 600 boutons, libellés et chiffres ; jamais de 300 ni de 3e graisse | ✅ réglé d'office |
+| Échelle téléphone | légende 13 · texte 17 · titre de carte 20 · titre de section 22 · grand titre 28 px | ✅ réglé d'office |
+| Échelle PC | légende 14 · texte 16 · titre de carte 20 · titre de section 24 · grand titre 32 px (soirée possible sur grand écran) | ✅ réglé d'office |
+| Échelle télé | légende 24 · texte 28 · titre de carte 32 · titre de section 40 · grand titre 56 px | ✅ réglé d'office |
+| Interligne | 1,4 texte courant, 1,1 titres Bungee ; aide d'une ligne maximum | ✅ réglé d'office |
+| Majuscules | Bungee est tout en majuscules : réservé aux titres courts et aux chiffres ; jamais pour une phrase | ✅ réglé d'office |
 
 ### Couleurs
 
