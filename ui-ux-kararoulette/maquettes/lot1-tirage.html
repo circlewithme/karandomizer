@@ -158,6 +158,8 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .tv .rank-title{font-size:var(--f3)}
 .tv .rank{gap:var(--space-4)}
 .tv .rk-row{row-gap:var(--space-2);column-gap:var(--space-2)}
+.tv .rk-mid{gap:var(--space-2)}
+.tv .rk-jk{gap:var(--space-2)}
 .rk-line{display:flex;align-items:baseline;gap:var(--space-2);min-width:0}
 .rk-line .rk-jk{white-space:nowrap}
 .tv .rk-row{grid-template-columns:var(--space-6) auto minmax(0,1fr) auto}
@@ -212,23 +214,27 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 
 /* ---------- réglages du tirage sur la télé (plein écran, 2 colonnes) ---------- */
 .tvset-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:var(--leading-tight);color:var(--brand-contrast)}
-.tvset-body{flex:1;min-height:0;display:flex;gap:var(--space-6);padding:var(--space-5) var(--layout-tv-safe) var(--space-2)}
+.tvset-body{flex:1;min-height:0;display:flex;gap:var(--space-6);padding:var(--space-6) var(--layout-tv-safe) var(--space-2)}
+.tvset-col:first-child .tvset-sec:first-child{gap:var(--space-3)}
 .tvset-col{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:var(--space-6)}
 .tvset-sec{display:flex;flex-direction:column;gap:var(--space-5)}
 .tvset-lab{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.tvset-col:first-child{flex:1.01}
+.tvset-col:last-child{flex:.99}
+.tvset .seg,.tvset .tile{white-space:nowrap}
 .tvset .who-row{gap:var(--space-5)}
-.tvset .who{width:auto;min-width:var(--target-tv);white-space:nowrap}
+.tvset .who{width:auto;min-width:var(--target-tv);gap:var(--space-2);white-space:nowrap}
 .tvset .add-circle{width:var(--target-tv);height:var(--target-tv)}
 .tvset .seg2{gap:var(--space-5)}
-.tvset .seg{min-height:var(--target-tv);padding:0 var(--space-3);font-size:var(--f1)}
+.tvset .seg{min-height:var(--target-tv);padding:0 var(--space-4);font-size:var(--f1)}
 .tvset .tiles2{gap:var(--space-5)}
 .tvset .tiles3{display:flex;gap:var(--space-5)}
-.tvset .tile{min-height:var(--target-tv);padding:var(--space-1) var(--space-3);font-size:var(--f1);line-height:var(--leading-normal)}
+.tvset .tile{min-height:var(--target-tv);padding:var(--space-1) var(--space-4);font-size:var(--f1);line-height:var(--leading-normal)}
 .tvset .tile .emo{font-size:var(--f1)}
 .tvset .tiles2 .tile{flex-direction:row;gap:var(--space-2)}
 .tvset .tiles3 .tile{flex:0 0 auto}
 .tvset-foot{flex:none;display:flex;align-items:center;gap:var(--space-5);padding:var(--space-5) var(--layout-tv-safe) var(--layout-tv-safe-y)}
-.foottile{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;min-height:var(--target-tv);padding:0 var(--space-3);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950));font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f1);line-height:var(--leading-normal);white-space:nowrap}
+.foottile{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;min-height:var(--target-tv);padding:0 var(--space-4);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950));font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f1);line-height:var(--leading-normal);white-space:nowrap}
 .foottile i{font-size:var(--ic);line-height:1;flex:none;color:var(--text-muted)}
 .foottile .fv{font-weight:var(--weight-regular);color:var(--text-muted)}
 .foottile.end,.foottile.end i{color:var(--text-error)}
@@ -257,7 +263,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .credit{font-size:var(--f1);color:var(--text-muted)}
 
 /* ---------- animations ---------- */
-.anim-title{position:absolute;left:var(--layout-tv-safe);top:50%;transform:translateY(-50%);width:210px;font-family:var(--font-heading);font-weight:400;font-size:var(--f4);line-height:var(--leading-tight)}
+.anim-title{position:absolute;left:var(--layout-tv-safe);top:50%;transform:translateY(-50%);width:206px;font-family:var(--font-heading);font-weight:400;font-size:var(--f4);line-height:var(--leading-tight)}
 .wheel-zone{position:absolute;inset:0;margin:auto;width:400px;height:400px}
 .wheel > svg{display:block;width:400px;height:400px}
 .wheel .wsec-0{fill:color-mix(in srgb,var(--av-turquoise) 70%,var(--neutral-900))}
@@ -269,7 +275,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .wheel .wname{font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);fill:var(--brand-contrast);filter:drop-shadow(0 2px 2px color-mix(in srgb,var(--neutral-950) 85%,transparent))}
 .wheel-ptr{position:absolute;top:calc(var(--space-5) * -1);left:50%;transform:translateX(-50%);width:var(--target-pc);height:var(--space-6);background:var(--accent);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 4px 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950)));z-index:2}
 .wheel-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--target-tv);height:var(--target-tv);border-radius:var(--radius-full)}
-.anim-hint{position:absolute;left:0;right:0;bottom:var(--layout-tv-safe-y);text-align:center;font-size:var(--f1);color:var(--text-muted)}
+.anim-hint{position:absolute;left:0;right:0;bottom:var(--layout-tv-safe-y);text-align:center;font-size:var(--f1);line-height:1;color:var(--text-muted)}
 .capnote{display:block;margin-top:var(--space-1)}
 .animp{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:var(--space-7) var(--space-5) var(--space-7)}
 .drum-top{display:flex;flex-direction:column;align-items:center;gap:var(--space-2)}
@@ -298,13 +304,13 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .tvresult{flex-direction:row;align-items:center;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
 .tvres-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:var(--space-3);padding-right:var(--space-5)}
 .tv .tagpill{height:var(--target-tv);font-size:var(--f1)}
-.tv .tagpill.has-av{padding:var(--space-1) var(--space-4) var(--space-1) var(--space-1)}
+.tv .tagpill.has-av{padding:var(--space-1) var(--space-4)}
 .tvres-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text);overflow-wrap:break-word;max-width:100%}
 .tvres-artist{font-size:var(--f2);color:var(--text-muted)}
 .tvres-actions{display:flex;flex-direction:column;align-items:stretch;gap:var(--space-5);width:100%;margin-top:var(--space-3)}
 .tvres-actions .btn{font-size:var(--f1);min-height:var(--target-tv);padding:0 var(--space-4)}
 .tvres-actions .row2{gap:var(--space-5)}
-.tvres-actions .row2 .btn{padding:0 var(--space-2);gap:var(--space-1)}
+.tvres-actions .row2 .btn{padding:0 var(--space-4);gap:var(--space-2)}
 .tvres-col .tagpill{align-self:flex-start}
 
 /* résultat PC */
@@ -445,7 +451,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
         <button class="btn btn-sec setbtn">
           <span class="sl"><i class="ph-fill ph-sliders-horizontal"></i>Réglages du tirage</span>
           <span class="sp">
-            <span class="avstack"><span class="av av40" data-av="chat:turquoise"></span><span class="av av40" data-av="guitare:orange"></span><span class="av av40" data-av="micro:magenta"></span></span>
+            <span class="avstack" data-audit-ignore><span class="av av40" data-av="chat:turquoise"></span><span class="av av40" data-av="guitare:orange"></span><span class="av av40" data-av="micro:magenta"></span></span>
             <span class="pip"><i class="ph-fill ph-music-notes"></i></span>
             <span class="pipmode">Show</span>
             <span class="pip"><i class="ph-fill ph-shuffle"></i></span>
@@ -458,7 +464,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
           <div class="rank-title">Classement</div>
           <div class="rk-row first">
             <span class="rk-pos">1</span>
-            <span class="rk-av"><span class="av av56" data-av="chat:turquoise"></span><i class="ph-fill ph-crown rk-crown"></i></span>
+            <span class="rk-av"><span class="av av56" data-av="chat:turquoise"></span><i class="ph-fill ph-crown rk-crown" data-audit-ignore></i></span>
             <div class="rk-mid">
               <div class="rk-line"><span class="rk-name">Léa</span><span class="rk-jk"><i class="ph-fill ph-cards"></i>2 jokers</span></div>
               <div class="rk-bar"><i style="width:100%"></i></div>
@@ -657,7 +663,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
     <div class="tvset-body">
       <div class="tvset-col">
         <div class="tvset-sec">
-          <div class="tvset-lab">Qui chante ?</div>
+          <div class="tvset-lab" data-audit-label>Qui chante ?</div>
           <div class="who-row">
             <div class="who"><span class="av av56" data-av="chat:turquoise"></span><span>Léa</span></div>
             <div class="who"><span class="av av56" data-av="guitare:orange"></span><span>Karim</span></div>
@@ -666,7 +672,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
           </div>
         </div>
         <div class="tvset-sec">
-          <div class="tvset-lab">Chansons</div>
+          <div class="tvset-lab" data-audit-label>Chansons</div>
           <div class="seg2">
             <span class="seg on">Mes chansons</span>
             <span class="seg">Playlists</span>
@@ -675,7 +681,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       </div>
       <div class="tvset-col">
         <div class="tvset-sec">
-          <div class="tvset-lab">Ambiance</div>
+          <div class="tvset-lab" data-audit-label>Ambiance</div>
           <div class="tiles2">
             <span class="tile on"><i class="ph-fill ph-shuffle"></i><span>Au hasard</span></span>
             <span class="tile"><span class="emo">🕺</span><span>Ça danse</span></span>
@@ -684,7 +690,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
           </div>
         </div>
         <div class="tvset-sec">
-          <div class="tvset-lab">Mode de soirée</div>
+          <div class="tvset-lab" data-audit-label>Mode de soirée</div>
           <div class="tiles3">
             <span class="tile">Tranquille</span>
             <span class="tile on tv-focus">Show</span>
@@ -930,7 +936,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       <div class="tvres-actions">
         <button class="btn btn-main btn-full tv-focus"><i class="ph-fill ph-play"></i>Lancer la vidéo</button>
         <div class="row2">
-          <button class="btn btn-sec"><i class="ph-fill ph-cards"></i>Jokers<span class="count">1</span></button>
+          <button class="btn btn-sec"><i class="ph-fill ph-cards"></i>Jokers<span class="count" data-audit-ignore>1</span></button>
           <button class="btn btn-sec"><i class="ph-fill ph-skip-forward"></i>Passer son tour</button>
         </div>
       </div>

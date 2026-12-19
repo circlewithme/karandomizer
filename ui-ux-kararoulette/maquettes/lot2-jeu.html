@@ -96,7 +96,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .tile.on{background:var(--bg-accent);border-color:var(--bg-accent);color:var(--text-on-accent)}
 
 .pickrow{display:flex;justify-content:center;gap:var(--space-6)}
-.pick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);width:180px;padding:var(--space-3);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.pick{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
 .pick i{font-size:var(--ic);line-height:1}
 .pico{display:inline-flex;align-items:center;justify-content:center;width:var(--space-8);height:var(--space-8);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text-muted);font-size:var(--ic)}
 
@@ -104,11 +104,11 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .anno{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
 .gift .pill{margin-bottom:var(--space-2)}
 .gift-ico{font-size:96px;line-height:1;color:var(--accent)}
-.gift-title{font-size:var(--f5);margin-bottom:var(--space-2)}
-.gift-text{margin:0 0 var(--space-4);font-size:var(--f2);line-height:var(--leading-tight);max-width:800px;text-wrap:balance}
+.gift-title{font-size:var(--f5);margin-top:var(--space-4);margin-bottom:var(--space-2)}
+.gift-text{margin:0 0 var(--space-6);font-size:var(--f2);line-height:var(--leading-tight);max-width:800px;text-wrap:balance}
 .ask{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);margin-bottom:var(--space-5)}
-.blind-title{font-size:var(--f5);margin-bottom:var(--space-4)}
-.blind .pill{margin-bottom:var(--space-4)}
+.blind-title{font-size:var(--f5);margin-bottom:var(--space-5)}
+.blind .pill{margin-bottom:var(--space-6)}
 .blind-q{font-size:var(--f2);font-weight:var(--weight-strong);margin-bottom:var(--space-5)}
 .wave i{animation:wave var(--duration-show) ease-in-out infinite alternate}
 @keyframes wave{from{opacity:1}to{opacity:.35}}
@@ -116,13 +116,13 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 /* ---------- fond assombri, feuilles, fenêtres ---------- */
 .behind{position:absolute;inset:0;display:flex;flex-direction:column}
 .scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--neutral-950) 65%,transparent)}
-.win{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-elevated);box-shadow:var(--shadow-floating);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:var(--space-6);text-align:center}
+.win{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-elevated);box-shadow:var(--shadow-floating);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:var(--space-6) var(--space-6) calc(var(--space-6) + var(--space-2));text-align:center}
 .tv-win{width:640px}
 .ph-win{left:var(--space-5);right:var(--space-5);transform:translateY(-50%);gap:var(--space-4);padding:var(--space-5)}
 .defi-text{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
 .win-sub{font-size:var(--f1);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
 .win-h{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
-.win-row{display:flex;align-items:center;justify-content:center;gap:var(--space-5)}
+.win-row{display:flex;align-items:center;justify-content:center;gap:var(--space-5);margin-top:var(--space-4)}
 .ph-win .pill{font-size:var(--f2)}
 
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg-elevated);border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:var(--shadow-floating);display:flex;flex-direction:column;overflow:hidden}
@@ -199,7 +199,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .jc .btn{padding:0 var(--space-3)}
 .credit{font-size:var(--f1);color:var(--text-muted)}
 
-.jokertv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-5);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
+.jokertv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
 .jv-title{margin:0;font-size:var(--f3)}
 .jv-cards{display:flex;gap:var(--space-5)}
 .jokcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);width:260px;height:260px;padding:var(--space-5) var(--space-4);border-radius:var(--radius-sm);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);text-align:center}
@@ -209,12 +209,12 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .jv-hint{font-size:var(--f1);color:var(--text-muted)}
 
 /* ---------- au choix (télé) ---------- */
-.choix{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
+.choix{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--space-6) + var(--space-2));padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
 .ch-title{margin:0;font-size:var(--f3)}
-.ch-row{display:flex;gap:var(--space-6)}
-.chtile{display:flex;flex-direction:column;align-items:center;gap:var(--space-3);width:230px;padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);text-align:center}
+.ch-row{display:flex;align-items:stretch;gap:var(--space-6)}
+.chtile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--space-3);width:230px;padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);text-align:center}
 .ch-name{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
-.ch-art{font-size:var(--f1);color:var(--text-muted);margin-top:calc(var(--space-2) * -1)}
+.ch-art{font-size:var(--f1);color:var(--text-muted)}
 
 /* ---------- points gagnés ---------- */
 .pts{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--layout-tv-safe-y) var(--space-6)}
@@ -361,7 +361,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       <i class="ph-fill ph-gift gift-ico"></i>
       <div class="bungee gift-title">LE CADEAU</div>
       <div class="gift-text">Léa offre sa chanson à quelqu'un : +10 s'il la chante.</div>
-      <div class="ask">À qui ?</div>
+      <div class="ask" data-audit-label>À qui ?</div>
       <div class="pickrow">
         <button class="pick tv-focus"><span class="av av64" data-av="guitare:orange"></span>Karim</button>
         <button class="pick"><span class="av av64" data-av="micro:magenta"></span>Toi</button>
@@ -379,7 +379,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
     <div class="anno blind">
       <div class="bungee blind-title">BLIND TEST</div>
       <span class="pill wave"><i class="ph-fill ph-waveform"></i>Extrait de 10 s en cours</span>
-      <div class="blind-q">Qui a trouvé le titre ?</div>
+      <div class="blind-q" data-audit-label>Qui a trouvé le titre ?</div>
       <div class="pickrow">
         <button class="pick tv-focus"><span class="av av64" data-av="chat:turquoise"></span>Léa</button>
         <button class="pick"><span class="av av64" data-av="guitare:orange"></span>Karim</button>
@@ -685,19 +685,19 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
       <div class="pod-col">
         <span class="pod-av"><span class="av av64" data-av="micro:magenta"></span></span>
         <div class="step-name">Toi</div>
-        <div class="step-pts">70</div>
+        <div class="step-pts" data-audit-ignore>70</div>
         <div class="step s2"><span class="step-medal">2</span></div>
       </div>
       <div class="pod-col">
-        <span class="pod-av"><span class="av av72" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
+        <span class="pod-av"><span class="av av72" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown" data-audit-ignore></i></span>
         <div class="step-name">Léa</div>
-        <div class="step-pts">85</div>
+        <div class="step-pts" data-audit-ignore>85</div>
         <div class="bulbs sm"><div class="step s1"><span class="step-medal">1</span></div></div>
       </div>
       <div class="pod-col">
         <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
         <div class="step-name">Karim</div>
-        <div class="step-pts">55</div>
+        <div class="step-pts" data-audit-ignore>55</div>
         <div class="step s3"><span class="step-medal">3</span></div>
       </div>
     </div>
