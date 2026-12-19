@@ -759,6 +759,9 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.click("#spot");
   await page.waitForSelector("#screen .anim-hint");
   check((await page.locator("#screen .wheelbox .wheel").count()) === 1 && (await page.locator("#screen .wheelbox .wheel .bulb").count()) === 24, "roue d'origine (ampoules et secteurs) attendue pendant l'animation");
+  check((await page.locator("#screen .wheelbox .wheel .bulb").first().evaluate((e) => getComputedStyle(e).position)) === "static", "les ampoules de la roue ne doivent pas recevoir le style du cadre de la pochette (points dans les secteurs)");
+  const roueLabels = await page.locator("#screen .wheelbox .wheel text").allInnerTexts();
+  check(roueLabels.length === 12 && !roueLabels.some((t) => /Au hasard|🎲/.test(t)), "la roue des ambiances ne doit avoir que les 3 ambiances répétées (pas de secteur dé) : " + roueLabels.join(", "));
   check(/Touche l'écran pour passer/.test(await page.locator("#screen").innerText()), "indication pour passer l'animation absente");
   const t0 = Date.now();
   await page.click("#screen");
@@ -790,7 +793,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
   // sans appui : les durées d'origine reviennent (roue 4,5 s + gagnant 1,7 s, puis 22 images et gagnant ~1,3 s)
   await page.evaluate(() => {
-    const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; localStorage.setItem("karaoke-party", JSON.stringify(p));
+    const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; p.seen = []; p.done = []; p.round = []; localStorage.setItem("karaoke-party", JSON.stringify(p));
     // trois chansons par ambiance pour que le défilement des titres ait bien lieu (≥ 3 chansons)
     const s = JSON.parse(localStorage.getItem("karaoke-songs"));
     s.a1 = { title: "Chanson festive", artist: "Test", year: 2000, style: "Pop", diff: 2, lang: "fr", mood: "festif", fav: false, sung: 0, added: "2026-01-07" };
@@ -809,6 +812,18 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.waitForSelector("#screen.result", { timeout: 12000 });
   const duree = Date.now() - t3;
   check(duree >= 8000 && duree < 20000, "durées d'origine de l'animation attendues (" + duree + " ms)");
+  const amp = await page.locator("#screen .bulbs .bulb").first().evaluate((e) => ({ nom: getComputedStyle(e).animationName, duree: getComputedStyle(e).animationDuration }));
+  check(amp.nom === "bulbBlink" && amp.duree === "1.2s", "les ampoules de la pochette devraient clignoter en 1,2 s : " + JSON.stringify(amp));
+  await ctx.close();
+});
+
+test("Roue des ambiances : pool sans ambiance tiré dans tout le pool (pas de secteur dé)", async ({ base }) => {
+  const seed = { s1: { ...SEED.s1, mood: "" }, s2: { ...SEED.s2, mood: "" } };
+  const { ctx, page } = await newPhone(base, seed);
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  const cur = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+  check(cur.wheel === "" && ["Dancing Queen", "Le Lion est mort ce soir"].includes(cur.title), "sans ambiance dans le pool, la roue ne doit pas lancer de secteur dé : " + JSON.stringify(cur));
   await ctx.close();
 });
 

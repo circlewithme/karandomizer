@@ -702,8 +702,8 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .drum .singer{justify-content:center;margin-bottom:8px}
 .drum .singer p{margin:0}
 .tv .screen.anim{min-height:calc(100dvh - 150px);padding:0}
-.tv .screen.anim .wheelbox{width:min(100%,calc(100dvh - 150px))}
-.tv .screen.anim .anim-hint{position:absolute;left:0;right:0;bottom:var(--layout-tv-safe-y)}
+.tv .screen.anim .wheelbox{width:min(100%,calc(100dvh - 190px))}
+.tv .screen.anim .anim-hint{position:static}
 .tv .screen .drum h2{font-size:34px}
 .tv .screen .singer .av{width:40px;height:40px}.tv .screen .singer p{font-size:17px}
 @media(min-width:761px){html:not(.tv) .screen.anim{min-height:calc(100dvh - 190px)}html:not(.tv) .screen.anim .wheelbox{width:min(100%,500px)}html:not(.tv) .screen .drum h2{font-size:44px}html:not(.tv) .screen .singer .av{width:56px;height:56px}html:not(.tv) .screen .singer p{font-size:22px}}
@@ -718,10 +718,13 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .tv .tagpill.has-av{padding:var(--space-1) var(--space-4) var(--space-1) var(--space-1)}
 .tv .tagpill .av{width:var(--target-touch);height:var(--target-touch)}
 .bulbs{position:relative;display:inline-block;flex:none;padding:var(--space-6);background:var(--neutral-800);border-radius:var(--radius-sm)}
-.bulb{position:absolute;width:var(--space-3);height:var(--space-3);border-radius:var(--radius-full);background:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent);transform:translate(-50%,-50%)}
-.bulb.dim{background:color-mix(in srgb,var(--accent) 55%,var(--bg))}
-@media(min-width:761px){html:not(.tv) .bulb{width:var(--space-4);height:var(--space-4)}}
-.tv .bulb{width:var(--space-4);height:var(--space-4)}
+.bulbs .bulb{position:absolute;width:var(--space-3);height:var(--space-3);border-radius:var(--radius-full);background:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent);transform:translate(-50%,-50%);animation:bulbBlink calc(var(--duration-show) * 3) steps(1,end) infinite}
+.bulbs .bulb.dim{animation-delay:calc(var(--duration-show) * -1.5)}
+@keyframes bulbBlink{0%,49.99%{opacity:.3}50%,100%{opacity:1}}
+@media(min-width:761px){html:not(.tv) .bulbs .bulb{width:var(--space-4);height:var(--space-4)}}
+.tv .bulbs .bulb{width:var(--space-4);height:var(--space-4);animation-duration:calc(var(--duration-show) * 4)}
+.tv .bulbs .bulb.dim{animation-delay:calc(var(--duration-show) * -2)}
+@media(prefers-reduced-motion:reduce){.bulbs .bulb{animation:none;opacity:1}.bulbs .bulb.dim{animation:none;background:color-mix(in srgb,var(--accent) 55%,var(--bg))}}
 .cover{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:var(--poc);height:var(--poc);background:var(--neutral-700);border-radius:var(--radius-sm);overflow:hidden}
 .cover .pic{position:absolute;inset:0;width:100%;height:100%;border-radius:var(--radius-sm)}
 .cover .pic b{font-size:calc(var(--poc) * .34)}
