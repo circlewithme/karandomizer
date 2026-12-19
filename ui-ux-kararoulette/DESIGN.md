@@ -4,9 +4,9 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 3/5 · Réglages UI (étape 4 en cours : paquet 1 Tirage validé) |
+| Dernière étape terminée | 3/5 · Réglages UI (étape 4 en cours : paquet 1 Tirage validé ; paquet 2 Jeu de soirée maquetté, podium validé, écrans télé des paquets 1 et 2 passés à l'audit d'espacement) |
 | Mode | conception |
-| Prochaine action | étape 4 · paquet 2 Jeu de soirée (maquettes/lot2-jeu.html) à faire valider, puis paquets 3 Télé et lecteur, 4 Mes chansons, 5 Profil |
+| Prochaine action | étape 4 · même audit d'espacement (règles du podium) sur les écrans téléphone et PC des paquets 1 et 2, puis validation finale du paquet 2, puis paquets 3 Télé et lecteur, 4 Mes chansons, 5 Profil |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -130,12 +130,12 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 | Participants | fenêtre | Ajouter ou retirer des amis et des invités | tel-clair-05-participants.png | validé | maquettes/lot1-tirage.html | |
 | Playlists | fenêtre | Choisir une ou plusieurs playlists Deezer | tel-clair-06-playlists.png | validé | maquettes/lot1-tirage.html | |
 | Pas de version karaoké | message | Expliquer qu'aucune vidéo karaoké n'existe et tirer une autre chanson sans joker | aucune | validé | maquettes/lot1-tirage.html | |
-| Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | à traiter | | nouveau (jeu) ; fenêtre à part après “Lancer la vidéo”, bouton “C'est parti” |
-| Rebondissements | fenêtre | Annoncer et jouer un rebondissement (mystère, cadeau, relais, chœur, blind test, roue de la fortune, vol de joker) | aucune | à traiter | | nouveau (jeu) |
-| Jokers | panneau | Voir ses jokers et en utiliser un (dont « Au choix » : 3 chansons proposées) | aucune | à traiter | | nouveau (jeu) |
-| Points gagnés | message | Montrer « +15 » après chaque chanson | aucune | à traiter | | nouveau (jeu) |
+| Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) ; fenêtre à part après “Lancer la vidéo”, bouton “C'est parti” |
+| Rebondissements | fenêtre | Annoncer et jouer un rebondissement (mystère, cadeau, relais, chœur, blind test, roue de la fortune, vol de joker) | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
+| Jokers | panneau | Voir ses jokers et en utiliser un (dont « Au choix » : 3 chansons proposées) | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
+| Points gagnés | message | Montrer « +15 » après chaque chanson | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
 | Mini-classement | panneau | Voir les points de la soirée depuis le tirage | aucune | validé | maquettes/lot1-tirage.html | nouveau (jeu) |
-| Terminer la soirée et podium | fenêtre | Confirmer la fin de soirée et fêter le podium | aucune | à traiter | | nouveau (jeu) |
+| Terminer la soirée et podium | fenêtre | Confirmer la fin de soirée et fêter le podium | aucune | maquetté | maquettes/lot2-jeu.html | nouveau (jeu) |
 | Lecteur vidéo | écran | Chanter sur la vidéo karaoké (lecture/pause, −10 s, +10 s, Autre vidéo, rappel du défi) | tel-clair-03-lecteur.png | à traiter | | rideaux de démarrage, pause et fin |
 | Mes chansons | liste | Chercher, retrouver et ajouter des chansons, puis piocher dans « Idées pour vous » | tel-clair-07-catalogue.png, tel-clair-10-ajouter.png, pc-clair-02-catalogue.png | à traiter | | |
 | Filtres et tri | panneau | Filtrer et trier mes chansons (dont « Sans ambiance ») | tel-clair-04-filtres.png | à traiter | | |
@@ -149,7 +149,7 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 | Chansons d'un ami | fenêtre | Parcourir les chansons d'un ami et en copier | aucune | à traiter | | |
 | Importer | écran | Importer un fichier ou une playlist YouTube, mettre à jour les playlists importées | tel-clair-11-reglages.png | à traiter | | |
 | Options développeur | écran | Tester une version avant publication et régler le jeu | tel-clair-11-reglages.png | à traiter | | cachées (7 appuis) |
-| Fenêtre Oui / Non | fenêtre | Confirmer une action importante (supprimer, terminer, se déconnecter) | aucune | à traiter | | |
+| Fenêtre Oui / Non | fenêtre | Confirmer une action importante (supprimer, terminer, se déconnecter) | aucune | maquetté | maquettes/lot2-jeu.html | |
 | Bandeau d'aperçu | message | Signaler qu'on est sur une version de test | aucune | à traiter | | |
 | États vides, chargement et erreur | état vide / chargement / erreur | Dire quoi faire quand il n'y a rien, que ça charge ou que ça échoue (hors ligne, synchronisation) | aucune | à traiter | | |
 
@@ -390,6 +390,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 4 | Décision | Réglages du tirage sur la télé : même principe visuel que le téléphone (avatars, tuiles), en plein écran 2 colonnes | plus visuel que la liste | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Télé : 24 px minimum entre deux éléments sélectionnables, 32 px entre groupes ; on retire du contenu plutôt que de serrer | le focus agrandi empiétait sur les voisins (retour du propriétaire) | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Podium : gagnants posés sur leur marche (la marche ne porte que la médaille), plus de ligne « Bonus courage » ; écarts minimum 8 px entre éléments, 16 px dans un bloc, 24 px entre groupes | podium jugé « cheap », espaces trop serrés (retour du propriétaire) | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Règles d'espacement télé vérifiées par un script d'audit : 8 px entre éléments, 16 px dans tuiles/cartes/fenêtres (4 côtés), 32 px entre groupes, intitulé 2 fois plus près de son contenu, 24 px entre éléments sélectionnables ; téléphone et PC à faire ensuite | demande du propriétaire après le podium | 💬 demandé |
 
 ## Journal de preuves
 
@@ -403,6 +404,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 3 série 3 | 05, 08 | contrastes WCAG calculés (tous ≥ 4,5:1) | travail/variantes-couleurs.html (capture 1440 px regardée) | terminée | oui |
 | 3 série 4 | 06, 08, 09 | — | travail/variantes-forme.html (capture 1440 px regardée) | terminée | oui |
 | 4 paquet 1 Tirage | 00, 06 | generer.py --strict : 0 slot non rempli ; controle.py : 12 ✅ 1 ⚠️ 0 ❌ (lexique : « titre » dans des noms de champs) ; vérifications Playwright du paquet : 0 erreur, 0 débordement, focus télé ≥ 13 px de ses voisins | maquettes/lot1-tirage.html (15 puis 14 cadres, 3 tours de retours du propriétaire, captures regardées à 1440 px) | terminée | oui |
+| 4 paquet 2 Jeu de soirée (en cours) | 00, 06 | audit Playwright des espacements télé (12 cadres, lots 1 et 2) : 0 violation | maquettes/lot2-jeu.html (15 cadres), captures regardées à 1440 px | en cours | non |
 
 ## Contrôle qualité (étape 4)
 
@@ -426,6 +428,7 @@ Hors skill.
 | Conversation | Étapes/lots traités | Nombre de messages | Consommation (si le propriétaire la donne) | Remarques |
 |---|---|---|---|---|
 | conversation 1 | étape 0 | en cours | non donnée | cadrage commencé en mode Plan |
+| conversation 2 | étape 4 : paquet 1 validé, paquet 2 maquetté, audit télé | — | non donnée | 4 tours de retours sur le paquet 1, 4 sur le paquet 2 |
 
 ## À retenir
 
