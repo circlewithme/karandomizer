@@ -9,6 +9,6 @@
   try{if(/[?&]tv=1/.test(location.search))sessionStorage.setItem('kara-tv','1');forced=sessionStorage.getItem('kara-tv')==='1'}catch(e){forced=/[?&]tv=1/.test(location.search)}
   var tv=forced||(/KararouletteApp/.test(navigator.userAgent)&&navigator.maxTouchPoints===0&&Math.min(screen.width,screen.height)>=500);
   if(tv)d.classList.add('tv','app');
-  var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@400;500;600;700&display=swap';
+  var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap';
   document.head.appendChild(l);
 })();
