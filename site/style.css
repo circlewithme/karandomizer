@@ -1,8 +1,8 @@
 /* Charte visuelle (refonte #26, passage A) : les valeurs viennent de tokens.css (seule source).
-   Th?me sombre seul ; prune, jaune pour agir, magenta de marque ; Manrope (texte) + Bungee (titres courts, chiffres). */
+   Thème sombre seul ; prune, jaune pour agir, magenta de marque ; Manrope (texte) + Bungee (titres courts, chiffres). */
 :root{
   color-scheme:dark;
-  /* Anciens noms de l'appli, rebranch?s sur tokens.css */
+  /* Anciens noms de l'appli, rebranchés sur tokens.css */
   --ink:var(--text);
   --muted:var(--text-muted);
   --line:var(--border-subtle);
@@ -14,7 +14,7 @@
   --screen:var(--bg);
   --nav:var(--bg-subtle);
   --navh:68px;
-  /* Valeurs propres ? l'appli (absentes de tokens.css) */
+  /* Valeurs propres à l'appli (absentes de tokens.css) */
   --brand-dark:#8e0e44;
   --black:#000000;
   --accent-relief:color-mix(in srgb,var(--accent) 60%,var(--neutral-950));
@@ -32,7 +32,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:var(--weight-regular) 
 button,input,select,textarea{font:inherit;font-size:16px}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px}
 svg{flex:none}
-.ic{width:var(--icon-size);height:var(--icon-size);display:inline-block;vertical-align:middle;flex:none}
+.ic{width:var(--icon-size);height:var(--icon-size);display:inline-block;vertical-align:middle;flex:none;fill:currentColor}
 @media(min-width:761px){body{font-size:var(--text-pc-2)}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
