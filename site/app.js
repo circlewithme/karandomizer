@@ -413,13 +413,13 @@ function placeBulbs(sc){
     b.insertAdjacentHTML('beforeend',bulbsRing(W,W,d,16));
   });
 }
-/* télé : le cadre vidéo réutilise exactement le composant .bulbs de la pochette, adapté au rectangle 16:9 */
+/* le cadre vidéo réutilise exactement le composant .bulbs de la pochette, adapté au rectangle 16:9 */
 function placeVideoBulbs(){
-  const f=document.querySelector('#player .pl-frame');if(!f||!document.documentElement.classList.contains('tv'))return;
+  const f=document.querySelector('#player .pl-frame');if(!f)return;
   [...f.children].forEach(c=>{if(c.classList&&c.classList.contains('bulb'))c.remove()});
-  const v=f.querySelector('.pl-video');if(!v)return;
-  const W=v.offsetWidth+32,H=v.offsetHeight+32;if(W<2||H<2)return;
-  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,16,16));
+  const W=f.offsetWidth-32,H=f.offsetHeight-32;if(W<2||H<2)return;
+  const wide=document.documentElement.classList.contains('tv')||matchMedia('(min-width:761px)').matches;
+  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,wide?16:12,16));
 }
 /* l'extrait de 30 s se lance tout seul après le tirage (sans bouton visible sur le résultat) */
 function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';playExtract(t)}
@@ -2193,12 +2193,12 @@ function renderPlayer(){
       +'<div class="pl-paste"><label class="pl-lab" for="pl-url">'+(y.vid?'Ou collez le lien d\'une vidéo':'Lien de la vidéo YouTube')+'</label><div class="pl-row"><input type="url" id="pl-url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="btn" type="button" data-ytlink>Lire</button></div>'+(clip?'<button class="btn ghost" type="button" data-ytclip>📋 Coller le lien copié</button>':'')+'</div>'
       +(y.vid?'<div class="row2"><a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">🔎 Chercher sur YouTube</a><a class="btn" href="'+ytWatch(y.vid)+'" target="_blank" rel="noopener">Ouvrir dans YouTube</a></div>':ytKey()&&!y.busy?'<button class="btn" type="button" data-ytfind>Rechercher à nouveau</button>':'')
       +'</div>':'');
-  if(document.documentElement.classList.contains('tv')){box.querySelector('.pl-frame').classList.add('bulbs');placeVideoBulbs()}
+  box.querySelector('.pl-frame').classList.add('bulbs');placeVideoBulbs();
 }
-window.addEventListener('resize',()=>{if(document.documentElement.classList.contains('tv')&&!$('#player').hidden)placeVideoBulbs()});
+window.addEventListener('resize',()=>{if(!$('#player').hidden)placeVideoBulbs()});
 // plein écran : la vidéo seule, téléphone basculé à l'horizontale (Android, ordinateur) ; sur iPhone, on explique de tourner le téléphone
 async function ytFull(){
-  const v=$('#player .pl-frame'),req=v.requestFullscreen||v.webkitRequestFullscreen;
+  const v=$('#player .pl-stage'),req=v.requestFullscreen||v.webkitRequestFullscreen;
   if(req){try{await req.call(v);try{await screen.orientation.lock('landscape')}catch(e){}return}catch(e){}}
   if(yt){yt.msg='Tournez le téléphone à l\'horizontale : la vidéo prend tout l\'écran. ';renderPlayer()}
 }

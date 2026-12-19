@@ -272,6 +272,15 @@ test("Accueil du Tirage : aucun défilement vertical sur téléphone", async ({ 
       const mesure = () => page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight, spot: document.querySelector("#spot").getBoundingClientRect().bottom, reg: document.querySelector("#set-open").getBoundingClientRect().bottom }));
       const home = await mesure();
       check(home.sh <= home.ih && home.spot <= home.ih && home.reg <= home.ih, "l'accueil défile (" + viewport.width + "×" + viewport.height + (preview ? ", bandeau d'aperçu" : "") + ") : " + JSON.stringify(home));
+      const hd = await page.evaluate(() => {
+        const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, h: b.height, b: b.bottom }; };
+        const b = document.querySelector("#set-open"), av = document.querySelector("#set-sum .avstack .av"), pip = document.querySelector("#set-sum .pip");
+        return { set: r("#set-open"), setFont: parseFloat(getComputedStyle(b.querySelector(".sl")).fontSize), rouletteFont: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), av: av ? r("#set-sum .avstack .av") : null, pip: pip ? r("#set-sum .pip") : null, cx: innerWidth / 2 };
+      });
+      check(hd.set.h <= 48 && hd.set.w <= 280 && hd.setFont >= 14 && hd.setFont <= 15, "« Réglages du tirage » compact attendu sur téléphone : " + JSON.stringify(hd.set) + " " + hd.setFont + "px");
+      check(Math.abs((hd.set.l + hd.set.r) / 2 - hd.cx) <= 1, "« Réglages du tirage » centré sous la roulette attendu");
+      check(hd.rouletteFont >= 18 && hd.rouletteFont <= 22, "texte « TIRER AU SORT » réduit attendu sur téléphone : " + hd.rouletteFont);
+      check((!hd.av || (hd.av.w <= 24 && hd.av.h <= 24)) && (!hd.pip || (hd.pip.w <= 24 && hd.pip.h <= 24)), "résumé compact (avatars et pastilles 24 px) attendu");
       await page.click("#spot");
       await page.waitForSelector("#screen.result");
       const res = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight }));
@@ -352,9 +361,10 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   check(!(await page.locator("#player .pl-band").count()), "aucun bandeau ne devrait cacher la vidéo");
   await page.click('#player [data-yc="mute"]');
   await until(async () => (await page.locator('#player [data-yc="mute"]').getAttribute("aria-label")) === "Remettre le son", 3000, "son coupé");
-  // grande vidéo : toute la largeur du téléphone, et presque tout l'écran sur un ordinateur
+  // grande vidéo : toute la largeur du téléphone (cadre d'ampoules compris), et presque tout l'écran sur un ordinateur
   let vw = (await page.locator("#player iframe").boundingBox()).width;
-  check(vw >= 350, "la vidéo devrait prendre presque toute la largeur du téléphone : " + vw);
+  check(vw >= 300, "la vidéo devrait prendre presque toute la largeur du téléphone : " + vw);
+  check((await page.locator("#player .pl-frame").boundingBox()).width >= 360, "le cadre d'ampoules devrait prendre toute la largeur du téléphone");
   await page.setViewportSize({ width: 1280, height: 800 });
   vw = (await page.locator("#player iframe").boundingBox()).width;
   check(vw >= 780, "sur ordinateur, la vidéo devrait être grande : " + vw);
@@ -399,6 +409,80 @@ test("Vidéo karaoké : trouvée, lue dans l'appli, autre choix retenu, lien col
   check((await songsOf(B.page)).s3.link === "https://www.youtube.com/watch?v=dddddddddd4", "le lien collé n'est pas retenu");
   check(searches === 1, "sans clé, aucune recherche YouTube ne devrait partir (" + searches + " recherches au total)");
   await B.ctx.close();
+});
+
+test("Lecteur téléphone et ordinateur : cadre d'ampoules, titre dédié, six tailles", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 390, height: 844 }, reducedMotion: "no-preference" });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+    const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
+  });
+  const FAKE_PLAYER = `<p>vidéo</p><script>
+    let st = 1, t = 0, mu = false;
+    const send = (o) => parent.postMessage(JSON.stringify(o), "*");
+    addEventListener("message", (e) => {
+      const d = JSON.parse(e.data);
+      if (d.event === "listening") send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: 180, muted: mu } });
+      if (d.event === "command") {
+        if (d.func === "pauseVideo") st = 2;
+        if (d.func === "playVideo") st = 1;
+        if (d.func === "seekTo") t = d.args[0];
+        if (d.func === "mute") mu = true;
+        if (d.func === "unMute") mu = false;
+        send({ event: "infoDelivery", info: { playerState: st, currentTime: t, muted: mu } });
+      }
+    });
+  </script>`;
+  await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: FAKE_PLAYER }));
+  await ctx.route("https://i.ytimg.com/**", (route) => route.fulfill({ status: 404, body: "" }));
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await page.locator("#player iframe").getAttribute("src")), 8000, "vidéo karaoké choisie");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#player .pl-bar"); return b && !b.hidden; }), 6000, "lecteur prêt");
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }, { width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1720, height: 870 }, { width: 1920, height: 1080 }]) {
+    await page.setViewportSize(viewport);
+    await page.waitForTimeout(120);
+    const m = await page.evaluate(() => {
+      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+      const p = document.querySelector("#player"), g = (e, k) => getComputedStyle(e)[k];
+      const bv = document.querySelector("#player .pl-frame .bulb"), br = document.querySelector("#screen .bulbs .bulb");
+      const fv = document.querySelector("#player .pl-frame"), fr = document.querySelector("#screen .bulbs");
+      const h2 = r("#player #pl-h"), who = r("#player .pl-who"), art = r("#player .pl-art");
+      return {
+        ih: innerHeight, sh: p.scrollHeight, ch: p.clientHeight, iw: innerWidth,
+        frame: r("#player .pl-frame"), bar: r("#player .pl-bar"), top: r("#player .pl-top"), done: r("#player [data-ytdone]"), full: r("#player [data-ytfull]"),
+        cH2: (h2.l + h2.r) / 2, cWho: (who.l + who.r) / 2, cArt: (art.l + art.r) / 2,
+        bulbs: document.querySelectorAll("#player .pl-frame .bulb").length, dims: document.querySelectorAll("#player .pl-frame .bulb.dim").length,
+        bv: [g(bv, "width"), g(bv, "height"), g(bv, "animationName"), g(bv, "animationDuration"), g(bv, "backgroundColor"), g(bv, "borderRadius")],
+        br: [g(br, "width"), g(br, "height"), g(br, "animationName"), g(br, "animationDuration"), g(br, "backgroundColor"), g(br, "borderRadius")],
+        fv: [g(fv, "padding"), g(fv, "borderRadius"), g(fv, "backgroundColor")],
+        fr: [g(fr, "padding"), g(fr, "borderRadius"), g(fr, "backgroundColor")],
+        btnPlayVis: !!document.querySelector('#player .pl-bar [data-yc="play"]').getClientRects().length,
+      };
+    });
+    check(m.ch <= m.ih + 1 && m.sh <= m.ih + 1, "le lecteur défile (" + viewport.width + "×" + viewport.height + ") : " + m.sh + "/" + m.ih);
+    check(m.frame && m.bar && m.top && m.top.b <= m.frame.t + 0.5, "titre au-dessus du cadre attendu (" + viewport.width + "×" + viewport.height + ") : " + JSON.stringify([m.top, m.frame]));
+    check(Math.abs(m.cH2 - m.iw / 2) <= 1 && Math.abs(m.cWho - m.iw / 2) <= 1 && Math.abs(m.cArt - m.iw / 2) <= 1, "titre, pastille et artiste centrés attendus : " + JSON.stringify(m));
+    check(m.bar.t >= m.frame.b - 0.5, "barre de commandes sous le cadre attendue (sans ampoules autour) : " + JSON.stringify([m.frame, m.bar]));
+    check(m.done && m.done.b <= m.ih + 1 && m.full && m.full.b <= m.ih + 1 && m.bar.b <= m.ih + 1, "commandes et « J'ai chanté » visibles sans défiler (" + viewport.width + "×" + viewport.height + ")");
+    check(m.btnPlayVis, "barre de commandes du lecteur absente");
+    check(/bulbs/.test(await page.locator("#player .pl-frame").getAttribute("class")) && m.bulbs > 20 && m.dims > 0, "ampoules du cadre vidéo absentes");
+    check(JSON.stringify(m.bv) === JSON.stringify(m.br) && JSON.stringify(m.fv) === JSON.stringify(m.fr), "cadre vidéo identique au cadre d'ampoules de la pochette : " + JSON.stringify([m.bv, m.br, m.fv, m.fr]));
+    check(m.bv[2] === "bulbBlink" && m.bv[3] === "1.2s", "ampoules du lecteur à 1,2 s attendues : " + JSON.stringify(m.bv));
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  check((await page.evaluate(() => getComputedStyle(document.querySelector("#player .pl-frame .bulb")).animationName)) === "none", "ampoules fixes en mouvement réduit attendues");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(120);
+  const land = await page.evaluate(() => {
+    const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, b: b.bottom, h: b.height }; };
+    return { frame: r("#player .pl-frame"), bar: r("#player .pl-bar"), bulb: getComputedStyle(document.querySelector("#player .pl-frame .bulb")).display };
+  });
+  check(land.frame.l <= 0.5 && land.frame.r >= 843.5 && land.bulb === "none" && land.bar.b <= 390.5, "mode paysage téléphone : vidéo plein écran, sans ampoules, barre en bas : " + JSON.stringify(land));
+  await ctx.close();
 });
 
 test("Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; difficulté dans les filtres avancés", async ({ base }) => {
@@ -1058,6 +1142,15 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
   const spot = await page.locator("#spot").boundingBox();
   check(spot && spot.width >= 240 && spot.y + spot.height <= 800, "gros bouton rond visible sur ordinateur");
+  const home = await page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, h: b.height, b: b.bottom }; };
+    const sb = document.querySelector("#set-open");
+    return { sh: document.documentElement.scrollHeight, set: r("#set-open"), setFont: parseFloat(getComputedStyle(sb.querySelector(".sl")).fontSize), rouletteFont: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), av: r("#set-sum .avstack .av"), pip: r("#set-sum .pip"), cx: innerWidth / 2 };
+  });
+  check(home.sh <= 800, "l'accueil ne devrait pas défiler sur ordinateur : " + home.sh);
+  check(home.set.h <= 40 && home.set.w <= 280 && home.setFont >= 14 && home.setFont <= 15 && Math.abs((home.set.l + home.set.r) / 2 - home.cx) <= 1, "« Réglages du tirage » compact et centré attendu sur ordinateur : " + JSON.stringify(home.set) + " " + home.setFont + "px");
+  check(home.rouletteFont >= 21 && home.rouletteFont <= 24, "texte « TIRER AU SORT » réduit attendu sur ordinateur : " + home.rouletteFont);
+  check((!home.av || (home.av.w <= 24 && home.av.h <= 24)) && (!home.pip || (home.pip.w <= 24 && home.pip.h <= 24)), "résumé compact (24 px) attendu sur ordinateur");
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
   check((await page.locator("#screen .rtitle").count()) === 1 && (await page.locator("#screen .res-buttons").isVisible()), "résultat ou actions absents sur ordinateur");
