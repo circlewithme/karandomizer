@@ -4,9 +4,9 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 3/5 · Réglages UI |
+| Dernière étape terminée | 3/5 · Réglages UI (étape 4 en cours : paquet 1 Tirage validé) |
 | Mode | conception |
-| Prochaine action | étape 4 · Contrôle : contenu.json puis maquettes des écrans par familles |
+| Prochaine action | étape 4 · paquet 2 Jeu de soirée (maquettes/lot2-jeu.html) à faire valider, puis paquets 3 Télé et lecteur, 4 Mes chansons, 5 Profil |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -121,20 +121,20 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 
 | Écran / fenêtre / menu | Famille | Objectif | Capture avant | Statut | Lot d'application | Remarque |
 |---|---|---|---|---|---|---|
-| Navigation 3 rubriques | onglets | Passer entre Tirage, Mes chansons et Profil | tel-clair-01-tirage.png, pc-clair-01-tirage.png | à traiter | | barre en bas sur téléphone, en haut sur PC et télé |
+| Navigation 3 rubriques | onglets | Passer entre Tirage, Mes chansons et Profil | tel-clair-01-tirage.png, pc-clair-01-tirage.png | validé | maquettes/lot1-tirage.html | barre en bas sur téléphone, en haut sur PC et télé |
 | Écran de démarrage télé | écran | Faire patienter avec le logo au lancement sur la télé | aucune | à traiter | | |
-| Tirage · accueil | écran | Lancer un tirage d'un seul geste et voir le résumé des réglages | tel-clair-01-tirage.png, tv-01-tirage.png | à traiter | | + mini-classement en soirée |
-| Tirage · animation | écran | Faire le spectacle (roue des participants, roue des ambiances, défilement) et pouvoir le sauter | aucune | à traiter | | |
-| Tirage · résultat | écran | Voir la chanson tirée et lancer la vidéo | tel-clair-02-resultat.png | à traiter | | seul : Autre chanson ; à plusieurs : jokers, Passer son tour |
-| Réglages du tirage | panneau | Choisir qui chante, d'où viennent les chansons, l'ambiance, le mode de soirée, les filtres avancés | tv-02-reglages.png, tel-clair-04-filtres.png | à traiter | | |
-| Participants | fenêtre | Ajouter ou retirer des amis et des invités | tel-clair-05-participants.png | à traiter | | |
-| Playlists | fenêtre | Choisir une ou plusieurs playlists Deezer | tel-clair-06-playlists.png | à traiter | | |
-| Pas de version karaoké | message | Expliquer qu'aucune vidéo karaoké n'existe et tirer une autre chanson sans joker | aucune | à traiter | | |
+| Tirage · accueil | écran | Lancer un tirage d'un seul geste et voir le résumé des réglages | tel-clair-01-tirage.png, tv-01-tirage.png | validé | maquettes/lot1-tirage.html | + mini-classement en soirée |
+| Tirage · animation | écran | Faire le spectacle (roue des participants, roue des ambiances, défilement) et pouvoir le sauter | aucune | validé | maquettes/lot1-tirage.html | |
+| Tirage · résultat | écran | Voir la chanson tirée et lancer la vidéo | tel-clair-02-resultat.png | validé | maquettes/lot1-tirage.html | seul : Autre chanson ; à plusieurs : jokers, Passer son tour |
+| Réglages du tirage | panneau | Choisir qui chante, d'où viennent les chansons, l'ambiance, le mode de soirée, les filtres avancés | tv-02-reglages.png, tel-clair-04-filtres.png | validé | maquettes/lot1-tirage.html | |
+| Participants | fenêtre | Ajouter ou retirer des amis et des invités | tel-clair-05-participants.png | validé | maquettes/lot1-tirage.html | |
+| Playlists | fenêtre | Choisir une ou plusieurs playlists Deezer | tel-clair-06-playlists.png | validé | maquettes/lot1-tirage.html | |
+| Pas de version karaoké | message | Expliquer qu'aucune vidéo karaoké n'existe et tirer une autre chanson sans joker | aucune | validé | maquettes/lot1-tirage.html | |
 | Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | à traiter | | nouveau (jeu) ; fenêtre à part après “Lancer la vidéo”, bouton “C'est parti” |
 | Rebondissements | fenêtre | Annoncer et jouer un rebondissement (mystère, cadeau, relais, chœur, blind test, roue de la fortune, vol de joker) | aucune | à traiter | | nouveau (jeu) |
 | Jokers | panneau | Voir ses jokers et en utiliser un (dont « Au choix » : 3 chansons proposées) | aucune | à traiter | | nouveau (jeu) |
 | Points gagnés | message | Montrer « +15 » après chaque chanson | aucune | à traiter | | nouveau (jeu) |
-| Mini-classement | panneau | Voir les points de la soirée depuis le tirage | aucune | à traiter | | nouveau (jeu) |
+| Mini-classement | panneau | Voir les points de la soirée depuis le tirage | aucune | validé | maquettes/lot1-tirage.html | nouveau (jeu) |
 | Terminer la soirée et podium | fenêtre | Confirmer la fin de soirée et fêter le podium | aucune | à traiter | | nouveau (jeu) |
 | Lecteur vidéo | écran | Chanter sur la vidéo karaoké (lecture/pause, −10 s, +10 s, Autre vidéo, rappel du défi) | tel-clair-03-lecteur.png | à traiter | | rideaux de démarrage, pause et fin |
 | Mes chansons | liste | Chercher, retrouver et ajouter des chansons, puis piocher dans « Idées pour vous » | tel-clair-07-catalogue.png, tel-clair-10-ajouter.png, pc-clair-02-catalogue.png | à traiter | | |
@@ -388,6 +388,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 4 | Décision | Pas d'ampoules autour des roues (signature limitée à vidéo, pochette tirée, podium) | choix du propriétaire | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Résultat : plus d'ambiance ni de pastille Extrait (l'extrait se lance seul) ; Jokers et Passer son tour en deux boutons secondaires égaux, compte de jokers en pastille ; télé : plus d'« Ajouter à mes chansons » ni de mention de playlist | écran plus simple | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Réglages du tirage sur la télé : même principe visuel que le téléphone (avatars, tuiles), en plein écran 2 colonnes | plus visuel que la liste | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Télé : 24 px minimum entre deux éléments sélectionnables, 32 px entre groupes ; on retire du contenu plutôt que de serrer | le focus agrandi empiétait sur les voisins (retour du propriétaire) | 💬 demandé |
 
 ## Journal de preuves
 
@@ -400,6 +401,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 3 séries 1-2 | 03, 09, 04 | — | travail/variantes-typo.html (capture 1440 px regardée) | terminée | oui |
 | 3 série 3 | 05, 08 | contrastes WCAG calculés (tous ≥ 4,5:1) | travail/variantes-couleurs.html (capture 1440 px regardée) | terminée | oui |
 | 3 série 4 | 06, 08, 09 | — | travail/variantes-forme.html (capture 1440 px regardée) | terminée | oui |
+| 4 paquet 1 Tirage | 00, 06 | generer.py --strict : 0 slot non rempli ; controle.py : 12 ✅ 1 ⚠️ 0 ❌ (lexique : « titre » dans des noms de champs) ; vérifications Playwright du paquet : 0 erreur, 0 débordement, focus télé ≥ 13 px de ses voisins | maquettes/lot1-tirage.html (15 puis 14 cadres, 3 tours de retours du propriétaire, captures regardées à 1440 px) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
@@ -411,8 +413,8 @@ Sans objet (livraison : maquettes, puis issues de travail).
 |---|---|---|
 | Variables CSS (`tokens.css`) | ui-ux-kararoulette/tokens.css | 2026-12-19 |
 | Version Tailwind (si le projet l'utilise) | sans objet | |
-| Page d'aperçu (`apercu.html`) | (étape 4) | |
-| Écrans (`ecrans.html`) | (étape 4) | |
+| Page d'aperçu (`apercu.html`) | ui-ux-kararoulette/apercu.html | 2026-12-19 |
+| Écrans (`ecrans.html`) | ui-ux-kararoulette/ecrans.html (générique) + maquettes/lot1-tirage.html | 2026-12-19 |
 
 ## Livré réellement
 
