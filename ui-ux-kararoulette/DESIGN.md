@@ -389,6 +389,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 4 | Décision | Résultat : plus d'ambiance ni de pastille Extrait (l'extrait se lance seul) ; Jokers et Passer son tour en deux boutons secondaires égaux, compte de jokers en pastille ; télé : plus d'« Ajouter à mes chansons » ni de mention de playlist | écran plus simple | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Réglages du tirage sur la télé : même principe visuel que le téléphone (avatars, tuiles), en plein écran 2 colonnes | plus visuel que la liste | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Télé : 24 px minimum entre deux éléments sélectionnables, 32 px entre groupes ; on retire du contenu plutôt que de serrer | le focus agrandi empiétait sur les voisins (retour du propriétaire) | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Podium : gagnants posés sur leur marche (la marche ne porte que la médaille), plus de ligne « Bonus courage » ; écarts minimum 8 px entre éléments, 16 px dans un bloc, 24 px entre groupes | podium jugé « cheap », espaces trop serrés (retour du propriétaire) | 💬 demandé |
 
 ## Journal de preuves
 

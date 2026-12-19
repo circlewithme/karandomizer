@@ -239,40 +239,40 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .c-d{background:var(--state-success)}
 
 /* ---------- podium ---------- */
-.podium{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
-.pod-title{margin:0 0 calc(var(--space-1) * -1);font-size:var(--f4);line-height:1}
-.pod-row{display:flex;align-items:flex-end;justify-content:center;gap:var(--space-5);position:relative;z-index:1}
-.pod-col{display:flex;align-items:flex-end}
-/* hauteurs visibles (cadre d'ampoules compris pour la 1re) : 318 / 229 / 165 px = 100 / 72 / 52 % */
-.step{position:relative;display:flex;overflow:hidden;background:var(--bg-elevated);border-radius:var(--radius-sm) var(--radius-sm) 0 0}
-.step.s1{width:200px;height:254px}
-.step.s2{width:184px;height:229px;box-shadow:inset 0 var(--space-1) 0 var(--neutral-200)}
-.step.s3{width:168px;height:165px;box-shadow:inset 0 var(--space-1) 0 var(--podium-bronze)}
-.step-in{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);width:100%;height:100%;padding:0 var(--space-2)}
+/* ---------- podium : gagnants posés sur leur marche (la marche ne porte que la médaille) ---------- */
+.podium{display:flex;flex-direction:column;align-items:center;padding:var(--layout-tv-safe-y) var(--layout-tv-safe) calc(var(--space-6) + var(--space-2))}
+.pod-title{margin:0;font-size:var(--f4);line-height:var(--leading-tight)}
+.pod-row{display:flex;align-items:flex-end;justify-content:center;gap:var(--space-2);position:relative;z-index:1;margin-top:var(--space-6)}
+.pod-col{display:flex;flex-direction:column;align-items:center}
 .pod-av{position:relative;display:inline-flex;flex:none}
 .pod-crown{position:absolute;top:calc(var(--space-2) * -1);right:calc(var(--space-2) * -1);font-size:var(--ic);line-height:1;color:var(--accent)}
-.step-name{font-size:var(--f1);font-weight:var(--weight-strong);line-height:1}
-.step-pts{font-family:var(--font-heading);font-weight:400;font-size:var(--f1);line-height:1;color:var(--accent)}
+.step-name{margin-top:var(--space-2);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-normal);text-align:center}
+.step-pts{margin-top:var(--space-1);font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--accent)}
+.pod-col > .step,.pod-col > .bulbs{margin-top:var(--space-4)}
+.step{position:relative;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;background:var(--bg-elevated);border-radius:var(--radius-sm) var(--radius-sm) 0 0;padding-top:var(--space-4)}
+.step.s1{width:240px;height:88px}
+.step.s2{width:240px;height:96px;box-shadow:inset 0 var(--space-1) 0 var(--neutral-200)}
+.step.s3{width:240px;height:64px;padding-top:0;align-items:center;box-shadow:inset 0 var(--space-1) 0 var(--podium-bronze)}
 .step-medal{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-full);font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;background:var(--accent);color:var(--text-on-accent)}
 .s2 .step-medal{background:var(--neutral-200);color:var(--neutral-900)}
 .s3 .step-medal{background:var(--podium-bronze);color:var(--neutral-950)}
-.pod-note{font-size:var(--f1);color:var(--text-muted);text-align:center;line-height:1}
-.podium .btn-main{font-size:var(--f1);padding:0 var(--space-6);margin-top:var(--space-4)}
+.step.s3 .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f1)}
+.bulbs.sm{padding:var(--space-5)}
+.bulbs.sm .bulb{width:12px;height:12px}
+.podium .btn-main{font-size:var(--f1);padding:0 var(--space-6);margin-top:calc(var(--space-6) + var(--space-1))}
 
 /* podium téléphone */
-.phone.podium{justify-content:flex-start;gap:0;padding:var(--space-5) var(--space-2) var(--space-4)}
-.pod-center{flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.phone .pod-title{font-size:var(--f5);margin-bottom:0}
+.phone.podium{align-items:stretch;padding:var(--space-5) var(--space-4) var(--space-4)}
+.pod-center{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .phone .pod-row{gap:var(--space-2);margin-top:var(--space-6)}
-.phone .step.s1{width:120px;height:246px}
-.phone .step.s2{width:88px;height:223px}
-.phone .step.s3{width:84px;height:161px}
-.phone .step-in{padding:var(--space-1);gap:var(--space-1)}
+.phone .step.s1{width:92px;height:116px}
+.phone .step.s2{width:92px;height:130px}
+.phone .step.s3{width:92px;height:90px}
 .phone .step-name{font-size:var(--f2)}
 .phone .step-pts{font-size:var(--f3)}
-.phone .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f3)}
-.phone .pod-note{margin-top:var(--space-5);line-height:var(--leading-normal)}
-.phone.podium .btn-main{width:auto;align-self:stretch;margin:0 var(--space-2);min-height:var(--target-touch);font-size:var(--f2)}
+.phone .step-medal,.phone .step.s3 .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f3)}
+.phone .step.s3{padding-top:var(--space-4);align-items:flex-start}
+.phone.podium .btn-main{width:100%;min-height:var(--target-touch);font-size:var(--f2);margin-top:0}
 </style>
 </head>
 <body>
@@ -671,51 +671,36 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 <figure data-inventaire="Terminer la soirée et podium">
   <div class="ecran tv podium">
     <span class="confetti c-a" style="left:3%;top:8%;width:14px;height:14px;transform:rotate(18deg)"></span>
-    <span class="confetti c-b round" style="left:7%;top:28%;width:12px;height:12px"></span>
+    <span class="confetti c-b round" style="left:5%;top:30%;width:12px;height:12px"></span>
     <span class="confetti c-c" style="left:2%;top:52%;width:16px;height:8px;transform:rotate(-24deg)"></span>
-    <span class="confetti c-d round" style="left:6%;top:74%;width:12px;height:12px"></span>
-    <span class="confetti c-a round" style="left:4%;top:90%;width:10px;height:10px"></span>
-    <span class="confetti c-a" style="left:91%;top:10%;width:12px;height:16px;transform:rotate(32deg)"></span>
+    <span class="confetti c-d round" style="left:4%;top:74%;width:12px;height:12px"></span>
+    <span class="confetti c-a round" style="left:3%;top:90%;width:10px;height:10px"></span>
+    <span class="confetti c-a" style="left:94%;top:10%;width:12px;height:16px;transform:rotate(32deg)"></span>
     <span class="confetti c-b round" style="left:93%;top:32%;width:12px;height:12px"></span>
-    <span class="confetti c-d" style="left:90%;top:56%;width:14px;height:8px;transform:rotate(-16deg)"></span>
+    <span class="confetti c-d" style="left:95%;top:56%;width:12px;height:8px;transform:rotate(-16deg)"></span>
     <span class="confetti c-c round" style="left:94%;top:74%;width:10px;height:10px"></span>
-    <span class="confetti c-a round" style="left:91%;top:90%;width:10px;height:10px"></span>
+    <span class="confetti c-a round" style="left:96%;top:90%;width:10px;height:10px"></span>
     <h2 class="pod-title bungee">PODIUM</h2>
     <div class="pod-row">
       <div class="pod-col">
-        <div class="step s2">
-          <div class="step-in">
-            <span class="pod-av"><span class="av av64" data-av="micro:magenta"></span></span>
-            <div class="step-name">Toi</div>
-            <div class="step-pts">70</div>
-            <span class="step-medal">2</span>
-          </div>
-        </div>
-      </div>
-      <div class="pod-col one">
-        <div class="bulbs">
-          <div class="step s1">
-            <div class="step-in">
-              <span class="pod-av"><span class="av av80" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
-              <div class="step-name">Léa</div>
-              <div class="step-pts">85</div>
-              <span class="step-medal">1</span>
-            </div>
-          </div>
-        </div>
+        <span class="pod-av"><span class="av av64" data-av="micro:magenta"></span></span>
+        <div class="step-name">Toi</div>
+        <div class="step-pts">70</div>
+        <div class="step s2"><span class="step-medal">2</span></div>
       </div>
       <div class="pod-col">
-        <div class="step s3">
-          <div class="step-in">
-            <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
-            <div class="step-name">Karim</div>
-            <div class="step-pts">55</div>
-            <span class="step-medal">3</span>
-          </div>
-        </div>
+        <span class="pod-av"><span class="av av72" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
+        <div class="step-name">Léa</div>
+        <div class="step-pts">85</div>
+        <div class="bulbs sm"><div class="step s1"><span class="step-medal">1</span></div></div>
+      </div>
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
+        <div class="step-name">Karim</div>
+        <div class="step-pts">55</div>
+        <div class="step s3"><span class="step-medal">3</span></div>
       </div>
     </div>
-    <div class="pod-note">Bonus courage : +5 par joker non utilisé (déjà compté)</div>
     <button class="btn btn-main tv-focus">Nouvelle soirée</button>
   </div>
   <figcaption>Podium — télé 960×540</figcaption>
@@ -737,39 +722,24 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
     <h2 class="pod-title bungee">PODIUM</h2>
     <div class="pod-row">
       <div class="pod-col">
-        <div class="step s2">
-          <div class="step-in">
-            <span class="pod-av"><span class="av av72" data-av="micro:magenta"></span></span>
-            <div class="step-name">Toi</div>
-            <div class="step-pts">70</div>
-            <span class="step-medal">2</span>
-          </div>
-        </div>
-      </div>
-      <div class="pod-col one">
-        <div class="bulbs">
-          <div class="step s1">
-            <div class="step-in">
-              <span class="pod-av"><span class="av av88" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
-              <div class="step-name">Léa</div>
-              <div class="step-pts">85</div>
-              <span class="step-medal">1</span>
-            </div>
-          </div>
-        </div>
+        <span class="pod-av"><span class="av av72" data-av="micro:magenta"></span></span>
+        <div class="step-name">Toi</div>
+        <div class="step-pts">70</div>
+        <div class="step s2"><span class="step-medal">2</span></div>
       </div>
       <div class="pod-col">
-        <div class="step s3">
-          <div class="step-in">
-            <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
-            <div class="step-name">Karim</div>
-            <div class="step-pts">55</div>
-            <span class="step-medal">3</span>
-          </div>
-        </div>
+        <span class="pod-av"><span class="av av88" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
+        <div class="step-name">Léa</div>
+        <div class="step-pts">85</div>
+        <div class="bulbs"><div class="step s1"><span class="step-medal">1</span></div></div>
+      </div>
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
+        <div class="step-name">Karim</div>
+        <div class="step-pts">55</div>
+        <div class="step s3"><span class="step-medal">3</span></div>
       </div>
     </div>
-    <div class="pod-note">Bonus courage : +5 par joker non utilisé (déjà compté)</div>
     </div>
     <button class="btn btn-main">Nouvelle soirée</button>
   </div>
@@ -799,11 +769,12 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
   document.querySelectorAll('.bulbs').forEach(function(b){
     var inner = b.firstElementChild;
     if (!inner) return;
-    var d = b.closest('.phone') ? 12 : 16;
-    var W = inner.offsetWidth + 32, H = inner.offsetHeight + 32;
+    var pad = parseFloat(getComputedStyle(b).paddingLeft) || 32;
+    var d = b.closest('.phone') ? 12 : (b.classList.contains('sm') ? 12 : 16);
+    var W = inner.offsetWidth + pad, H = inner.offsetHeight + pad;
     var nW = Math.max(1, Math.round(W / (2.5 * d)));
     var nH = Math.max(1, Math.round(H / (2.5 * d)));
-    var base = 16, pts = [], k;
+    var base = pad / 2, pts = [], k;
     for (k = 0; k < nW; k++) pts.push([base + W * k / nW, base]);
     for (k = 0; k < nH; k++) pts.push([base + W, base + H * k / nH]);
     for (k = 0; k < nW; k++) pts.push([base + W - W * k / nW, base + H]);
