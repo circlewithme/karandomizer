@@ -197,7 +197,7 @@ Sans objet (mode Refondre).
 | Lancer la vidéo | fréquente | importante | bouton principal du résultat et de la fiche |
 | C'est parti (carte défi) | fréquente en soirée | importante | bouton principal de la carte défi, démarre la vidéo |
 | Autre chanson (seul) / jokers (à plusieurs) | fréquente | secondaire | bouton secondaire sous « Lancer la vidéo » |
-| Passer son tour | rare | secondaire | petit lien en bas du résultat |
+| Passer son tour | rare | secondaire | bouton secondaire à côté de « Jokers », sous « Lancer la vidéo » |
 | Ajouter à mes chansons (chanson de playlist) | rare | secondaire | petit bouton discret du résultat |
 | Lecture/pause, −10 s, +10 s | fréquente | importante | rangée du lecteur, lecture/pause au centre |
 | Autre vidéo | rare | secondaire | lien discret du lecteur |
@@ -207,7 +207,7 @@ Sans objet (mode Refondre).
 | Filtres et tri de Mes chansons | rare | secondaire | une rangée sous la recherche |
 | Modifier une chanson | fréquente | secondaire | directement dans la fiche |
 | Supprimer une chanson | rare | secondaire (dangereuse) | lien en bas de la fiche, avec confirmation |
-| Terminer la soirée | rare | importante | lien sous le mini-classement, fenêtre Oui / Non |
+| Terminer la soirée | rare | importante | ligne en bas des réglages du tirage, fenêtre Oui / Non |
 | Compte, amis, Importer, Sauvegarde | rare | secondaire | sections de Profil |
 | Options développeur | très rare | secondaire | cachées (7 appuis sur la version) |
 
@@ -380,6 +380,14 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 3 | Décision | Icônes pleines (Phosphor fill) | se voient mieux de loin, une seule famille (conseil suivi) | 💬 demandé |
 | 2026-12-19 | 3 | Décision | Logo gardé tel quel | conseil : simplifier pour le petit format ; choix du propriétaire | 💬 demandé |
 | 2026-12-19 | 3 | Décision | Spectacle aux moments forts (points, podium, roues ; sobre ailleurs) | ambiance jeu télévisé sans gêner la vidéo (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Fabrication des maquettes : générateur pour la planche de style, écrans de jeu dessinés à la main (maquettes/) | le générateur ne sait pas dessiner roue, pochette à ampoules, lecteur | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Focus télé : double anneau prune puis jaune | un halo jaune ne se voit pas sur un bouton jaune | ✅ réglé d'office |
+| 2026-12-19 | 4 | Contestation | « Tirer au sort » en roulette ronde avec texte en Bungee (exception à « jamais de Bungee dans les boutons ») | demande du propriétaire (l'ancien bouton rond avait plus de caractère) ; seul bouton concerné | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Bouton des réglages du tirage : libellé + pastilles visuelles (avatars empilés, source, mode, ambiance) au lieu du résumé écrit | se lit d'un coup d'œil | 💬 demandé |
+| 2026-12-19 | 4 | Décision | « Terminer la soirée » rangé en bas des réglages du tirage (plus sur l'accueil) | action rare | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Pas d'ampoules autour des roues (signature limitée à vidéo, pochette tirée, podium) | choix du propriétaire | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Résultat : plus d'ambiance ni de pastille Extrait (l'extrait se lance seul) ; Jokers et Passer son tour en deux boutons secondaires égaux, compte de jokers en pastille ; télé : plus d'« Ajouter à mes chansons » ni de mention de playlist | écran plus simple | 💬 demandé |
+| 2026-12-19 | 4 | Décision | Réglages du tirage sur la télé : même principe visuel que le téléphone (avatars, tuiles), en plein écran 2 colonnes | plus visuel que la liste | 💬 demandé |
 
 ## Journal de preuves
 

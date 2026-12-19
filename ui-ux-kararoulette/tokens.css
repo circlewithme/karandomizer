@@ -81,7 +81,7 @@
   --border: var(--neutral-400);        /* alias de --border-strong (≥ 3:1) */
   --border-strong: var(--neutral-400); /* champs et boutons secondaires (≥ 3:1) */
   --focus-ring-color: var(--accent);   /* anneau autour de l'élément sélectionné (télécommande) */
-  --focus-ring: 0 0 0 3px var(--focus-ring-color);
+  --focus-ring: 0 0 0 4px var(--bg), 0 0 0 8px var(--focus-ring-color); /* anneau prune puis jaune, visible même sur un bouton jaune */
   --focus-scale: 1.05;                 /* agrandissement du focus télé, un seul élément à la fois */
 
   /* ---------------------------------------------------------------------
