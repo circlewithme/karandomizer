@@ -6,7 +6,7 @@
 |---|---|
 | Dernière étape terminée | 2/5 · Profil de départ (+ schéma du déroulé de soirée validé) |
 | Mode | conception |
-| Prochaine action | étape 3 · séries 1-2 : choix de la police du texte et de la place de Bungee (travail/variantes-typo.html) |
+| Prochaine action | étape 3 · série 3 : couleurs (travail/variantes-couleurs.html) |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -287,7 +287,8 @@ Rien n'est retiré sans accord.
 
 | Réglage | Contenu | Statut |
 |---|---|---|
-| Polices | 2 maximum : Bungee (titres, 🔒 issue #26) + une police de texte à choisir | ✅ / 🔒 |
+| Polices | Bungee (titres courts, chiffres des points, podium) + Manrope (tout le texte, boutons compris) ; secours `system-ui, sans-serif` | 🔒 Bungee (issue #26) · 💬 Manrope demandé |
+| Bungee jusqu'où | titres et points seulement, jamais dans les boutons | 💬 demandé |
 | Graisses | 400 texte courant, 600 boutons, libellés et chiffres ; jamais de 300 ni de 3e graisse | ✅ réglé d'office |
 | Échelle téléphone | légende 13 · texte 17 · titre de carte 20 · titre de section 22 · grand titre 28 px | ✅ réglé d'office |
 | Échelle PC | légende 14 · texte 16 · titre de carte 20 · titre de section 24 · grand titre 32 px (soirée possible sur grand écran) | ✅ réglé d'office |
@@ -299,6 +300,11 @@ Rien n'est retiré sans accord.
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Thème | sombre seul, sur toutes les plateformes, pas de bascule | 🔒 étape 0 |
+| Couleurs gardées | magenta #d4145a, jaune #ffd23f, prune #23081d | 🔒 issue #26 |
+| Contraste | AA : texte 4,5:1, grand texte et bordures de composants 3:1, vérifié sur chaque couple affiché | ✅ réglé d'office |
+| Familles | 1 accent + gris teintés prune + 4 états (succès, avertissement, erreur, info), toujours avec un mot ou une icône | ✅ réglé d'office |
+| Portée de l'accent | moyenne : bouton principal, sélection, focus télé, onglet actif | ✅ (divertissement) |
 
 ### Formes
 
@@ -349,6 +355,8 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 1 | Décision | Défi dans une fenêtre à part après “Lancer la vidéo” | effet de surprise, au prix d'un appui de plus (conseil : sur le résultat) | 💬 demandé |
 | 2026-12-19 | 1 | Décision | Après les points, retour au Tirage (pas de roue qui repart seule) | petite pause entre deux chansons | 💬 demandé |
 | 2026-12-19 | 1 | Décision | Mini-classement toujours visible sur l'accueil du Tirage en soirée | entretient la compétition | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Police du texte : Manrope | nette, chiffres bien dessinés, ne se bat pas avec Bungee (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Bungee pour titres et points seulement | boutons lisibles, surtout à la télé (conseil suivi) | 💬 demandé |
 
 ## Journal de preuves
 
@@ -358,6 +366,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 1 UX | 01, 12 | appuis comptés à la main dans l'appli (Playwright, téléphone 390 px) | travail/audit-parcours.html (capture 1440 px regardée) | terminée | oui |
 | 2 Profil | 10-profils-references (index), profils spotify-mobile, netflix, plex, duolingo ; 10-liste-noire (éléments de caractère) | — | travail/variantes-profils.html (capture 1440 px regardée) | terminée | oui |
 | 1b Schéma de soirée | 01 | — | travail/parcours-soiree.html (capture 1440 px regardée) | terminée | oui |
+| 3 séries 1-2 | 03, 09, 04 | — | travail/variantes-typo.html (capture 1440 px regardée) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 

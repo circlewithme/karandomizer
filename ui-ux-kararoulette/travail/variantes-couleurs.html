@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · Choix des couleurs</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26, étape 3, série 3). -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Manrope",system-ui,sans-serif;font-size:16px;line-height:1.5;background:#120410;color:#f6ebf2}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 80px}
+h1{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:28px;line-height:1.2;color:#ffd23f;margin:0 0 28px}
+h2{font-size:22px;line-height:1.25;font-weight:600;margin:48px 0 18px;color:#fff}
+h2:first-of-type{margin-top:0}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}
+.cols.deux{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+@media(max-width:1000px){.cols,.cols.deux{grid-template-columns:1fr}}
+.col h3{font-size:17px;font-weight:600;color:#fff;margin:0 0 10px}
+.note{font-size:14px;color:#c9b2c0;margin:10px 0 0}
+.wcag{font-size:11.5px;line-height:1.45;color:#b9a3b0;margin:4px 0 0}
+
+/* maquette de téléphone 320 px */
+.tel{width:320px;max-width:100%;background:var(--bg,#23081d);border-radius:16px;padding:16px;color:var(--tx,#f6ebf2);font-family:"Manrope",system-ui,sans-serif;box-shadow:0 0 0 1px #3a1e33}
+.bungee{font-family:"Bungee",system-ui,sans-serif;font-weight:400}
+.band{margin:-16px -16px 14px;padding:10px 16px;border-radius:16px 16px 0 0;background:var(--band,#d4145a);color:#fff}
+.band .bungee{font-size:18px;line-height:1.15}
+.qui{font-size:15px;font-weight:600;margin:0 0 10px}
+.fiche{display:flex;gap:12px;align-items:center}
+.poc{flex:none;width:96px;height:96px;border-radius:12px;background:#4a1d3e}
+.fiche-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.titre-ch{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:24px;line-height:1.15;color:#ffd23f}
+.artiste{font-size:15px}
+.tuiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.tuile{height:48px;display:flex;align-items:center;justify-content:center;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;background:var(--tile,#34112c);border:1px solid var(--tile-bd,#5a2a4c);color:var(--tx,#f6ebf2)}
+.tuile.sel{background:var(--sel-bg,#ffd23f);border-color:var(--sel-bg,#ffd23f);color:var(--sel-tx,#23081d)}
+.btnp{height:48px;display:flex;align-items:center;justify-content:center;border-radius:16px;border:0;border-bottom:4px solid var(--p-edge,#c9a100);background:var(--p-bg,#ffd23f);color:var(--p-tx,#23081d);font-family:"Manrope",system-ui,sans-serif;font-weight:600;font-size:17px;line-height:1.1}
+.btns{height:48px;display:flex;align-items:center;justify-content:center;border-radius:16px;border:2px solid var(--tx,#f6ebf2);background:transparent;color:var(--tx,#f6ebf2);font-weight:600;font-size:17px;line-height:1.1;margin-top:10px}
+.classe{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;font-size:15px;font-weight:600}
+.classe .bungee{font-size:14px;font-weight:400;color:var(--muted,#d8b9cc)}
+.erreur{margin:12px 0 0;font-size:14px;font-weight:600;line-height:1.35;color:#ff6b5b}
+.tabs{display:flex;gap:6px;margin:14px -16px -16px;padding:10px 16px;border-top:1px solid var(--line,#4a2540);border-radius:0 0 16px 16px;background:var(--tabbar,#1a0616)}
+.tab{flex:1;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:600;color:var(--muted,#d8b9cc);white-space:nowrap}
+.tab.act{background:var(--sel-bg,#ffd23f);color:var(--sel-tx,#23081d)}
+
+/* section 2A : ambiances en couleur */
+.amb-c .tuile.ci{background:#2b0d24;border-color:var(--c);color:var(--c)}
+.amb-c .tuile.ci.jaune{--c:#ffd23f}
+.amb-c .tuile.ci.orange{--c:#ff8a3d}
+.amb-c .tuile.ci.rose{--c:#ff6fae}
+
+/* variante B1 : magenta pour agir */
+.v-magenta{--p-bg:#d4145a;--p-edge:#9c0d41;--p-tx:#ffffff;--sel-bg:#d4145a;--sel-tx:#ffffff;--band:#34112c}
+
+/* section 3 : fonds */
+.v-prune{--bg:#23081d;--tile:#34112c;--tile-bd:#5a2a4c;--line:#4a2540;--tabbar:#1a0616}
+.v-noir{--bg:#12050f;--tile:#23081d;--tile-bd:#4a1d3e;--line:#34112c;--tabbar:#0b0308}
+</style></head>
+<body><main>
+
+<h1>Kararoulette · Choix des couleurs</h1>
+
+<h2>Quelle couleur pour les actions ?</h2>
+<div class="cols">
+
+  <div class="col">
+    <h3>A · Jaune pour agir</h3>
+    <div class="tel">
+      <div class="band"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt"><span class="titre-ch">Africa</span><span class="artiste">Toto</span></div>
+      </div>
+      <div class="tuiles">
+        <div class="tuile sel">Au hasard</div>
+        <div class="tuile">🕺 Ça danse</div>
+        <div class="tuile">🎸 Ça envoie</div>
+        <div class="tuile">💔 Émotion</div>
+      </div>
+      <div class="btnp">Lancer la vidéo</div>
+      <div class="btns">Jokers (2)</div>
+      <div class="classe"><span class="bungee">Classement</span><span>Léa 35</span></div>
+      <p class="erreur">⚠ Pas de version karaoké pour cette chanson</p>
+      <div class="tabs"><span class="tab act">Tirage</span><span class="tab">Mes chansons</span><span class="tab">Profil</span></div>
+    </div>
+    <p class="note">Le jaune = ce qu'on touche. Le magenta = la marque.</p>
+    <p class="wcag">Contrastes : bouton principal 12,9:1 · texte courant 16,1:1 · texte atténué 10,4:1 · erreur 6,7:1 · logo blanc sur magenta 5,2:1.</p>
+  </div>
+
+  <div class="col">
+    <h3>B · Magenta pour agir</h3>
+    <div class="tel v-magenta">
+      <div class="band"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt"><span class="titre-ch">Africa</span><span class="artiste">Toto</span></div>
+      </div>
+      <div class="tuiles">
+        <div class="tuile sel">Au hasard</div>
+        <div class="tuile">🕺 Ça danse</div>
+        <div class="tuile">🎸 Ça envoie</div>
+        <div class="tuile">💔 Émotion</div>
+      </div>
+      <div class="btnp">Lancer la vidéo</div>
+      <div class="btns">Jokers (2)</div>
+      <div class="classe"><span class="bungee">Classement</span><span>Léa 35</span></div>
+      <p class="erreur">⚠ Pas de version karaoké pour cette chanson</p>
+      <div class="tabs"><span class="tab act">Tirage</span><span class="tab">Mes chansons</span><span class="tab">Profil</span></div>
+    </div>
+    <p class="note">Le magenta = ce qu'on touche. Le jaune = les titres et les points. Attention : le magenta est proche du rouge des erreurs.</p>
+    <p class="wcag">Contrastes : bouton principal 5,2:1 · texte courant 16,1:1 · texte atténué 10,4:1 · erreur 6,7:1 · logo blanc sur bandeau prune 14,3:1.</p>
+  </div>
+</div>
+
+<h2>Les ambiances en couleur ?</h2>
+<div class="cols deux">
+
+  <div class="col">
+    <h3>A · Une couleur par ambiance</h3>
+    <div class="tel amb-c">
+      <div class="band"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt"><span class="titre-ch">Africa</span><span class="artiste">Toto</span></div>
+      </div>
+      <div class="tuiles">
+        <div class="tuile sel">Au hasard</div>
+        <div class="tuile ci jaune">🕺 Ça danse</div>
+        <div class="tuile ci orange">🎸 Ça envoie</div>
+        <div class="tuile ci rose">💔 Émotion</div>
+      </div>
+      <div class="btnp">Lancer la vidéo</div>
+      <div class="btns">Jokers (2)</div>
+      <div class="classe"><span class="bungee">Classement</span><span>Léa 35</span></div>
+      <p class="erreur">⚠ Pas de version karaoké pour cette chanson</p>
+      <div class="tabs"><span class="tab act">Tirage</span><span class="tab">Mes chansons</span><span class="tab">Profil</span></div>
+    </div>
+    <p class="note">On reconnaît l'ambiance d'un coup d'œil, mais 3 couleurs de plus à l'écran.</p>
+    <p class="wcag">Contrastes : bouton principal 12,9:1 · texte courant 16,1:1 · texte atténué 10,4:1 · ambiances sur fond sombre : danse 12,3:1, envoie 7,6:1, émotion 6,9:1.</p>
+  </div>
+
+  <div class="col">
+    <h3>B · L'emoji suffit</h3>
+    <div class="tel">
+      <div class="band"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt"><span class="titre-ch">Africa</span><span class="artiste">Toto</span></div>
+      </div>
+      <div class="tuiles">
+        <div class="tuile sel">Au hasard</div>
+        <div class="tuile">🕺 Ça danse</div>
+        <div class="tuile">🎸 Ça envoie</div>
+        <div class="tuile">💔 Émotion</div>
+      </div>
+      <div class="btnp">Lancer la vidéo</div>
+      <div class="btns">Jokers (2)</div>
+      <div class="classe"><span class="bungee">Classement</span><span>Léa 35</span></div>
+      <p class="erreur">⚠ Pas de version karaoké pour cette chanson</p>
+      <div class="tabs"><span class="tab act">Tirage</span><span class="tab">Mes chansons</span><span class="tab">Profil</span></div>
+    </div>
+    <p class="note">Plus calme ; l'emoji et le mot disent l'ambiance.</p>
+    <p class="wcag">Contrastes : bouton principal 12,9:1 · texte courant 16,1:1 · texte atténué 10,4:1 · tuiles 14,3:1.</p>
+  </div>
+</div>
+
+<h2>Quel fond ?</h2>
+<div class="cols deux">
+
+  <div class="col">
+    <h3>A · Prune</h3>
+    <div class="tel v-prune">
+      <div class="band"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt"><span class="titre-ch">Africa</span><span class="artiste">Toto</span></div>
+      </div>
+      <div class="tuiles">
+        <div class="tuile sel">Au hasard</div>
+        <div class="tuile">🕺 Ça danse</div>
+        <div class="tuile">🎸 Ça envoie</div>
+        <div class="tuile">💔 Émotion</div>
+      </div>
+      <div class="btnp">Lancer la vidéo</div>
+      <div class="btns">Jokers (2)</div>
+      <div class="classe"><span class="bungee">Classement</span><span>Léa 35</span></div>
+      <p class="erreur">⚠ Pas de version karaoké pour cette chanson</p>
+      <div class="tabs"><span class="tab act">Tirage</span><span class="tab">Mes chansons</span><span class="tab">Profil</span></div>
+    </div>
+    <p class="note">L'ambiance actuelle, chaleureuse.</p>
+    <p class="wcag">Contrastes : bouton principal 12,9:1 · texte courant 16,1:1 · texte atténué 10,4:1 · tuiles 14,3:1 · erreur 6,7:1.</p>
+  </div>
+
+  <div class="col">
+    <h3>B · Presque noir</h3>
+    <div class="tel v-noir">
+      <div class="band"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt"><span class="titre-ch">Africa</span><span class="artiste">Toto</span></div>
+      </div>
+      <div class="tuiles">
+        <div class="tuile sel">Au hasard</div>
+        <div class="tuile">🕺 Ça danse</div>
+        <div class="tuile">🎸 Ça envoie</div>
+        <div class="tuile">💔 Émotion</div>
+      </div>
+      <div class="btnp">Lancer la vidéo</div>
+      <div class="btns">Jokers (2)</div>
+      <div class="classe"><span class="bungee">Classement</span><span>Léa 35</span></div>
+      <p class="erreur">⚠ Pas de version karaoké pour cette chanson</p>
+      <div class="tabs"><span class="tab act">Tirage</span><span class="tab">Mes chansons</span><span class="tab">Profil</span></div>
+    </div>
+    <p class="note">Plus “Netflix”, la vidéo et les pochettes ressortent plus.</p>
+    <p class="wcag">Contrastes : bouton principal 12,9:1 · texte courant 17,2:1 · texte atténué 11,1:1 · erreur 7,1:1.</p>
+  </div>
+</div>
+
+</main></body></html>
