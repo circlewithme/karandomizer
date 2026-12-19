@@ -17,7 +17,7 @@ h1{font-size:28px;line-height:1.2;margin:0 0 4px}
 .sw.amp{border:2px dashed #777;background:#fff}
 h2{font-size:22px;line-height:1.25;margin:44px 0 4px;border-top:2px solid #ccc;padding-top:22px}
 .lead{color:#222;margin:0 0 20px;font-weight:600}
-.grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 36px;align-items:start}
+.grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 36px;align-items:start;margin-top:24px}
 @media(max-width:1000px){.grille{grid-template-columns:1fr}}
 .carte{margin:0;position:relative;max-width:480px;width:100%}
 @media(min-width:1001px){.carte{margin:0 auto}}
@@ -150,6 +150,9 @@ figcaption p{margin:0;color:#444}
 .c13{background:#c9c9c9;align-items:center;justify-content:center}
 .fenetre{width:66%;background:#fff;border:1px solid #666;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 3px 10px rgba(0,0,0,.2)}
 .f-titre{font-size:15px;font-weight:800}
+.f-etq{align-self:flex-start;border:1px solid #666;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;color:#333}
+.f-defi{font-size:13px;font-weight:600}
+.fenetre .f-note{margin:0;font-size:9px;color:#555}
 .fenetre p{margin:0;font-size:11px;color:#333}
 .fenetre .rangee{justify-content:flex-end;gap:8px}
 .fenetre .btn{font-size:10px;padding:5px 10px}
@@ -234,7 +237,7 @@ figcaption p{margin:0;color:#444}
 
 <!-- SECTION B -->
 <h2>B · Une chanson (la boucle)</h2>
-<p class="lead">2 appuis par chanson : Tirer au sort, puis Lancer la vidéo. Tout le reste est automatique.</p>
+<p class="lead">2 appuis par chanson : Tirer au sort, puis Lancer la vidéo (3 avec un défi : C'est parti). Tout le reste est automatique.</p>
 <div class="grille">
 
   <!-- 3 -->
@@ -245,7 +248,7 @@ figcaption p{margin:0;color:#444}
       <div class="tour">Au tour de Léa</div>
       <div class="ok">Appuie sur OK pour passer</div>
     </div>
-    <figcaption><b>Animation</b><p>Roue des participants, puis roue des ambiances, puis défilement des titres. Un appui n'importe où saute au résultat.</p><span class="puis">→ puis l'écran 4 (ou 5 avec défi)</span></figcaption>
+    <figcaption><b>Animation</b><p>Roue des participants, puis roue des ambiances, puis défilement des titres. Un appui n'importe où saute au résultat.</p><span class="puis">→ puis l'écran 4</span></figcaption>
   </figure>
 
   <!-- 4 -->
@@ -263,29 +266,24 @@ figcaption p{margin:0;color:#444}
         <span class="lk">Passer son tour</span>
       </div>
     </div>
-    <figcaption><b>Résultat</b><p>Chanson normale (pas de défi ni de rebondissement). Les jokers remplacent “Autre chanson” à plusieurs.</p><span class="puis">→ puis l'écran 7 (ou 6 si on ouvre les jokers)</span></figcaption>
+    <figcaption><b>Résultat</b><p>Chanson normale (pas de défi ni de rebondissement). Les jokers remplacent “Autre chanson” à plusieurs.</p><span class="puis">→ puis l'écran 7 (ou 5 s'il y a un défi, 6 si on ouvre les jokers)</span></figcaption>
   </figure>
 
   <!-- 5 -->
   <figure class="carte">
     <span class="num">5</span>
-    <div class="ecran c4 c5">
-      <div class="gauche"><div class="poc amp"><span class="play">▶</span></div></div>
-      <div class="droite">
-        <div class="qui"><span class="av"></span>C'est à toi, Léa !</div>
-        <div class="titre-ch">Africa</div>
-        <div class="artiste">Toto</div>
-        <div class="amb">🕺 Ça danse</div>
-        <div class="carte-defi">
-          <span class="cd-etq">Défi Scène</span>
-          <span class="cd-txt">Fais chanter le refrain au public.</span>
-          <span class="cd-reussi">Réussi si tu vas jusqu'au bout : +10 et un joker</span>
+    <div class="ecran c13">
+      <div class="fenetre">
+        <span class="f-etq">Défi Scène</span>
+        <div class="f-defi">Fais chanter le refrain au public.</div>
+        <p class="f-note">Réussi si tu vas jusqu'au bout : +10 et un joker</p>
+        <div class="rangee">
+          <span class="btn main sel">C'est parti</span>
+          <span class="btn">Bouclier (refuser le défi)</span>
         </div>
-        <div class="btn main sel">Lancer la vidéo</div>
-        <div class="btn">Bouclier (refuser le défi)</div>
       </div>
     </div>
-    <figcaption><b>Résultat avec défi</b><p>Proposition : la carte défi fait partie du résultat, pour garder 2 appuis. À valider.</p><span class="puis">→ puis l'écran 7</span></figcaption>
+    <figcaption><b>Carte défi</b><p>S'ouvre après “Lancer la vidéo” quand la chanson a un défi. La vidéo démarre avec “C'est parti”. Retour = revenir au résultat.</p><span class="puis">→ puis l'écran 7</span></figcaption>
   </figure>
 
   <!-- 6 -->
@@ -457,10 +455,10 @@ figcaption p{margin:0;color:#444}
 </div>
 
 <div class="valider">
-  <h2>Points à valider</h2>
+  <h2>Décisions validées</h2>
   <ul>
-    <li>La carte défi est intégrée au résultat (écran 5), pour rester à 2 appuis par chanson.</li>
-    <li>Après les points, retour au Tirage : il faut appuyer sur “Tirer au sort” pour la personne suivante (pas de roue qui repart toute seule).</li>
+    <li>Le défi s'affiche dans une fenêtre à part, après “Lancer la vidéo” (écran 5).</li>
+    <li>Après les points, retour au Tirage : on appuie sur “Tirer au sort” pour la personne suivante.</li>
     <li>Le mini-classement est visible en permanence sur l'accueil du Tirage en soirée.</li>
   </ul>
 </div>

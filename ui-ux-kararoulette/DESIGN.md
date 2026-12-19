@@ -4,9 +4,9 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 2/5 · Profil de départ |
+| Dernière étape terminée | 2/5 · Profil de départ (+ schéma du déroulé de soirée validé) |
 | Mode | conception |
-| Prochaine action | (option proposée) schéma gris du parcours de soirée avec le jeu, puis étape 3 · Réglages UI, série 1 (densité) |
+| Prochaine action | étape 3 · Réglages UI, série 1 (densité) |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -130,7 +130,7 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 | Participants | fenêtre | Ajouter ou retirer des amis et des invités | tel-clair-05-participants.png | à traiter | | |
 | Playlists | fenêtre | Choisir une ou plusieurs playlists Deezer | tel-clair-06-playlists.png | à traiter | | |
 | Pas de version karaoké | message | Expliquer qu'aucune vidéo karaoké n'existe et tirer une autre chanson sans joker | aucune | à traiter | | |
-| Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | à traiter | | nouveau (jeu) |
+| Carte défi | fenêtre | Annoncer le défi avant la vidéo | aucune | à traiter | | nouveau (jeu) ; fenêtre à part après “Lancer la vidéo”, bouton “C'est parti” |
 | Rebondissements | fenêtre | Annoncer et jouer un rebondissement (mystère, cadeau, relais, chœur, blind test, roue de la fortune, vol de joker) | aucune | à traiter | | nouveau (jeu) |
 | Jokers | panneau | Voir ses jokers et en utiliser un (dont « Au choix » : 3 chansons proposées) | aucune | à traiter | | nouveau (jeu) |
 | Points gagnés | message | Montrer « +15 » après chaque chanson | aucune | à traiter | | nouveau (jeu) |
@@ -195,6 +195,7 @@ Sans objet (mode Refondre).
 | Ouvrir les réglages du tirage | rare (début de soirée) | importante | le résumé sous le gros bouton est le bouton |
 | Passer l'animation | fréquente | secondaire | un appui n'importe où (OK, clic, toucher) |
 | Lancer la vidéo | fréquente | importante | bouton principal du résultat et de la fiche |
+| C'est parti (carte défi) | fréquente en soirée | importante | bouton principal de la carte défi, démarre la vidéo |
 | Autre chanson (seul) / jokers (à plusieurs) | fréquente | secondaire | bouton secondaire sous « Lancer la vidéo » |
 | Passer son tour | rare | secondaire | petit lien en bas du résultat |
 | Ajouter à mes chansons (chanson de playlist) | rare | secondaire | petit bouton discret du résultat |
@@ -332,6 +333,9 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 2 | Décision | Profil C « Plateau de jeu » + touche Netflix pour la télé (conseil du skill : B ; le propriétaire préfère le côté jeu) | va avec la gamification ; garde-fous notés dans « Profil de départ » | 💬 demandé |
 | 2026-12-19 | 2 | Décision | Signature : ampoules de scène (vidéo, pochette tirée, podium) | dit « karaoké » au premier coup d'œil, déjà gardées | 💬 demandé |
 | 2026-12-19 | 2 | Décision | Ambition : original, mais doit rester intuitif | réponse du propriétaire | 💬 demandé |
+| 2026-12-19 | 1 | Décision | Défi dans une fenêtre à part après “Lancer la vidéo” | effet de surprise, au prix d'un appui de plus (conseil : sur le résultat) | 💬 demandé |
+| 2026-12-19 | 1 | Décision | Après les points, retour au Tirage (pas de roue qui repart seule) | petite pause entre deux chansons | 💬 demandé |
+| 2026-12-19 | 1 | Décision | Mini-classement toujours visible sur l'accueil du Tirage en soirée | entretient la compétition | 💬 demandé |
 
 ## Journal de preuves
 
@@ -340,6 +344,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 0 Cadrage | 00 | `capture.py --inventaire site/index.html` : 35 candidats ; `controle.py site --existant --support android,ios,pc` : 24 tailles, 55 couleurs en dur, >110 espacements hors grille, 35 cibles < 48 px ; `controle.py site/index.html --existant --support tv` : textes télé 16 px, pas de focus de base | travail/avant/ : 17 captures (téléphone clair et sombre, PC, télé) | terminée | oui |
 | 1 UX | 01, 12 | appuis comptés à la main dans l'appli (Playwright, téléphone 390 px) | travail/audit-parcours.html (capture 1440 px regardée) | terminée | oui |
 | 2 Profil | 10-profils-references (index), profils spotify-mobile, netflix, plex, duolingo ; 10-liste-noire (éléments de caractère) | — | travail/variantes-profils.html (capture 1440 px regardée) | terminée | oui |
+| 1b Schéma de soirée | 01 | — | travail/parcours-soiree.html (capture 1440 px regardée) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
