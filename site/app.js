@@ -135,7 +135,7 @@ function render(){
 
 const WCOL={festif:['var(--festif)','var(--accent-contrast)'],energie:['var(--energie)','var(--accent-contrast)'],doux:['var(--doux)','var(--text)'],triste:['var(--triste)','var(--text)']};
 /* roue générique (participants ou ambiances) : secteurs colorés, ampoules, dé au centre ; tourne puis s'arrête sur un secteur */
-const WHEEL_FILL=['var(--accent)','var(--brand)','var(--state-info)','var(--state-warning)','var(--neutral-500)','var(--state-success)','var(--state-error)','var(--neutral-400)'];
+const WHEEL_FILL=['var(--accent)','#ff5ea8','#3ad6c5','#ff9f43','#8b5cf6','#5bb8ff','#4ade80','#ff3d86'];
 const WHEEL_HUB='<span class="whub" aria-hidden="true"><svg viewBox="146 94 220 220"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="var(--accent-contrast)"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></span>';
 function wheelSVG(sec){
   const N=sec.length,STEP=360/N,R=178,pt=(a,r)=>{const t=(a-90)*Math.PI/180;return [r*Math.cos(t),r*Math.sin(t)]},P=(a,r)=>pt(a,r).map(v=>v.toFixed(2)).join(' ');
@@ -154,7 +154,7 @@ function wheelPersonIcon(p){
   if(AV[q.avatar])return AVS.svg(q.avatar,q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
   return '<circle cx="0" cy="-100" r="26" fill="var(--accent-contrast)"/><text y="-91" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="26" fill="var(--accent)">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
-function wheelPeople(list){return list.map((p,i)=>({label:whoName(p).length>11?whoName(p).slice(0,10)+'…':whoName(p),fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'var(--accent-contrast)',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(whoName(p))+'</b><small>c\'est à toi&#8239;!</small>'}))}
+function wheelPeople(list){return list.map((p,i)=>({label:whoName(p).length>11?whoName(p).slice(0,10)+'…':whoName(p),fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'var(--accent-contrast)',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(whoName(p))+'</b>'+(p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')}))}
 function wheelMoods(list){return list.map(m=>m==='none'?{label:'Au hasard',fill:'var(--neutral-200)',ink:'var(--accent-contrast)',icon:'<text y="-98" text-anchor="middle" font-size="34">🎲</text>',win:'<span class="wemo">🎲</span><b>Au hasard</b>'}:({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>',win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'}))}
 let skipAnim=false;
 function animHint(){return document.documentElement.classList.contains('tv')?'Appuie sur OK pour passer':'Touche l\'écran pour passer'}
@@ -169,12 +169,12 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (durée courte ; un appui saute l'animation)
-function spinOn(sc,sec,i,title,ms,winMs){
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (4,5 s, comme avant la refonte)
+function spinOn(sc,sec,i,title){
   return new Promise(res=>{
-    const N=sec.length,STEP=360/N,dur=ms||1400,win=winMs||700;
+    const N=sec.length,STEP=360/N;
     sc.className='screen anim';
-    sc.innerHTML='<div class="anim-wrap"><p class="anim-title">'+title+'</p><div class="wheelbox spinning"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="var(--accent)" stroke="var(--accent-contrast)" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="var(--accent-contrast)"/></svg><svg class="wheel" viewBox="-200 -200 400 400" role="img" aria-label="'+esc(title)+'">'+wheelSVG(sec)+'</svg>'+WHEEL_HUB+'</div><p class="anim-hint">'+animHint()+'</p></div>';
+    sc.innerHTML='<p class="slogan">'+title+'</p><div class="wheelbox spinning"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="var(--accent)" stroke="var(--accent-contrast)" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="var(--accent-contrast)"/></svg><svg class="wheel" viewBox="-200 -200 400 400" role="img" aria-label="'+esc(title)+'">'+wheelSVG(sec)+'</svg>'+WHEEL_HUB+'</div><p class="anim-hint">'+animHint()+'</p>';
     const w=sc.querySelector('.wheel'),box=sc.querySelector('.wheelbox'),target=360*6+(360-(i*STEP+STEP/2))+(Math.random()-.5)*STEP*.6;
     let done=false,raf=null,anim=null,safety=null;
     const finish=skipped=>{
@@ -185,14 +185,15 @@ function spinOn(sc,sec,i,title,ms,winMs){
       if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin">'+sec[i].win+'</div>');
       try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
       if(skipped)return res();
-      animWait(win).then(res);
+      animWait(1700).then(res);
     };
+    // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 9 s
     safety=setTimeout(()=>finish(false),9000);
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
-      if(!w.animate){w.style.transition='transform '+dur+'ms cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)';w.addEventListener('transitionend',()=>finish(false),{once:true});return}
-      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:dur,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
+      if(!w.animate){w.style.transition='transform 4.5s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)';w.addEventListener('transitionend',()=>finish(false),{once:true});return}
+      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
       anim.finished.then(()=>finish(false),()=>{});
     });
   });
@@ -1702,7 +1703,7 @@ async function partyDraw(pid,sameSinger){
       const seen0=new Set(party.seen||[]);let base=pool.filter(s=>!seen0.has(songKey(s)));if(!base.length){const ks=new Set(pool.map(songKey));party.seen=(party.seen||[]).filter(k=>!ks.has(k));base=pool}
       const have=['festif','energie','doux'].filter(m=>base.some(s=>s.mood===m));if(base.some(s=>!MOODL[s.mood]))have.push('none');
       if(sameSinger&&party.cur&&(MOODL[party.cur.wheel]||party.cur.wheel==='none'))wheelMood=party.cur.wheel;
-      else if(have.length){wheelMood=have[Math.floor(Math.random()*have.length)];if(!reduce){const sec=[];while(sec.length<6||sec.length%have.length)sec.push(...have);const idx=sec.map((m,i)=>m===wheelMood?i:-1).filter(i=>i>=0);await spinOn(sc,wheelMoods(sec),idx[Math.floor(Math.random()*idx.length)],'Quelle ambiance&#8239;?',1100,600)}}
+      else if(have.length){wheelMood=have[Math.floor(Math.random()*have.length)];if(!reduce){const sec=[];while(sec.length<6||sec.length%have.length)sec.push(...have);const idx=sec.map((m,i)=>m===wheelMood?i:-1).filter(i=>i>=0);await spinOn(sc,wheelMoods(sec),idx[Math.floor(Math.random()*idx.length)],'La roue choisit l\'ambiance')}}
       if(wheelMood)pool=pool.filter(s=>wheelMood==='none'?!MOODL[s.mood]:s.mood===wheelMood);
     }
     if(sameSinger&&party.cur&&pool.length>1)pool=pool.filter(s=>songKey(s)!==party.cur.key);
@@ -1716,23 +1717,23 @@ async function partyDraw(pid,sameSinger){
     const pick={p:p.id,key:songKey(s),id:p.kind==='me'&&mine?mine.id:null,pl:pl?'Deezer · '+dzName(s.plId):'',wheel:wheelMood,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
     party.seen=[...(party.seen||[]),pick.key].slice(-3000);
     if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!(mkey(pick) in DZ_MOODS))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
-    // 3. les titres défilent, ralentissent, puis le gagnant s'affiche (passable d'un appui)
+    // 3. les titres défilent, ralentissent, puis « Et ce sera… » (22 images, comme avant la refonte)
     try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
     if(!reduce&&fresh.length>=3){
-      sc.className='screen anim';
+      const who=many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'';
+      sc.className='screen anim shuffle';
       await new Promise(res=>{
-        const STEPS=12;let step=0,timer=null,raf=null,safety=null;let done=false;
+        const STEPS=22;let step=0,prev=null,timer=null,raf=null,safety=null,done=false;
         const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(safety);if(raf)cancelAnimationFrame(raf);res()};
-        safety=setTimeout(finish,6000); // filet de sécurité (onglet masqué)
-        const pickOther=()=>{const o=fresh.filter(x=>x!==s);return o.length?o[Math.floor(Math.random()*o.length)]:s};
+        safety=setTimeout(finish,9000); // filet de sécurité (onglet masqué)
         const frame=()=>{
           if(skipAnim)return finish();
-          const last=step===STEPS;
-          const a1=pickOther(),a2=pickOther(),b1=pickOther(),b2=pickOther();
-          const mid=last?'<div class="drum-row win">'+esc(s.title)+'</div>':'<div class="drum-row win">'+esc(fresh[Math.floor(Math.random()*fresh.length)].title)+'</div>';
-          sc.innerHTML='<div class="animp"><div class="drum-top"><span class="singer-pill">'+avatarHTML(personOf(p),'av32')+esc(whoName(p))+'</span></div><div class="drum"><div class="drum-row far">'+esc(a1.title)+'</div><div class="drum-row near">'+esc(a2.title)+'</div>'+mid+'<div class="drum-row near">'+esc(b1.title)+'</div><div class="drum-row far">'+esc(b2.title)+'</div></div><p class="anim-hint-p">'+animHint()+'</p></div>';
-          if(last){try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(700).then(finish);return}
-          const t=step/STEPS;step++;timer=setTimeout(frame,30+Math.round(Math.pow(t,2.4)*120));
+          const last=step===STEPS;let r=s;
+          if(!last){do{r=fresh[Math.floor(Math.random()*fresh.length)]}while(fresh.length>2&&(r===prev||r===s))}
+          prev=r;
+          sc.innerHTML='<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+(last?'Et ce sera…':step>STEPS-6?'Ça ralentit…':'Tirage…')+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div><p class="anim-hint">'+animHint()+'</p>';
+          if(last){sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(1300).then(finish);return}
+          const t=step/STEPS;step++;timer=setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
         };
         const watch=()=>{if(skipAnim)return finish();raf=requestAnimationFrame(watch)};watch();
         frame();

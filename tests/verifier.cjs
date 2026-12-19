@@ -758,6 +758,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
   await page.click("#spot");
   await page.waitForSelector("#screen .anim-hint");
+  check((await page.locator("#screen .wheelbox .wheel").count()) === 1 && (await page.locator("#screen .wheelbox .wheel .bulb").count()) === 24, "roue d'origine (ampoules et secteurs) attendue pendant l'animation");
   check(/Touche l'écran pour passer/.test(await page.locator("#screen").innerText()), "indication pour passer l'animation absente");
   const t0 = Date.now();
   await page.click("#screen");
@@ -787,14 +788,27 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.click("#screen");
   await page.waitForSelector("#screen.result", { timeout: 3000 });
   check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
-  // sans appui, la durée totale reste sous 6 s
-  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  // sans appui : les durées d'origine reviennent (roue 4,5 s + gagnant 1,7 s, puis 22 images et gagnant ~1,3 s)
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; localStorage.setItem("karaoke-party", JSON.stringify(p));
+    // trois chansons par ambiance pour que le défilement des titres ait bien lieu (≥ 3 chansons)
+    const s = JSON.parse(localStorage.getItem("karaoke-songs"));
+    s.a1 = { title: "Chanson festive", artist: "Test", year: 2000, style: "Pop", diff: 2, lang: "fr", mood: "festif", fav: false, sung: 0, added: "2026-01-07" };
+    s.a2 = { title: "Chanson énergique", artist: "Test", year: 2001, style: "Rock", diff: 2, lang: "fr", mood: "energie", fav: false, sung: 0, added: "2026-01-08" };
+    s.a3 = { title: "Chanson douce", artist: "Test", year: 2002, style: "Pop", diff: 2, lang: "fr", mood: "doux", fav: false, sung: 0, added: "2026-01-09" };
+    localStorage.setItem("karaoke-songs", JSON.stringify(s));
+  });
   await page.reload();
   await page.waitForSelector("#spot");
   const t3 = Date.now();
   await page.click("#spot");
-  await page.waitForSelector("#screen.result", { timeout: 7000 });
-  check(Date.now() - t3 < 6000, "l'animation complète devrait durer moins de 6 s (" + (Date.now() - t3) + " ms)");
+  await page.waitForSelector("#screen .drum", { timeout: 16000 });
+  check((await page.locator("#screen .anim-hint").count()) === 1, "indication pour passer l'animation absente du défilement des titres");
+  await page.waitForSelector("#screen .drum.winner", { timeout: 12000 });
+  check(/Et ce sera…/.test(await page.locator("#screen .drum.winner .lab").innerText()), "libellé « Et ce sera… » attendu sur le gagnant");
+  await page.waitForSelector("#screen.result", { timeout: 12000 });
+  const duree = Date.now() - t3;
+  check(duree >= 8000 && duree < 20000, "durées d'origine de l'animation attendues (" + duree + " ms)");
   await ctx.close();
 });
 

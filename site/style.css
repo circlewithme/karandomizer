@@ -678,36 +678,35 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .credit{font-size:var(--tf1);color:var(--text-muted);margin:0}
 .credit a{color:inherit}
 
-/* animation (roue et défilement des titres) */
+/* animation (roue et défilement des titres) : apparence et rythme d'origine, sur l'écran sombre du Tirage */
 .screen.anim{position:relative;min-height:calc(100dvh - 230px);justify-content:center;padding:var(--space-4);gap:var(--space-4)}
-.anim-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);width:100%}
-.anim-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--tf4);line-height:var(--leading-tight);color:var(--text);text-align:center}
+.screen.anim .slogan{margin:0;font:400 15px/1.2 var(--font-heading);color:var(--accent);letter-spacing:.02em;text-align:center}
+@media(min-width:761px){.screen.anim .slogan{display:none}}
 .anim-hint{margin:0;font-size:var(--tf1);color:var(--text-muted);text-align:center}
-.screen.anim .wheelbox{width:min(78vw,300px)}
 .wheelbox.won .wheel{filter:brightness(.45) saturate(.7);transition:filter .3s}
 .wheelbox.won .whub{opacity:0}
-.wwin{position:absolute;inset:0;margin:auto;width:62%;height:62%;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:6px;background:radial-gradient(circle,var(--neutral-800) 60%,var(--bg));color:var(--text);text-align:center;animation:wpop .45s cubic-bezier(.2,1.6,.4,1) both;z-index:3}
-.wwin b{font:400 var(--tf3)/1.1 var(--font-heading);color:var(--accent);padding:0 var(--space-3)}
-.wwin small{font-size:var(--tf1);color:var(--text);opacity:.85}
-.wwin .av-party{width:clamp(72px,20vw,110px);height:clamp(72px,20vw,110px);margin:0}
-.wwin .wemo{font-size:clamp(44px,12vw,64px);line-height:1}
-@keyframes wpop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
-.animp{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);width:100%;min-height:calc(100dvh - 250px)}
-.drum-top{display:flex;flex-direction:column;align-items:center;gap:var(--space-2)}
-.singer-pill{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--space-7);padding:0 var(--space-4) 0 var(--space-1);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-full);font-size:var(--tf2);font-weight:600}
-.singer-pill .av{width:var(--space-6);height:var(--space-6)}
-.drum{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);width:100%}
-.drum-row{width:100%;text-align:center;font-weight:600;line-height:var(--leading-normal);overflow-wrap:anywhere}
-.drum-row.far{font-size:var(--tf2);color:var(--text-muted);opacity:.45}
-.drum-row.near{font-size:var(--tf3);color:var(--text-muted);opacity:.8}
-.drum-row.win{font-size:var(--tf5);color:var(--text);background:var(--accent-soft);border:var(--border-width-strong) solid var(--accent);border-radius:var(--radius-sm);padding:var(--space-5);line-height:var(--leading-tight)}
-.anim-hint-p{font-size:var(--tf1);color:var(--text-muted);text-align:center;margin:0}
+/* défilement des titres */
+.screen.shuffle h2{opacity:.75}
+.drum{display:grid;gap:6px;text-align:center;min-height:120px;align-content:center;width:100%}
+.drum h2{transition:none;font:400 clamp(24px,6.4vw,36px)/1.08 var(--font-heading);margin:0;color:var(--accent);text-wrap:balance;overflow-wrap:anywhere}
+.drum .art{font-size:19px;font-weight:600;margin:2px 0 0}
+.drum .lab{font-size:14px;color:var(--text-muted);margin:0}
+.screen.shuffle .drum .art{opacity:.7}
+.drum.winner h2{opacity:1;animation:winner 1.2s ease-out both}
+.drum.winner .lab{color:var(--accent);font-weight:600}
+@keyframes winner{0%{transform:scale(.9);text-shadow:0 0 0 transparent}35%{transform:scale(1.12);text-shadow:0 0 24px color-mix(in srgb,var(--accent) 90%,transparent),0 0 48px color-mix(in srgb,var(--accent) 50%,transparent)}100%{transform:scale(1);text-shadow:0 0 14px color-mix(in srgb,var(--accent) 55%,transparent)}}
+.screen.shuffle.win{animation:lights 1.2s ease-out}
+@keyframes lights{0%{}40%{}100%{}}
+.singer{display:flex;align-items:center;gap:12px}
+.singer p{margin:0;font-size:18px}
+.drum .singer{justify-content:center;margin-bottom:8px}
+.drum .singer p{margin:0}
 .tv .screen.anim{min-height:calc(100dvh - 150px);padding:0}
-.tv .screen.anim .anim-title{position:absolute;left:var(--layout-tv-safe);top:50%;transform:translateY(-50%);width:calc(var(--space-7) * 4 + var(--space-3));text-align:left}
-.tv .screen.anim .wheelbox{width:min(calc(var(--space-8) * 6 + var(--space-4)),calc(100dvh - 160px))}
+.tv .screen.anim .wheelbox{width:min(100%,calc(100dvh - 150px))}
 .tv .screen.anim .anim-hint{position:absolute;left:0;right:0;bottom:var(--layout-tv-safe-y)}
-.tv .screen.anim .animp{min-height:calc(100dvh - 160px)}
-@media(min-width:761px){html:not(.tv) .screen.anim{min-height:calc(100dvh - 190px)}html:not(.tv) .screen.anim .wheelbox{width:min(60vw,calc(var(--space-8) * 6 + var(--space-4)))}}
+.tv .screen .drum h2{font-size:34px}
+.tv .screen .singer .av{width:40px;height:40px}.tv .screen .singer p{font-size:17px}
+@media(min-width:761px){html:not(.tv) .screen.anim{min-height:calc(100dvh - 190px)}html:not(.tv) .screen.anim .wheelbox{width:min(100%,500px)}html:not(.tv) .screen .drum h2{font-size:44px}html:not(.tv) .screen .singer .av{width:56px;height:56px}html:not(.tv) .screen .singer p{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.wwin{animation:none}}
 
 /* résultat */
