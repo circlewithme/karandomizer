@@ -4,10 +4,10 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 1/5 · UX |
+| Dernière étape terminée | 2/5 · Profil de départ |
 | Mode | conception |
-| Prochaine action | étape 2 : faire choisir le style de départ et la signature (`travail/variantes-profils.html`) |
-| Statut d'avancement (sortie de `avancement.py`) | 2/5 étapes terminées, 0 lot |
+| Prochaine action | (option proposée) schéma gris du parcours de soirée avec le jeu, puis étape 3 · Réglages UI, série 1 (densité) |
+| Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
 
@@ -31,7 +31,7 @@
 | Support(s) | Android TV (télécommande seule) ; téléphone ; PC dans un navigateur (préparer le catalogue et animer une soirée sur grand écran, clavier et souris) |
 | Système du smartphone (iOS / Android / les deux ; si inconnu : 48 px) | les deux → 48 px |
 | Type | Divertissement |
-| **Ambition visuelle** | affirmé (à confirmer à l'étape 2) + « scène de karaoké », « soirée entre amis » ; esprit Spotify et Netflix avec une identité forte |
+| **Ambition visuelle** | original, « mais avec raison » : doit rester intuitif (confirmé à l'étape 2) + « scène de karaoké », « jeu télévisé entre amis » |
 | Public | Surtout le propriétaire, plus un petit cercle d'amis ; soirée à la maison, vidéo sur la télé, 2 à 6 personnes, beaucoup d'invités sans l'appli. Pas de lancement public. |
 | **Périmètre** | tout l'outil (gamification comprise) |
 | Blueprint lu | oui : issue #26 (cahier des charges du 19/12/2026) |
@@ -252,10 +252,11 @@ Rien n'est retiré sans accord.
 
 ## Profil de départ
 
-- **Profil choisi** : (étape 2)
-- **Touche d'un second profil** :
-- **Élément de caractère** :
-- **Signature** :
+- **Profil choisi** : C · « Plateau de jeu » (inspiré de Duolingo) — choisi par le propriétaire : le plus ludique, va avec la gamification ; bandeau magenta, fond prune, boutons en relief (bord inférieur plus foncé), coins très arrondis (16 px), pochette encadrée. Garde-fou : une couleur = un sens, 3 styles de boutons, relief réservé aux boutons (jamais aux cartes ni aux textes) pour ne pas refaire « gadget ».
+- **Touche d'un second profil** : Netflix pour la télé (focus très visible : agrandissement + liseré clair, textes ≥ 24 px, rangées horizontales).
+- **Élément de caractère** : les ampoules de scène.
+- **Signature** : « Notre signature : le cadre d'ampoules de scène ; on ne l'utilise que sur la vidéo du lecteur, la pochette de la chanson tirée et le podium. »
+- **Variantes montrées** : `travail/variantes-profils.html` (A Coulisses / B Salle de concert / C Plateau de jeu ; signatures ampoules / projecteur / ticket coupé).
 
 ## Statuts
 
@@ -328,6 +329,9 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 0 | Décision | Inventaire de 31 écrans validé | réponse du propriétaire | 💬 demandé |
 | 2026-12-19 | 1 | Décision | Audit des 4 parcours validé, y compris « le résumé des réglages sert de bouton » | moins d'éléments sur le tirage | 💬 demandé |
 | 2026-12-19 | 1 | Décision | Fiche chanson : enregistrement automatique + message « Enregistré · Annuler » | une modification à la fois ; plus simple à la télécommande | 💬 demandé |
+| 2026-12-19 | 2 | Décision | Profil C « Plateau de jeu » + touche Netflix pour la télé (conseil du skill : B ; le propriétaire préfère le côté jeu) | va avec la gamification ; garde-fous notés dans « Profil de départ » | 💬 demandé |
+| 2026-12-19 | 2 | Décision | Signature : ampoules de scène (vidéo, pochette tirée, podium) | dit « karaoké » au premier coup d'œil, déjà gardées | 💬 demandé |
+| 2026-12-19 | 2 | Décision | Ambition : original, mais doit rester intuitif | réponse du propriétaire | 💬 demandé |
 
 ## Journal de preuves
 
@@ -335,6 +339,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 |---|---|---|---|---|---|
 | 0 Cadrage | 00 | `capture.py --inventaire site/index.html` : 35 candidats ; `controle.py site --existant --support android,ios,pc` : 24 tailles, 55 couleurs en dur, >110 espacements hors grille, 35 cibles < 48 px ; `controle.py site/index.html --existant --support tv` : textes télé 16 px, pas de focus de base | travail/avant/ : 17 captures (téléphone clair et sombre, PC, télé) | terminée | oui |
 | 1 UX | 01, 12 | appuis comptés à la main dans l'appli (Playwright, téléphone 390 px) | travail/audit-parcours.html (capture 1440 px regardée) | terminée | oui |
+| 2 Profil | 10-profils-references (index), profils spotify-mobile, netflix, plex, duolingo ; 10-liste-noire (éléments de caractère) | — | travail/variantes-profils.html (capture 1440 px regardée) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
