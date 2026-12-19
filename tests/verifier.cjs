@@ -248,6 +248,39 @@ test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) 
   await ctx.close();
 });
 
+test("Extrait audio : coupé quand on change d'onglet", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await page.evaluate(() => {
+    window.__ap = { play: 0, pause: 0 };
+    const P = HTMLMediaElement.prototype, pause = P.pause;
+    P.play = function () { window.__ap.play++; return Promise.resolve(); };
+    P.pause = function () { window.__ap.pause++; return pause.call(this); };
+  });
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await until(() => page.evaluate(() => window.__ap.play > 0), 6000, "extrait audio lancé au tirage");
+  await tab(page, "catalogue");
+  await until(() => page.evaluate(() => window.__ap.pause > 0), 2500, "extrait audio mis en pause au changement d'onglet");
+  await ctx.close();
+});
+
+test("Accueil du Tirage : aucun défilement vertical sur téléphone", async ({ base }) => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    for (const preview of [false, true]) {
+      const { ctx, page } = await newPhone(base, SEED, null, { viewport });
+      if (preview) await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+      const mesure = () => page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight, spot: document.querySelector("#spot").getBoundingClientRect().bottom, reg: document.querySelector("#set-open").getBoundingClientRect().bottom }));
+      const home = await mesure();
+      check(home.sh <= home.ih && home.spot <= home.ih && home.reg <= home.ih, "l'accueil défile (" + viewport.width + "×" + viewport.height + (preview ? ", bandeau d'aperçu" : "") + ") : " + JSON.stringify(home));
+      await page.click("#spot");
+      await page.waitForSelector("#screen.result");
+      const res = await page.evaluate(() => ({ sh: document.documentElement.scrollHeight, ih: innerHeight }));
+      check(res.sh <= res.ih, "le résultat défile (" + viewport.width + "×" + viewport.height + (preview ? ", bandeau d'aperçu" : "") + ") : " + JSON.stringify(res));
+      await ctx.close();
+    }
+  }
+});
+
 test("Résultat du tirage : pastille, pochette en ampoules, actions (ni Chanté, ni étiquettes)", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click("#spot");

@@ -317,6 +317,7 @@ function closeSheet(){
 }
 
 function setView(v){
+  stopAudio();
   if(v==='ajouter')setTimeout(()=>{suggFlash='';renderSugg()},0);
   if(v==='amis')renderAmis();
   // les vues Ajouter (provisoire) et Amis gardent leur onglet de rattachement
@@ -335,7 +336,7 @@ function parseLang(v){v=String(v||'').trim().toLowerCase();if(!v)return'';const 
 function matchStyle(v){v=String(v||'').trim();if(!v)return'';const x=STYLES.find(s=>s.toLowerCase()===v.toLowerCase());return x||v}
 
 /* events */
-document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;if(b.dataset.v==='tirage'&&!$('#v-tirage').hidden&&party&&party.cur&&!partyBusy){party.cur=null;partySave();showScreen();renderParty();return}setView(b.dataset.v)});
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;if(b.dataset.v==='tirage'&&!$('#v-tirage').hidden&&party&&party.cur&&!partyBusy){stopAudio();party.cur=null;partySave();showScreen();renderParty();return}setView(b.dataset.v)});
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#app-version').textContent=APP_VERSION;
 /* provisoire, lot 4 : bouton « Ajouter une chanson » et son retour (remplacés quand Mes chansons et Ajouter seront fusionnés) */
@@ -1982,7 +1983,7 @@ $('#tvset').addEventListener('keydown',e=>{
     if(inChoice){e.preventDefault();tvSetChoose(a.dataset.tvchoice);return}
   }
 });
-function openPartySettings(){if(document.documentElement.classList.contains('tv'))openTvSet();else{sheetReturn='';renderPartySheet('settings')}}
+function openPartySettings(){stopAudio();if(document.documentElement.classList.contains('tv'))openTvSet();else{sheetReturn='';renderPartySheet('settings')}}
 $('#set-open').addEventListener('click',openPartySettings);
 $('#sheet').addEventListener('click',e=>{const t=e.target.closest('button');if(t&&/^party-/.test($('#sheet-box').dataset.kind||'')&&!t.hasAttribute('data-close'))partyClick(t)});
 $('#sheet').addEventListener('keydown',e=>{if(!/^party-/.test($('#sheet-box').dataset.kind||''))return;if(e.target.id==='p-guest'&&e.key==='Enter'){e.preventDefault();addGuest()}else if(e.target.id==='dz-q'&&e.key==='Enter'){e.preventDefault();clearTimeout(dzInputT);searchDz()}});
