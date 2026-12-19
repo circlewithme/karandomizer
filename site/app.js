@@ -280,6 +280,7 @@ function setView(v){
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===tabV)));
   ['tirage','catalogue','ajouter','reglages','amis'].forEach(x=>$('#v-'+x).hidden=x!==v);
   scrollTo(0,0);
+  if(tvFocus)tvFocus();
 }
 
 
@@ -2089,18 +2090,39 @@ if(!(TEST&&typeof TEST.ytToken==='string')&&(/KararouletteApp/.test(navigator.us
 renderYtSaved();
 
 // --- Appli Android (téléphone / Android TV) : le site est affiché dans l'enveloppe « KararouletteApp » ---
-{const app=/KararouletteApp/.test(navigator.userAgent)||document.documentElement.classList.contains('tv');let tvBack=null,tvAux=null;
+{const app=/KararouletteApp/.test(navigator.userAgent)||document.documentElement.classList.contains('tv');var tvBack=null,tvAux=null,tvFocus=null;
 if(app){
   // Android TV : pas d'écran tactile -> grand halo de sélection autour de ce que la télécommande vise
   if(navigator.maxTouchPoints===0&&Math.min(screen.width,screen.height)>=500)document.documentElement.classList.add('tv');
-  // à la télé, le focus de la télécommande doit tomber tout de suite sur le bouton principal (Tirer au sort, puis Lancer la vidéo)
   if(document.documentElement.classList.contains('tv')){
-    const fo=()=>{
-      const a=document.activeElement;if(a&&a!==document.body)return;
-      if(!$('#player').hidden||!$('#sheet').hidden||$('#v-tirage').hidden)return;
-      const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)b.focus();
+    // sélection : au lancement (et si le focus se perd sur le fond de la page), aller sur l'action principale de l'écran :
+    // #spot, sinon le premier bouton principal visible, sinon l'onglet actif. Jamais pendant une saisie ni une fenêtre ouverte.
+    const tvVis=e=>{if(!e||e.disabled||e.hidden)return false;if(e.closest('[hidden],[inert]'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'};
+    const tvView=()=>['tirage','catalogue','ajouter','reglages','amis'].find(x=>{const e=$('#v-'+x);return e&&!e.hidden})||'tirage';
+    const tvMain=allowTab=>{
+      if(!$('#sheet').hidden||!$('#player').hidden||askNo)return null;        // fenêtre ouverte : on ne touche pas au focus
+      const V=$('#v-tirage');if(V.classList.contains('opts'))return null;      // panneau des réglages du tirage ouvert
+      const a=document.activeElement;
+      if(a&&a!==document.body&&a!==document.documentElement)return null;      // déjà sur un champ, un bouton, un onglet : on ne vole pas le focus
+      const view=tvView(),v=$('#v-'+view);
+      let b=null;
+      if(view==='tirage')b=[...v.querySelectorAll('#screen #spot:not([disabled]), #screen [data-ytdraw]:not([disabled])')].find(tvVis);
+      if(!b)b=[...v.querySelectorAll('.btn.main')].find(tvVis);
+      if(!b&&allowTab)b=[...document.querySelectorAll('nav.tabs button[aria-selected=true]')].find(tvVis);
+      return b||null;
     };
-    new MutationObserver(fo).observe($('#screen'),{childList:true});setTimeout(fo,600);
+    tvFocus=allowTab=>{const b=tvMain(allowTab!==false);if(b)b.focus({preventScroll:true})};
+    // au lancement, quelques essais (la page et le tirage peuvent arriver après) : d'abord l'action principale,
+    // puis l'onglet actif en dernier recours ; on s'arrête dès qu'un élément a le focus
+    const tvTries=[[0,false],[150,false],[400,false],[800,false],[1600,true],[2600,true],[3600,true]].map(([t,allow])=>setTimeout(()=>{
+      const a=document.activeElement;
+      if(a&&a!==document.body&&a!==document.documentElement){tvTries.forEach(clearTimeout);return}
+      tvFocus(allow);
+      const b=document.activeElement;
+      if(b&&b!==document.body&&b!==document.documentElement)tvTries.forEach(clearTimeout);
+    },t));
+    let tvFo=null;
+    new MutationObserver(()=>{if(tvFo)return;tvFo=requestAnimationFrame(()=>{tvFo=null;tvFocus(false)})}).observe(document.body,{childList:true,subtree:true});
     // réglages du tirage : rangés dans un panneau (bouton « ⚙ Réglages du tirage »), l'écran de tirage reste simple
     const V=$('#v-tirage'),optsOpen=()=>V.classList.contains('opts');
     const opts=on=>{

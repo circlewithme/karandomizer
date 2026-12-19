@@ -482,12 +482,28 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px var(--font-body);color:color-mix(in srgb,var(--text) 55%,transparent);letter-spacing:.02em}
 @media(max-width:760px){.pl-c-yt{right:10px;bottom:6px;font-size:11px}}
 
-/* Android TV (appli) : le halo de sélection doit se voir de loin */
-.tv button:focus-visible,.tv a:focus-visible,.tv input:focus-visible,.tv select:focus-visible,.tv textarea:focus-visible,.tv summary:focus-visible,.tv [tabindex]:focus-visible{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px;box-shadow:var(--focus-ring);transform:scale(var(--focus-scale));transition:transform var(--duration-tv)}
-.tv .btn:focus-visible{box-shadow:var(--btn-relief-secondaire),var(--focus-ring)}
-.tv .btn.main:focus-visible,.tv .btn[aria-pressed=true]:focus-visible,.tv .srcbtn[aria-pressed=true]:focus-visible,.tv .btn.yt:focus-visible{box-shadow:var(--btn-relief-principal),var(--focus-ring)}
-.tv .frow-h:focus-visible,.tv .fswitch:focus-visible,.tv .fline:focus-visible,.tv .list .card:focus-visible,.tv .dzrow:focus-visible{outline:0;box-shadow:inset 0 0 0 var(--border-width-strong) var(--focus-ring-color);transform:none}
-.tv{scroll-padding:var(--layout-tv-safe)}
+/* Android TV (appli) : le halo de sélection doit se voir de loin.
+   :focus (et non :focus-visible) pour que la sélection posée par le script soit visible ; jamais de halo sur un conteneur. */
+.tv button:focus,.tv a:focus,.tv summary:focus{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px;box-shadow:var(--focus-ring);transform:scale(var(--focus-scale));transition:transform var(--duration-tv)}
+.tv input:focus,.tv select:focus,.tv textarea:focus{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px;box-shadow:var(--focus-ring);transform:none}
+.tv .btn:focus{box-shadow:var(--btn-relief-secondaire),var(--focus-ring)}
+.tv .btn.main:focus,.tv .btn[aria-pressed=true]:focus,.tv .srcbtn[aria-pressed=true]:focus,.tv .btn.yt:focus{box-shadow:var(--btn-relief-principal),var(--focus-ring)}
+.tv .frow-h:focus,.tv .fswitch:focus,.tv .fline:focus,.tv .list .card:focus,.tv .dzrow:focus{outline:0;box-shadow:inset 0 0 0 var(--border-width-strong) var(--focus-ring-color);transform:none}
+/* aucun halo sur les conteneurs (un conteneur défilant peut recevoir le focus dans la WebView Android) */
+.tv div:focus,.tv nav:focus,.tv header:focus,.tv main:focus,.tv section:focus,.tv form:focus,.tv ul:focus,.tv ol:focus,.tv svg:focus,.tv [tabindex="-1"]:focus{outline:0!important;box-shadow:none!important;transform:none!important}
+/* onglets du haut en télé : anneau à l'intérieur du bouton, sans agrandissement, 24 px entre deux onglets */
+.tv nav.tabs{gap:var(--space-5);overflow:visible}
+.tv nav.tabs button:focus{outline:0;box-shadow:inset 0 0 0 var(--border-width-strong) var(--focus-ring-color);transform:none}
+.tv nav.tabs button[aria-selected=true]:focus{box-shadow:inset 0 0 0 var(--border-width-strong) var(--text-on-accent)}
+/* contenu défilé sous la barre du haut : garder la place de l'en-tête (et du bandeau d'essai) */
+.tv{scroll-padding:var(--layout-tv-safe);scroll-padding-top:calc(var(--space-2) * 2 + var(--control-height) + var(--space-2))}
+.tv:has(#preview-bar:not([hidden])){scroll-padding-top:calc(var(--space-7) + var(--space-2) * 2 + var(--control-height) + var(--space-2))}
+/* télé : 24 px entre deux éléments sélectionnables, pour que le halo de 8 px ne touche pas le voisin */
+.tv .ctrow,.tv .actions,.tv .grid2,.tv .srcbtns,.tv .seg3,.tv .row3,.tv .results .acts,.tv .avgrid,.tv .swatches,.tv .dzlist{gap:var(--space-5)}
+.tv .panel,.tv .ytsaved,.tv .ytsaved li,.tv .ffoot,.tv #f-moods{gap:var(--space-5)}
+.tv .ffoot{position:static;margin:var(--space-4) 0 0;padding:0;background:none}
+.tv .sheet .box{gap:var(--space-4)}
+.tv .sheet .box .actions,.tv .sheet .box .filters,.tv .sheet .box .row2,.tv .sheet .box .moodgrid,.tv .sheet .box .chips{gap:var(--space-5)}
 
 /* ===== Mode télé (appli Android TV, classe .tv) : écran de salon, vu de loin, télécommande =====
    Sombre, un seul écran sans défilement, un gros bouton « Tirer au sort », une vidéo qui remplit l'écran. */
@@ -496,7 +512,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv header.top{display:flex;align-items:center;gap:18px;padding:var(--space-2) var(--layout-tv-safe)}
 .tv .topbar{display:contents}
 .tv .tagline{display:none}
-.tv nav.tabs{position:static;display:flex;order:1;margin:0 auto 0 0;padding:0;gap:8px;background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
+.tv nav.tabs{position:static;display:flex;order:1;margin:0 auto 0 0;padding:0;gap:var(--space-5);background:none;border:0;backdrop-filter:none;-webkit-backdrop-filter:none}
 .tv nav.tabs button{flex-direction:row;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);color:var(--brand-contrast);font-size:var(--text-size-tv-1);border-radius:var(--radius-full)}
 .tv nav.tabs .ic{width:var(--icon-size-tv);height:var(--icon-size-tv);padding:0;background:none!important}
 .tv nav.tabs button[aria-selected=true]{background:var(--accent);color:var(--text-on-accent)}
@@ -527,13 +543,13 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv main{padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
 .tv .draw{grid-template-columns:minmax(230px,300px) minmax(0,1fr);gap:18px}
 .tv .draw>#screen{top:calc(var(--space-2) * 2 + var(--control-height) + var(--layout-tv-safe-y));min-height:calc(100vh - var(--space-4) - var(--control-height) - var(--layout-tv-safe-y) * 2);min-height:calc(100dvh - var(--space-4) - var(--control-height) - var(--layout-tv-safe-y) * 2);max-height:calc(100dvh - var(--space-4) - var(--control-height) - var(--layout-tv-safe-y) * 2);padding:var(--space-3) var(--space-5);gap:var(--space-3);overflow:hidden}
-.tv .filters{gap:8px}
+.tv .filters{gap:var(--space-5)}
 .tv .step{font-size:14px;margin:2px 0 -2px}.tv .step .num{width:24px;height:24px;font-size:13px}
 /* « Qui chante ? » sur une seule ligne basse */
 .tv .stepcard{padding:6px 10px;border-radius:var(--radius-sm)}
 .tv .stepcard .av-row{width:34px;height:34px}.tv .faces{gap:10px}.tv .face small{font-size:11px}
 .tv .srcbtn{min-height:var(--control-height);font-size:15px;padding:0 10px}.tv .srcbtn .em{font-size:20px}
-.tv .tiles{gap:6px}
+.tv .tiles{gap:var(--space-5)}
 .tv .tile{min-height:50px;padding:5px 2px;gap:2px;font-size:12px;border-radius:var(--radius-sm)}
 .tv .tile .em{font-size:18px;height:20px}.tv .tile .em.dots{font-size:13px;line-height:20px}.tv .tile .tl{font-size:12px}
 .tv .fline{min-height:var(--control-height);font-size:14px;border-radius:var(--radius-sm)}
@@ -565,19 +581,19 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .pl-who{justify-self:start;font-size:12px}
 .tv .player .iconbtn{width:var(--control-height);height:var(--control-height)}
 .tv .pl-bar{position:absolute;left:var(--space-5);right:var(--space-5);bottom:var(--layout-tv-safe-y);z-index:4;margin:0;padding:8px 14px;gap:12px;background:color-mix(in srgb,var(--bg-subtle) 93%,transparent);}
-.tv .pl-ctrl{gap:8px}
+.tv .pl-ctrl{gap:var(--space-5)}
 .tv .pl-ctrl button{min-width:48px;height:var(--control-height);font-size:16px}.tv .pl-ctrl .pl-play{min-width:62px;height:62px;font-size:22px}
 .tv .pl-ctrl [data-yc=restart],.tv .pl-ctrl [data-yc=mute]{display:none}
 .tv .pl-time{font-size:14px}
-.tv .pl-body{position:absolute;right:var(--layout-tv-safe);bottom:116px;z-index:4;width:clamp(190px,21vw,270px);max-width:none;max-height:calc(100dvh - 240px);overflow-y:auto;overflow-x:hidden;padding:10px;gap:8px;border-radius:var(--radius-sm);background:color-mix(in srgb,var(--bg-subtle) 93%,transparent);}
+.tv .pl-body{position:absolute;right:var(--layout-tv-safe);bottom:116px;z-index:4;width:clamp(190px,21vw,270px);max-width:none;max-height:calc(100dvh - 240px);overflow-y:auto;overflow-x:hidden;padding:10px;gap:var(--space-5);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--bg-subtle) 93%,transparent);}
 .tv .pl-body:empty{display:none}
-.tv .pl-actions{flex-direction:column}
+.tv .pl-actions{flex-direction:column;gap:var(--space-5)}
 .tv .pl-full{display:none}
 .tv .player .btn{font-size:14px;min-height:var(--control-height);padding:4px 10px}
 .tv .player .pl-done{min-height:var(--control-height);font:var(--weight-strong) var(--text-size-2)/var(--leading-tight) var(--font-body)}
 .tv .player .pl-toggle{min-height:var(--control-height)}
 .tv .player .msg{font-size:12px;margin:0}
-.tv .player button:focus-visible,.tv .player a:focus-visible{box-shadow:var(--focus-ring);transform:none}
+.tv .player button:focus,.tv .player a:focus{box-shadow:var(--focus-ring);transform:none}
 /* catalogue : une seule étape par chanson (le ♥ ne prend pas le focus), pas de bascule liste/grille */
 .tv #c-view{display:none}
 .tv .card .t{font-size:17px}
