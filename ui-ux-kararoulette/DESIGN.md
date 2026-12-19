@@ -4,10 +4,10 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | 0/5 · Cadrage |
+| Dernière étape terminée | 1/5 · UX |
 | Mode | conception |
-| Prochaine action | faire valider l'audit des parcours (`travail/audit-parcours.html`) et l'enregistrement de la fiche, puis étape 2 · Profil |
-| Statut d'avancement (sortie de `avancement.py`) | 1/5 étapes terminées, 0 lot |
+| Prochaine action | étape 2 : faire choisir le style de départ et la signature (`travail/variantes-profils.html`) |
+| Statut d'avancement (sortie de `avancement.py`) | 2/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
 
@@ -326,13 +326,15 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 0 | Décision | Gardés : avatars, ampoules du lecteur, roues, écran de démarrage télé, emojis d'ambiance ; abandonnés : thème clair (sombre partout), police Inter | réponse du propriétaire | 💬 demandé |
 | 2026-12-19 | 0 | Décision | « Mes chansons » partout (plus de « catalogue ») | un mot = une chose | 💬 demandé |
 | 2026-12-19 | 0 | Décision | Inventaire de 31 écrans validé | réponse du propriétaire | 💬 demandé |
+| 2026-12-19 | 1 | Décision | Audit des 4 parcours validé, y compris « le résumé des réglages sert de bouton » | moins d'éléments sur le tirage | 💬 demandé |
+| 2026-12-19 | 1 | Décision | Fiche chanson : enregistrement automatique + message « Enregistré · Annuler » | une modification à la fois ; plus simple à la télécommande | 💬 demandé |
 
 ## Journal de preuves
 
 | Étape | Fiches réellement lues | Commande du script + résultat résumé | Captures prises (fichiers) | État (terminée / en cours) | Message de fin d'étape (✔) |
 |---|---|---|---|---|---|
 | 0 Cadrage | 00 | `capture.py --inventaire site/index.html` : 35 candidats ; `controle.py site --existant --support android,ios,pc` : 24 tailles, 55 couleurs en dur, >110 espacements hors grille, 35 cibles < 48 px ; `controle.py site/index.html --existant --support tv` : textes télé 16 px, pas de focus de base | travail/avant/ : 17 captures (téléphone clair et sombre, PC, télé) | terminée | oui |
-| 1 UX | 01, 12 | appuis comptés à la main dans l'appli (Playwright, téléphone 390 px) | travail/audit-parcours.html (capture 1440 px regardée) | en cours | non |
+| 1 UX | 01, 12 | appuis comptés à la main dans l'appli (Playwright, téléphone 390 px) | travail/audit-parcours.html (capture 1440 px regardée) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
