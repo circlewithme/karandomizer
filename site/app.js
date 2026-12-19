@@ -2065,11 +2065,11 @@ async function ytSearch(s){
   return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
 }
 let yt=null,ytShown=null,rotPaused=false,pMenuT=null;
-// disposition du lecteur : télé (html.tv), téléphone (écran tactile, étroit ou couché) ou ordinateur
+// disposition du lecteur : télé (html.tv), téléphone (écran tactile seulement) ou ordinateur (une fenêtre étroite reste en PC)
 const isTvUi=()=>document.documentElement.classList.contains('tv');
 function playerLay(){
   if(isTvUi())return 'tv';
-  if(matchMedia('(pointer: coarse)').matches||innerWidth<=760||(innerHeight<=500&&innerWidth<=960))return 'phone';
+  if(matchMedia('(pointer: coarse)').matches)return 'phone';
   return 'pc';
 }
 const phonePortrait=()=>playerLay()==='phone'&&matchMedia('(orientation: portrait)').matches;
@@ -2077,11 +2077,11 @@ const phonePortrait=()=>playerLay()==='phone'&&matchMedia('(orientation: portrai
 async function lockLand(on){
   try{const o=screen.orientation;if(!o)return;if(on){if(playerLay()==='phone'&&o.lock)await o.lock('landscape')}else if(o.unlock)o.unlock()}catch(e){}
 }
-function playerSinger(){if(!yt||!yt.fromDraw||!party||!party.cur)return null;const c=party.cur;return party.people.find(x=>x.id===c.p)||null}
 function singerPillLabel(p){if(p.kind==='me'&&!(profile&&profile.pseudo))return 'À toi de chanter\u202f!';return 'Au tour de '+whoName(p)}
-function playerWhoHTML(cls){const p=playerSinger();if(p)return '<span class="tagpill has-av">'+avatarHTML(personOf(p),cls||'av32')+esc(singerPillLabel(p))+'</span>';return '<span class="tagpill">'+(yt&&yt.fromDraw?'À toi de chanter\u202f!':'Karaoké')+'</span>'}
+// le chanteur et le défi sont gardés dans yt à l'ouverture : la pastille ne change pas après le comptage aux deux tiers (party.cur est alors vidé)
+function playerWhoHTML(cls){if(yt&&yt.whoPerson)return '<span class="tagpill has-av">'+avatarHTML(yt.whoPerson,cls||'av32')+esc(yt.whoLabel)+'</span>';return '<span class="tagpill">'+(yt&&yt.fromDraw?'À toi de chanter\u202f!':'Karaoké')+'</span>'}
 // défi de la soirée (moteur de jeu à venir) : pastille masquée tant qu'aucun défi n'existe
-function playerDefi(){if(!yt||!yt.fromDraw||!party)return '';const c=party.cur;return c&&typeof c.defi==='string'?c.defi:''}
+function playerDefi(){return yt&&yt.fromDraw&&yt.defi?yt.defi:''}
 const CONFETTI='<span class="confetti c-a" style="left:4%;top:10%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:30%;width:12px;height:12px"></span><span class="confetti c-c" style="left:14%;top:54%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:6%;top:72%;width:12px;height:12px"></span><span class="confetti c-a round" style="left:12%;top:88%;width:12px;height:12px"></span><span class="confetti c-a" style="left:82%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:90%;top:24%;width:12px;height:12px"></span><span class="confetti c-c round" style="left:94%;top:46%;width:10px;height:10px"></span><span class="confetti c-d" style="left:84%;top:62%;width:16px;height:8px;transform:rotate(-16deg)"></span><span class="confetti c-a round" style="left:91%;top:80%;width:12px;height:12px"></span>';
 // menu bas du téléphone couché (s'ouvre et se ferme au toucher, se referme seul)
 function pMenu(on){const P=$('#player');if(playerLay()!=='phone'||!yt||!yt.vid){P.classList.remove('menu');return}P.classList.toggle('menu',!!on);clearTimeout(pMenuT);if(on)pMenuT=setTimeout(()=>{if(yt&&yt.vid&&!yt.more&&playerLay()==='phone')pMenu(false)},7000)}
@@ -2106,7 +2106,9 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function openPlayer(s,fromDraw){
   if(!s||!s.title)return;stopAudio();
   const key=songKey(s),mid=ytMine(s),own=ytId(mid?songs[mid].link:s.link)||ytId(s.link),c=ytCache[key]||{};
-  yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false};
+  const who=fromDraw&&party&&party.cur&&!party.cur.none?party.people.find(x=>x.id===party.cur.p)||null:null;
+  const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
+  yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
   ytShown=null;rotPaused=false;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');keepAwake(true);
   if(yt.vid&&playerLay()==='phone')lockLand(true);
   renderPlayer();
@@ -2122,7 +2124,8 @@ async function ytFind(){
   y.busy=false;renderPlayer();
 }
 function ytChoose(id,note){
-  const y=yt;if(!y||!YT_ID.test(id))return;y.vid=id;y.more=false;y.counted=false;
+  const y=yt;if(!y||!YT_ID.test(id))return;y.vid=id;y.more=false;
+  // y.counted n'est jamais remis à zéro : une chanson tirée n'est comptée qu'une fois, même si on change de vidéo
   clearTimeout(ytP.endT);ytP.endDone=false;
   if(playerLay()==='phone')lockLand(true);
   const c=ytCache[y.key]||{at:Date.now(),list:y.list||[]};c.pick=id;ytCache[y.key]=c;ytSave();
@@ -2134,8 +2137,8 @@ function ytChoose(id,note){
    par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
-let ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
+let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -2153,7 +2156,8 @@ function ytBar(){
   });
   ytCover();
 }
-// comptage automatique : la chanson tirée est comptée « Chantée » une seule fois, aux deux tiers de la vidéo
+// comptage automatique : la chanson tirée est comptée « Chantée » une seule fois, aux deux tiers de la vidéo.
+// Appelé seulement sur un temps de lecture réellement rapporté par le lecteur (jamais sur un saut de commande).
 function ytCount(){
   if(!yt||!yt.fromDraw||yt.counted)return;
   if(!(ytP.dur>0)||ytP.cur<ytP.dur*2/3)return;
@@ -2201,23 +2205,33 @@ window.addEventListener('message',e=>{
   else if(d.event==='onError'&&yt){yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisis-en une autre.';yt.more=true;renderPlayer()}
   else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
   const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true}
+  const hasCur=!!(i&&typeof i==='object'&&typeof i.currentTime==='number');
   if(yt){
+    // comptage aux deux tiers : seulement sur un temps de lecture réellement rapporté par le lecteur, qui avance en lecture
+    // (un saut de +10 s — flag seekPend — ne compte pas ; il faut que la lecture reprenne et avance)
+    if(hasCur){
+      if(ytP.seekPend){ytP.seekPend=false;ytP.lastRep=ytP.cur}
+      else{
+        const playing=ytP.state===1||ytP.state===3;
+        if(playing&&ytP.cur>ytP.lastRep)ytCount();
+        ytP.lastRep=ytP.cur;
+      }
+    }
     // fin de la vidéo : la chanson est comptée si ce n'est pas déjà fait ; sur un tirage, rideau « Bravo ! » 3,5 s puis retour au tirage
     if(ytP.state===0&&prev!==0&&ytP.played&&!ytP.endDone){
       ytP.endDone=true;ytCount();
       if(yt.fromDraw){const k=ytShown;clearTimeout(ytP.endT);ytP.endT=setTimeout(()=>{if(yt&&ytShown===k){if(party&&party.cur&&!party.cur.none)partyDone();closePlayer()}},3500)}
     }
-    if(ytP.state!==0||prev===0)ytCount();
     syncLay();ytBar();
   }
 });
 function ytControl(c){
-  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else if(ytP.state===0){ytP.endDone=false;clearTimeout(ytP.endT);ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.state=1;ytWatchPlay()}else{ytCmd('playVideo');ytP.state=1;ytWatchPlay()}}
-  else if(c==='restart'){ytP.endDone=false;clearTimeout(ytP.endT);ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay()}
-  else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true])}
-  else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true])}
+  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else if(ytP.state===0){ytP.endDone=false;clearTimeout(ytP.endT);ytP.seekPend=true;ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.state=1;ytWatchPlay()}else{ytCmd('playVideo');ytP.state=1;ytWatchPlay()}}
+  else if(c==='restart'){ytP.endDone=false;clearTimeout(ytP.endT);ytP.seekPend=true;ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay()}
+  else if(c==='back'){ytP.seekPend=true;ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true])}
+  else if(c==='fwd'){ytP.seekPend=true;ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='mute'){ytCmd(ytP.muted?'unMute':'mute');ytP.muted=!ytP.muted}
-  ytCount();ytBar();
+  ytBar();
 }
 function renderPlayer(){
   const y=yt,box=$('#player');if(!y||box.hidden)return;
@@ -2242,10 +2256,10 @@ function renderPlayer(){
   box.querySelector('#pl-pc-h').textContent=y.s.title;
   box.querySelector('#pl-pc-a').textContent=y.s.artist||'Artiste inconnu';
   box.setAttribute('aria-label','Vidéo : '+y.s.title+(y.s.artist?' — '+y.s.artist:''));
-  // pastille « Au tour de Léa » avec avatar dans la bande ordinateur
+  // pastille « Au tour de Léa » avec avatar dans la bande ordinateur (chanteur gardé à l'ouverture : ne change pas après le comptage)
   const w=box.querySelector('#pl-who');
-  if(y.fromDraw){w.hidden=false;w.outerHTML=playerWhoHTML('av32').replace('<span class="tagpill','<span id="pl-who" class="tagpill')}
-  else w.hidden=true;
+  if(y.fromDraw&&w){w.hidden=false;w.outerHTML=playerWhoHTML('av32').replace('<span class="tagpill','<span id="pl-who" class="tagpill')}
+  else if(w)w.hidden=true;
   // défi (masqué tant qu'aucun défi n'existe)
   const df=playerDefi();
   box.querySelectorAll('.pvdefi').forEach(e=>{e.hidden=!df;const t=e.querySelector('.pvdefi-t');if(t)t.textContent=df?'Défi : '+df:''});
@@ -2515,24 +2529,37 @@ if(app){
     };
     // ===== Saisie télé (dictée + clavier de secours) =====
     const S=$('#saisie'),SR=window.SpeechRecognition||window.webkitSpeechRecognition||null,SRP=(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition)||null;
-    let saisie=null,sr=null,dictOn=false,kbBuilt=false,srHandles=[];
-    const KB_ROWS=[['A','Z','E','R','T','Y','U','I','O','P'],['Q','S','D','F','G','H','J','K','L','M'],['W','X','C','V','B','N',"'"]];
-    function kbBuild(){
-      if(kbBuilt)return;kbBuilt=true;
+    let saisie=null,sr=null,dictOn=false,kbLayer='abc',kbShift=false,srHandles=[];
+    const KB_LETTERS=[['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['w','x','c','v','b','n',"'"]];
+    const KB_SYMS=[['0','1','2','3','4','5','6','7','8','9'],['@','.','-','_','/',':','+','~'],['!',',','?','=','&','%','#','(',')','*']];
+    // clavier de secours : deux couches (abc / 123), touche Maj ; boutons data-kb (caractère, espace, del, use) ou data-kbact (shift, layer)
+    function kbRender(){
+      const box=document.getElementById('kb-rows');if(!box)return;
       let h='';
-      KB_ROWS.forEach(r=>{h+='<div class="kb-row">'+r.map(k=>'<button class="kbkey" type="button" data-kb="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'});
-      h+='<div class="kb-row kb-row4"><button class="kbkey kb-space" type="button" data-kb=" ">Espace</button><button class="btn" type="button" data-kb="del">Effacer</button><button class="btn main" type="button" data-kb="use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button></div>';
-      document.getElementById('kb-rows').innerHTML=h;
+      if(kbLayer==='abc'){
+        KB_LETTERS.forEach((r,ri)=>{
+          const keys=r.map(k=>{const ch=kbShift?k.toUpperCase():k;return '<button class="kbkey" type="button" data-kb="'+esc(ch)+'">'+esc(ch)+'</button>'}).join('');
+          if(ri===2)h+='<div class="kb-row">'+keys+'<button class="kbkey kb-wide" type="button" data-kbact="shift" aria-pressed="'+kbShift+'">Maj</button><button class="kbkey kb-wide" type="button" data-kbact="layer" data-layer="123">123</button></div>';
+          else h+='<div class="kb-row">'+keys+'</div>';
+        });
+        h+='<div class="kb-row kb-row4"><button class="kbkey kb-space" type="button" data-kb=" ">Espace</button><button class="btn" type="button" data-kb="del">Effacer</button><button class="btn main" type="button" data-kb="use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button></div>';
+      }else{
+        KB_SYMS.forEach(r=>{h+='<div class="kb-row">'+r.map(k=>'<button class="kbkey" type="button" data-kb="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'});
+        h+='<div class="kb-row kb-row4"><button class="kbkey kb-wide" type="button" data-kbact="layer" data-layer="abc">abc</button><button class="kbkey kb-space" type="button" data-kb=" ">Espace</button><button class="btn" type="button" data-kb="del">Effacer</button><button class="btn main" type="button" data-kb="use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button></div>';
+      }
+      box.innerHTML=h;
     }
+    function kbFocus(sel){const b=selector=>document.querySelector(selector);const el=sel?b(sel):b('#kb-rows .kbkey');if(el)try{el.focus({preventScroll:true})}catch(e){}}
     function dictSync(){const d=document.getElementById('dict-text');if(d)d.textContent=(saisie&&saisie.text)||'';S.classList.toggle('listening',!!dictOn);const u=document.getElementById('dict-use');if(u)u.disabled=!(saisie&&saisie.text&&saisie.text.trim())}
-    function kbSync(){const f=document.getElementById('kb-text');if(f)f.textContent=(saisie&&saisie.text)||'';const u=document.querySelector('#kb-rows [data-kb="use"]');if(u)u.disabled=!(saisie&&saisie.text&&saisie.text.trim())}
+    function kbDisp(){if(!saisie)return '';return saisie.secret?'•'.repeat((saisie.text||'').length):(saisie.text||'')}
+    function kbSync(){const f=document.getElementById('kb-text');if(f)f.textContent=kbDisp();const u=document.querySelector('#kb-rows [data-kb="use"]');if(u)u.disabled=!(saisie&&saisie.text&&saisie.text.trim())}
     function dictSet(txt){if(!saisie)return;saisie.text=String(txt||'');dictSync()}
     function dictStop(){dictOn=false;try{if(sr&&sr.stop)sr.stop()}catch(e){}try{if(SRP&&SRP.stop)SRP.stop()}catch(e){}S.classList.remove('listening')}
     function saisieShow(view){
       if(!saisie)return;saisie.view=view;S.hidden=false;S.dataset.view=view;
       document.getElementById('dict-view').hidden=view!=='dict';document.getElementById('kb-view').hidden=view!=='kb';
       if(view==='dict'){dictSync();try{document.getElementById('dict-mic').focus({preventScroll:true})}catch(e){}}
-      else{kbBuild();kbSync();const b=document.querySelector('#kb-rows .kbkey');if(b)try{b.focus({preventScroll:true})}catch(e){}}
+      else{kbLayer='abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows .kbkey')}
     }
     function saisieKb(){dictStop();if(saisie)saisieShow('kb')}
     function dictStart(){
@@ -2562,7 +2589,7 @@ if(app){
     function openSaisie(t){
       if(!t)return;
       const kind=(t.type==='password')?'':(SR?'web':SRP?'cap':'');
-      saisie={t,text:t.value||'',view:kind?'dict':'kb'};
+      saisie={t,text:t.value||'',view:kind?'dict':'kb',secret:t.type==='password'};
       saisieShow(saisie.view);
       if(saisie.view==='dict')dictStart();
     }
@@ -2584,10 +2611,16 @@ if(app){
       if(b.id==='dict-mic'){if(dictOn)dictStop();else dictStart();return}
       if(b.id==='dict-kb'){saisieKb();return}
       if(b.id==='dict-use'){saisieApply();return}
+      const act=b.dataset.kbact;
+      if(act==='layer'){kbLayer=b.dataset.layer||'abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows [data-kbact="layer"]');return}
+      if(act==='shift'){kbShift=!kbShift;kbRender();kbFocus('#kb-rows [data-kbact="shift"]');return}
       const k=b.dataset.kb;if(k===undefined)return;
       if(k==='use'){saisieApply();return}
-      if(k==='del')saisie.text=(saisie.text||'').slice(0,-1);else saisie.text=(saisie.text||'')+k;
-      kbSync();dictSync();
+      if(k==='del'){saisie.text=(saisie.text||'').slice(0,-1);kbSync();return}
+      saisie.text=(saisie.text||'')+k;
+      // Maj ne vaut que pour une lettre : on revient aux minuscules et on garde la sélection sur la même touche
+      if(kbLayer==='abc'&&kbShift&&k.length===1&&/[a-z]/i.test(k)){kbShift=false;kbRender();const back=[...document.querySelectorAll('#kb-rows .kbkey')].find(x=>x.dataset.kb===k.toLowerCase());if(back)try{back.focus({preventScroll:true})}catch(err){}}
+      kbSync();
     });
     S.addEventListener('keydown',e=>{
       if(!saisie)return;
