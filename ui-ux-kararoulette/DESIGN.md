@@ -6,7 +6,7 @@
 |---|---|
 | Dernière étape terminée | 2/5 · Profil de départ (+ schéma du déroulé de soirée validé) |
 | Mode | conception |
-| Prochaine action | étape 3 · série 3 : couleurs (travail/variantes-couleurs.html) |
+| Prochaine action | étape 3 · série 4 : icônes, logo, ton du mouvement (travail/variantes-forme.html) |
 | Statut d'avancement (sortie de `avancement.py`) | 3/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
@@ -305,11 +305,19 @@ Rien n'est retiré sans accord.
 | Contraste | AA : texte 4,5:1, grand texte et bordures de composants 3:1, vérifié sur chaque couple affiché | ✅ réglé d'office |
 | Familles | 1 accent + gris teintés prune + 4 états (succès, avertissement, erreur, info), toujours avec un mot ou une icône | ✅ réglé d'office |
 | Portée de l'accent | moyenne : bouton principal, sélection, focus télé, onglet actif | ✅ (divertissement) |
+| Accent (agir) | jaune #ffd23f, texte #23081d dessus (12,9:1) : bouton principal, sélection, onglet actif, focus télé | 💬 demandé |
+| Marque | magenta #d4145a : bandeau du haut et logo seulement, jamais pour agir (trop proche du rouge d'erreur) | 💬 demandé |
+| Fond et surfaces | prune #23081d, surfaces #34112c, texte #f6ebf2 (16,1:1), atténué #d8b9cc (10,4:1) | 💬 demandé |
+| Ambiances | pas de couleur propre : l'emoji et le mot portent l'ambiance (tuiles neutres) | 💬 demandé |
+| Erreur | #ff6b5b (6,7:1) + ⚠ + texte ; autres états (succès, avertissement, info) à fixer dans tokens.css, toujours avec un mot | ✅ réglé d'office |
 
 ### Formes
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Arrondis | 16 px partout (boutons, tuiles, fenêtres), ronds pour avatars | 💬 étape 2 (profil C) |
+| Relief | bord inférieur 4 px plus foncé, réservé aux boutons | 💬 étape 2 |
+| Ombres | aucune sauf fenêtres par-dessus (une seule ombre douce) | ✅ réglé d'office |
 
 ### Icônes
 
@@ -320,11 +328,15 @@ Rien n'est retiré sans accord.
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Durées | 200–300 ms téléphone, 150–250 ms télé ; tout s'arrête si « réduire les animations » est activé | ✅ réglé d'office |
 
 ### Composants
 
 | Réglage | Contenu | Statut |
 |---|---|---|
+| Styles de boutons | 3 : principal jaune en relief, secondaire contour clair, petit lien souligné | ✅ réglé d'office |
+| Focus télé | halo jaune 3 px + agrandissement ×1,05, un seul élément à la fois, toujours un élément sélectionné | ✅ réglé d'office |
+| Navigation | barre d'onglets en bas sur téléphone, en haut sur PC et télé (Tirage, Mes chansons, Profil) | 💬 étape 0 |
 
 ---
 
@@ -357,6 +369,9 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 1 | Décision | Mini-classement toujours visible sur l'accueil du Tirage en soirée | entretient la compétition | 💬 demandé |
 | 2026-12-19 | 3 | Décision | Police du texte : Manrope | nette, chiffres bien dessinés, ne se bat pas avec Bungee (conseil suivi) | 💬 demandé |
 | 2026-12-19 | 3 | Décision | Bungee pour titres et points seulement | boutons lisibles, surtout à la télé (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Jaune pour agir, magenta = marque | un seul sens par couleur (le magenta est proche du rouge d'erreur) (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Ambiances sans couleur (l'emoji suffit) | moins de couleurs à l'écran (conseil suivi) | 💬 demandé |
+| 2026-12-19 | 3 | Décision | Fond prune (#23081d) | l'ambiance actuelle, chaleureuse (conseil suivi) | 💬 demandé |
 
 ## Journal de preuves
 
@@ -367,6 +382,7 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2 Profil | 10-profils-references (index), profils spotify-mobile, netflix, plex, duolingo ; 10-liste-noire (éléments de caractère) | — | travail/variantes-profils.html (capture 1440 px regardée) | terminée | oui |
 | 1b Schéma de soirée | 01 | — | travail/parcours-soiree.html (capture 1440 px regardée) | terminée | oui |
 | 3 séries 1-2 | 03, 09, 04 | — | travail/variantes-typo.html (capture 1440 px regardée) | terminée | oui |
+| 3 série 3 | 05, 08 | contrastes WCAG calculés (tous ≥ 4,5:1) | travail/variantes-couleurs.html (capture 1440 px regardée) | terminée | oui |
 
 ## Contrôle qualité (étape 4)
 
