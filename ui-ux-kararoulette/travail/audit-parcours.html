@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · audit des parcours</title>
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26, étape 1). Schémas en gris : seule la structure compte. -->
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f4f4f4;color:#222}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:28px;margin:0 0 4px}p.sub{color:#666;margin:0 0 8px}
+h2{font-size:22px;margin:48px 0 4px;border-top:2px solid #ccc;padding-top:24px}
+.meta{color:#555;margin:0 0 16px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:32px;align-items:start}
+.shots{display:flex;gap:12px;flex-wrap:wrap}.shots img{height:420px;border:1px solid #bbb;border-radius:8px}
+.shots img.w{height:220px}
+.arrow{align-self:center;font-size:28px;color:#999}
+.dec{background:#fff;border:1px solid #ddd;border-radius:8px;padding:16px 20px}
+.dec h3{margin:0 0 8px;font-size:18px}
+.dec ul{margin:8px 0;padding-left:20px}.dec li{margin:4px 0}
+.n{display:inline-block;min-width:22px;height:22px;border-radius:11px;background:#333;color:#fff;font-size:13px;text-align:center;line-height:22px;margin-right:6px}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-size:15px}
+.cmp div{padding:8px 12px;border-radius:6px}.av{background:#fbe9e9}.ap{background:#e7f4ea}
+.cmp b{display:block;font-size:24px}
+.chg{font-style:italic;color:#444;margin-top:8px}
+/* schémas gris */
+.wf{display:flex;gap:16px;flex-wrap:wrap;margin-top:16px}
+.ph{width:200px;height:400px;border:2px solid #888;border-radius:16px;background:#fff;padding:10px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;font-size:11px;position:relative}
+.ph .cap{position:absolute;top:-20px;left:0;font-size:12px;color:#555}
+.g{background:#ddd;border-radius:4px;padding:4px 6px;color:#333}
+.g.big{background:#999;color:#fff;text-align:center;padding:24px 4px;border-radius:50%;width:110px;height:110px;margin:8px auto;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-weight:600}
+.g.main{background:#555;color:#fff;text-align:center;font-weight:600;padding:8px}
+.g.sec{background:#fff;border:1px solid #888;text-align:center;padding:6px}
+.g.lk{background:none;text-decoration:underline;text-align:center;color:#555}
+.g.img{height:80px;background:#bbb}
+.g.li{display:flex;gap:6px;align-items:center;background:#eee}.g.li i{width:22px;height:22px;background:#bbb;border-radius:3px;flex:none}
+.g.nav{margin-top:auto;display:flex;justify-content:space-around;background:#ccc}
+.g.dim{color:#888;background:#f0f0f0}
+.tv{width:400px;height:225px;border:2px solid #888;border-radius:6px;background:#fff;padding:10px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;font-size:11px;position:relative;margin-top:20px}
+.tv .cap{position:absolute;top:-20px;left:0;font-size:12px;color:#555}
+.q{background:#fff6d6;border:1px solid #f0d27a;border-radius:8px;padding:12px 16px;margin-top:12px}
+</style></head><body><main>
+<h1>Kararoulette · audit des parcours (étape 1)</h1>
+<p class="sub">Les 4 tâches les plus fréquentes (estimées d'après le cahier des charges #26). À gauche : l'appli d'aujourd'hui. À droite : ce qui change, et un schéma gris du futur écran (seule la structure compte, pas le style).</p>
+<p class="sub">Les « appuis » sont comptés sur le téléphone, de l'ouverture de l'appli à la fin de la tâche (texte tapé non compté).</p>
+
+<!-- TÂCHE 1 -->
+<h2>Tâche 1 · Animer une soirée à plusieurs sur la télé</h2>
+<p class="meta">Le cœur de l'appli : 2 à 6 personnes, la vidéo sur la télé, une chanson après l'autre.</p>
+<div class="row">
+<div class="shots"><img class="w" src="avant/tv-01-tirage.png"><img class="w" src="avant/tv-02-reglages.png"><img src="avant/tel-clair-05-participants.png"></div>
+<div class="dec">
+<h3>Préparer la soirée : 4 étapes à l'écran, puis 3 appuis par chanson</h3>
+<div class="cmp"><div class="av">Avant<b>≈ 9 appuis</b>pour démarrer (réglages, 2 invités, fermer, tirer, vidéo) puis <b style="display:inline;font-size:16px">3 appuis par chanson</b> + animation de ~10 s impossible à passer</div>
+<div class="ap">Après<b>≈ 7 appuis</b>pour démarrer, puis <b style="display:inline;font-size:16px">2 appuis par chanson</b> (Tirer au sort, Lancer la vidéo) ; l'animation se passe d'un appui</div></div>
+<ul>
+<li><span class="n">1</span><b>Fusionner</b> : le résumé « 3 participants · Mes chansons · Show · Toutes ambiances » <b>est</b> le bouton qui ouvre les réglages du tirage (un seul élément au lieu de deux).</li>
+<li><span class="n">2</span><b>Déplacer</b> : difficulté, époque, langue, style et favoris vont tout au fond, dans « Filtres avancés ».</li>
+<li><span class="n">3</span><b>Supprimer</b> : « J'ai chanté » / « Chanté ! Au suivant » (comptée seule aux deux tiers de la vidéo).</li>
+<li><span class="n">4</span><b>Ajouter</b> : le mode de soirée (Tranquille, Show, Délire) dans les réglages ; les jokers et le mini-classement sur l'écran de tirage.</li>
+</ul>
+<p class="chg">Ce que ça change : l'écran de tirage n'a plus qu'un gros bouton. Entre deux chansons, on n'appuie plus que deux fois.</p>
+<div class="wf">
+<div class="tv"><span class="cap">Télé · tirage (après)</span><div class="g">Logo · Tirage · Mes chansons · Profil</div><div style="display:flex;gap:8px;flex:1"><div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div class="g big">Tirer au sort</div><div class="g sec">3 participants · Mes chansons · Show · Toutes ambiances ›</div></div><div style="width:120px;display:flex;flex-direction:column;gap:4px"><div class="g">Classement</div><div class="g dim">1. Léa 45</div><div class="g dim">2. Moi 30</div><div class="g dim">3. Tom 15</div><div class="g lk">Terminer la soirée</div></div></div></div>
+<div class="ph"><span class="cap">Téléphone · réglages du tirage</span><div class="g">Réglages du tirage</div><div class="g">Qui chante ? (avatars + Ajouter)</div><div class="g">Chansons : Mes chansons | Playlists</div><div class="g">Ambiance : 4 choix</div><div class="g">Mode de soirée : Tranquille | Show | Délire</div><div class="g dim">Filtres avancés ›</div><div class="g main" style="margin-top:auto">Voir 75 chansons</div></div>
+</div>
+</div></div>
+
+<!-- TÂCHE 2 -->
+<h2>Tâche 2 · Tirer une chanson et la chanter (seul)</h2>
+<p class="meta">Sur le téléphone ou l'ordinateur, sans jeu.</p>
+<div class="row">
+<div class="shots"><img src="avant/tel-clair-01-tirage.png"><span class="arrow">→</span><img src="avant/tel-clair-02-resultat.png"><span class="arrow">→</span><img src="avant/tel-clair-03-lecteur.png"></div>
+<div class="dec">
+<h3>Le résultat : 3 gros boutons de même poids, un lecteur à 10 commandes</h3>
+<div class="cmp"><div class="av">Avant<b>3 appuis</b>Tirer, Lancer la vidéo, J'ai chanté ; 3 gros boutons sur le résultat ; lecteur : 5 commandes + 5 boutons de secours</div>
+<div class="ap">Après<b>2 appuis</b>Tirer, Lancer la vidéo ; 1 bouton principal + 1 secondaire ; lecteur : 4 commandes</div></div>
+<ul>
+<li><span class="n">1</span><b>Garder</b> un seul bouton principal « Lancer la vidéo », et « Autre chanson » en secondaire (à volonté quand on est seul).</li>
+<li><span class="n">2</span><b>Supprimer</b> la difficulté (★★) du résultat ; garder ambiance, style, époque, langue.</li>
+<li><span class="n">3</span><b>Supprimer</b> dans le lecteur : recommencer, son coupé, barre d'avancement, plein écran, liste des vidéos, « Coller le lien », « Chercher / Ouvrir dans YouTube ».</li>
+<li><span class="n">4</span><b>Fusionner</b> les recherches de vidéo en un seul bouton « Autre vidéo » (passe à la suivante, retenue pour la prochaine fois).</li>
+</ul>
+<p class="chg">Ce que ça change : l'œil va droit à « Lancer la vidéo ». Le lecteur ne montre que la vidéo et 4 boutons.</p>
+<div class="wf">
+<div class="ph"><span class="cap">Téléphone · résultat (après)</span><div class="g img">pochette ▶ extrait</div><div class="g">TITRE · Artiste</div><div class="g dim">Ça danse · Pop · 80s · Anglais</div><div class="g main">Lancer la vidéo</div><div class="g sec">Autre chanson</div><div class="g lk">Ajouter à mes chansons (si playlist)</div><div class="g nav">Tirage · Mes chansons · Profil</div></div>
+<div class="ph" style="background:#eee"><span class="cap">Téléphone · lecteur (après)</span><div class="g dim">Titre · Artiste</div><div class="g img" style="height:120px">vidéo (ampoules)</div><div class="g dim">Défi : chante en chuchotant (si défi)</div><div style="display:flex;gap:4px"><div class="g sec" style="flex:1">−10</div><div class="g main" style="flex:1">▶ ❚❚</div><div class="g sec" style="flex:1">+10</div></div><div class="g lk">Autre vidéo</div></div>
+</div>
+</div></div>
+
+<!-- TÂCHE 3 -->
+<h2>Tâche 3 · Ajouter une chanson à mes chansons</h2>
+<p class="meta">Sur le téléphone ou l'ordinateur (clavier).</p>
+<div class="row">
+<div class="shots"><img src="avant/tel-clair-10-ajouter.png"><span class="arrow">→</span><img src="avant/tel-clair-09-edition.png"></div>
+<div class="dec">
+<h3>Deux rubriques et une fiche obligatoire pour une seule chanson</h3>
+<div class="cmp"><div class="av">Avant<b>4 appuis</b>Ajouter, Chercher, +, Enregistrer ; la fiche d'édition s'ouvre à chaque ajout ; 2 rubriques (Catalogue, Ajouter)</div>
+<div class="ap">Après<b>2 appuis</b>Mes chansons, + ; message « Ajoutée · Modifier » qui disparaît seul</div></div>
+<ul>
+<li><span class="n">1</span><b>Fusionner</b> Catalogue et Ajouter en « Mes chansons » : une seule recherche montre d'abord mes chansons, puis les chansons à ajouter.</li>
+<li><span class="n">2</span><b>Supprimer</b> la fiche ouverte d'office après un ajout (pochette, année et ambiance se remplissent seules).</li>
+<li><span class="n">3</span><b>Fusionner</b> Tubes, Classiques et Vos artistes en une liste « Idées pour vous » ; <b>supprimer</b> les 2 listes déroulantes et l'aide de 3 lignes.</li>
+<li><span class="n">4</span><b>Renommer</b> « Ajouter à la main, sans recherche » → petit lien « Tu ne trouves pas ? Ajouter à la main ».</li>
+</ul>
+<p class="chg">Ce que ça change : on tape, on appuie sur +, c'est fait. Rien d'autre à remplir.</p>
+<div class="wf">
+<div class="ph"><span class="cap">Téléphone · Mes chansons, recherche (après)</span><div class="g">🔍 « bohe »</div><div class="g dim">Dans mes chansons</div><div class="g li"><i></i>Bohemian Rhapsody · Queen</div><div class="g dim">À ajouter</div><div class="g li"><i></i>La Bohème · Aznavour <b style="margin-left:auto">+</b></div><div class="g li"><i></i>Bohemian Like You <b style="margin-left:auto">+</b></div><div class="g lk">Tu ne trouves pas ? Ajouter à la main</div><div class="g main">Ajoutée · Modifier</div><div class="g nav">Tirage · Mes chansons · Profil</div></div>
+<div class="ph"><span class="cap">Téléphone · Mes chansons, liste (après)</span><div class="g">🔍 Chercher ou ajouter</div><div class="g dim">Filtres · Tri</div><div class="g li"><i></i>A Song for You · Ray Charles</div><div class="g li"><i></i>Africa · Toto •</div><div class="g li"><i></i>Armstrong · Nougaro</div><div class="g dim">Idées pour toi</div><div class="g li"><i></i>Wannabe ▶ + ✕</div><div class="g nav">Tirage · Mes chansons · Profil</div></div>
+</div>
+</div></div>
+
+<!-- TÂCHE 4 -->
+<h2>Tâche 4 · Retrouver et modifier une chanson</h2>
+<p class="meta">Changer la difficulté, l'ambiance, coller un lien de vidéo, mettre en favori.</p>
+<div class="row">
+<div class="shots"><img src="avant/tel-clair-07-catalogue.png"><span class="arrow">→</span><img src="avant/tel-clair-08-fiche.png"><span class="arrow">→</span><img src="avant/tel-clair-09-edition.png"></div>
+<div class="dec">
+<h3>Deux fiches pour une chanson</h3>
+<div class="cmp"><div class="av">Avant<b>5 appuis</b>Catalogue, chanson, Modifier, changement, Enregistrer ; ambiance modifiable dans les 2 fiches</div>
+<div class="ap">Après<b>3 appuis</b>Mes chansons, chanson, changement (enregistré tout seul, à confirmer)</div></div>
+<ul>
+<li><span class="n">1</span><b>Fusionner</b> la fiche et la fiche d'édition : on voit et on modifie tout au même endroit, avec le champ « Lien ».</li>
+<li><span class="n">2</span><b>Supprimer</b> les étoiles et les mentions iTunes de la liste ; un petit point signale une info douteuse.</li>
+<li><span class="n">3</span><b>Supprimer</b> la grille et « Classer rapidement » (remplacé par le filtre « Sans ambiance »).</li>
+<li><span class="n">4</span><b>Ajouter</b> sur la télé : une fiche à choix (favori, ambiance, difficulté, sans karaoké, supprimer), la dictée pour le texte.</li>
+</ul>
+<p class="chg">Ce que ça change : un appui sur la chanson et tout est là, sans passer par « Modifier ».</p>
+<div class="wf">
+<div class="ph"><span class="cap">Téléphone · fiche (après)</span><div class="g img" style="height:60px">pochette · TITRE · Artiste</div><div class="g main">Lancer la vidéo</div><div class="g">♥ Favori · Chantée 3 fois</div><div class="g">Ambiance : 3 choix</div><div class="g">Difficulté : Facile | Moyen | Difficile</div><div class="g">Titre · Artiste · Année · Style · Langue</div><div class="g">Lien de la vidéo</div><div class="g dim">Sans karaoké (réactiver)</div><div class="g lk">Supprimer la chanson</div></div>
+<div class="tv"><span class="cap">Télé · fiche à choix (après)</span><div class="g">TITRE · Artiste</div><div style="display:flex;gap:6px"><div class="g main" style="flex:1">Lancer la vidéo</div><div class="g sec" style="flex:1">♥ Favori</div></div><div class="g">Ambiance : Ça danse | Ça envoie | Émotion</div><div class="g">Difficulté : Facile | Moyen | Difficile</div><div style="display:flex;gap:6px"><div class="g sec" style="flex:1">Modifier le titre (Dicter)</div><div class="g sec" style="flex:1">Sans karaoké</div><div class="g lk" style="flex:1">Supprimer</div></div></div>
+</div>
+</div></div>
+
+<h2>Et le reste</h2>
+<div class="dec">
+<ul>
+<li><b>Profil</b> : le bouton ⚙ disparaît, ses 6 cartes deviennent une seule page « Profil » en sections (compte, amis, Importer, réglages, sauvegarde, À propos), sans paragraphes d'aide. La ligne d'état « Sur cet appareil » disparaît (message seulement en cas de problème).</li>
+<li><b>Options développeur</b> : « Tester une version avant de la publier » quitte Réglages, caché derrière 7 appuis sur la version.</li>
+<li><b>Nouveaux écrans du jeu</b> (carte défi, rebondissements, jokers, +15, podium) : schémas faits à l'étape 4 avec les maquettes.</li>
+</ul>
+</div>
+</main></body></html>

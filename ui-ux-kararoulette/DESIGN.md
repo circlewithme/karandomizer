@@ -4,10 +4,10 @@
 
 | Champ | Réponse |
 |---|---|
-| Dernière étape terminée | aucune (étape 0 · Cadrage en cours : inventaire et relevé faits, attente de « ce qu'on garde ») |
+| Dernière étape terminée | 0/5 · Cadrage |
 | Mode | conception |
-| Prochaine action | faire valider l'inventaire et « Éléments à garder », puis étape 1 · UX |
-| Statut d'avancement (sortie de `avancement.py`) | 0/5 étapes terminées, 0 lot |
+| Prochaine action | faire valider l'audit des parcours (`travail/audit-parcours.html`) et l'enregistrement de la fiche, puis étape 2 · Profil |
+| Statut d'avancement (sortie de `avancement.py`) | 1/5 étapes terminées, 0 lot |
 | Phrase pour reprendre dans une nouvelle conversation | reprends mon DESIGN.md (dossier `ui-ux-kararoulette/`, branche `issue-26-charte`) |
 | Mis à jour le | 2026-12-19 |
 
@@ -46,7 +46,7 @@ Un mot = une chose, partout dans l'interface (télé, téléphone et PC ont les 
 | Mot retenu | Mots interdits | Remarque |
 |---|---|---|
 | Tirage | Roulette, Surprise, Je choisis | rubrique d'accueil |
-| Mes chansons | Catalogue (à confirmer : voir question « Mon catalogue ») | rubrique qui réunit catalogue, recherche et ajout |
+| Mes chansons | Catalogue, Mon catalogue, Nos catalogues | rubrique, source du tirage et « Ajouter à mes chansons » |
 | Profil | Réglages (comme rubrique), Mon compte, ⚙ | rubrique qui regroupe compte, amis, import, réglages, sauvegarde |
 | Chanson | titre, morceau, piste | |
 | Tirer au sort | Lancer la roue, À qui le tour ? | bouton principal du tirage |
@@ -102,7 +102,12 @@ Les 3 à 5 tâches que les utilisateurs font le plus souvent (étape 1).
 
 | # | Tâche | Combien de fois par jour / semaine | Support |
 |---|---|---|---|
-| 1 | (étape 1) | | |
+| 1 | Animer une soirée à plusieurs (préparer, puis une chanson après l'autre) | 1 soirée par semaine environ, 10 à 30 chansons (estimé) | télé, PC sur grand écran |
+| 2 | Tirer une chanson et la chanter seul | plusieurs fois par semaine (estimé) | téléphone, PC |
+| 3 | Ajouter une chanson à mes chansons | quelques fois par semaine (estimé) | téléphone, PC |
+| 4 | Retrouver et modifier une chanson (difficulté, ambiance, lien, favori) | quelques fois par semaine (estimé) | téléphone, PC, télé |
+
+Estimées d'après le cahier des charges #26 (usage principal : la soirée à la maison).
 
 ## Parcours des tâches (mode UX)
 
@@ -161,10 +166,17 @@ Sans objet : les décisions garder / fusionner / supprimer sont déjà prises da
 
 ## Audit UX de l'existant (refonte et mode UX)
 
-(étape 1)
+Page visuelle : `travail/audit-parcours.html`. Appuis comptés sur le téléphone, mesurés dans l'appli (texte tapé non compté).
 
 | Zone / écran | Action fréquente | Nombre d'endroits | Nombre de clics | Friction observée | Décision (supprimer / fusionner / déplacer / renommer / garder) |
 |---|---|---|---|---|---|
+| Tirage | Préparer une soirée | 4 étapes à l'écran + « Plus de filtres » | ≈ 9 → ≈ 7 | réglages étalés sous le bouton, passent sous la barre du bas ; animation de ~10 s impossible à passer | fusionner (résumé = bouton des réglages), déplacer (filtres avancés au fond) |
+| Tirage | Chanson suivante en soirée | 3 noms pour « chantée » | 3 → 2 par chanson | « Chanté ! Au suivant » obligatoire | supprimer (comptage aux deux tiers) |
+| Tirage · résultat | Lancer la vidéo | 2 noms (« Lancer la vidéo karaoké », « Chanter sur YouTube ») | 1 | 3 gros boutons de même poids | garder 1 principal + « Autre chanson » secondaire ; supprimer la difficulté affichée |
+| Lecteur | Chanter | 10 commandes et boutons de secours | — | barre, son, plein écran, liste, coller, chercher, ouvrir | supprimer ; fusionner en « Autre vidéo » |
+| Catalogue + Ajouter | Ajouter une chanson | 2 rubriques, 3 sources d'idées | 4 → 2 | fiche d'édition ouverte d'office ; aide de 3 lignes ; 2 listes déroulantes | fusionner en « Mes chansons » ; ajout direct + « Ajoutée · Modifier » |
+| Catalogue · fiche | Modifier une chanson | 2 fiches (voir, modifier) | 5 → 3 | ambiance modifiable à 2 endroits ; étoiles et mentions iTunes dans la liste | fusionner en une fiche ; supprimer étoiles, grille, « Classer rapidement » |
+| Réglages | Compte, import, sauvegarde | 6 cartes + bouton ⚙ + ligne d'état | — | paragraphes d'aide de 3 à 5 lignes | fusionner en « Profil » ; déplacer « Tester une version » dans les options développeur |
 
 ## Journal des décisions UX
 
@@ -177,10 +189,26 @@ Sans objet (mode Refondre).
 
 ## Classement des actions
 
-(étape 1)
-
 | Action | Fréquente / rare | Importante / secondaire | Place dans l'écran |
 |---|---|---|---|
+| Tirer au sort | fréquente | importante | gros bouton central du Tirage (seul bouton principal) |
+| Ouvrir les réglages du tirage | rare (début de soirée) | importante | le résumé sous le gros bouton est le bouton |
+| Passer l'animation | fréquente | secondaire | un appui n'importe où (OK, clic, toucher) |
+| Lancer la vidéo | fréquente | importante | bouton principal du résultat et de la fiche |
+| Autre chanson (seul) / jokers (à plusieurs) | fréquente | secondaire | bouton secondaire sous « Lancer la vidéo » |
+| Passer son tour | rare | secondaire | petit lien en bas du résultat |
+| Ajouter à mes chansons (chanson de playlist) | rare | secondaire | petit bouton discret du résultat |
+| Lecture/pause, −10 s, +10 s | fréquente | importante | rangée du lecteur, lecture/pause au centre |
+| Autre vidéo | rare | secondaire | lien discret du lecteur |
+| Chercher ou ajouter une chanson | fréquente | importante | champ en haut de Mes chansons |
+| Ajouter (+) | fréquente | importante | au bout de chaque ligne « à ajouter » |
+| Ajouter à la main | rare | secondaire | petit lien sous la recherche |
+| Filtres et tri de Mes chansons | rare | secondaire | une rangée sous la recherche |
+| Modifier une chanson | fréquente | secondaire | directement dans la fiche |
+| Supprimer une chanson | rare | secondaire (dangereuse) | lien en bas de la fiche, avec confirmation |
+| Terminer la soirée | rare | importante | lien sous le mini-classement, fenêtre Oui / Non |
+| Compte, amis, Importer, Sauvegarde | rare | secondaire | sections de Profil |
+| Options développeur | très rare | secondaire | cachées (7 appuis sur la version) |
 
 ## Relevé de l'existant (refonte uniquement)
 
@@ -214,7 +242,13 @@ Rien n'est retiré sans accord.
 | Jaune projecteur #ffd23f | oui (🔒 issue #26) | à améliorer |
 | Prune #23081d | oui (🔒 issue #26) | à améliorer |
 | Bungee (titres) | oui (🔒 issue #26) | à améliorer |
-| Autres éléments | à décider | voir question du 2026-12-19 |
+| Avatars dessinés (15 personnages) | oui | à retravailler si besoin |
+| Ampoules du lecteur | oui | signature « scène de karaoké » |
+| Roues animées (participants, ambiances) | oui | look à retravailler |
+| Écran de démarrage télé | oui | |
+| Emojis d'ambiance (🕺 🎸 💔) | oui | les seuls emojis gardés d'office ; les autres sont à remplacer |
+| Thème clair | **non** | sombre partout (comme Spotify et Netflix) |
+| Police Inter (texte) | **non** | nouvelle police de texte à choisir à l'étape 3 |
 
 ## Profil de départ
 
@@ -289,12 +323,16 @@ Sans objet (livraison : maquettes, puis issues de travail).
 | 2026-12-19 | 0 | Décision | Tutoiement partout | plus festif, les défis tutoient déjà | 💬 demandé |
 | 2026-12-19 | 0 | Décision | Garder magenta, jaune, prune, Bungee, logo micro-dé (à améliorer) | issue #26 | 🔒 déjà tranché |
 | 2026-12-19 | 0 | Décision | Livraison : maquettes puis plan des lots pour `to-tickets` | réponse du propriétaire | 🔒 déjà tranché |
+| 2026-12-19 | 0 | Décision | Gardés : avatars, ampoules du lecteur, roues, écran de démarrage télé, emojis d'ambiance ; abandonnés : thème clair (sombre partout), police Inter | réponse du propriétaire | 💬 demandé |
+| 2026-12-19 | 0 | Décision | « Mes chansons » partout (plus de « catalogue ») | un mot = une chose | 💬 demandé |
+| 2026-12-19 | 0 | Décision | Inventaire de 31 écrans validé | réponse du propriétaire | 💬 demandé |
 
 ## Journal de preuves
 
 | Étape | Fiches réellement lues | Commande du script + résultat résumé | Captures prises (fichiers) | État (terminée / en cours) | Message de fin d'étape (✔) |
 |---|---|---|---|---|---|
-| 0 Cadrage | 00 | `capture.py --inventaire site/index.html` : 35 candidats ; `controle.py site --existant --support android,ios,pc` : 24 tailles, 55 couleurs en dur, >110 espacements hors grille, 35 cibles < 48 px ; `controle.py site/index.html --existant --support tv` : textes télé 16 px, pas de focus de base | travail/avant/ : 17 captures (téléphone clair et sombre, PC, télé) | en cours | non |
+| 0 Cadrage | 00 | `capture.py --inventaire site/index.html` : 35 candidats ; `controle.py site --existant --support android,ios,pc` : 24 tailles, 55 couleurs en dur, >110 espacements hors grille, 35 cibles < 48 px ; `controle.py site/index.html --existant --support tv` : textes télé 16 px, pas de focus de base | travail/avant/ : 17 captures (téléphone clair et sombre, PC, télé) | terminée | oui |
+| 1 UX | 01, 12 | appuis comptés à la main dans l'appli (Playwright, téléphone 390 px) | travail/audit-parcours.html (capture 1440 px regardée) | en cours | non |
 
 ## Contrôle qualité (étape 4)
 
