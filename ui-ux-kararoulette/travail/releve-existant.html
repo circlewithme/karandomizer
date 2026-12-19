@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · relevé de l'existant</title>
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26, étape 0) -->
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#f6f3f5;color:#222}
+main{max-width:1180px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;margin:40px 0 12px;border-top:1px solid #ddd;padding-top:24px}
+p.sub{color:#666;margin:0 0 24px}
+.shots{display:flex;gap:16px;overflow-x:auto;padding-bottom:8px}
+.shots figure{margin:0;flex:0 0 auto}.shots img{height:520px;border:1px solid #ccc;border-radius:8px;display:block}
+.shots img.wide{height:300px}
+figcaption{font-size:13px;color:#555;margin-top:4px;max-width:300px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.box{background:#fff;border:1px solid #e3dde1;border-radius:8px;padding:16px 20px}
+.big{font-size:40px;font-weight:700;line-height:1}.big small{font-size:16px;font-weight:400;color:#666}
+.bad{color:#b3261e}.ok{color:#1b7f3a}
+.sizes span{display:inline-block;margin:2px 10px 2px 0;vertical-align:baseline}
+.sw{display:inline-block;width:28px;height:28px;border-radius:4px;border:1px solid #0002;margin:2px}
+.keep{display:inline-block;width:56px;height:56px;border-radius:8px;margin-right:8px;vertical-align:middle}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid #e3dde1;padding:8px;text-align:left;vertical-align:top}
+.q{background:#fff6d6;border:1px solid #f0d27a;border-radius:8px;padding:16px 20px;margin-top:16px}
+</style></head><body><main>
+<h1>Kararoulette · relevé de l'existant</h1>
+<p class="sub">Ce que l'appli utilise vraiment aujourd'hui (version 2026.11.29), relevé le 19 décembre 2026. Le but : voir le désordre avant de choisir ce qu'on garde.</p>
+
+<h2>1. L'appli aujourd'hui</h2>
+<div class="shots">
+<figure><img src="avant/tel-clair-01-tirage.png"><figcaption>Tirage : 4 étapes numérotées sous le gros bouton, qui passent sous la barre du bas.</figcaption></figure>
+<figure><img src="avant/tel-clair-02-resultat.png"><figcaption>Résultat : 3 gros boutons empilés, la difficulté encore affichée.</figcaption></figure>
+<figure><img src="avant/tel-clair-03-lecteur.png"><figcaption>Lecteur sans vidéo : 4 boutons de secours, texte jaune sur prune.</figcaption></figure>
+<figure><img src="avant/tel-clair-07-catalogue.png"><figcaption>Catalogue clair.</figcaption></figure>
+<figure><img src="avant/tel-sombre-07-catalogue.png"><figcaption>Catalogue sombre : chaque chanson est une carte bordée.</figcaption></figure>
+<figure><img src="avant/tel-clair-08-fiche.png"><figcaption>Fiche : 6 étiquettes, 4 boutons, puis une 2e fiche « Modifier ».</figcaption></figure>
+<figure><img src="avant/tel-clair-10-ajouter.png"><figcaption>Ajouter : une aide de 3 lignes, 3 onglets d'idées, 2 listes déroulantes.</figcaption></figure>
+<figure><img src="avant/tel-clair-11-reglages.png"><figcaption>Réglages : 6 cartes, de longs paragraphes d'aide.</figcaption></figure>
+</div>
+<div class="shots" style="margin-top:16px">
+<figure><img class="wide" src="avant/tv-01-tirage.png"><figcaption>Télé : le tirage, propre mais texte petit.</figcaption></figure>
+<figure><img class="wide" src="avant/tv-02-reglages.png"><figcaption>Télé : les réglages, textes de 13 à 16 px (il faut 24 px à 3 m).</figcaption></figure>
+<figure><img class="wide" src="avant/pc-clair-01-tirage.png"><figcaption>Ordinateur : le tirage.</figcaption></figure>
+</div>
+
+<h2>2. Les chiffres du désordre</h2>
+<div class="grid">
+<div class="box"><div class="big bad">24 <small>tailles de texte (il en faut 5 au plus)</small></div>
+<p class="sizes"><span style="font-size:11px">11</span><span style="font-size:12px">12</span><span style="font-size:13px">13</span><span style="font-size:14px">14</span><span style="font-size:15px">15</span><span style="font-size:16px">16</span><span style="font-size:17px">17</span><span style="font-size:18px">18</span><span style="font-size:19px">19</span><span style="font-size:20px">20</span><span style="font-size:21px">21</span><span style="font-size:22px">22</span><span style="font-size:24px">24</span><span style="font-size:26px">26</span><span style="font-size:28px">28</span><span style="font-size:30px">30</span><span style="font-size:34px">34</span><span style="font-size:36px">36</span><span style="font-size:38px">38</span><span style="font-size:40px">40</span><span style="font-size:44px">44</span><span style="font-size:48px">48</span></p></div>
+<div class="box"><div class="big bad">55 <small>couleurs écrites à la main, + 23 dégradés</small></div>
+<p><span class="sw" style="background:#d4145a"></span><span class="sw" style="background:#e0336e"></span><span class="sw" style="background:#8e0e44"></span><span class="sw" style="background:#c0143c"></span><span class="sw" style="background:#ffd23f"></span><span class="sw" style="background:#f2b400"></span><span class="sw" style="background:#ffe266"></span><span class="sw" style="background:#ffcf5c"></span><span class="sw" style="background:#e9a800"></span><span class="sw" style="background:#ffb02e"></span><span class="sw" style="background:#ff9a1f"></span><span class="sw" style="background:#f0a81c"></span><span class="sw" style="background:#23081d"></span><span class="sw" style="background:#1a0616"></span><span class="sw" style="background:#2a0a24"></span><span class="sw" style="background:#3a1030"></span><span class="sw" style="background:#4a1640"></span><span class="sw" style="background:#140610"></span><span class="sw" style="background:#f7a9cc"></span><span class="sw" style="background:#ff78be"></span><span class="sw" style="background:#3ddc84"></span><span class="sw" style="background:#15803d"></span><span class="sw" style="background:#c2410c"></span><span class="sw" style="background:#fb923c"></span></p>
+<p>Exemple : 8 jaunes et 4 magentas presque pareils.</p></div>
+<div class="box"><div class="big bad">10 <small>sortes de boutons (il en faut 3)</small></div><p>Principal, gros, petit, transparent, icône, danger, suivant, YouTube, ajouter… plus les puces, les tuiles et les liens.</p></div>
+<div class="box"><div class="big bad">15 <small>arrondis différents</small></div><p>8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24 px, 26 %, 50 %, 99 px, 999 px.</p></div>
+<div class="box"><div class="big bad">41 <small>emojis différents, 117 fois à l'écran</small></div><p>C'est le premier signe « fait par une IA » cité dans le cahier des charges.</p></div>
+<div class="box"><div class="big bad">40 <small>ombres et 14 animations</small></div><p>Ampoules, roue, rideaux, écran de démarrage… Certaines font le spectacle, d'autres alourdissent.</p></div>
+<div class="box"><div class="big bad">35 <small>boutons trop petits pour le doigt</small></div><p>Boutons et champs à 44 px, interrupteurs à 22 px. La règle pour Android et iPhone : 48 px.</p></div>
+<div class="box"><div class="big ok">2 <small>polices : Bungee et Inter</small></div><p>Bon nombre. Mais 3 graisses (500, 600, 700) au lieu de 2.</p></div>
+</div>
+
+<h2>3. Mêmes choses, noms différents</h2>
+<table>
+<tr><th>Chose</th><th>Noms trouvés</th></tr>
+<tr><td>Compter une chanson</td><td>« J'ai chanté », « Chanté ! Au suivant », « Chantée »</td></tr>
+<tr><td>Ouvrir la vidéo</td><td>« Lancer la vidéo karaoké », « Chanter sur YouTube »</td></tr>
+<tr><td>Retirer une chanson</td><td>« Une autre chanson », « Une autre », « Autre chanson pour Léa »</td></tr>
+<tr><td>Mes chansons</td><td>« Catalogue », « Mon catalogue », « Nos catalogues »</td></tr>
+<tr><td>Les réglages</td><td>« Réglages », « Mon compte », bouton ⚙</td></tr>
+<tr><td>Parler à l'utilisateur</td><td>« vous » presque partout, « tu » dans les défis prévus</td></tr>
+</table>
+
+<h2>4. Textes trop longs</h2>
+<table>
+<tr><th>Endroit</th><th>Texte actuel</th></tr>
+<tr><td>Réglages · Ambiances</td><td>« L'appli écoute l'énergie de chaque chanson (ReccoBeats) et regarde si c'est une ballade (Wikipédia), puis la range en… » (5 lignes)</td></tr>
+<tr><td>Réglages · Tester une version</td><td>« Ouvre l'aperçu d'une demande de fusion (son numéro est dans l'adresse GitHub)… » (4 lignes)</td></tr>
+<tr><td>Ajouter</td><td>« Les classiques s'affichent pendant que vous tapez. « Chercher » interroge aussi iTunes… » (3 lignes)</td></tr>
+</table>
+
+<h2>5. Ce qu'on garde déjà (décidé dans l'issue #26)</h2>
+<p><span class="keep" style="background:#d4145a"></span><span class="keep" style="background:#ffd23f"></span><span class="keep" style="background:#23081d"></span> magenta, jaune projecteur, prune · police Bungee pour les titres · logo micro-dé. Tous à améliorer.</p>
+<div class="q"><b>À toi de choisir</b> : les autres éléments (avatars dessinés, ampoules du lecteur, roue animée, écran de démarrage télé, thème clair, emojis d'ambiance…) sont dans la question posée dans la conversation.</div>
+</main></body></html>
