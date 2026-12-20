@@ -2218,6 +2218,9 @@ test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, am
   check(m.l.r <= m.f.l + 1 && m.f.l < m.f.r && m.f.r - m.l.l <= 1200.5, "deux volets côte à côte, largeur totale ≤ 1200 px attendus : " + JSON.stringify(m));
   check(m.cur === "s1" && m.title === "Dancing Queen", "la première chanson devrait être sélectionnée : " + JSON.stringify([m.cur, m.title]));
   check(m.sw <= m.iw, "pas de débordement horizontal sur PC");
+  // la fiche tient dans la fenêtre à 1280×800, « Supprimer cette chanson » comprise
+  const fit = await page.evaluate(() => { const pane = document.querySelector("#pane-fiche"), del = pane.querySelector("[data-fdel]"), pr = pane.getBoundingClientRect(), dr = del.getBoundingClientRect(); return { sh: pane.scrollHeight, ch: pane.clientHeight, ok: dr.bottom <= pr.bottom + 1 && dr.top >= pr.top }; });
+  check(fit.ok && fit.sh <= fit.ch + 1, "la fiche PC doit tenir sans défilement à 1280×800, suppression comprise : " + JSON.stringify(fit));
   // cliquer une autre ligne change la fiche de droite, sans ouvrir de feuille
   await page.click('#list button[data-id="s2"]');
   await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Le Lion est mort ce soir", 3000, "fiche de la chanson cliquée");
@@ -2234,11 +2237,33 @@ test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, am
   await page.click("#manual-open");
   await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Nouvelle chanson", 2000, "nouvelle chanson dans le volet");
   check((await page.locator("#pane-fiche #e-title").isVisible()) && await page.evaluate(() => document.querySelector("#sheet").hidden), "le formulaire neuf doit s'ouvrir dans le volet, sans feuille");
+  // brouillon rempli : cliquer une ligne demande confirmation et ne le perd pas sans prévenir
+  await page.fill("#e-title", "Brouillon");
+  await page.click('#list button[data-id="s2"]');
+  await page.waitForSelector(".ask .win-h");
+  check((await page.locator(".ask .win-h").innerText()) === "Abandonner cette chanson ?", "question « Abandonner cette chanson ? » attendue");
+  await page.click('.ask [data-ask="0"]');
+  await until(() => page.evaluate(() => !document.querySelector(".ask")), 2000, "fenêtre fermée par « Non »");
+  check((await page.inputValue("#pane-fiche #e-title")) === "Brouillon" && await page.locator("#pane-fiche #e-title").isVisible(), "« Non » doit garder le brouillon");
+  await page.click('#list button[data-id="s2"]');
+  await page.waitForSelector('.ask [data-ask="1"]');
+  await page.click('.ask [data-ask="1"]');
+  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Le Lion est mort ce soir", 3000, "la ligne cliquée s'ouvre après « Oui »");
+  await page.click("#manual-open");
+  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Nouvelle chanson", 2000, "nouvelle chanson rouverte dans le volet");
   await page.fill("#e-title", "Ma chanson PC");
   await page.fill("#e-artist", "Moi");
   await page.click("#pane-fiche [data-fcreate]");
   await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Ma chanson PC" && /Ma chanson PC/.test(await page.locator("#list").innerText()), 4000, "la nouvelle chanson s'affiche dans le volet et la liste");
   check(await page.evaluate(() => document.querySelector("#sheet").hidden), "pas de feuille après création dans le volet");
+  // 1280 → 900 px : plus de volet, puis retour à 1280 : la feuille ouverte passe dans le volet, jamais deux fiches
+  await page.setViewportSize({ width: 900, height: 800 });
+  await until(() => page.evaluate(() => !document.documentElement.classList.contains("pc2") && document.querySelector("#pane-fiche").hidden && document.querySelector("#sheet").hidden), 3000, "volet masqué à 900 px");
+  await page.click('#list button[data-id="s2"]');
+  await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "song"), 3000, "feuille ouverte à 900 px");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await until(async () => page.evaluate(() => document.documentElement.classList.contains("pc2") && document.querySelector("#sheet").hidden && !document.querySelector("#pane-fiche").hidden) && (await page.locator("#pane-fiche #s-title").innerText()) === "Le Lion est mort ce soir", 4000, "la feuille passe dans le volet au retour à 1280 px");
+  check(await page.evaluate(() => !document.querySelector("#pane-fiche").hidden && document.querySelector("#sheet").hidden), "jamais deux fiches à l'écran");
   await ctx.close();
 });
 
@@ -2267,7 +2292,10 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   });
   check(!top.qShown, "le champ de recherche ne doit pas être affiché sur la télé");
   check(/Mes chansons/.test(top.head) && /Chercher/.test(top.head), "titre « Mes chansons » et bouton « Chercher » attendus : " + top.head);
-  check(top.rows === 6 && Math.abs(top.ch - 56) <= 1 && Math.abs(top.ph - 56) <= 1, "lignes de 56 px avec pochette 56 px attendues : " + JSON.stringify(top));
+  check(top.rows === 6 && top.ch >= 64 && top.ch <= 72 && Math.abs(top.ph - 56) <= 1, "lignes de 64-72 px avec pochette 56 px attendues : " + JSON.stringify(top));
+  const al = await page.evaluate(() => { const card = document.querySelector('#list button[data-id="s1"]').getBoundingClientRect(), t = document.querySelector('#tvhead .tvhead-t').getBoundingClientRect(), tt = document.querySelector('#list button[data-id="s1"] .t').getBoundingClientRect(), aa = document.querySelector('#list button[data-id="s1"] .a').getBoundingClientRect(); return { card: card.left, title: t.left, fits: tt.top >= card.top && aa.bottom <= card.bottom + 1 }; });
+  check(Math.abs(al.card - al.title) <= 1 && Math.abs(al.title - 48) <= 1, "liste alignée sur la marge gauche de 48 px attendue : " + JSON.stringify(al));
+  check(al.fits, "le titre et l'artiste ne doivent pas être rognés dans la ligne télé");
   // OK sur une chanson : fiche en liste + choix
   await page.click('#list button[data-id="s1"]');
   await page.waitForSelector("#tvcat:not([hidden])");
@@ -2283,12 +2311,15 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   check(fiche.inputs === 0 && !/Modifier titre et artiste/.test(fiche.text), "aucune saisie de texte dans la fiche télé");
   check(fiche.choices === 0 && /Lancer la vidéo/.test(fiche.foot) && /Supprimer cette chanson/.test(fiche.foot), "pied « Lancer la vidéo » + « Supprimer cette chanson » attendu");
   check(/Favori/.test(fiche.text) && /Ambiance/.test(fiche.text) && /Difficulté/.test(fiche.text) && /Langue/.test(fiche.text) && /Sans karaoké/.test(fiche.text), "lignes de la fiche incomplètes : " + fiche.text);
-  // Favori bascule avec OK
+  const tvInit = await page.evaluate(() => ({ inert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert && document.querySelector("#screen").inert, langIc: document.querySelector('#tvcat [data-tvcatrow="lang"] use')?.getAttribute("href") }));
+  check(tvInit.inert, "en-tête, onglets et #screen doivent être inert tant que la fiche télé est ouverte");
+  check(tvInit.langIc === "#i-list", "icône du sprite attendue sur la ligne Langue : " + tvInit.langIc);
+  // Favori bascule avec OK ; « Annuler » est proposé dans le pied de la fiche (atteignable à la télécommande)
   await page.keyboard.press("ArrowUp");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatrow)) === "fav", "flèche haut : ligne Favori attendue");
   await page.keyboard.press("Enter");
   await until(async () => (await songsOf(page)).s1.fav === true, 2000, "favori enregistré par OK");
-  check(!(await page.locator("#toast").isHidden()) && /Enregistré/.test(await page.locator("#toast").innerText()), "toast « Enregistré » attendu sur la télé");
+  check((await page.locator("#tvcat [data-tvcatundo]").count()) === 1 && (await page.locator("#tvcat [data-tvcatundo]").innerText()) === "Annuler", "ligne « Annuler » attendue dans le pied de la fiche télé");
   // OK sur Ambiance ouvre les choix à droite ; OK choisit et enregistre
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
@@ -2297,7 +2328,10 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await until(async () => (await songsOf(page)).s1.mood === "energie", 2000, "ambiance enregistrée par OK");
-  check(/Enregistré/.test(await page.locator("#toast").innerText()), "toast « Enregistré » après ambiance");
+  check((await page.locator("#tvcat [data-tvcatundo]").count()) === 1, "« Annuler » toujours accessible après l'ambiance");
+  // « Annuler » dans la fiche remet l'ambiance d'avant
+  await page.click("#tvcat [data-tvcatundo]");
+  await until(async () => (await songsOf(page)).s1.mood === "festif", 2000, "« Annuler » dans la fiche restaure l'ambiance");
   // Retour : ferme les choix, puis la fiche ; le focus revient sur la chanson d'origine
   await page.evaluate(() => window.__back());
   await page.waitForTimeout(120);
@@ -2306,6 +2340,7 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   await page.evaluate(() => window.__back());
   await until(async () => page.locator("#tvcat").isHidden(), 2000, "Retour ferme la fiche");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.id)) === "s1", "le focus revient sur la chanson d'origine");
+  check(await page.evaluate(() => !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert), "l'en-tête et les onglets ne doivent plus être inert après la fermeture");
   // Filtres sur télé : liste + choix, Tout effacer
   await page.click("#tv-filters");
   await page.waitForSelector("#tvcat:not([hidden])");
@@ -2314,7 +2349,7 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 4, 2000, "choix d'ambiance des filtres");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await until(async () => (await page.locator("#list > li").count()) === 1 && /Le Lion est mort ce soir/.test(await page.locator("#list").innerText()), 3000, "liste filtrée sur une ambiance");
+  await until(async () => (await page.locator("#list > li").count()) === 2 && /Dancing Queen/.test(await page.locator("#list").innerText()), 3000, "liste filtrée sur une ambiance");
   check(!(await page.locator("#tvcat").isHidden()) && await page.evaluate(() => document.querySelector("#sheet").hidden), "le panneau reste ouvert, sans feuille");
   await page.click('#tvcat [data-tvcatreset]');
   await until(async () => (await page.locator("#list > li").count()) === 6, 3000, "Tout effacer remet les 6 chansons");
@@ -2332,6 +2367,17 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   check((await page.inputValue("#q")) === "z", "le champ reçoit le texte cherché");
   await until(async () => (await page.locator("#list > li").count()) === 1 && /Zombie/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par la recherche télé");
   check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le focus revient sur « Chercher »");
+  const qline = await page.evaluate(() => { const b = document.querySelector("#tv-qclear"); return { vis: !b.hidden && b.offsetParent !== null, txt: b.innerText.replace(/\s+/g, " ").trim() }; });
+  check(qline.vis && /Recherche : z/.test(qline.txt) && /Effacer/.test(qline.txt), "ligne « Recherche : … ✕ Effacer » attendue sur la télé : " + JSON.stringify(qline));
+  await page.click("#tv-qclear");
+  await until(async () => (await page.locator("#list > li").count()) === 6 && (await page.inputValue("#q")) === "", 3000, "la ligne efface la recherche");
+  // une idée ajoutée : « Modifier » ouvre la fiche liste + choix de la télé, pas de feuille à champ texte
+  await until(async () => (await page.locator("#sg-list > li").count()) === 6, 6000, "idées affichées sur la télé");
+  await page.click("#sg-list > li:first-child [data-sadd]");
+  await until(async () => !(await page.locator("#toast").isHidden()), 3000, "toast « Ajoutée · Modifier »");
+  await page.click("#toast [data-toast-act]");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  check((await page.locator("#tvcat input, #tvcat textarea, #tvcat select").count()) === 0 && (await page.locator("#tvcat [data-tvcatrow]").count()) === 5 && await page.evaluate(() => document.querySelector("#sheet").hidden), "« Modifier » sur la télé doit ouvrir la fiche liste + choix, sans champ texte ni feuille");
   await ctx.close();
 });
 

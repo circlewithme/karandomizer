@@ -111,6 +111,7 @@
       <button class="btn" type="button" id="tv-filters"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Filtres <span class="badge" id="tv-fcount"></span></button>
     </div>
   </div>
+  <button class="tvq" type="button" id="tv-qclear" hidden>Recherche : <b id="tv-qtext"></b><span class="tvq-x">✕ Effacer</span></button>
   <div class="ctools" id="ctools">
     <label class="search"><span class="sr">Rechercher</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="q" placeholder="Titre ou artiste" autocomplete="off"></label>
     <div class="ctrow">
@@ -118,7 +119,7 @@
       <label class="sortlab" style="flex:1"><span class="sr">Trier par</span><select id="c-sort" style="width:100%"><option value="title">Titre A → Z</option><option value="artist">Artiste A → Z</option><option value="recent">Ajoutées récemment</option><option value="sung">Les plus chantées</option></select></label>
     </div>
   </div>
-  <p class="count" id="count2" style="margin-top:10px"></p>
+  <p class="count" id="count2"></p>
   <div class="loadstate" id="load-state" hidden>
     <p class="loadline"><svg class="ic spin" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>Je charge tes chansons.</p>
     <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
