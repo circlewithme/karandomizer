@@ -14,7 +14,7 @@ function setScreen(sc,cls,html){
 }
 var sheetCloseT=null,nvCloseT=null,playerCloseT=null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,editing=null,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
+let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,confirmDel=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -115,7 +115,7 @@ function renderFilters(){
     const val=!F[k]?(k==='style'?'Tous':'Toutes'):k==='mood'?(F.mood==='none'?'Sans ambiance':MOODE[F.mood]+' '+MOODL[F.mood]):k==='era'?eraLabel(F.era==='old'?1960:+F.era):k==='diff'?DIFF[F.diff]:k==='lang'?(F.lang==='none'?'Non précisée':F.lang==='other'?'Autres langues':LANG[F.lang]):F.style;
     rows+='<div class="frow"><button class="frow-h" type="button" data-fopen="'+k+'" aria-expanded="'+(filterOpen===k)+'"><span>'+lab+'</span><span class="val'+(F[k]?' on':'')+'">'+esc(val)+'</span><span class="chev" aria-hidden="true">›</span></button>'+(filterOpen===k?g.querySelector('.chips').outerHTML:'')+'</div>';
   });
-  const tog=filterFor==='T'?['fav','♥ Favoris seulement',fT.fav]:['check','⚠ Infos à vérifier seulement',fC.check];
+  const tog=filterFor==='T'?['fav','♥ Favoris seulement',fT.fav]:['check','⚠ Infos à vérifier',fC.check];
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(filterFor==='C'?'Filtres':'Filtres du tirage')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
     +'<div class="frows">'+rows+'<button class="fswitch" type="button" data-ftog="'+tog[0]+'" aria-pressed="'+!!tog[2]+'"><span>'+tog[1]+'</span><span class="sw" aria-hidden="true"></span></button></div>'
     +'<div class="ffoot"><button class="btn" type="button" data-freset>Tout effacer</button><button class="btn main" type="button" data-close'+(n?'':' disabled')+'>'+(n?'Voir '+plural(n):'Aucune chanson')+'</button></div>';
@@ -294,7 +294,7 @@ function saveEdit(){
     if(ch('lang')&&c.lang){const a=norm(s.artist);if(a)for(const [oid,o] of Object.entries(songs))if(oid!==id&&norm(o.artist)===a&&o.langAuto&&o.lang!==c.lang)put(oid,{...o,lang:c.lang,langAuto:true})}
   }
   const back=e.back;edit=null;
-  if(e.friend){openFriend(e.friend,true,'Enregistrée dans votre catalogue : '+c.title+'.');return}
+  if(e.friend){openFriend(e.friend,true,'Enregistrée dans tes chansons : '+c.title+'.');return}
   if(back)openSheet(id);else{closeSheet();if(e.fromAdd)resetAddSearch()}
 }
 function resetAddSearch(){
@@ -374,7 +374,7 @@ $('#sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const msg=$('#s-msg');
   if(t.hasAttribute('data-close'))closeSheet();
-  else if(t.hasAttribute('data-ecancel')){const e=edit;edit=null;if(e&&e.friend)openFriend(e.friend,true,'Ajoutée à votre catalogue : '+(songs[e.id]?songs[e.id].title:'')+'.');else if(e&&e.back&&e.id&&songs[e.id])openSheet(e.id);else{closeSheet();if(e&&e.fromAdd&&e.id)resetAddSearch()}}
+  else if(t.hasAttribute('data-ecancel')){const e=edit;edit=null;if(e&&e.friend)openFriend(e.friend,true,'Ajoutée à tes chansons : '+(songs[e.id]?songs[e.id].title:'')+'.');else if(e&&e.back&&e.id&&songs[e.id])openSheet(e.id);else{closeSheet();if(e&&e.fromAdd&&e.id)resetAddSearch()}}
   else if(t.hasAttribute('data-esave'))saveEdit();
   else if(t.dataset.emood){readEdit();edit.cur.mood=edit.cur.mood===t.dataset.emood?'':t.dataset.emood;renderEdit()}
   else if(t.dataset.ediff){readEdit();edit.cur.diff=t.dataset.ediff;renderEdit()}
@@ -467,7 +467,7 @@ let localFound=[],searchErr=false;
 function resultRow(r,key,addAttr){
   const inCat=inCatalogue(r.title,r.artist);
   return '<li>'+pic(r)+'<div><div class="t">'+esc(r.title)+'</div><div class="a">'+esc(r.artist||'')+(r.year?' · '+esc(r.year):'')+(r.mood?' · '+MOODL[r.mood]:r.style?' · '+esc(r.style):'')+'</div></div><div class="acts">'+(r.preview?'<button class="btn icon" type="button" '+(addAttr==='data-sadd'?'data-splay':'data-play')+'="'+key+'" aria-label="Écouter un extrait">'+IC.play+'</button>':'')
-   +(editing&&addAttr==='data-add'?'<button class="btn main small" type="button" data-pick="'+key+'">Choisir</button>':inCat?'<span class="done">✓ Déjà là</span>':'<button class="btn main icon" type="button" '+addAttr+'="'+key+'" aria-label="Ajouter '+esc(r.title)+'">'+IC.plus+'</button>')
+   +(inCat?'<span class="done">✓ Déjà là</span>':'<button class="btn main icon" type="button" '+addAttr+'="'+key+'" aria-label="Ajouter '+esc(r.title)+'">'+IC.plus+'</button>')
    +(addAttr==='data-sadd'?'<button class="btn icon" type="button" data-sno="'+key+'" aria-label="Ne plus proposer '+esc(r.title)+'">'+IC.x+'</button>':'')+'</div></li>';
 }
 function renderResults(){
@@ -845,7 +845,26 @@ function withMood(s){if(s.mood===undefined){const m=CLASSIC_MOOD[norm(s.title)+'
 /* idées pour vous : une seule liste mélangée (classiques, tubes des labels de karaoké, artistes proches d'iTunes) */
 let dismissed=new Set();try{dismissed=new Set(JSON.parse(localStorage.getItem('karaoke-dismissed')||'[]'))}catch(e){}
 function saveDismissed(){try{localStorage.setItem('karaoke-dismissed',JSON.stringify([...dismissed]))}catch(e){}}
-let suggShown=6,artistIdeas=[],ideasBusy=false,artistIdeasDone=false,suggOrder=null;
+let suggShown=6,artistIdeas=[],ideasBusy=false,artistIdeasDone=false,artistIdeasKey='',suggOrder=null;
+const ARTIDEAS_TTL=7*864e5;
+function ideaArtists(){
+  const score={};
+  for(const s of all()){const a=s.artist&&s.artist.trim();if(!a||/karaok|backing|instrumental/i.test(a))continue;score[a]=(score[a]||0)+1+(s.fav?2:0)+Math.min(s.sung||0,5)}
+  return Object.entries(score).sort((x,y)=>y[1]-x[1]).slice(0,8).map(x=>x[0]);
+}
+function readArtistIdeasCache(key){
+  try{const c=JSON.parse(localStorage.getItem('karaoke-artideas')||'null');
+    if(c&&c.key===key&&Array.isArray(c.items)&&Date.now()-(+c.at||0)<ARTIDEAS_TTL)return c.items}catch(e){}
+  return null;
+}
+function loadArtistIdeasCache(){
+  const key=ideaArtists().join('|');if(!key)return;
+  const items=readArtistIdeasCache(key);
+  if(items){artistIdeas=items;artistIdeasKey=key;artistIdeasDone=true}
+}
+function saveArtistIdeasCache(key,items){
+  try{localStorage.setItem('karaoke-artideas',JSON.stringify({at:Date.now(),key,items}))}catch(e){}
+}
 let catKeys=null;
 function artistMatch(list,na){
   const parts=x=>x.split(/ (?:and|et|with|x|vs) /).map(y=>y.trim()).filter(Boolean);
@@ -884,7 +903,10 @@ function renderSugg(){
   const open=!$('#v-catalogue').hidden;
   if(open){
     if(!hits&&!hitsBusy&&!hitsErr)loadHits();
-    if(!artistIdeasDone&&!ideasBusy&&(hits!==null||hitsErr)&&all().some(s=>s.artist&&s.artist.trim()))findArtistIdeas();
+    if(!ideasBusy&&(hits!==null||hitsErr)){
+      const key=ideaArtists().join('|');
+      if(key&&(!artistIdeasDone||key!==artistIdeasKey))findArtistIdeas();
+    }
   }
   const items=mixedIdeas();
   window._sugg=items.slice(0,suggShown);
@@ -932,11 +954,11 @@ async function loadHits(){
 }
 async function findArtistIdeas(){
   if(ideasBusy)return;ideasBusy=true;
-  const score={};
-  for(const s of all()){const a=s.artist&&s.artist.trim();if(!a||/karaok|backing|instrumental/i.test(a))continue;score[a]=(score[a]||0)+1+(s.fav?2:0)+Math.min(s.sung||0,5)}
-  const artists=Object.entries(score).sort((x,y)=>y[1]-x[1]).slice(0,8).map(x=>x[0]);
-  if(!artists.length){artistIdeasDone=true;ideasBusy=false;renderSugg();return}
-  const out=[];artistIdeas=[];
+  const artists=ideaArtists(),key=artists.join('|');
+  if(!artists.length){artistIdeasDone=true;artistIdeasKey=key;ideasBusy=false;if(!$('#v-catalogue').hidden)renderSugg();return}
+  const cached=readArtistIdeasCache(key);
+  if(cached){artistIdeas=cached;artistIdeasKey=key;artistIdeasDone=true;ideasBusy=false;if(!$('#v-catalogue').hidden)renderSugg();return}
+  const out=[];artistIdeas=[];artistIdeasKey=key;artistIdeasDone=false;
   for(let i=0;i<artists.length;i++){
     const a=artists[i];
     try{
@@ -947,7 +969,7 @@ async function findArtistIdeas(){
       if(!$('#v-catalogue').hidden)renderSugg();
     }catch(e){}
   }
-  artistIdeas=out;artistIdeasDone=true;ideasBusy=false;if(!$('#v-catalogue').hidden)renderSugg();
+  artistIdeas=out;artistIdeasDone=true;ideasBusy=false;saveArtistIdeasCache(key,out);if(!$('#v-catalogue').hidden)renderSugg();
 }
 /* ambiance proposée : ReccoBeats (énergie, dansabilité, gratuit, sans clé) + Wikipédia (catégories « ballads »),
    interrogés directement depuis l'appli. Règle : ballade (et pas très énergique) ou calme → Émotion ; sinon dansant → Ça danse, sinon → Ça envoie. */
@@ -1500,7 +1522,7 @@ function renderFriendSongs(){
   const q=norm($('#fr-q').value);
   $('#fr-list').innerHTML=friendView.list.map((s,i)=>[s,i]).filter(([s])=>!q||norm(s.title+' '+s.artist).includes(q)).slice(0,200).map(([s,i])=>
     '<li>'+pic({title:s.title,art:safeImg(s.art)})+'<div><div class="t">'+esc(s.title)+'</div><div class="a">'+esc(s.artist||'')+'</div></div><div class="acts">'
-    +(inCatalogue(s.title,s.artist)?'<span class="done">✓ Déjà là</span>':'<button class="btn main icon" type="button" data-borrow="'+i+'" aria-label="Ajouter '+esc(s.title)+' à mon catalogue">'+IC.plus+'</button>')+'</div></li>').join('');
+    +(inCatalogue(s.title,s.artist)?'<span class="done">✓ Déjà là</span>':'<button class="btn main icon" type="button" data-borrow="'+i+'" aria-label="Ajouter '+esc(s.title)+' à mes chansons">'+IC.plus+'</button>')+'</div></li>').join('');
 }
 $('#acc-prof').addEventListener('click',()=>{if(fbUser)openProfile(false)});
 $('#acc-friends').addEventListener('click',()=>setView('amis'));
@@ -2443,6 +2465,7 @@ $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='p
 
 /* démarrage */
 loadLocal();
+loadArtistIdeasCache();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
 showSync();

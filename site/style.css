@@ -314,7 +314,7 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .tv{scroll-padding:var(--layout-tv-safe);scroll-padding-top:calc(var(--space-2) * 2 + var(--control-height) + var(--space-2))}
 .tv:has(#preview-bar:not([hidden])){scroll-padding-top:calc(var(--layout-tv-safe-y) + var(--space-2) * 2 + var(--control-height) + var(--space-2))}
 /* télé : 24 px entre deux éléments sélectionnables, pour que le halo de 8 px ne touche pas le voisin */
-.tv .ctrow,.tv .actions,.tv .grid2,.tv .row3,.tv .results .acts,.tv .avgrid,.tv .swatches,.tv .dzlist{gap:var(--space-5)}
+.tv .ctrow,.tv .actions,.tv .grid2,.tv .row3,.tv .results .acts,.tv .avgrid,.tv .swatches,.tv .dzlist,.tv .emptystate,.tv .addzone,.tv .ideas,.tv .results li{gap:var(--space-5)}
 .tv .panel,.tv .ytsaved,.tv .ytsaved li,.tv .ffoot{gap:var(--space-5)}
 .tv .ffoot{position:static;margin:var(--space-4) 0 0;padding:0;background:none}
 .tv .sheet .box{gap:var(--space-4)}

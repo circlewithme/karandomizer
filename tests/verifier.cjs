@@ -1151,6 +1151,38 @@ test("Mes chansons : Idées pour vous en une seule liste, sans mode, idée masqu
   await ctx.close();
 });
 
+test("Mes chansons : les idées d'artistes sont mises en cache et ne relancent pas iTunes au 2e affichage", async ({ base }) => {
+  const seed = { s1: { title: "Africa", artist: "Toto", year: 1982, style: "Rock", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01" } };
+  const { ctx, page } = await newPhone(base, seed);
+  // tubes déjà en cache (vide) : seuls les appels d'artistes sont comptés
+  await page.evaluate(() => localStorage.setItem("karaoke-hits", JSON.stringify({ at: Date.now(), items: [] })));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  const calls = { artist: 0 };
+  await ctx.route("https://itunes.apple.com/**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.searchParams.get("attribute") === "artistTerm" && u.searchParams.get("limit") === "25") calls.artist++;
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` });
+  });
+  await tab(page, "catalogue");
+  await until(() => page.evaluate(() => !!localStorage.getItem("karaoke-artideas")), 6000, "cache des idées d'artistes écrit");
+  check(calls.artist === 1, "un seul appel iTunes d'artiste attendu au 1er affichage : " + calls.artist);
+  const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-artideas")));
+  check(cache && cache.key === "Toto" && Array.isArray(cache.items) && typeof cache.at === "number", "cache {at, key, items} attendu : " + JSON.stringify(cache));
+  await tab(page, "tirage");
+  await page.waitForTimeout(300);
+  await tab(page, "catalogue");
+  await page.waitForTimeout(600);
+  check(calls.artist === 1, "le 2e affichage de Mes chansons ne doit refaire aucun appel iTunes d'artiste : " + calls.artist);
+  // au démarrage suivant, le cache est réutilisé
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.waitForTimeout(600);
+  check(calls.artist === 1, "le cache des idées d'artistes doit être réutilisé au démarrage : " + calls.artist);
+  await ctx.close();
+});
+
 test("Mes chansons : état vide et « Voir les idées »", async ({ base }) => {
   const { ctx, page } = await newPhone(base, null);
   await tab(page, "catalogue");
