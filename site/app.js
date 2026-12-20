@@ -1947,12 +1947,12 @@ try{party=JSON.parse(localStorage.getItem('karaoke-party')||'null')}catch(e){}
 if(!party||!Array.isArray(party.people))party=null;
 function partySave(){try{if(party)localStorage.setItem('karaoke-party',JSON.stringify(party));else localStorage.removeItem('karaoke-party')}catch(e){}}
 // remet le tirage et les personnes à zéro (invités retirés, tours, chansons déjà tirées)
-function doPartyReset(){stopAudio();sheetReturn='';party=null;partySave();closePlayer();closeNoVideo();closeSheet();renderParty();showScreen()}
+function doPartyReset(){stopAudio();pendingGain=null;closeGameOverlays();sheetReturn='';party=null;partySave();closePlayer();closeNoVideo();closeSheet();renderParty();showScreen()}
 function partyReset(){if(partyBusy){skipAnim=true;resetPending=true;return}doPartyReset()}
 // petite fenêtre « Oui / Non » (à la place de l'ancien double appui « Confirmer »)
 let askNo=null;
 function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{};return new Promise(res=>{
-  const d=document.createElement('div');d.className='ask';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+  const d=document.createElement('div');d.className='ask gwin';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
   let body;
   if(opts.title!==undefined)body='<div class="win-h">'+esc(opts.title)+'</div>'+(opts.sub?'<div class="win-sub">'+esc(opts.sub)+'</div>':'');
   else{const m=String(text).match(/^(.*?\?)\s+(.+)$/);body=m?'<div class="win-h">'+esc(m[1])+'</div><div class="win-sub">'+esc(m[2])+'</div>':'<div class="win-h">'+esc(text)+'</div>'}
@@ -1968,7 +1968,38 @@ function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{
   document.addEventListener('keydown',key,true);
   document.body.appendChild(d);d.querySelector('[data-ask="0"]').focus();
 })}
-/* fenêtre simple du moteur de jeu (#32) : carte défi, jokers, choix, podium… ; Échap / Retour = annuler */
+/* fenêtres et écrans du jeu de soirée (#33) : un calque au-dessus de l'appli, piloté au clic ou à la télécommande.
+   Échap / Retour = valeur de o.esc (null par défaut). Les boutons portent data-gv="valeur". */
+let gOv=null;
+function gameOverlay(o){
+  o=o||{};
+  return new Promise(res=>{
+    if(askNo){res(null);return}
+    const d=document.createElement('div');d.className='ask gov'+(o.cls?' '+o.cls:'');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+    d.innerHTML=o.html||'';
+    const prev=document.activeElement,escV=o.esc!==undefined?o.esc:null;
+    const end=v=>{if(!gOv||gOv.d!==d)return;d.remove();document.removeEventListener('keydown',key,true);askNo=null;gOv=null;try{prev&&prev.focus&&prev.focus({preventScroll:true})}catch(e){}res(v)};
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(escV)}};
+    gOv={d,end};
+    askNo=()=>end(escV);
+    d.addEventListener('click',e=>{
+      const b=e.target.closest('[data-gv]');
+      if(b&&d.contains(b)){e.stopPropagation();end(b.dataset.gv);return}
+      if(o.scrimClose&&e.target===d)end(escV);
+    });
+    document.addEventListener('keydown',key,true);
+    document.body.appendChild(d);
+    if(o.place)try{o.place(d)}catch(e){}
+    const f=d.querySelector(o.focusSel||'[data-gv]')||d.querySelector('button');
+    if(f)try{f.focus({preventScroll:true})}catch(e){}
+  });
+}
+function closeGameOverlays(){
+  if(gOv)try{gOv.end(null)}catch(e){}
+  closePodium();
+  closeGain();
+}
+/* fenêtre simple du moteur de jeu (#32) : jokers, choix, podium… ; Échap / Retour = annuler */
 let gDlg=null;
 function gameDialog(o){
   o=o||{};
@@ -2203,15 +2234,16 @@ const DEFIS={
 const JOKER_TYPES=['autre','choix','ami','bouclier'];
 const JOKER_LABEL={autre:'Autre chanson',choix:'Au choix',ami:'Appel à un ami',bouclier:'Bouclier'};
 const JOKER_HELP={
-  autre:'Retire une autre chanson, pour le même chanteur.',
-  choix:'L\'appli propose 3 chansons : tu choisis celle que tu chantes.',
-  ami:'Un autre participant chante en duo avec toi : tous les deux gagnent les points.',
-  bouclier:'Refuse le défi tiré sans perdre de points : la chanson se chante sans défi.'
+  autre:'Tire une autre chanson',
+  choix:'Choisis parmi 3 chansons',
+  ami:'Chante en duo avec un ami',
+  bouclier:'Refuse un défi sans perdre de points'
 };
+const JOKER_ICON={autre:'shuffle',choix:'hand-pointing',ami:'hand-grabbing',bouclier:'shield'};
 const REBOND_TYPES=['mystere','cadeau','relais','choeur','blindtest','roue','vol'];
 const REBONDS={
   mystere:{name:'Chanson mystère',text:'Le titre et l\'artiste restent cachés jusqu\'au démarrage de la vidéo.'},
-  cadeau:{name:'Le cadeau',text:'Offre ta chanson à quelqu\'un d\'autre : cette personne la chante et gagne 10 points de bonus.'},
+  cadeau:{name:'Le cadeau',text:'Offre ta chanson à quelqu\'un d\'autre : cette personne la chante et gagne 10 points de plus.'},
   relais:{name:'Relais',text:'Une deuxième personne alterne les couplets avec toi : toutes les deux gagnent les points.'},
   choeur:{name:'Tous en chœur',text:'Tout le monde chante : chacun gagne les points de chant.'},
   blindtest:{name:'Blind test',text:'Écoute l\'extrait de 10 secondes : le premier qui donne le titre gagne 10 points, puis la personne tirée chante.'},
@@ -2395,14 +2427,18 @@ function gameRewardSong(){
   const gain=[];
   for(const id of new Set(ids)){
     const q=party.people.find(x=>x.id===id);if(!q)continue;
-    let pts=GAME_PTS.chanter;
-    if(gameDiscovery(q,c))pts+=GAME_PTS.decouverte;
-    if(c.defi)pts+=GAME_PTS.defi;
-    if(bonus[id])pts+=bonus[id];
+    const lines=[];
+    let pts=GAME_PTS.chanter;lines.push({ic:'microphone-stage',label:'Chantée',pts:GAME_PTS.chanter});
+    if(gameDiscovery(q,c)){pts+=GAME_PTS.decouverte;lines.push({ic:'compass',label:'Découverte',pts:GAME_PTS.decouverte})}
+    if(c.defi){pts+=GAME_PTS.defi;lines.push({ic:'star',label:'Défi réussi',pts:GAME_PTS.defi})}
+    if(bonus[id]){pts+=bonus[id];lines.push({ic:'gift',label:'Cadeau',pts:bonus[id]})}
     if(!pts)continue;
     gameAward(id,pts);
-    const row={p:q,pts};
-    if(c.defi&&jokersOf(q)<3){const t=gameGiveJoker(id);if(t)row.joker=t}
+    const row={p:q,pts,lines};
+    if(c.defi){
+      if(jokersOf(q)<3){const t=gameGiveJoker(id);if(t)row.joker=t}
+      else row.jokerFull=true;
+    }
     gain.push(row);
   }
   return gain;
@@ -2520,6 +2556,9 @@ async function partyDraw(pid,sameSinger){
     const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   }
 }
+/* écran « Points gagnés » (#33) : montré à la fermeture du lecteur, jamais pendant la vidéo ; une page par personne,
+   se ferme tout seul après ~4 s ou à un appui / OK ; en Tranquille, aucun écran (pas de points) */
+let pendingGain=null,gainRows=[],gainIdx=0,gainTimer=null,gainEl=null;
 function partyDone(){
   if(!party||!party.cur||party.cur.none)return;
   stopAudio();
@@ -2529,7 +2568,49 @@ function partyDone(){
   party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
   if(c.id&&songs[c.id])sung(c.id);
   party.cur=null;partySave();showScreen();renderParty();
-  if(gain&&gain.length)showToast(gain.length===1?'+'+gain[0].pts:gain.map(x=>whoName(x.p)+' +'+x.pts).join(' · '));
+  if(gain&&gain.length)pendingGain=gain;
+}
+function gainEntryHTML(row){
+  const lines=(row.lines||[]).map(l=>'<div class="pts-row">'+ic(l.ic)+'<span>'+esc(l.label)+'</span><b>+'+l.pts+'</b></div>').join('');
+  const pill=row.joker?'<span class="g-pill soft joker-pill">'+ic(JOKER_ICON[row.joker]||'cards')+'Nouveau joker : '+esc(JOKER_LABEL[row.joker])+'</span>'
+    :row.jokerFull?'<span class="g-pill soft joker-pill">'+ic('cards')+'Joker perdu : tu en as déjà 3</span>':'';
+  return CONFETTI+'<div class="pts-col">'+avatarHTML(personOf(row.p),'av96')+'<div class="pts-name">'+esc(whoName(row.p))+'</div><div class="pts-big">+'+row.pts+'</div><div class="pts-rows">'+lines+'</div>'+pill+'</div>';
+}
+let gainAsk=null;
+function showGain(list){
+  if(!list||!list.length)return;
+  closeGain();
+  gainRows=list.slice();gainIdx=0;
+  const d=document.createElement('div');d.id='ggain';d.className='ask gpts';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
+  document.body.appendChild(d);gainEl=d;
+  d.addEventListener('click',()=>nextGain());
+  gainAsk=()=>nextGain();askNo=gainAsk;
+  document.addEventListener('keydown',gainKey,true);
+  renderGain();
+}
+function gainKey(e){
+  if(!gainEl)return;
+  if(e.key==='Escape'||e.key==='Enter'||e.key===' '||e.keyCode===23){e.preventDefault();e.stopPropagation();nextGain()}
+}
+function renderGain(){
+  if(!gainEl)return;
+  const row=gainRows[gainIdx];if(!row){closeGain();return}
+  gainEl.innerHTML=gainEntryHTML(row);
+  clearTimeout(gainTimer);gainTimer=setTimeout(nextGain,4000);
+  if(tvUi())try{gainEl.focus({preventScroll:true})}catch(e){}
+}
+function nextGain(){
+  if(!gainEl)return;
+  gainIdx++;
+  if(gainIdx>=gainRows.length){closeGain();showScreen();renderParty();if(tvUi()){const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]');if(b)try{b.focus({preventScroll:true})}catch(e){}}return}
+  renderGain();
+}
+function closeGain(){
+  clearTimeout(gainTimer);gainTimer=null;gainRows=[];gainIdx=0;
+  document.removeEventListener('keydown',gainKey,true);
+  if(gainEl){gainEl.remove();gainEl=null;}
+  if(askNo===gainAsk)askNo=null;
+  gainAsk=null;
 }
 function partyScreen(sc){
   partyEnsure();
@@ -2549,17 +2630,27 @@ function partyScreen(sc){
   }
   const game=gameOn();
   const jk=jokersOf(p);
+  // rebondissement pas encore réglé : annonce plein écran (#33) à la place du résultat
+  if(game&&c.rebond&&rebondWaiting(c)){
+    setScreen(sc,'screen ganno-screen','<div class="anno-stage">'+rebondAnnoHTML(c,p)+'</div>');
+    if(tvUi()){const f=sc.querySelector('[data-gbwinner], [data-gcadeau], [data-groue], [data-gack]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
+    justDrawn=false;return;
+  }
   const actions=many
     ?'<div class="res-actions row2">'+(game&&jk>0?'<button class="btn" type="button" data-pjokers>'+ic('cards')+'Jokers<span class="jk-count">'+jk+'</span></button>':'')+'<button class="btn" type="button" data-pskip>'+ic('skip-forward')+'Passer son tour</button></div>'
     :'<div class="res-actions"><button class="btn" type="button" data-pagain>'+ic('shuffle')+'Autre chanson</button></div>';
   const mine=(c.id&&songs[c.id])||(catKeys=null,inCatalogue(c.title,c.artist));
   const myst=c.rebond&&c.rebond.type==='mystere'&&!c.rebond.revealed;
-  const blind=c.rebond&&c.rebond.type==='blindtest'&&c.rebond.winner===null;
-  const hide=myst||blind;
+  const hide=myst;
   const gblock=game?(gameRebondHTML(c)+(c.duo&&partyPerson(c.duo)?'<div class="gcard-inline"><b>En duo</b><p>'+esc(whoName(partyPerson(c.duo)))+' chante avec toi : tous les deux gagnent les points.</p></div>':'')):'';
-  const html=resultPill(p,many)
-    +bulbsHTML(hide?{title:'?',art:''}:c)
-    +'<div class="rtitle-block"><h2 class="rtitle">'+esc(hide?'???':c.title)+'</h2><p class="rartist">'+esc(hide?'???':c.artist||'Artiste inconnu')+'</p>'+gblock+'</div>'
+  const big=!tvUi()&&matchMedia('(min-width:761px)').matches;
+  const bulbsPart=hide
+    ?'<div class="bulbs"><span class="cover '+(big?'cover320':'cover200')+'"><span class="q" aria-hidden="true">'+ic('question')+'</span></span></div>'
+    :bulbsHTML(c);
+  const titlePart=hide
+    ?'<div class="rtitle-block"><h2 class="rtitle">Chanson mystère</h2><p class="hintline">Le titre apparaît au lancement de la vidéo.</p></div>'
+    :'<div class="rtitle-block"><h2 class="rtitle">'+esc(c.title)+'</h2><p class="rartist">'+esc(c.artist||'Artiste inconnu')+'</p>'+gblock+'</div>';
+  const html=resultPill(p,many)+bulbsPart+titlePart
     +'<div class="res-buttons"><button class="btn main" type="button" data-ytdraw>'+IC.play+'Lancer la vidéo</button>'+actions
     +(mine||hide?'':'<button class="addcat" type="button" data-padd>'+IC.plus+'Ajouter à mes chansons</button>')+'</div>';
   const changed=setScreen(sc,'screen result'+(justDrawn?' win':''),html);
@@ -2655,10 +2746,22 @@ async function openJokers(){
   const p=partyPerson(party.cur.p);if(!p)return;
   const list=gameListJokers(p);
   if(!list.length){showToast('Plus de joker pour cette chanson.');return}
-  const btns=list.map((t,i)=>({label:(i+1)+'. '+JOKER_LABEL[t]+' : '+JOKER_HELP[t],value:i})).concat([{label:'Fermer',value:null}]);
-  const i=await gameDialog({title:'Jokers de '+whoName(p),text:'Choisis un joker pour l\'utiliser.',buttons:btns,col:true,cls:'jokers'});
-  if(i===null||i===undefined)return;
-  const type=list[i];if(type)useJokerForCurrent(p,type);
+  const tv=tvUi(),title='Tes jokers · '+esc(whoName(p));
+  let html;
+  if(tv){
+    // télé : écran plein, une grande carte par joker, halo sur la sélectionnée
+    html='<div class="jokertv"><h2 class="jv-title">'+title+'</h2><div class="jv-cards">'
+      +list.map((t,i)=>'<button class="jokcard" type="button" data-gv="'+i+'">'+ic(JOKER_ICON[t]||'cards')+'<span class="jv-name">'+esc(JOKER_LABEL[t])+'</span><span class="jv-help">'+esc(JOKER_HELP[t])+'</span></button>').join('')
+      +'</div><div class="jv-hint">OK pour utiliser · Retour pour fermer</div></div>';
+  }else{
+    // téléphone et PC : feuille du bas (centrée sur PC)
+    html='<section class="jsheet" role="dialog" aria-modal="true" aria-label="Tes jokers"><div class="handle" aria-hidden="true"></div><h2 class="jtitle">'+title+'</h2><div class="jbody">'
+      +list.map((t,i)=>'<div class="jc"><span class="jc-ico">'+ic(JOKER_ICON[t]||'cards')+'</span><div class="jc-txt"><div class="jname">'+esc(JOKER_LABEL[t])+'</div><div class="jhelp">'+esc(JOKER_HELP[t])+'</div></div><button class="btn" type="button" data-gv="'+i+'">Utiliser</button></div>').join('')
+      +'<div class="credit">3 jokers au maximum</div></div><div class="jfoot"><button class="btn" type="button" data-gv="close">Fermer</button></div></section>';
+  }
+  const v=await gameOverlay({cls:tv?'jokertv-wrap':'gjokers',html,esc:'close',scrimClose:!tv,focusSel:tv?'.jokcard':'[data-gv]'});
+  if(v===null||v===undefined||v==='close')return;
+  const type=list[+v];if(type)useJokerForCurrent(p,type);
 }
 async function useJokerForCurrent(p,type){
   const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
@@ -2670,8 +2773,18 @@ async function useJokerForCurrent(p,type){
   if(type==='ami'){
     const others=party.people.filter(x=>x.id!==p.id);
     if(!others.length){showToast('Personne pour le duo.');return}
-    const j=await gameDialog({title:'Appel à un ami',text:'Avec qui chantes-tu en duo ?',buttons:others.map(o=>({label:whoName(o),value:o.id})).concat([{label:'Annuler',value:null}]),col:true});
-    if(j===null||j===undefined)return;
+    const tv=tvUi();
+    let html;
+    if(tv){
+      html='<div class="annop"><span class="g-pill">Joker</span><span class="g-ico" aria-hidden="true">'+ic('hand-grabbing')+'</span><div class="g-ann-title">APPEL À UN AMI</div><p class="g-ann-text">Chante en duo avec un ami : tous les deux, vous gagnez les points.</p><div class="g-ask">Avec qui ?</div><div class="tgts">'
+        +others.map(o=>'<button class="tgt" type="button" data-gv="'+esc(o.id)+'">'+avatarHTML(personOf(o),'av32')+'<span>'+esc(whoName(o))+'</span></button>').join('')+'</div></div>';
+    }else{
+      html='<div class="gbox"><h2 class="g-h">Appel à un ami</h2><p class="g-sub">Chante en duo avec qui ?</p><div class="grows">'
+        +others.map(o=>'<button class="grow" type="button" data-gv="'+esc(o.id)+'">'+avatarHTML(personOf(o),'av40')+'<span class="grow-t"><span class="g-name">'+esc(whoName(o))+'</span></span></button>').join('')
+        +'</div><button class="btn g-cancel" type="button" data-gv="cancel">Annuler</button></div>';
+    }
+    const j=await gameOverlay({cls:tv?'gappel':'glist',html,esc:null});
+    if(j===null||j===undefined||j==='cancel')return;
     if(!party.cur||party.cur!==cur||!party.people.some(x=>x.id===j))return;
     if(!gameUseJoker(p.id,'ami'))return;
     cur.duo=j;partySave();showScreen();renderParty();return;
@@ -2688,8 +2801,22 @@ async function openChoix(p){
   const arr=poolFor(p).filter(s=>songKey(s)!==cur.key),out=[];
   while(out.length<3&&arr.length){const i=Math.floor(rnd()*arr.length);out.push(arr.splice(i,1)[0])}
   if(!out.length){showToast('Plus rien d\'autre à proposer.');return}
-  const k=await gameDialog({title:'Au choix',text:'Choisis la chanson que tu chantes :',buttons:out.map((s,i)=>({label:s.title+(s.artist?' — '+s.artist:''),value:i})).concat([{label:'Annuler',value:null}]),col:true});
-  if(k===null||k===undefined||!out[k])return;
+  const tv=tvUi();
+  let html;
+  if(tv){
+    // télé : 3 tuiles (pochette, titre, artiste)
+    html='<div class="choix"><h2 class="ch-title">Au choix : prends ta chanson</h2><div class="ch-row">'
+      +out.map((s,i)=>'<button class="chtile" type="button" data-gv="'+i+'"><span class="cover">'+pic(s)+'</span><span class="ch-name">'+esc(s.title)+'</span><span class="ch-art">'+esc(s.artist||'')+'</span></button>').join('')
+      +'</div></div>';
+  }else{
+    // téléphone et PC : 3 lignes avec pochette
+    html='<div class="gbox"><h2 class="g-h">Au choix</h2><p class="g-sub">Prends ta chanson</p><div class="grows">'
+      +out.map((s,i)=>'<button class="grow" type="button" data-gv="'+i+'">'+pic(s)+'<span class="grow-t"><span class="g-name">'+esc(s.title)+'</span><span class="grow-a">'+esc(s.artist||'')+'</span></span></button>').join('')
+      +'</div><button class="btn g-cancel" type="button" data-gv="cancel">Annuler</button></div>';
+  }
+  const v=await gameOverlay({cls:tv?'gchoix':'glist',html,esc:null});
+  if(v===null||v===undefined||v==='cancel')return;
+  const k=+v;if(!out[k])return;
   if(!party.cur||party.cur!==cur)return;
   if(!gameUseJoker(p.id,'choix'))return;
   const s=out[k],pick=makePick(p,s);
@@ -2708,7 +2835,7 @@ function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack
 function gameCadeau(to){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='cadeau'||c.rebond.to)return;
   const q=partyPerson(to);if(!q||to===c.p)return;
-  c.rebond.to=to;c.p=to;if(!party.round.includes(to))party.round.push(to);
+  c.rebond.to=to;c.rebond.ack=true;c.p=to;if(!party.round.includes(to))party.round.push(to);
   if(q.kind==='me'&&!c.id){const m=all().find(x=>songKey(x)===c.key);if(m)c.id=m.id}
   partySave();showScreen();renderParty();
 }
@@ -2728,7 +2855,7 @@ function gameBlindWinner(id){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
   stopAudio();clearTimeout(gBtTimer);
   const w=id?partyPerson(id):null;
-  c.rebond.winner=w?id:'';
+  c.rebond.winner=w?id:'';c.rebond.ack=true;
   if(w)gameAward(w.id,GAME_PTS.bonus);
   partySave();showScreen();renderParty();
   showToast(w?whoName(w)+' +'+GAME_PTS.bonus+' (blind test)':'Personne n\'a trouvé le titre.');
@@ -2736,6 +2863,7 @@ function gameBlindWinner(id){
 function gameRoueSet(i){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='roue'||c.rebond.result)return;
   const sec=ROUE_SECTORS[i]||ROUE_SECTORS[ROUE_SECTORS.length-1];
+  c.rebond.ack=true;
   if(sec.pts){c.rebond.result={kind:'pts',pts:sec.pts};gameAward(c.p,sec.pts)}
   else if(sec.label==='Joker'){const t=gameGiveJoker(c.p);c.rebond.result=t?{kind:'joker',joker:t}:{kind:'none'}}
   else c.rebond.result={kind:'none'};
@@ -2753,17 +2881,63 @@ async function gameSpinRoue(){
     gameRoueSet(i);showScreen();renderParty();
   }
 }
+/* --- écrans des rebondissements (#33) : annonce plein écran, puis résultat --- */
+// tant que l'annonce n'est pas réglée (OK, choix, roue tournée, gagnant du blind test), l'écran plein remplace le résultat
+function rebondWaiting(c){
+  const rb=c&&c.rebond;if(!rb||!REBONDS[rb.type])return false;
+  if(!rb.ack)return true;
+  if(rb.type==='cadeau'&&!rb.to)return true;
+  if(rb.type==='blindtest'&&rb.winner===null)return true;
+  if(rb.type==='roue'&&!rb.result)return true;
+  return false;
+}
+function brandLogoSVG(){const l=document.querySelector('header.top .brand h1 svg.logo');return l?l.outerHTML:''}
+// roue de la fortune de l'annonce : 5 parts (+5 / +10 / +20 / Joker / Perdu), pointeur et étiquettes (maquette lot2)
+function roueFortuneHTML(){
+  const C=150,R=138,RIM=140,ROT=18,rad=d=>d*Math.PI/180,pt=(r,a)=>[C+r*Math.cos(rad(a)),C+r*Math.sin(rad(a))];
+  const parts=[{l:'+5',c:'s0'},{l:'+10',c:'s1'},{l:'+20',c:'s2',on:true},{l:ic('cards')+'Joker',c:'s3'},{l:'Perdu',c:'s4'}];
+  let s='<svg viewBox="0 0 300 300" width="300" height="300" aria-hidden="true">';
+  parts.forEach((p,i)=>{const mid=-90+i*72+ROT,a0=mid-36,a1=mid+36,p0=pt(R,a0),p1=pt(R,a1);
+    s+='<path class="'+p.c+'" d="M'+C+' '+C+'L'+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+'A'+R+' '+R+' 0 0 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+'Z"/>'});
+  parts.forEach((p,i)=>{const q=pt(R,-90+i*72+ROT-36);s+='<line class="fwline" x1="'+C+'" y1="'+C+'" x2="'+q[0].toFixed(1)+'" y2="'+q[1].toFixed(1)+'"/>'});
+  s+='<circle class="fwrim" cx="'+C+'" cy="'+C+'" r="'+RIM+'"/><circle class="fwhub" cx="'+C+'" cy="'+C+'" r="26"/></svg>';
+  parts.forEach((p,i)=>{const q=pt(84,-90+i*72+ROT);s+='<span class="wflab'+(p.on?' on':'')+'" style="left:'+q[0].toFixed(1)+'px;top:'+q[1].toFixed(1)+'px">'+p.l+'</span>'});
+  return '<button class="fwbtn" type="button" data-groue aria-label="Lancer la roue"><span class="fw-ptr" aria-hidden="true"></span>'+s+'<span class="fw-hub" aria-hidden="true">'+brandLogoSVG()+'</span></button>';
+}
+function rebondAnnoHTML(c,p){
+  const rb=c.rebond,type=rb.type,info=REBONDS[type];
+  const pill='<span class="g-pill">Rebondissement</span>';
+  let inner='';
+  if(type==='mystere'){
+    inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('question')+'</span><div class="g-ann-title">CHANSON MYSTÈRE</div><p class="g-ann-text">'+esc(info.text)+'</p><div class="g-ann-ok"><button class="btn main" type="button" data-gack>OK</button></div>';
+  }else if(type==='cadeau'){
+    const others=party.people.filter(x=>x.id!==c.p);
+    inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('gift')+'</span><div class="g-ann-title">LE CADEAU</div><p class="g-ann-text">'+esc(whoName(p))+' offre sa chanson à quelqu\'un d\'autre : cette personne la chante et gagne +'+GAME_PTS.bonus+' points.</p><div class="g-ask">À qui ?</div><div class="pickrow">'+others.map(o=>'<button class="pick" type="button" data-gcadeau="'+esc(o.id)+'">'+avatarHTML(personOf(o),'av64')+esc(whoName(o))+'</button>').join('')+'</div>';
+  }else if(type==='relais'){
+    inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('hand-pointing')+'</span><div class="g-ann-title">RELAIS</div><p class="g-ann-text">'+esc(info.text)+'</p><div class="g-ann-ok"><button class="btn main" type="button" data-gack>OK</button></div>';
+  }else if(type==='choeur'){
+    inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('microphone-stage')+'</span><div class="g-ann-title">TOUS EN CHŒUR</div><p class="g-ann-text">'+esc(info.text)+'</p><div class="g-ann-ok"><button class="btn main" type="button" data-gack>OK</button></div>';
+  }else if(type==='blindtest'){
+    inner='<div class="g-ann-title">BLIND TEST</div><button class="g-pill g-play" type="button" data-gblisten>'+ic('waveform')+'<span class="g-play-t">Écouter l\'extrait (10 s)</span></button><div class="g-ask">Qui a trouvé le titre ?</div><div class="pickrow">'+party.people.map(o=>'<button class="pick" type="button" data-gbwinner="'+esc(o.id)+'">'+avatarHTML(personOf(o),'av64')+esc(whoName(o))+'</button>').join('')+'<button class="pick" type="button" data-gbwinner=""><span class="pico">'+ic('x-circle')+'</span>Personne</button></div>';
+  }else if(type==='roue'){
+    inner='<div class="g-ann-title">ROUE DE LA FORTUNE</div>'+roueFortuneHTML()+'<span class="g-pill av">'+avatarHTML(personOf(p),'av32')+esc(whoName(p))+' tente sa chance</span><div class="g-hint">Touche l\'écran pour passer</div>';
+  }else if(type==='vol'){
+    const others=party.people.filter(x=>x.id!==c.p&&(x.id===rb.from||jokersOf(x)>0));
+    inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('hand-grabbing')+'</span><div class="g-ann-title">VOL DE JOKER</div><p class="g-ann-text">'+esc(whoName(p))+' prend un joker à quelqu\'un.</p><div class="g-ask">À qui ?</div><div class="tgts">'+others.map(o=>{const n=jokersOf(o),sel=o.id===rb.from;return '<'+(sel?'button':'div')+' class="tgt'+(sel?' sel':'')+'"'+(sel?' type="button" data-gack':'')+'>'+avatarHTML(personOf(o),'av32')+'<span>'+esc(whoName(o))+'</span><span class="tjk">'+ic('cards')+n+' joker'+(n>1?'s':'')+'</span></'+(sel?'button':'div')+'>'}).join('')+'</div>';
+  }
+  return '<div class="'+(tvUi()?'anno':'annop')+(type==='roue'?' fortune':'')+'">'+inner+'</div>';
+}
 function gameRebondHTML(c){
   const rb=c.rebond;if(!rb||!REBONDS[rb.type])return'';
   const info=REBONDS[rb.type],name=info.name;
-  if(!rb.ack)return '<div class="gcard-inline" role="note"><b>Rebondissement · '+esc(name)+'</b><p>'+esc(info.text)+'</p><button class="btn small" type="button" data-gack>OK</button></div>';
+  if(!rb.ack)return '';
   if(rb.type==='cadeau'){
     if(!rb.to){
       const others=party.people.filter(x=>x.id!==c.p);
       return '<div class="gcard-inline"><b>Le cadeau</b><p>À qui offres-tu la chanson ?</p><div class="gchoices">'+others.map(o=>'<button class="btn" type="button" data-gcadeau="'+esc(o.id)+'">'+esc(whoName(o))+'</button>').join('')+'</div></div>';
     }
     const to=partyPerson(rb.to);
-    return '<div class="gcard-inline"><b>Le cadeau</b><p>'+esc(to?whoName(to):'')+' chante la chanson et gagne 10 points de bonus.</p></div>';
+    return '<div class="gcard-inline"><b>Le cadeau</b><p>'+esc(to?whoName(to):'')+' chante la chanson et gagne +10 points.</p></div>';
   }
   if(rb.type==='relais')return '<div class="gcard-inline"><b>Relais</b><p>'+esc(info.text)+'</p></div>';
   if(rb.type==='choeur')return '<div class="gcard-inline"><b>Tous en chœur</b><p>'+esc(info.text)+'</p></div>';
@@ -2783,7 +2957,7 @@ function gameRebondHTML(c){
     const v=partyPerson(rb.from),pris=!!c.committed;
     return '<div class="gcard-inline"><b>Vol de joker</b><p>Joker « '+esc(JOKER_LABEL[rb.joker]||rb.joker)+' » '+(pris?'pris à ':'à prendre à ')+esc(v?whoName(v):'quelqu\'un')+'.</p></div>';
   }
-  if(rb.type==='mystere')return '<div class="gcard-inline"><b>Chanson mystère</b><p>'+esc(info.text)+'</p></div>';
+  if(rb.type==='mystere')return '';
   return '';
 }
 async function startDrawVideo(){
@@ -2791,16 +2965,24 @@ async function startDrawVideo(){
   clearTimeout(gBtTimer);gBtTimer=null;
   if(!c.committed&&c.rebond){
     const rb=c.rebond;
-    if(!rb.ack){showToast('Touche OK sur la carte Rebondissement d\'abord.');return}
+    if(!rb.ack){showToast('Valide d\'abord le rebondissement.');return}
     if(rb.type==='cadeau'&&!rb.to){showToast('Choisis d\'abord à qui offrir la chanson.');return}
     if(rb.type==='roue'&&!rb.result){showToast('Lance d\'abord la roue.');return}
-    if(rb.type==='blindtest'&&rb.winner===null){showToast('Désigne d\'abord qui a le titre.');return}
+    if(rb.type==='blindtest'&&rb.winner===null){showToast('Désigne d\'abord qui a trouvé le titre.');return}
   }
   const p=partyPerson(c.p);if(!p)return;
   if(c.defi){
-    const btns=[{label:'OK',value:'ok',main:true}];
-    if(gameHasJoker(p,'bouclier'))btns.push({label:'Refuser le défi (Bouclier)',value:'shield'});
-    const r=await gameDialog({title:'Ton défi',text:c.defi,html:'<p class="gcard-note">Réussi automatiquement si la vidéo est regardée aux deux tiers.</p>',buttons:btns});
+    // carte défi (#33) : pastille du mode, texte en grand, points + joker, « C'est parti » et « Bouclier » (seulement s'il en a un)
+    const del=c.defiList==='delire'||(!c.defiList&&party.game&&party.game.mode==='delire');
+    const hasShield=gameHasJoker(p,'bouclier');
+    const html='<div class="ask-box">'
+      +'<span class="g-pill soft defi-kind">'+ic(del?'smiley-wink':'star')+(del?'Défi Délire':'Défi Scène')+'</span>'
+      +'<div class="defi-text">'+esc(c.defi)+'</div>'
+      +'<span class="g-pill soft defi-reward">'+ic('trophy')+'+'+GAME_PTS.defi+' points et un joker</span>'
+      +'<div class="ask-row"><button class="btn main" type="button" data-gv="ok">'+ic('play')+'C\'est parti</button>'
+      +(hasShield?'<button class="btn" type="button" data-gv="shield">'+ic('shield')+'Bouclier</button>':'')
+      +'</div></div>';
+    const r=await gameOverlay({cls:'gcard defi-win',html,focusSel:'[data-gv="ok"]'});
     if(r==='shield'){if(gameUseJoker(p.id,'bouclier')){delete c.defi;partySave();showScreen();renderParty()}}
     else if(r!=='ok')return;
     if(!party||party.cur!==c)return;
@@ -2809,6 +2991,39 @@ async function startDrawVideo(){
   clearTimeout(gBtTimer);gBtTimer=null;
   openPlayer(c,true);
 }
+/* écran PODIUM (#33) : marches, couronne, confettis statiques ; « Nouvelle soirée » remet tout à zéro */
+var podiumAsk=null;
+function podiumColHTML(r,pos){
+  if(!r)return '';
+  const step='<div class="step s'+pos+'"><span class="step-medal">'+pos+'</span></div>';
+  return '<div class="pod-col p'+pos+'"><span class="pod-av">'+avatarHTML(personOf(r.p),'av')+(pos===1?'<svg class="pod-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="step-name">'+esc(whoName(r.p))+'</div><div class="step-pts">'+r.pts+'</div>'+(pos===1?'<div class="bulbs sm">'+step+'</div>':step)+'</div>';
+}
+function podiumHTML(rows){
+  const top=rows.slice(0,3),more=rows.slice(3);
+  const colFor=pos=>top[pos-1]||null;
+  const order=[colFor(2),colFor(1),colFor(3)].filter(Boolean).map(r=>podiumColHTML(r,rows.indexOf(r)+1)).join('');
+  const moreHTML=more.length?'<ol class="pod-more">'+more.map((r,i)=>'<li><span class="pz-pos">'+(i+4)+'e</span>'+avatarHTML(personOf(r.p),'av32')+'<span class="pz-name">'+esc(whoName(r.p))+'</span><span class="pz-pts">'+r.pts+'</span></li>').join('')+'</ol>':'';
+  return CONFETTI+'<div class="pod-center"><h2 class="pod-title">PODIUM</h2><div class="pod-row">'+order+'</div>'+moreHTML+'</div><button class="btn main" type="button" data-gpnew>Nouvelle soirée</button>';
+}
+function placePodBulbs(root){
+  root.querySelectorAll('.bulbs').forEach(b=>{
+    const inner=b.firstElementChild;if(!inner)return;
+    const pad=parseFloat(getComputedStyle(b).paddingLeft)||24;
+    const W=inner.offsetWidth+pad,H=inner.offsetHeight+pad;
+    b.insertAdjacentHTML('beforeend',bulbsRing(W,H,12,pad/2));
+  });
+}
+function closePodium(){const g=$('#gpodium');if(g)g.remove();if(podiumAsk&&askNo===podiumAsk)askNo=null}
+function showPodium(rows){
+  closePodium();
+  const d=document.createElement('div');d.id='gpodium';d.className='ask gpodium';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div class="podium">'+podiumHTML(rows)+'</div>';
+  document.body.appendChild(d);
+  placePodBulbs(d);
+  podiumAsk=()=>{};askNo=podiumAsk; // Retour ne ferme pas le podium : seul « Nouvelle soirée » remet la soirée à zéro
+  d.addEventListener('click',e=>{if(e.target.closest('[data-gpnew]')){if(askNo===podiumAsk)askNo=null;partyReset()}});
+  const b=d.querySelector('[data-gpnew]');if(b)try{b.focus({preventScroll:true})}catch(e){}
+}
 function finishSoiree(){
   clearTimeout(gBtTimer);gBtTimer=null;
   if(!party){partyReset();return}
@@ -2816,8 +3031,7 @@ function finishSoiree(){
     for(const p of party.people)gameAward(p.id,jokersOf(p)*GAME_PTS.courage);
     partySave();
     const rows=gameScores()||[];
-    const list=rows.map((r,i)=>'<li class="'+(i===0?'first':'')+'"><span class="pz-pos">'+(i===0?'1er':(i+1)+'e')+'</span>'+avatarHTML(personOf(r.p),'av32')+'<span class="pz-name">'+esc(whoName(r.p))+'</span><span class="pz-pts">'+r.pts+' pts</span></li>').join('');
-    gameDialog({title:'Podium',html:'<ol class="podium">'+list+'</ol><p class="gcard-note">Bravo à tous ! La soirée repart à zéro.</p>',buttons:[{label:'OK',value:'ok',main:true}]}).then(()=>partyReset());
+    showPodium(rows);
   }else partyReset();
 }
 function partyClick(t){
@@ -2834,7 +3048,9 @@ function partyClick(t){
   else if(d.fmood){fT.mood=fT.mood===d.fmood?'roue':d.fmood;render();if(openKind==='party-settings')renderPartySheet('settings');if(tvSet.open)renderTvSet()}
   else if(t.hasAttribute('data-pfilters')){if(!document.documentElement.classList.contains('tv'))sheetReturn='settings';openFilters('T')}
   else if(t.hasAttribute('data-pend')){
-    askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(!ok)return;if(!$('#sheet').hidden)closeSheet();finishSoiree()});
+    const many=party&&party.people.length>1;
+    const o=many?{title:'Terminer la soirée ?',sub:'Les points et les jokers seront remis à zéro.',yes:'Oui, terminer',no:'Non, continuer'}:{title:'Tout remettre à zéro ?',sub:'Les invités et les tours seront effacés.',yes:'Oui, remettre à zéro',no:'Non, continuer'};
+    askYesNo('',o).then(ok=>{if(!ok)return;if(!$('#sheet').hidden)closeSheet();finishSoiree()});
   }
 }
 /* --- réglages du tirage sur la télé : liste à gauche, choix à droite --- */
@@ -2901,7 +3117,11 @@ $('#tvset').addEventListener('click',e=>{
   if(t.dataset.tvrow){tvSet.row=t.dataset.tvrow;tvSet.choices=false;renderTvSet();return}
   if(t.dataset.tvchoice!==undefined){tvSetChoose(t.dataset.tvchoice);return}
   if(t.hasAttribute('data-tvclose')){closeTvSet();return}
-  if(t.hasAttribute('data-pend')){askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(ok){closeTvSet();finishSoiree()}})}
+  if(t.hasAttribute('data-pend')){
+    const many=party&&party.people.length>1;
+    const o=many?{title:'Terminer la soirée ?',sub:'Les points et les jokers seront remis à zéro.',yes:'Oui, terminer',no:'Non, continuer'}:{title:'Tout remettre à zéro ?',sub:'Les invités et les tours seront effacés.',yes:'Oui, remettre à zéro',no:'Non, continuer'};
+    askYesNo('',o).then(ok=>{if(ok){closeTvSet();finishSoiree()}})
+  }
 });
 $('#tvset').addEventListener('keydown',e=>{
   if(!tvSet.open)return;
@@ -3437,7 +3657,7 @@ $('#screen').addEventListener('click',e=>{
   else if(t.hasAttribute('data-gack')){gameAckRebond();return}
   else if(t.dataset.gcadeau){gameCadeau(t.dataset.gcadeau);return}
   else if(t.hasAttribute('data-gbwinner')){gameBlindWinner(t.dataset.gbwinner);return}
-  else if(t.hasAttribute('data-gblisten')){gameBlindListen();return}
+  else if(t.hasAttribute('data-gblisten')){gameBlindListen();const pl=t.closest('.g-play');if(pl){pl.classList.add('wave');const sp=pl.querySelector('.g-play-t');if(sp)sp.textContent='Extrait de 10 s en cours'}return}
   else if(t.hasAttribute('data-groue')){gameSpinRoue();return}
 });
 /* « Pas de version karaoké » : chanson retirée du tirage pour cet appareil, sans coût */
@@ -3841,6 +4061,8 @@ function closePlayer(){
     b.classList.remove('closing');b.classList.remove('rot-on');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';const mm=b.querySelector('#pl-more');if(mm){mm.hidden=true;mm.innerHTML=''}ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden){const fr=fiche?fiche.friend:'';openSheet(y.mid,{friend:fr})}
     if(typeof tvCat!=='undefined'&&tvCat.open)setTimeout(()=>{try{tvCatFocus()}catch(e){}},0);
     if(pcTwo()&&!tvUi()&&$('#v-catalogue')&&!$('#v-catalogue').hidden)try{paneSync()}catch(e){}
+    // points gagnés (#33) : seulement quand le lecteur s'est fermé, jamais pendant la vidéo
+    if(pendingGain){const q=pendingGain;pendingGain=null;showGain(q)}
   };
   if(prefersReduced()){finish();return}
   b.classList.add('closing');playerCloseT=setTimeout(finish,180);
@@ -4040,6 +4262,7 @@ if(app){
     const tvView=()=>['tirage','catalogue','reglages'].find(x=>{const e=$('#v-'+x);return e&&!e.hidden})||'tirage';
     const tvMain=allowTab=>{
       if(!$('#sheet').hidden||!$('#player').hidden||askNo||!$('#novideo').hidden||tvCat.open||tvProf.open)return null;        // fenêtre ouverte : on ne touche pas au focus
+      if(document.querySelector('.gov,#gpodium,.gpts,#screen .anno-stage'))return null;      // écran du jeu (#33) : il pose son propre focus
       const V=$('#v-tirage');if(V.classList.contains('setopen')||tvSet.open)return null;      // réglages du tirage ouverts sur la télé
       const a=document.activeElement;
       if(a&&a!==document.body&&a!==document.documentElement)return null;      // déjà sur un champ, un bouton, un onglet : on ne vole pas le focus
