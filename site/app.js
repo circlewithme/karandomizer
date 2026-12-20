@@ -413,11 +413,21 @@ function placeBulbs(sc){
     b.insertAdjacentHTML('beforeend',bulbsRing(W,W,d,16));
   });
 }
-/* le cadre vidéo réutilise exactement le composant .bulbs de la pochette, adapté au rectangle 16:9 */
+/* le cadre vidéo réutilise exactement le composant .bulbs de la pochette, adapté au rectangle 16:9.
+   Les ampoules sont centrées dans la bordure (padding) du cadre : la rangée va du milieu du padding
+   gauche/droit au milieu du padding droit/bas (largeur du cadre - padding), donc aucune ne touche la vidéo. */
+let plFrameRO=null;
+function watchPlayerFrame(){
+  if(typeof ResizeObserver!=='function')return;
+  const f=document.querySelector('#player .pl-frame');if(!f||plFrameRO)return;
+  plFrameRO=new ResizeObserver(()=>{const P=$('#player');if(P&&!P.hidden)placeVideoBulbs()});
+  plFrameRO.observe(f);
+}
 function placeVideoBulbs(){
   const f=document.querySelector('#player .pl-frame');if(!f)return;
+  watchPlayerFrame();
   [...f.children].forEach(c=>{if(c.classList&&c.classList.contains('bulb'))c.remove()});
-  const pad=parseFloat(getComputedStyle(f).paddingLeft)||0,W=f.offsetWidth-2*pad,H=f.offsetHeight-2*pad;if(W<2||H<2)return;
+  const pad=parseFloat(getComputedStyle(f).paddingLeft)||0,W=f.offsetWidth-pad,H=f.offsetHeight-pad;if(W<2||H<2)return;
   const phone=typeof playerLay==='function'&&playerLay()==='phone';
   f.insertAdjacentHTML('beforeend',bulbsRing(W,H,phone?8:16,pad/2));
 }
@@ -2065,6 +2075,38 @@ async function ytSearch(s){
   return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
 }
 let yt=null,ytShown=null,rotPaused=false,pMenuT=null;
+// plein écran du lecteur (téléphone et ordinateur, jamais en mode télé) : tout #player passe en plein écran,
+// pour garder le cadre d'ampoules, les rideaux et la barre ; l'appel doit être fait pendant le clic de l'utilisateur.
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
+function enterFull(P){
+  if(!P||isTvUi()||fsEl()===P)return;
+  try{
+    const rq=P.requestFullscreen||P.webkitRequestFullscreen;if(!rq)return;
+    const p=rq.call(P);
+    if(p&&typeof p.then==='function')p.then(()=>{if(!P.hidden&&playerLay()==='phone'&&yt&&yt.vid)lockLand(true)}).catch(()=>{});
+  }catch(e){}
+}
+function exitFull(){
+  try{
+    if(document.fullscreenElement){const f=document.exitFullscreen;if(f)f.call(document)}
+    else if(document.webkitFullscreenElement){const f=document.webkitExitFullscreen;if(f)f.call(document)}
+  }catch(e){}
+}
+// hauteur réellement disponible : sous le bandeau d'aperçu s'il est affiché (jamais en plein écran)
+function fitPlayer(){
+  const P=$('#player');if(!P)return;
+  const pv=document.querySelector('#preview-bar');
+  let top=0;
+  if(pv&&!pv.hidden&&fsEl()!==P){const r=pv.getBoundingClientRect();if(r.height>0)top=Math.round(r.height)}
+  const h=Math.max(0,Math.round(window.innerHeight-top));
+  const cur=P.style.getPropertyValue('--pl-top'),curH=P.style.getPropertyValue('--pl-vh');
+  if(cur!==top+'px')P.style.setProperty('--pl-top',top+'px');
+  if(curH!==h+'px')P.style.setProperty('--pl-vh',h+'px');
+}
+// sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : on recalcule le cadre et ses ampoules
+function onFsChange(){const P=$('#player');if(!P)return;fitPlayer();if(P.hidden||!yt)return;syncLay();placeVideoBulbs()}
+document.addEventListener('fullscreenchange',onFsChange);
+document.addEventListener('webkitfullscreenchange',onFsChange);
 // disposition du lecteur : télé (html.tv), téléphone (écran tactile seulement) ou ordinateur (une fenêtre étroite reste en PC)
 const isTvUi=()=>document.documentElement.classList.contains('tv');
 function playerLay(){
@@ -2089,6 +2131,7 @@ function pMenu(on){const P=$('#player');if(playerLay()!=='phone'||!yt||!yt.vid){
 // met la disposition à jour (téléphone couché / vertical, ordinateur, télé) et met la vidéo en pause tant que le téléphone est vertical
 function syncLay(){
   const P=$('#player');if(P.hidden||!yt)return;
+  fitPlayer();
   const lay=playerLay();P.dataset.lay=lay;
   const rot=phonePortrait()&&!!yt.vid;
   P.classList.toggle('rot-on',rot);
@@ -2111,6 +2154,7 @@ function openPlayer(s,fromDraw){
   const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
   ytShown=null;rotPaused=false;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');keepAwake(true);
+  fitPlayer();enterFull(pb);
   if(yt.vid&&playerLay()==='phone')lockLand(true);
   renderPlayer();
   if(isTvUi()){try{pb.focus({preventScroll:true})}catch(e){}}
@@ -2288,11 +2332,11 @@ function renderPlayer(){
   placeVideoBulbs();
   ytBar();
 }
-window.addEventListener('resize',()=>{if($('#player').hidden)return;syncLay();placeVideoBulbs()});
+window.addEventListener('resize',()=>{if($('#player').hidden)return;fitPlayer();syncLay();placeVideoBulbs()});
 window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTimeout(()=>{syncLay();placeVideoBulbs()},60)});
 function closePlayer(){
   const b=$('#player');if(b.hidden||b.classList.contains('closing'))return;
-  try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}
+  exitFull();
   lockLand(false);rotPaused=false;clearTimeout(pMenuT);b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
   const finish=()=>{
     if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}
@@ -2708,7 +2752,7 @@ if(app){
     if(tvSaisie&&tvSaisie()){}
     else if(askNo)askNo();
     else if(!$('#novideo').hidden){closeNoVideo();closePlayer()}
-    else if(!$('#player').hidden){if(tvBack)tvBack();else closePlayer()}
+    else if(!$('#player').hidden){if(fsEl()===$('#player'))exitFull();else if(tvBack)tvBack();else closePlayer()}
     else if(!$('#sheet').hidden)closeSheet();
     else if(tvAux&&tvAux()){}
     else if($('#v-tirage').hidden)setView('tirage');

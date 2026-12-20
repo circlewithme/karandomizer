@@ -740,7 +740,7 @@ html:not(.tv) .setbtn .caret{width:14px;height:14px}
    La maquette ui-ux-kararoulette/maquettes/lot3-lecteur.html fait foi.
    ====================================================================== */
 /* ---------- lecteur : la scène ---------- */
-.player{position:fixed;inset:0;z-index:20;color:var(--text);display:flex;flex-direction:column;align-items:stretch;overflow:hidden;overscroll-behavior:contain;background:radial-gradient(ellipse 60% 45% at 50% -8%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 70%),radial-gradient(ellipse 50% 60% at -5% 105%,color-mix(in srgb,var(--brand) 55%,transparent),transparent 70%),radial-gradient(ellipse 50% 60% at 105% 105%,color-mix(in srgb,var(--brand) 55%,transparent),transparent 70%),var(--bg-subtle)}
+.player{--pl-vh:100dvh;--pl-top:0px;position:fixed;inset:0;top:var(--pl-top,0px);z-index:20;color:var(--text);display:flex;flex-direction:column;align-items:stretch;overflow:hidden;overscroll-behavior:contain;background:radial-gradient(ellipse 60% 45% at 50% -8%,color-mix(in srgb,var(--accent) 34%,transparent),transparent 70%),radial-gradient(ellipse 50% 60% at -5% 105%,color-mix(in srgb,var(--brand) 55%,transparent),transparent 70%),radial-gradient(ellipse 50% 60% at 105% 105%,color-mix(in srgb,var(--brand) 55%,transparent),transparent 70%),var(--bg-subtle)}
 body:has(#player:not([hidden])){overflow:hidden}
 .pl-stage{position:relative;flex:1;min-height:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
 .pl-outer{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);min-height:0;max-width:100%}
@@ -785,7 +785,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pcp-right .pvdefi{position:static;flex:none;height:var(--space-7);padding:0 var(--space-4);font-size:var(--tf1)}
 .pcp-right .btn-link{min-height:var(--target-pc)}
 /* téléphone couché : la vidéo dans son cadre d'ampoules occupe tout l'écran ; menu bas au toucher */
-.player[data-lay=phone] .pl-frame{padding:var(--space-2);width:min(100vw,calc((100dvh - var(--space-4)) * 16 / 9 + var(--space-4)))}
+.player[data-lay=phone] .pl-frame{padding:var(--space-2);width:min(100vw,calc((var(--pl-vh,100dvh) - var(--space-4)) * 16 / 9 + var(--space-4)))}
 .player[data-lay=phone] .bulbs .bulb{width:var(--space-2);height:var(--space-2)}
 .player[data-lay=phone] .pvbar{left:var(--space-4);right:var(--space-4);bottom:var(--space-4);height:72px;padding:var(--space-3);gap:var(--space-2)}
 .player[data-lay=phone] .pvctl{gap:var(--space-3)}
@@ -816,6 +816,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .curtain .tagpill .av.av-none{font-size:22px}
 .pl-c-btn{margin-top:var(--space-5);min-height:var(--target-tv);padding:0 var(--space-5);font-size:var(--tf2);pointer-events:none;position:relative;z-index:1}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px var(--font-body);color:color-mix(in srgb,var(--text) 55%,transparent);letter-spacing:.02em}
+.player:fullscreen,.player:-webkit-full-screen{top:0!important;--pl-top:0px;width:100vw!important;height:100vh!important}
 .player[data-lay=tv] .pl-cover:not([data-mode=play]):not([data-mode=go]){position:fixed;inset:0;z-index:8}
 .player[data-lay=tv] .pl-cover:not([data-mode=play]) .pl-curtain{padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
 .player[data-lay=tv] .pl-curtain{gap:var(--space-4)}
@@ -854,7 +855,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 /* télé : la vidéo la plus grande possible dans son cadre d'ampoules ; barre en bas du cadre au menu */
 .player[data-lay=tv]{align-items:center;justify-content:center}
 .player[data-lay=tv] .pl-stage{flex:1;justify-content:center}
-.player[data-lay=tv] .pl-frame{width:min(calc(100vw - var(--layout-tv-safe) * 2),calc((100dvh - var(--layout-tv-safe-y) * 2 - var(--space-8)) * 16 / 9 + var(--space-8)))}
+.player[data-lay=tv] .pl-frame{width:min(calc(100vw - var(--layout-tv-safe) * 2),calc((var(--pl-vh,100dvh) - var(--layout-tv-safe-y) * 2 - var(--space-8)) * 16 / 9 + var(--space-8)))}
 /* télé : la barre est posée DANS la vidéo (cadre 32 px + 16 px de marge), sans toucher les ampoules */
 .player[data-lay=tv] .pvbar{left:calc(var(--space-6) + var(--space-4));right:calc(var(--space-6) + var(--space-4));bottom:calc(var(--space-6) + var(--space-4));padding:var(--space-4)}
 .player[data-lay=tv] .pvbar{gap:var(--space-2)}
@@ -871,7 +872,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=tv] .pl-more-box .pl-lab,.player[data-lay=tv] .pl-more-box .pl-list b{font-size:var(--tf1)}
 .player[data-lay=tv] .pl-row input{min-height:var(--target-tv);font-size:var(--tf2)}
 /* ordinateur : vidéo pleine largeur, une bande dessous */
-.player[data-lay=pc]{--pl-w:min(94vw,calc((100dvh - 168px) * 16 / 9 + var(--space-8)))}
+.player[data-lay=pc]{--pl-w:min(94vw,calc((var(--pl-vh,100dvh) - 168px) * 16 / 9 + var(--space-8)))}
 .player[data-lay=pc] .pl-frame{width:var(--pl-w)}
 .player[data-lay=pc] .pvbar{display:none}
 .player[data-lay=pc] .pl-more-box{width:min(100%,720px)}

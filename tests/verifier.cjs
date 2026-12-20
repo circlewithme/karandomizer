@@ -374,7 +374,9 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
     check(/Tourne ton téléphone/.test(await page.locator("#pl-rot").innerText()) && /La vidéo passe en grand/.test(await page.locator("#pl-rot").innerText()), "textes de l'écran de rotation absents");
     await until(async () => (await ytGet(page)).st === 2, 5000, "vidéo en pause tant que le téléphone est vertical");
     check(await page.locator(".pl-outer").isHidden(), "la vidéo ne doit pas apparaître en portrait");
-    // téléphone couché : la vidéo reprend
+    // téléphone couché : la vidéo reprend (on sort d'abord du plein écran, comme Échap, pour pouvoir simuler la rotation)
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "sortie du plein écran");
     await page.setViewportSize({ width: 844, height: 390 });
     await until(async () => !(await page.evaluate(() => document.querySelector("#player").classList.contains("rot-on"))) && (await ytGet(page)).st === 1, 4000, "la vidéo reprend en paysage");
     check(await page.locator("#pl-frame").isVisible(), "cadre vidéo invisible en paysage");
@@ -549,6 +551,8 @@ test("Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et
     await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await page.locator("#player iframe").getAttribute("src")), 8000, "vidéo karaoké choisie");
     await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
     check(await page.evaluate(() => document.querySelector("#player").classList.contains("rot-on")), "écran « Tourne ton téléphone » attendu en portrait");
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "sortie du plein écran");
     await page.setViewportSize({ width: 844, height: 390 });
     await page.waitForTimeout(200);
     await until(async () => !(await page.evaluate(() => document.querySelector("#player").classList.contains("rot-on"))), 3000, "paysage après rotation");
@@ -586,6 +590,8 @@ test("Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et
     await page.click("#screen [data-ytdraw]");
     await page.waitForSelector("#player:not([hidden])");
     await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
+    await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "sortie du plein écran");
     for (const viewport of [{ width: 1280, height: 800 }, { width: 1440, height: 900 }, { width: 1720, height: 870 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(viewport);
       await page.waitForTimeout(200);
@@ -659,6 +665,140 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
   const n = await N.page.evaluate(() => ({ lay: document.querySelector("#player").dataset.lay, rot: document.querySelector("#player").classList.contains("rot-on"), rotHidden: document.querySelector("#pl-rot").hidden, outerHidden: document.querySelector(".pl-outer").hidden }));
   check(n.lay === "pc" && !n.rot && n.rotHidden && !n.outerHidden, "fenêtre étroite de PC : mise en page ordinateur attendue sans « Tourne ton téléphone » : " + JSON.stringify(n));
   await N.ctx.close();
+});
+test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans la bordure du cadre, barre visible à plusieurs tailles", async ({ base }) => {
+  const fakeSearch = async (ctx) => {
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
+    });
+  };
+  // mesure : ampoules par rapport à la vidéo et au cadre, barre ou bande du bas dans la fenêtre
+  const mesure = (page) => page.evaluate(() => {
+    const f = document.querySelector("#pl-frame"), v = document.querySelector("#player .pl-video");
+    const bar = document.querySelector("#pl-bar"), band = document.querySelector("#pl-band");
+    const fb = f.getBoundingClientRect(), vb = v.getBoundingClientRect();
+    const bulbs = [...f.querySelectorAll(":scope > .bulb")].map((e) => e.getBoundingClientRect());
+    const overlap = bulbs.filter((x) => x.right > vb.left + 0.01 && x.left < vb.right - 0.01 && x.bottom > vb.top + 0.01 && x.top < vb.bottom - 0.01).length;
+    const outside = bulbs.filter((x) => x.left < fb.left - 0.51 || x.right > fb.right + 0.51 || x.top < fb.top - 0.51 || x.bottom > fb.bottom + 0.51).length;
+    const vis = (e) => !!e && !e.hidden && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden";
+    const br = bar.getBoundingClientRect(), bd = band.getBoundingClientRect(), pv = document.querySelector("#preview-bar");
+    const R = (b) => ({ l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height });
+    return {
+      lay: document.querySelector("#player").dataset.lay, iw: innerWidth, ih: innerHeight,
+      fs: document.fullscreenElement ? document.fullscreenElement.id : "", frame: R(fb), video: R(vb),
+      bulbs: bulbs.length, overlap, outside,
+      barVis: vis(bar), bar: R(br), bandVis: vis(band), band: R(bd),
+      pv: pv && !pv.hidden ? R(pv.getBoundingClientRect()) : null,
+    };
+  });
+  const checkMesure = (m, quoi) => {
+    check(m.bulbs > 20, "ampoules du cadre vidéo absentes (" + quoi + ")");
+    check(m.overlap === 0, m.overlap + " ampoule(s) chevauchent la vidéo (" + quoi + ") : " + JSON.stringify([m.frame, m.video]));
+    check(m.outside === 0, m.outside + " ampoule(s) sortent du cadre (" + quoi + ") : " + JSON.stringify(m.frame));
+    check(m.video.l >= m.frame.l + 4 && m.video.r <= m.frame.r - 4 && m.video.t >= m.frame.t + 4 && m.video.b <= m.frame.b - 4, "la vidéo doit être dans son cadre (" + quoi + ") : " + JSON.stringify([m.frame, m.video]));
+    check(m.frame.l >= -0.5 && m.frame.r <= m.iw + 0.5 && m.frame.t >= -0.5 && m.frame.b <= m.ih + 0.5, "cadre hors de la fenêtre (" + quoi + ") : " + JSON.stringify(m.frame));
+  };
+  // ----- ordinateur : le clic « Lancer la vidéo » passe #player en plein écran -----
+  {
+    const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+    await fakeSearch(ctx);
+    await ctx.addInitScript(() => {
+      window.__fsCalls = [];
+      const orig = Element.prototype.requestFullscreen;
+      Element.prototype.requestFullscreen = function () { window.__fsCalls.push(this.id || this.tagName); return orig ? orig.apply(this, arguments) : Promise.reject(new Error("non")); };
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden && document.fullscreenElement === document.querySelector("#player"); }), 6000, "lecteur prêt en plein écran");
+    const calls = await page.evaluate(() => window.__fsCalls.slice());
+    check(calls.includes("player") && calls.every((x) => x === "player"), "requestFullscreen devrait être appelé sur #player à l'ouverture : " + JSON.stringify(calls));
+    // la fenêtre « Autre vidéo » reste visible et utilisable en plein écran
+    await page.click("#pl-band [data-ytmore]");
+    await page.waitForSelector("#pl-more:not([hidden])");
+    const more = await page.evaluate(() => { const r = document.querySelector("#pl-more .pl-more-box").getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, iw: innerWidth, ih: innerHeight }; });
+    check(more.w > 200 && more.l >= 0 && more.t >= 0 && more.r <= more.iw + 1 && more.b <= more.ih + 1, "fenêtre « Autre vidéo » invisible ou coupée en plein écran : " + JSON.stringify(more));
+    await page.click("#pl-more [data-ytmoreclose]");
+    // en plein écran à 1280×800 : ampoules dans la bordure, bande du bas entièrement visible
+    let m = await mesure(page);
+    check(m.fs === "player" && m.lay === "pc", "plein écran ordinateur attendu : " + JSON.stringify([m.lay, m.fs]));
+    checkMesure(m, "PC 1280×800 en plein écran");
+    check(m.bandVis && m.band.t >= m.frame.b - 0.5 && m.band.b <= m.ih + 0.5, "bande du bas coupée en plein écran : " + JSON.stringify([m.frame, m.band, m.ih]));
+    // sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : il reste ouvert en mode normal
+    await page.evaluate(() => document.exitFullscreen());
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "sortie du plein écran");
+    await page.waitForTimeout(250);
+    check(!(await page.locator("#player").isHidden()), "sortir du plein écran ne doit pas fermer le lecteur");
+    // plusieurs tailles d'écran d'ordinateur : ampoules contenues, bande du bas dans la fenêtre
+    for (const vp of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(250);
+      m = await mesure(page);
+      check(m.lay === "pc" && m.fs === "", "disposition ordinateur attendue (" + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.lay, m.fs]));
+      checkMesure(m, "PC " + vp.width + "×" + vp.height);
+      check(m.bandVis, "bande de commandes absente (PC " + vp.width + "×" + vp.height + ")");
+      check(m.band.t >= m.frame.b - 0.5 && m.band.b <= m.ih + 0.5 && m.band.l >= -0.5 && m.band.r <= m.iw + 0.5, "bande du bas coupée ou hors fenêtre (PC " + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.frame, m.band, m.ih]));
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(200);
+    // bandeau d'aperçu Netlify visible : le lecteur commence sous le bandeau, rien n'est coupé en bas
+    await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; window.dispatchEvent(new Event("resize")); });
+    await page.waitForTimeout(250);
+    m = await mesure(page);
+    check(m.pv && m.frame.t >= m.pv.b - 0.5, "le cadre doit rester sous le bandeau d'aperçu : " + JSON.stringify([m.pv, m.frame]));
+    checkMesure(m, "PC 1280×800 avec bandeau d'aperçu");
+    check(m.bandVis && m.band.b <= m.ih + 0.5 && m.band.t >= m.frame.b - 0.5, "bande du bas coupée avec le bandeau d'aperçu : " + JSON.stringify([m.frame, m.band, m.pv, m.ih]));
+    // Échap en mode normal (sans plein écran) ferme toujours le lecteur
+    await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; window.dispatchEvent(new Event("resize")); });
+    await page.keyboard.press("Escape");
+    await until(() => page.locator("#player").isHidden(), 3000, "Échap ferme le lecteur en mode normal");
+    // rouvert depuis la fiche d'une chanson : plein écran demandé, la croix ferme le lecteur et quitte le plein écran
+    const sid = Object.keys(SEED)[0];
+    await tab(page, "catalogue");
+    await page.click(`#list button[data-id="${sid}"]`);
+    await page.click(`#sheet [data-yt="${sid}"]`);
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 4000, "plein écran à la réouverture depuis la fiche");
+    await page.click("#player [data-ytclose]");
+    await until(() => page.locator("#player").isHidden(), 3000, "lecteur fermé par la croix");
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "fermer le lecteur doit quitter le plein écran");
+    await ctx.close();
+  }
+  // ----- mode télé : jamais de plein écran, ampoules et barre dans l'écran (960×540 et 1280×720) -----
+  {
+    const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytKey: "cle-test" }, { viewport: { width: 960, height: 540 }, reducedMotion: "no-preference" });
+    await fakeSearch(ctx);
+    await ctx.addInitScript(() => {
+      window.__fsCalls = [];
+      const orig = Element.prototype.requestFullscreen;
+      Element.prototype.requestFullscreen = function () { window.__fsCalls.push(this.id || this.tagName); return orig ? orig.apply(this, arguments) : Promise.reject(new Error("non")); };
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt en télé");
+    check((await page.evaluate(() => window.__fsCalls.length)) === 0 && !(await page.evaluate(() => !!document.fullscreenElement)), "pas de plein écran demandé en mode télé");
+    await page.keyboard.press("ArrowDown"); // ouvre le menu du bas
+    await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu télé ouvert");
+    for (const vp of [{ width: 960, height: 540 }, { width: 1280, height: 720 }]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(250);
+      // un changement de taille referme le menu télé : on le rouvre pour contrôler la barre du bas
+      if (!(await page.evaluate(() => document.querySelector("#player").classList.contains("menu")))) { await page.keyboard.press("ArrowDown"); await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu télé rouvert"); await page.waitForTimeout(100); }
+      const m = await mesure(page);
+      check(m.lay === "tv" && m.fs === "", "mode télé attendu (" + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.lay, m.fs]));
+      checkMesure(m, "télé " + vp.width + "×" + vp.height);
+      check(m.barVis && m.bar.t >= m.frame.t && m.bar.b <= m.frame.b && m.bar.b <= m.ih + 0.5 && m.bar.l >= m.video.l + 15 && m.bar.r <= m.video.r - 15, "barre du menu télé coupée ou hors de la vidéo (" + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.bar, m.video, m.ih]));
+    }
+    await ctx.close();
+  }
 });
 test("Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; difficulté dans les filtres avancés", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
@@ -1128,6 +1268,12 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
   await page.waitForSelector("#novideo:not([hidden])", { timeout: 6000 });
   const box = await page.locator("#novideo .modal").boundingBox();
   check(box && box.width > 250, "fenêtre « Pas de vidéo » absente");
+  // la fenêtre est dans #player : elle reste visible et utilisable quand le lecteur est en plein écran
+  const nvFs = await page.evaluate(() => {
+    const m = document.querySelector("#novideo"), r = m.querySelector(".modal").getBoundingClientRect();
+    return { inPlayer: m.parentElement === document.querySelector("#player"), vis: !m.hidden && getComputedStyle(m).display !== "none", inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
+  });
+  check(nvFs.inPlayer && nvFs.vis && nvFs.inside, "fenêtre « Pas de vidéo » attendue dans #player et visible en plein écran : " + JSON.stringify(nvFs));
   check(/Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()) && /Choisis une autre vidéo ou tire une autre chanson\./.test(await page.locator("#novideo .modal-text").innerText()), "textes du message incorrects : " + (await page.locator("#novideo .modal").innerText()));
   check((await page.locator("#novideo [data-nvother]").innerText()).trim() === "Autre vidéo" && /btn main/.test(await page.locator("#novideo [data-nvother]").getAttribute("class")), "bouton principal « Autre vidéo » attendu");
   check((await page.locator("#novideo [data-nvok]").innerText()).trim() === "Autre chanson" && !/btn main/.test(await page.locator("#novideo [data-nvok]").getAttribute("class")), "bouton secondaire « Autre chanson » attendu");
