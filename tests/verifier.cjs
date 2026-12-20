@@ -1209,6 +1209,9 @@ test("Sauvegarde : le champ « Sans karaoké » est gardé", async ({ base }) =>
   await page.reload();
   await openProfSec(page, "importer");
   await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
+  await page.waitForSelector(".ask");
+  check(/Restaurer cette sauvegarde \?/.test(await page.locator(".ask").innerText()), "confirmation de restauration attendue");
+  await page.click('.ask [data-ask="1"]');
   await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration des 6 chansons");
   check(Object.values(await songsOf(page)).find((s) => s.title === "Dancing Queen").nokar === true, "nokar perdu à la restauration");
   await ctx.close();
@@ -1489,6 +1492,22 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
   await page.reload();
   await openProfSec(page, "importer");
   check(/Soirée karaoké/.test(await page.locator("#yt-saved").innerText()), "la playlist importée est oubliée après réouverture");
+  check(/Mettre à jour/.test(await page.locator("#yt-saved").innerText()) && (await page.locator('#yt-saved [data-ytforget][aria-label="Oublier cette playlist"]').count()) === 1, "ligne de playlist importée (Mettre à jour + Oublier) attendue");
+  // oublier une playlist passe par la fenêtre Oui / Non : Garder la garde, Oublier la retire
+  await page.click('#yt-saved [data-ytforget="0"]');
+  await page.waitForSelector(".ask");
+  const askForget = await page.evaluate(() => ({ txt: document.querySelector(".ask").innerText, danger: document.querySelectorAll(".ask .btn.danger svg.ic").length, yes: document.querySelector(".ask [data-ask='1']").textContent, no: document.querySelector(".ask [data-ask='0']").textContent }));
+  check(/Oublier « Soirée karaoké » \?/.test(askForget.txt) && askForget.danger === 1 && askForget.yes === "Oublier" && askForget.no === "Garder", "fenêtre « Oublier » avec bouton danger et Garder attendue : " + JSON.stringify(askForget));
+  await page.click('.ask [data-ask="0"]');
+  await page.waitForTimeout(300);
+  check(/Soirée karaoké/.test(await page.locator("#yt-saved").innerText()), "« Garder » ne doit pas oublier la playlist");
+  await page.click('#yt-saved [data-ytforget="0"]');
+  await page.waitForSelector(".ask");
+  await page.click('.ask [data-ask="1"]');
+  await until(() => page.locator("#yt-saved").isHidden(), 4000, "playlist oubliée");
+  await page.reload();
+  await openProfSec(page, "importer");
+  check(await page.locator("#yt-saved").isHidden(), "la playlist oubliée ne doit pas revenir après rechargement");
   await ctx.close();
 });
 
@@ -1506,6 +1525,8 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   await page.reload();
   await openProfSec(page, "importer");
   await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
+  await page.waitForSelector(".ask");
+  await page.click('.ask [data-ask="1"]');
   await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration des 6 chansons");
   const b = await save();
   // même contenu, sans tenir compte de l'ordre des champs dans chaque chanson
@@ -2951,7 +2972,9 @@ test("Profil : accueil non connecté, écran Connexion et retour", async ({ base
   await page.waitForSelector("#prof-sec-login", { state: "hidden" });
   await page.click('#prof-side [data-psec="apropos"]');
   await page.waitForSelector("#prof-sec-apropos:not([hidden])");
-  check((await page.locator("#prof-sec-apropos .viewhead h2").innerText()) === "À propos" && /Kararoulette, version/.test(await page.locator("#prof-sec-apropos").innerText()), "contenu À propos attendu");
+  const apropos = await page.locator("#prof-sec-apropos").innerText();
+  check((await page.locator("#prof-sec-apropos .viewhead h2").innerText()) === "À propos" && /^\d{4}\.\d{2}\.\d{2}/.test(await page.locator("#app-version").innerText()) && /Deezer/.test(apropos) && /iTunes/.test(apropos) && /ReccoBeats/.test(apropos) && /Wikipédia/.test(apropos) && /YouTube/.test(apropos), "contenu À propos attendu : " + apropos.replace(/\n/g, " / "));
+  check(/fournies par Deezer/.test(await page.locator('#prof-sec-apropos a[href="https://www.deezer.com/"]').innerText()), "lien « fournies par Deezer » attendu");
   await page.click("#prof-sec-apropos [data-pback]");
   await page.waitForSelector("#prof-side .phead");
   check((await page.locator("#prof-side [data-psec]").count()) === 3, "retour à l'accueil du Profil");
@@ -2960,6 +2983,73 @@ test("Profil : accueil non connecté, écran Connexion et retour", async ({ base
   await page.waitForSelector("#prof-sec-sauvegarde:not([hidden])");
   await tab(page, "reglages");
   check((await page.locator("#prof-side [data-psec]").count()) === 3 && (await page.locator("#prof-sec-sauvegarde").isHidden()), "le bouton Profil ramène à l'accueil");
+  await ctx.close();
+});
+
+test("Profil : Options développeur cachées (7 appuis sur Version), aperçu et masquer", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await tab(page, "reglages");
+  check((await page.locator('#prof-side [data-psec="dev"]').count()) === 0, "Options développeur ne doit pas être visible par défaut");
+  await page.click('#prof-side [data-psec="apropos"]');
+  await page.waitForSelector("#prof-sec-apropos:not([hidden])");
+  const ap = await page.locator("#prof-sec-apropos").innerText();
+  check(!/Reclasser avec la musique/.test(ap) && !/Tester une version/.test(ap) && (await page.locator("#prof-sec-apropos #pv-open, #prof-sec-apropos #reclass").count()) === 0, "les options développeur ne doivent pas être dans À propos");
+  for (let i = 0; i < 4; i++) await page.click("#ver-line");
+  await page.waitForTimeout(2200);
+  for (let i = 0; i < 3; i++) await page.click("#ver-line");
+  check((await page.evaluate(() => localStorage.getItem("karaoke-dev"))) === null && (await page.locator('#prof-side [data-psec="dev"]').count()) === 0, "le compteur doit repartir à zéro après 2 s et 6 appuis ne révèlent rien");
+  for (let i = 0; i < 4; i++) await page.click("#ver-line");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-dev") === "1"), 3000, "options développeur activées");
+  await until(async () => !(await page.locator("#toast").isHidden()) && /Options développeur activées/.test(await page.locator("#toast").innerText()), 3000, "message « Options développeur activées »");
+  check((await page.locator('#prof-side [data-psec="dev"]').count()) === 1, "ligne Options développeur attendue dans le Profil");
+  await page.click("#prof-sec-apropos [data-pback]");
+  await page.waitForSelector('#prof-side [data-psec="dev"]');
+  const labels = await page.locator("#prof-side .sect .stxt").allInnerTexts();
+  check(labels.includes("Options développeur"), "libellé « Options développeur » attendu : " + labels.join("|"));
+  await page.click('#prof-side [data-psec="dev"]');
+  await page.waitForSelector("#prof-sec-dev:not([hidden])");
+  const dev = await page.locator("#prof-sec-dev").innerText();
+  check(/Tester une version/.test(dev) && /Reclasser avec la musique/.test(dev) && /Masquer les options développeur/.test(dev), "contenu Options développeur attendu");
+  check(!/Rebondissements|Jokers|Défis|Mode expert/.test(dev), "pas d'interrupteurs de jeu ni de « Mode expert » dans Options développeur");
+  check((await page.locator("#prof-sec-dev #pv-num").count()) === 1 && (await page.locator("#prof-sec-dev #pv-open").count()) === 1 && (await page.locator("#prof-sec-dev #reclass").count()) === 1, "champs aperçu et reclasser attendus");
+  await page.click("#dev-hide");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-dev") === null), 3000, "options masquées");
+  await page.waitForSelector("#prof-sec-apropos:not([hidden])");
+  check((await page.locator('#prof-side [data-psec="dev"]').count()) === 0, "la ligne Options développeur doit disparaître");
+  for (let i = 0; i < 7; i++) await page.click("#ver-line");
+  await until(async () => (await page.locator('#prof-side [data-psec="dev"]').count()) === 1, 3000, "options réactivées");
+  await page.click("#prof-sec-apropos [data-pback]");
+  await page.click('#prof-side [data-psec="dev"]');
+  await page.waitForSelector("#prof-sec-dev:not([hidden])");
+  await page.fill("#pv-num", "12");
+  await ctx.route("https://deploy-preview-12--karandomizer.netlify.app/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<p>aperçu</p>" }));
+  await Promise.all([page.waitForURL("https://deploy-preview-12--karandomizer.netlify.app/"), page.click("#pv-open")]);
+  check(page.url() === "https://deploy-preview-12--karandomizer.netlify.app/", "adresse d'aperçu attendue : " + page.url());
+  await ctx.close();
+});
+
+test("Bandeau d'aperçu sur une adresse *.netlify.app", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.route("https://deploy-preview-42--karandomizer.netlify.app/**", (route) => {
+    const u = new URL(route.request().url());
+    const rel = u.pathname === "/" ? "/index.html" : u.pathname;
+    const f = path.join(SITE, decodeURIComponent(rel));
+    if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return route.fulfill({ status: 404, body: "" });
+    route.fulfill({ contentType: TYPES[path.extname(f)] || "application/octet-stream", body: fs.readFileSync(f) });
+  });
+  await page.goto("https://deploy-preview-42--karandomizer.netlify.app/");
+  await page.waitForSelector("#preview-bar:not([hidden])");
+  await page.waitForSelector("#screen");
+  const b = await page.evaluate(() => { const e = document.querySelector("#preview-bar"), r = e.getBoundingClientRect(); return { txt: e.innerText, href: e.querySelector("a").getAttribute("href"), h: r.height, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  check(/Version d'essai/.test(b.txt) && /Revenir à la vraie version/.test(b.txt), "texte du bandeau d'aperçu attendu : " + b.txt.replace(/\n/g, " / "));
+  check(b.href === "https://karandomizer.netlify.app/", "lien vers la vraie version attendu : " + b.href);
+  check(b.h >= 44 && b.h <= 64 && b.sw <= b.iw, "bandeau compact sans débordement attendu : " + JSON.stringify(b));
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.goto("https://deploy-preview-42--karandomizer.netlify.app/?tv=1");
+  await page.waitForSelector("#preview-bar:not([hidden])");
+  const tv = await page.evaluate(() => { const e = document.querySelector("#preview-bar"), r = e.getBoundingClientRect(); return { h: r.height, href: e.querySelector("a").getAttribute("href"), txt: e.innerText, sw: document.documentElement.scrollWidth, iw: innerWidth }; });
+  check(tv.h <= 30 && tv.sw <= tv.iw, "bandeau télé compact attendu : " + JSON.stringify(tv));
+  check(tv.href === "https://karandomizer.netlify.app/?tv=1" && /Version d'essai/.test(tv.txt), "lien télé avec ?tv=1 attendu : " + JSON.stringify(tv));
   await ctx.close();
 });
 
@@ -3236,9 +3326,23 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
     await shot(W.page, `bienvenue-${suffix}.png`);
     await W.ctx.close();
   }
-  // Profil connecté, Modifier le profil, Amis, Chansons d'un ami, fenêtre Retirer
+  // Profil connecté, Modifier le profil, Amis, Chansons d'un ami, fenêtre Retirer, Importer, Playlist YouTube, À propos, Options développeur, Bandeau d'aperçu
   for (const [w, h, suffix] of [[390, 844, "390x844"], [1280, 800, "1280x800"]]) {
-    const S = await newPhone(base, null, null, { viewport: { width: w, height: h } });
+    const S = await newPhone(base, null, { ytToken: "jeton-test" }, { viewport: { width: w, height: h } });
+    await S.ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [
+        { id: "PL80", snippet: { title: "Karaoké 80" }, contentDetails: { itemCount: 24 } },
+        { id: "PLfr", snippet: { title: "Chansons françaises" }, contentDetails: { itemCount: 38 } },
+        { id: "PLdisco", snippet: { title: "Soirée disco" }, contentDetails: { itemCount: 29 } },
+      ] };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await S.page.evaluate(() => localStorage.setItem("karaoke-ytpl", JSON.stringify([{ id: "PL80", name: "Karaoké 80", at: "2026-12-19" }, { id: "PLfr", name: "Chansons françaises", at: "2026-12-18" }])));
+    await S.page.reload();
+    await S.page.waitForSelector("#screen");
     await signUp(S.page, "rasta@exemple.fr", PASS, false);
     await waitOn(S.page, 15000, "compte A connecté " + suffix);
     await until(async () => (await S.page.locator("#acc-name:visible").innerText()) === "RastaBebar", 10000, "profil A affiché " + suffix);
@@ -3266,6 +3370,44 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
     await S.page.waitForTimeout(250);
     await S.page.click('#sheet-box .shead2 [data-close]');
     await until(() => S.page.locator("#sheet").isHidden(), 4000, "feuille ami fermée");
+    if (w < 1024) {
+      await S.page.click("#prof-amis [data-pback]");
+      await until(() => S.page.locator("#prof-side .sect").first().isVisible(), 4000, "retour accueil Profil");
+    }
+    // Importer
+    await S.page.click('#prof-side [data-psec="importer"]');
+    await S.page.waitForSelector("#prof-sec-importer:not([hidden])");
+    await until(async () => /Karaoké 80/.test(await S.page.locator("#yt-saved").innerText()), 5000, "playlists importées visibles");
+    await shot(S.page, `importer-${suffix}.png`);
+    // Playlist YouTube
+    await S.page.click("#imp-yt");
+    await S.page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await S.page.waitForTimeout(300);
+    await shot(S.page, `playlist-youtube-${suffix}.png`);
+    await S.page.click('#sheet-box .shead2 [data-close]');
+    await until(() => S.page.locator("#sheet").isHidden(), 4000, "feuille playlists fermée");
+    if (w < 1024) {
+      await S.page.click("#prof-sec-importer [data-pback]");
+      await until(() => S.page.locator("#prof-side .sect").first().isVisible(), 4000, "retour accueil Profil après Importer");
+    }
+    // À propos
+    await S.page.click('#prof-side [data-psec="apropos"]');
+    await S.page.waitForSelector("#prof-sec-apropos:not([hidden])");
+    await S.page.waitForTimeout(300);
+    await shot(S.page, `a-propos-${suffix}.png`);
+    // Options développeur : 7 appuis sur la ligne Version
+    for (let i = 0; i < 7; i++) await S.page.click("#ver-line");
+    await until(async () => (await S.page.locator('#prof-side [data-psec="dev"]').count()) === 1, 3000, "options développeur révélées " + suffix);
+    if (w < 1024) await S.page.click("#prof-sec-apropos [data-pback]");
+    await S.page.click('#prof-side [data-psec="dev"]');
+    await S.page.waitForSelector("#prof-sec-dev:not([hidden])");
+    await S.page.waitForTimeout(300);
+    await shot(S.page, `options-developpeur-${suffix}.png`);
+    // Bandeau d'aperçu sur l'accueil du Tirage
+    await S.page.click("#t-tirage");
+    await S.page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+    await S.page.waitForTimeout(350);
+    await shot(S.page, `bandeau-apercu-${suffix}.png`);
     await S.ctx.close();
   }
   // Télé 960×540 (?tv=1)
@@ -3280,7 +3422,16 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   await until(async () => /^Compte/.test(await TV.page.locator('#tvprof [data-tvprofrow="compte"]').innerText()), 8000, "profil télé");
   await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), 4000, "focus Compte télé");
   await shot(TV.page, "profil-tv-960x540.png");
+  // Importer sur la télé (explication : à faire sur téléphone ou ordinateur)
   await TV.page.keyboard.press("ArrowDown");
+  await TV.page.keyboard.press("ArrowDown");
+  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "importer"), 3000, "focus sur Importer");
+  await TV.page.keyboard.press("Enter");
+  await until(async () => /À faire depuis ton téléphone ou ton ordinateur/.test(await TV.page.locator("#tvprof .tvs-right").innerText()), 3000, "explication Importer sur télé");
+  await shot(TV.page, "importer-tv-960x540.png");
+  await TV.page.keyboard.press("Escape");
+  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "importer"), 3000, "focus Importer après fermeture");
+  await TV.page.keyboard.press("ArrowUp");
   await TV.page.keyboard.press("Enter");
   await until(async () => (await TV.page.locator("#tvprof [data-tvamwho]").count()) === 2, 10000, "Amis télé");
   await TV.page.keyboard.press("Enter");

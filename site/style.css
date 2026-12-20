@@ -93,7 +93,6 @@ textarea{min-height:120px;resize:vertical}
 .linkbtn{justify-self:start;border:0;background:none;padding:var(--space-2) var(--space-3);min-height:var(--control-height);color:var(--text-accent);font-size:var(--text-size-1);font-weight:var(--weight-strong);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .badge{font-size:var(--text-size-1);font-weight:var(--weight-strong);color:var(--text-on-accent);background:var(--accent);border-radius:var(--radius-full);padding:0 var(--space-2)}.badge:empty{display:none}
 .panel{background:var(--bg-elevated);border-radius:var(--radius-sm);padding:var(--space-4);display:grid;gap:var(--space-3);margin-bottom:var(--space-4)}
-.panel h3{margin:0;font-size:19px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg label{display:flex;align-items:center;gap:6px;padding:0 14px;min-height:var(--control-height);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);font-weight:400;cursor:pointer;font-size:16px;background:var(--bg)}
@@ -284,13 +283,7 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 /* mode soirée */
 .av-party{width:96px;height:96px;margin:6px auto}
 .av-mini.av-none{font-size:12px}
-/* playlists Deezer en liste (aussi pour les playlists YouTube) */
-.dzlist{display:grid;gap:8px}
-.ytsaved-box{display:grid;gap:8px}.ytsaved{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ytsaved li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:8px 8px 8px 12px;border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);background:var(--card)}.ytsaved b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ytsaved small{display:block;color:var(--muted);font-size:13px}
-.dzrow{display:grid;grid-template-columns:56px minmax(0,1fr) 28px;gap:12px;align-items:center;width:100%;padding:8px;border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);background:var(--card);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
-.dzrow .pic{width:56px;height:56px;border-radius:var(--radius-sm)}.dzrow .t{display:block;font-weight:600}.dzrow .a{display:block;color:var(--muted);font-size:14px}
-.dzrow[aria-pressed=true]{border-color:var(--accent)}.dzrow .ok{color:var(--accent)}
-/* état de la synchronisation, dans Réglages → À propos */
+/* état de la synchronisation, dans Profil → À propos */
 #about .status{color:var(--ink);opacity:1;font-size:15px}
 #t-profil.alert .tico::before{content:"";position:absolute;bottom:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:var(--state-warning);}
 
@@ -360,12 +353,14 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 #tv-letter{position:fixed;right:40px;top:50%;transform:translateY(-50%);z-index:30;display:grid;place-items:center;width:110px;height:110px;border-radius:50%;background:var(--accent);color:var(--text-on-accent);font:400 60px/1 var(--font-heading);pointer-events:none}
 
 /* bandeau « version de test » (adresses Netlify autres que la vraie), maquette lot 5 */
-#preview-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--space-7);padding:var(--space-2) var(--space-4);background:color-mix(in srgb,var(--state-warning) 18%,var(--bg));color:var(--state-warning);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);white-space:nowrap}
-#preview-bar a{color:inherit;text-underline-offset:4px}
+#preview-bar{position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--space-7);padding:0 var(--space-4);background:color-mix(in srgb,var(--state-warning) 18%,var(--bg));color:var(--state-warning);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);white-space:nowrap}
+#preview-bar .ic{flex:none}
+#preview-bar a{display:inline-flex;align-items:center;min-height:var(--space-7);color:inherit;text-underline-offset:4px}
 body:has(#preview-bar:not([hidden])) header.top{top:var(--space-7)}
 /* télé : une seule ligne compacte (≈ 28 px de haut, texte 20 px), sans faire déborder la page */
 .tv #preview-bar{min-height:var(--layout-tv-safe-y);height:var(--layout-tv-safe-y);padding:0 var(--space-4);gap:var(--space-2);font-size:var(--text-size-tv-1);line-height:var(--layout-tv-safe-y)}
 .tv #preview-bar .ic{width:var(--space-5);height:var(--space-5)}
+.tv #preview-bar a{min-height:var(--layout-tv-safe-y)}
 html.tv body:has(#preview-bar:not([hidden])) header.top{top:var(--layout-tv-safe-y)}
 html.tv:has(#preview-bar:not([hidden])) #tvset{top:var(--layout-tv-safe-y)}
 
@@ -1129,8 +1124,6 @@ html.pc2:not(.tv) .prof-sec>.viewhead{display:none}
 .pchead .btn{flex:none}
 .pchead .acc-verify{flex-basis:100%}
 #prof-sec-profil{display:flex;flex-direction:column;gap:var(--space-3)}
-/* le titre du premier panneau fait doublon avec le bouton retour (téléphone seulement) */
-html:not(.pc2) #prof-sec-importer>.panel:first-of-type>h3,html:not(.pc2) #prof-sec-sauvegarde>.panel:first-of-type>h3,html:not(.pc2) #prof-sec-apropos>.panel:first-of-type>h3{display:none}
 /* --- Connexion --- */
 .loginbody{display:flex;flex-direction:column;gap:var(--space-4);max-width:480px}
 .loginbody .seg2{gap:var(--space-2)}
@@ -1257,3 +1250,55 @@ button.tvfrow:focus{outline:0;background:var(--bg-elevated);box-shadow:inset 0 0
 .tvfhead .pill{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--target-tv);padding:0 var(--space-4) 0 var(--space-2);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);font-size:var(--tf1);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap}
 .tvfhead .pill .av{width:var(--space-6);height:var(--space-6);flex:none}
 @media(prefers-reduced-motion:reduce){.avcell,.colcell,.tvfrow{transition:none}}
+
+/* ======================================================================
+   #31 étape C : Importer, Sauvegarde, À propos, Options développeur
+   (maquette lot5-profil.html, blocs 3, 18 à 22).
+   ====================================================================== */
+/* retouches étape B : icône « + » sombre sur le jaune et loupe centrée dans la feuille ami */
+#sheet-box[data-kind="friend"]{align-content:start}
+.frrow .btn.fr-plus .ic{width:var(--icon-size);height:var(--icon-size);color:var(--text-on-accent)}
+/* --- Importer, Sauvegarde, À propos, Options développeur --- */
+.impwrap,.savewrap,.aboutwrap,.devwrap{display:flex;flex-direction:column;gap:var(--space-5)}
+.secblock{display:flex;flex-direction:column;gap:var(--space-2)}
+.secblock>.btn-link,.secblock>.btn{align-self:flex-start}
+.inforow{display:flex;align-items:center;min-height:var(--space-7);margin:0;font-size:var(--text-size-2);line-height:var(--leading-normal);color:var(--text)}
+.inforow.muted{color:var(--text-muted)}
+.inforow a{color:var(--text-accent);text-underline-offset:4px}
+.verline{cursor:pointer;user-select:none;-webkit-user-select:none}
+.verline #app-version{font-weight:var(--weight-strong)}
+label.sect{cursor:pointer}
+.ytlogo{width:28px;height:20px;flex:none}
+.ytlogo .ytbg{fill:var(--youtube)}
+.ytlogo .ytplay{fill:var(--youtube-contrast)}
+.impwrap>.sect,.impwrap #imp-yt-hint{margin:0}
+#imp-yt-hint{font-size:var(--text-size-1);line-height:var(--leading-normal);color:var(--text-muted)}
+.savewrap>.btn.main{width:100%}
+.ytsaved-box{display:flex;flex-direction:column;gap:var(--space-2)}
+.ytsaved{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-3)}
+.ytitem{display:flex;flex-direction:column;gap:var(--space-1);align-items:flex-start}
+.ytrow{min-height:var(--list-row-height);gap:var(--space-3);width:100%}
+.ytcover{width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-sm)}
+.ytcover b{font-size:var(--text-size-3)}
+.ytrow .iconbtn.plain{margin-left:auto;flex:none}
+.ytup{display:inline-flex;align-items:center;gap:var(--space-2);border:0;background:none;box-shadow:none;color:var(--text-accent);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);text-decoration:underline;text-underline-offset:4px;min-height:var(--target-touch);padding:0 var(--space-2);cursor:pointer;white-space:nowrap;align-self:flex-start}
+.ytup .ic,.ytall .ic{width:var(--space-5);height:var(--space-5);color:var(--text-accent)}
+.ytall{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);width:100%;min-height:var(--target-touch);margin-top:var(--space-2)}
+/* feuille Playlist YouTube */
+.ytpllist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-1)}
+.ytplrow{width:100%;min-height:var(--list-row-height);border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font-family:var(--font-body);text-align:left;cursor:pointer;padding:var(--space-2) 0;gap:var(--space-3)}
+.ytplrow .ytcover{width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-sm)}
+.ytplrow .ytcover .ic{width:var(--space-6);height:var(--space-6);color:var(--text)}
+.ytplrow .ytcover b{font-size:var(--text-size-3)}
+.ytplrow>.ic.caret{width:var(--space-5);height:var(--space-5);color:var(--text-muted)}
+.ytplrow .pill{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--target-touch);padding:0 var(--space-3);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--text-size-1);font-weight:var(--weight-strong);white-space:nowrap}
+.ytplrow .pill .ic{width:var(--space-5);height:var(--space-5)}
+/* Options développeur */
+.devrow{display:grid;gap:var(--space-3)}
+.devrow .field{margin:0}
+.devrow .btn{width:100%}
+.devhide{align-self:flex-start;min-height:var(--target-touch)}
+@media(min-width:1024px) and (pointer:fine){
+  html:not(.tv) .devrow{grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  html:not(.tv) .devrow .btn{width:auto}
+}

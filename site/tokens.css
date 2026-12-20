@@ -21,6 +21,8 @@
   --accent-contrast: #23081d;     /* texte posé sur l'accent (12,9:1) */
   --brand: #d4145a;               /* magenta de marque : bandeau du haut et logo seulement, jamais pour agir */
   --brand-contrast: #ffffff;      /* texte posé sur la marque (5,2:1) */
+  --youtube: #ff0000;             /* pastille du logo YouTube (bouton « Une playlist YouTube ») */
+  --youtube-contrast: #ffffff;    /* triangle du logo YouTube */
 
   /* ---------------------------------------------------------------------
      2. COULEURS : NEUTRES (gris teintés prune, du plus clair au plus foncé)
