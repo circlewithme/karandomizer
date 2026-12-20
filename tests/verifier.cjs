@@ -213,6 +213,12 @@ async function newPhone(base, seed, testOptions, ctxOptions) {
 
 const songsOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-songs") || "{}"));
 const tab = (page, v) => page.click(v === "reglages" ? "#t-profil" : `#t-${v}`);
+// Profil : ouvre l'accueil puis la section demandée (téléphone et PC)
+const openProfSec = async (page, sec) => {
+  await tab(page, "reglages");
+  const row = page.locator(`#prof-side [data-psec="${sec}"]`);
+  if (await row.count()) await row.click();
+};
 async function openSettings(page) {
   await page.click("#set-open");
   await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
@@ -1194,13 +1200,13 @@ test("Fiche chanson : l'ambiance proposée en arrière-plan ne coupe pas la sais
 test("Sauvegarde : le champ « Sans karaoké » est gardé", async ({ base }) => {
   const seed = { ...SEED, s1: { ...SEED.s1, nokar: true } };
   const { ctx, page } = await newPhone(base, seed);
-  await tab(page, "reglages");
+  await openProfSec(page, "sauvegarde");
   const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
   const a = JSON.parse(fs.readFileSync(await d.path(), "utf8"));
   check(a.songs.find((s) => s.title === "Dancing Queen").nokar === true, "nokar absent de la sauvegarde");
   await page.evaluate(() => localStorage.setItem("karaoke-songs", "{}"));
   await page.reload();
-  await tab(page, "reglages");
+  await openProfSec(page, "importer");
   await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
   await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration des 6 chansons");
   check(Object.values(await songsOf(page)).find((s) => s.title === "Dancing Queen").nokar === true, "nokar perdu à la restauration");
@@ -1408,7 +1414,7 @@ test("Mémoire pleine : l'appli prévient au lieu de perdre en silence", async (
 
 test("Import d'une liste CSV + infos iTunes + pochette absente", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
-  await tab(page, "reglages");
+  await openProfSec(page, "importer");
   const csv = "Titre;Artiste\nAfrica (Remastered 2021);Toto\nUne chanson introuvable;Personne\nZombie;The Cranberries\n";
   await page.setInputFiles("#imp-file", { name: "liste.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
   await until(async () => Object.keys(await songsOf(page)).length === 8, 5000, "ajout des 2 nouvelles chansons (Zombie est déjà là)");
@@ -1450,7 +1456,7 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
     }
     route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
   });
-  await tab(page, "reglages");
+  await openProfSec(page, "importer");
   await page.click("#imp-yt");
   await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
   const rows = await page.locator("#sheet [data-ytimp]").allInnerTexts();
@@ -1480,15 +1486,16 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
   const apres = Object.values(await songsOf(page));
   check(apres.length === 10 && apres.some((x) => x.title === "Pour que tu m'aimes encore" && x.artist === "Céline Dion"), "la nouvelle chanson de la playlist n'a pas été ajoutée");
   await page.reload();
-  await tab(page, "reglages");
+  await openProfSec(page, "importer");
   check(/Soirée karaoké/.test(await page.locator("#yt-saved").innerText()), "la playlist importée est oubliée après réouverture");
   await ctx.close();
 });
 
 test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
-  await tab(page, "reglages");
+  await openProfSec(page, "sauvegarde");
   const save = async () => {
+    await openProfSec(page, "sauvegarde");
     const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
     return JSON.parse(fs.readFileSync(await d.path(), "utf8"));
   };
@@ -1496,7 +1503,7 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   check(a.app === "ce-soir-je-chante" && a.songs.length === 6, "le fichier de sauvegarde n'a pas le bon format");
   await page.evaluate(() => localStorage.setItem("karaoke-songs", "{}"));
   await page.reload();
-  await tab(page, "reglages");
+  await openProfSec(page, "importer");
   await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
   await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration des 6 chansons");
   const b = await save();
@@ -2124,11 +2131,15 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.click('#kb-rows [data-kb="use"]');
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée après Maj + chiffre");
     check((await page.inputValue("#q")) === "d nA7", "Maj + chiffre appliqués au champ");
-    // e-mail et symboles (@ . - _ / :) dans le champ e-mail du compte
+    // e-mail et symboles (@ . - _ / :) dans le champ e-mail de la connexion télé
     await tab(page, "reglages");
-    await page.waitForSelector("#acc-email");
-    await page.click("#acc-email");
+    await page.waitForSelector("#tvprof:not([hidden])");
+    await page.keyboard.press("Enter"); // Compte -> écran Connexion (liste + choix)
+    await page.waitForSelector('#tvprof [data-tvproflogin="email"]');
+    await page.click('#tvprof [data-tvproflogin="email"]');
     await page.waitForSelector("#saisie:not([hidden])");
+    if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
+    await page.waitForSelector("#kb-view:not([hidden])");
     await page.click('#kb-rows [data-kb="a"]');
     await page.click('#kb-rows [data-kbact="layer"]');
     await page.click('#kb-rows [data-kb="1"]');
@@ -2144,10 +2155,8 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.click('#kb-rows [data-kb="r"]');
     check((await page.locator("#kb-text").innerText()) === "a1@b.fr", "e-mail composé attendu : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-rows [data-kb="use"]');
-    await until(() => page.locator("#saisie").isHidden(), 2000, "saisie e-mail fermée");
-    check((await page.inputValue("#acc-email")) === "a1@b.fr", "e-mail appliqué au champ : " + (await page.inputValue("#acc-email")));
-    // mot de passe : points affichés dans le champ de saisie du clavier
-    await page.click("#acc-pass");
+    await until(async () => (await page.inputValue("#acc-email")) === "a1@b.fr", 3000, "e-mail appliqué au champ : " + (await page.inputValue("#acc-email")));
+    // mot de passe : la saisie s'ouvre toute seule après l'e-mail ; points affichés dans le champ de saisie du clavier
     await page.waitForSelector("#saisie:not([hidden])");
     check(await page.locator("#kb-view").isVisible() && (await page.locator("#kb-text").innerText()) === "", "clavier direct attendu pour un mot de passe");
     await page.click('#kb-rows [data-kb="s"]');
@@ -2386,9 +2395,12 @@ const EMAIL = "test@exemple.fr";
 const PASS = "motdepasse-test";
 async function signUp(page, email, pass, create) {
   await tab(page, "reglages");
+  const go = page.locator("#prof-side [data-popenlogin], #prof-pane [data-popenlogin]").first();
+  if (await go.count()) await go.click();
+  await page.click(create ? "#acc-tab-create" : "#acc-tab-login");
   await page.fill("#acc-email", email);
   await page.fill("#acc-pass", pass);
-  await page.click(create ? "#acc-create" : "#acc-login");
+  await page.click("#acc-submit");
 }
 // après la première connexion d'un compte sans profil, la fenêtre « Bienvenue ! » s'ouvre : on la remplit ou on la ferme
 async function welcome(page, pseudo, avatar) {
@@ -2400,23 +2412,35 @@ async function welcome(page, pseudo, avatar) {
 }
 const uidOf = (page) => page.evaluate(() => localStorage.getItem("karaoke-account"));
 const statusOf = (page) => page.locator("#status-t").innerText();
+const waitOn = (page, ms, label) => until(async () => (await page.locator("#v-reglages").getAttribute("data-on")) === "1", ms, label);
+const waitOff = (page, ms, label) => until(async () => (await page.locator("#v-reglages").getAttribute("data-on")) === "0", ms, label);
+// déconnexion par la fenêtre Oui / Non (Oui = déconnecter, Non = rester connecté)
+async function signOut(page, yes) {
+  if (await page.locator("#v-reglages").isHidden()) await tab(page, "reglages");
+  const link = page.locator("#prof-side [data-plogout]");
+  if (await link.count()) await link.click(); else await page.click("#tvprof [data-tvplogout]");
+  await page.waitForSelector(".ask");
+  await page.click(`.ask [data-ask="${yes ? "1" : "0"}"]`);
+}
 
 test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour en direct", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, "court", true);
-  check(/8 caractères/.test(await A.page.locator("#acc-msg").innerText()), "un mot de passe trop court devrait être refusé");
+  check(/8 caractères/.test(await A.page.locator("#acc-pass-err").innerText()), "un mot de passe trop court devrait être refusé");
+  check((await A.page.locator("#acc-pass-f.err").count()) === 1, "le champ mot de passe en erreur devrait être signalé");
   await signUp(A.page, EMAIL, PASS, true);
-  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé et connecté sur A");
+  await waitOn(A.page, 15000, "compte créé et connecté sur A");
   await welcome(A.page);
   const uid = await uidOf(A.page);
   await until(async () => Object.keys((await onlineSongs(uid)) || {}).length === 6, 15000, "les 6 chansons de A arrivent dans le compte");
   await until(async () => /En ligne/.test(await statusOf(A.page)), 8000, "statut « En ligne » sur A");
-  check(await A.page.locator("#acc-verify").isVisible(), "le rappel « confirmez votre adresse » devrait s'afficher");
+  check(await A.page.locator("#acc-verify").isVisible(), "le rappel « confirme ton adresse » devrait s'afficher");
 
   // deuxième appareil, vide : il reçoit le catalogue
   const B = await newPhone(base, null);
   await signUp(B.page, EMAIL, "mauvais-mot-de-passe", false);
-  await until(async () => /incorrect/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe incorrect »");
+  await until(async () => /incorrect/.test(await B.page.locator("#acc-pass-err").innerText()), 8000, "message « mot de passe incorrect »");
+  check((await B.page.locator("#acc-pass-f.err").count()) === 1, "le champ mot de passe en erreur devrait être signalé");
   await signUp(B.page, EMAIL, PASS, false);
   await until(async () => Object.keys(await songsOf(B.page)).length === 6, 15000, "l'appareil B reçoit les 6 chansons");
   await welcome(B.page);
@@ -2437,10 +2461,10 @@ test("Compte : création, envoi du catalogue, deuxième appareil, mises à jour 
   await until(async () => !Object.values((await onlineSongs(uid)) || {}).some((s) => s.title === "Zombie"), 15000, "la suppression arrive en ligne");
   await until(async () => !Object.values(await songsOf(A.page)).some((s) => s.title === "Zombie"), 10000, "la suppression arrive sur A");
 
-  // B se déconnecte : l'appareil est vidé, le compte garde tout
+  // B se déconnecte par la fenêtre Oui / Non : l'appareil est vidé, le compte garde tout
   await tab(B.page, "reglages");
-  await B.page.click("#acc-out");
-  await until(() => B.page.locator("#acc-off").isVisible(), 8000, "déconnexion de B");
+  await signOut(B.page, true);
+  await waitOff(B.page, 8000, "déconnexion de B");
   check(Object.keys(await songsOf(B.page)).length === 0, "l'appareil B devrait être vidé après déconnexion");
   check(Object.keys((await onlineSongs(uid)) || {}).length === 5, "le compte devrait garder ses 5 chansons");
   check(/Sur cet appareil/.test(await statusOf(B.page)), "le statut de B devrait revenir à « Sur cet appareil »");
@@ -2459,23 +2483,25 @@ test("Compte : connexion Google native dans l'appli Android", async ({ base }) =
   await page.reload();
   await page.waitForSelector("#screen");
   await tab(page, "reglages");
+  await page.click("#prof-side [data-popenlogin]");
   check(await page.locator("#acc-google").isVisible(), "le bouton Google doit rester visible quand la connexion native existe");
   await page.click("#acc-google");
-  await until(() => page.locator("#acc-on").isVisible(), 15000, "connecté avec Google via le jeton natif");
-  check(/chanteur@exemple\.fr/.test(await page.locator("#acc-on").innerText()), "l'e-mail Google devrait s'afficher");
+  await waitOn(page, 15000, "connecté avec Google via le jeton natif");
+  check(/chanteur@exemple\.fr/.test(await page.locator("#prof-side").innerText()), "l'e-mail Google devrait s'afficher");
   await ctx.close();
 });
 
 test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
-  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await waitOn(A.page, 15000, "compte créé");
   await welcome(A.page);
   await A.page.reload();
   await until(async () => /En ligne/.test(await statusOf(A.page)), 15000, "toujours connecté après réouverture");
   const B = await newPhone(base, null);
   await signUp(B.page, EMAIL, PASS, true);
-  await until(async () => /existe déjà/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « un compte existe déjà »");
+  await until(async () => /existe déjà/.test(await B.page.locator("#acc-email-err").innerText()), 8000, "message « un compte existe déjà »");
+  await B.page.click("#acc-tab-login");
   await B.page.fill("#acc-pass", "");
   await B.page.click("#acc-reset");
   await until(async () => /nouveau mot de passe/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe oublié »");
@@ -2487,7 +2513,7 @@ test("Compte : sans mise à jour en direct, la synchronisation marche quand mêm
   // certains réseaux ou réglages Firebase bloquent le direct : l'appli doit lire et envoyer quand même
   const A = await newPhone(base, SEED, { noLive: true });
   await signUp(A.page, EMAIL, PASS, true);
-  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await waitOn(A.page, 15000, "compte créé");
   await welcome(A.page);
   const uid = await uidOf(A.page);
   await until(async () => Object.keys((await onlineSongs(uid)) || {}).length === 6, 15000, "les 6 chansons arrivent en ligne sans le direct");
@@ -2499,10 +2525,10 @@ test("Compte : sans mise à jour en direct, la synchronisation marche quand mêm
   await tab(A.page, "catalogue");
   await A.page.locator("#list [data-lfav]").first().click();
   await until(async () => Object.values((await onlineSongs(uid)) || {}).filter((s) => s.fav === true).length === 2, 10000, "le favori de A arrive en ligne");
-  await tab(B.page, "reglages");
+  await openProfSec(B.page, "apropos");
   await B.page.click("#acc-sync");
   await until(async () => Object.values(await songsOf(B.page)).filter((s) => s.fav).length === 2, 10000, "« Synchroniser maintenant » récupère le favori sur B");
-  await until(async () => /Tout est à jour/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « Tout est à jour » (et non « Synchronisation… » sans fin)");
+  await until(async () => /Tout est à jour/.test(await B.page.locator("#about-msg").innerText()), 8000, "message « Tout est à jour » (et non « Synchronisation… » sans fin)");
   await A.ctx.close();
   await B.ctx.close();
 });
@@ -2510,7 +2536,7 @@ test("Compte : sans mise à jour en direct, la synchronisation marche quand mêm
 test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
-  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte A créé");
+  await waitOn(A.page, 15000, "compte A créé");
   await welcome(A.page, "Julie_K", "disco");
   await until(async () => (await A.page.locator("#acc-name").innerText()) === "Julie_K", 8000, "pseudo affiché dans Compte");
   check(await A.page.locator("#t-profil.has-av .av svg").count() === 1, "l'avatar devrait remplacer l'icône de l'onglet Profil");
@@ -2519,7 +2545,7 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
 
   const C = await newPhone(base, null);
   await signUp(C.page, "marco@exemple.fr", PASS, true);
-  await until(() => C.page.locator("#acc-on").isVisible(), 15000, "compte C créé");
+  await waitOn(C.page, 15000, "compte C créé");
   await welcome(C.page, "julie_K", "chat");
   await until(async () => /déjà pris/.test(await C.page.locator("#p-msg").innerText()), 8000, "« pseudo déjà pris » (même en changeant les majuscules)");
   await C.page.fill("#p-pseudo", "Marco");
@@ -2535,7 +2561,7 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(async () => ((await rawDoc(`profils/${uidC}`)) || {}).fond === "vert", 8000, "couleur de fond enregistrée");
 
   // C cherche Julie et l'ajoute
-  await C.page.click("#acc-friends");
+  await C.page.click('#prof-side [data-psec="amis"]');
   await C.page.fill("#am-q", "jul");
   await until(async () => (await C.page.locator("#am-res li").count()) === 1, 8000, "recherche par début de pseudo");
   await C.page.click("#am-res [data-amadd]");
@@ -2543,9 +2569,9 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
 
   // A voit la demande (pastille en haut) et l'accepte
   await until(() => A.page.locator("#t-profil.dot").count(), 10000, "pastille « demande d'ami » chez A");
-  await A.page.click("#acc-friends");
+  await A.page.click('#prof-side [data-psec="amis"]');
   await A.page.click("#am-body [data-amacc]");
-  await until(async () => /maintenant amis/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
+  await until(async () => /maintenant ami/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
   check(await A.page.locator("#t-profil.dot").count() === 0, "la pastille devrait disparaître");
 
   // C voit Julie dans ses amis, ouvre son catalogue et lui emprunte une chanson
@@ -2608,7 +2634,7 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   const cJ = await C.page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
   check(Object.values(SEED_TITLES).concat(["Pour que tu m'aimes encore", "Halo"]).includes(cJ.title), "la chanson devrait venir des catalogues présents : " + cJ.title);
   await tab(C.page, "reglages");
-  await C.page.click("#acc-friends");
+  await C.page.click('#prof-side [data-psec="amis"]');
   await C.page.click("#am-body [data-amopen]");
   await until(async () => (await C.page.locator("#fr-list li").count()) === 6, 10000, "catalogue de Julie rouvert");
 
@@ -2674,13 +2700,13 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
 test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
-  await until(() => A.page.locator("#acc-on").isVisible(), 15000, "compte A créé");
+  await waitOn(A.page, 15000, "compte A créé");
   await welcome(A.page);
   const uidA = await uidOf(A.page);
   await until(async () => Object.keys((await onlineSongs(uidA)) || {}).length === 6, 15000, "catalogue de A en ligne");
   const C = await newPhone(base, null);
   await signUp(C.page, "autre@exemple.fr", PASS, true);
-  await until(() => C.page.locator("#acc-on").isVisible(), 15000, "compte C créé");
+  await waitOn(C.page, 15000, "compte C créé");
   await welcome(C.page);
   const res = await C.page.evaluate(async ([ver, uid]) => {
     const F = await import(`https://www.gstatic.com/firebasejs/${ver}/firebase-firestore.js`);
@@ -2730,7 +2756,7 @@ test("Compte : chargement des chansons (ligne et lignes grises) avant la premiè
 test("Compte : bandeau hors ligne au-dessus de la liste, sans la bloquer", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, { noLive: true });
   await signUp(page, "horsligne@exemple.fr", PASS, true);
-  await until(() => page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await waitOn(page, 15000, "compte créé");
   await welcome(page);
   await until(async () => /En ligne/.test(await statusOf(page)), 8000, "statut en ligne");
   await ctx.setOffline(true);
@@ -2744,6 +2770,146 @@ test("Compte : bandeau hors ligne au-dessus de la liste, sans la bloquer", async
   });
   check(b.banBottom <= b.qTop + 1, "bandeau au-dessus du champ de recherche attendu");
   check(b.rows === 6 && b.vis, "la liste doit rester affichée sous le bandeau");
+  await ctx.close();
+});
+
+test("Profil : accueil non connecté, écran Connexion et retour", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await tab(page, "reglages");
+  check((await page.locator("#prof-side .pnote").innerText()) === "Connecte-toi pour retrouver tes chansons partout", "texte « Connecte-toi pour retrouver tes chansons partout » attendu");
+  check((await page.locator("#prof-side [data-popenlogin]").innerText()) === "Se connecter", "gros bouton « Se connecter » attendu");
+  const secs = await page.locator("#prof-side .sect .stxt").allInnerTexts();
+  check(secs.join("|") === "Importer|Sauvegarde|À propos", "sections sans Amis attendues : " + secs.join("|"));
+  check((await page.locator("#prof-side [data-plogout]").count()) === 0, "pas de « Se déconnecter » sans compte");
+  await page.click("#prof-side [data-popenlogin]");
+  await page.waitForSelector("#prof-sec-login:not([hidden])");
+  check((await page.locator("#prof-sec-login .viewhead h2").innerText()) === "Connexion", "titre « Connexion » attendu");
+  check((await page.locator("#acc-tab-login").getAttribute("aria-pressed")) === "true" && (await page.locator("#acc-submit").innerText()) === "Se connecter", "écran Connexion en mode Se connecter");
+  check((await page.locator("#acc-email").getAttribute("autocomplete")) === "email" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "autocomplete attendus");
+  check((await page.locator("#acc-reset-wrap").isVisible()) && (await page.locator("#acc-pass-hint").isHidden()), "« Mot de passe oublié ? » visible, aide 8 caractères cachée en connexion");
+  await page.click("#acc-tab-create");
+  check((await page.locator("#acc-submit").innerText()) === "Créer un compte" && (await page.locator("#acc-pass-hint").isVisible()) && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "new-password", "mode Créer un compte attendu");
+  check(await page.locator("#acc-reset-wrap").isHidden(), "« Mot de passe oublié ? » caché en création");
+  // Entrée dans un champ vide : message d'erreur en ligne sous le champ e-mail
+  await page.click("#acc-submit");
+  await until(async () => /Tape une adresse e-mail valide/.test(await page.locator("#acc-email-err").innerText()), 2000, "erreur e-mail en ligne");
+  check((await page.locator("#acc-email-f.err").count()) === 1 && (await page.locator("#acc-email-err .ic").count()) === 1, "champ e-mail en erreur avec icône attendu");
+  await page.click("#prof-sec-login [data-pback]");
+  await page.waitForSelector("#prof-sec-login", { state: "hidden" });
+  await page.click('#prof-side [data-psec="apropos"]');
+  await page.waitForSelector("#prof-sec-apropos:not([hidden])");
+  check((await page.locator("#prof-sec-apropos .viewhead h2").innerText()) === "À propos" && /Kararoulette, version/.test(await page.locator("#prof-sec-apropos").innerText()), "contenu À propos attendu");
+  await page.click("#prof-sec-apropos [data-pback]");
+  await page.waitForSelector("#prof-side .phead");
+  check((await page.locator("#prof-side [data-psec]").count()) === 3, "retour à l'accueil du Profil");
+  // le bouton Profil de la barre du bas ramène toujours à l'accueil
+  await page.click('#prof-side [data-psec="sauvegarde"]');
+  await page.waitForSelector("#prof-sec-sauvegarde:not([hidden])");
+  await tab(page, "reglages");
+  check((await page.locator("#prof-side [data-psec]").count()) === 3 && (await page.locator("#prof-sec-sauvegarde").isHidden()), "le bouton Profil ramène à l'accueil");
+  await ctx.close();
+});
+
+test("Compte : accueil du Profil connecté et déconnexion Oui / Non", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, "profil@exemple.fr", PASS, true);
+  await waitOn(A.page, 15000, "compte créé");
+  await welcome(A.page, "Lea_Test", "etoile");
+  await until(async () => (await A.page.locator("#acc-name").innerText()) === "Lea_Test", 8000, "pseudo dans l'en-tête");
+  const h = await A.page.evaluate(() => ({
+    av: document.querySelectorAll("#prof-side .phead .av svg").length,
+    mail: document.querySelector("#prof-side .pmail").textContent,
+    secs: [...document.querySelectorAll("#prof-side .sect .stxt")].map((e) => e.textContent),
+    edit: document.querySelector("#prof-side #acc-prof").textContent,
+    out: document.querySelector("#prof-side [data-plogout]").textContent,
+  }));
+  check(h.av === 1 && h.mail === "profil@exemple.fr", "avatar et e-mail attendus dans l'en-tête : " + JSON.stringify(h));
+  check(h.secs.join("|") === "Amis|Importer|Sauvegarde|À propos" && h.edit === "Modifier le profil" && h.out === "Se déconnecter", "sections et liens attendus : " + JSON.stringify(h));
+  // Non : on reste connecté
+  await A.page.click("#prof-side [data-plogout]");
+  await A.page.waitForSelector(".ask");
+  const q = await A.page.locator(".ask").innerText();
+  check(/Te déconnecter \?/.test(q) && /Tes chansons restent sauvegardées en ligne/.test(q) && /Non/.test(q) && /Oui/.test(q), "fenêtre Oui / Non attendue : " + q.replace(/\n/g, " / "));
+  await A.page.click('.ask [data-ask="0"]');
+  await A.page.waitForTimeout(400);
+  check((await A.page.locator("#v-reglages").getAttribute("data-on")) === "1", "Non doit garder la connexion");
+  // Oui : déconnecté, accueil non connecté
+  await signOut(A.page, true);
+  await waitOff(A.page, 8000, "déconnexion");
+  check(await A.page.locator("#prof-side [data-popenlogin]").isVisible(), "l'accueil non connecté revient après déconnexion");
+  await A.ctx.close();
+});
+
+test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, "pc-a@exemple.fr", PASS, true);
+  await waitOn(A.page, 15000, "compte A créé");
+  await welcome(A.page, "Julie_PC", "disco");
+  const C = await newPhone(base, null);
+  await signUp(C.page, "pc-c@exemple.fr", PASS, true);
+  await waitOn(C.page, 15000, "compte C créé");
+  await welcome(C.page, "Marco_PC", "chat");
+  await C.page.click('#prof-side [data-psec="amis"]');
+  await C.page.fill("#am-q", "julie");
+  await until(async () => (await C.page.locator("#am-res li").count()) === 1, 8000, "recherche par début de pseudo");
+  await C.page.click("#am-res [data-amadd]");
+  await until(async () => /Demande envoyée/.test(await C.page.locator("#am-msg").innerText()), 8000, "demande envoyée");
+  await until(() => A.page.locator("#t-profil.dot").count(), 10000, "pastille « demande d'ami » chez A");
+  await A.page.click('#prof-side [data-psec="amis"]');
+  await A.page.click("#am-body [data-amacc]");
+  await until(async () => /maintenant ami/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
+
+  const PC = await newPhone(base, null, null, { viewport: { width: 1280, height: 800 } });
+  await signUp(PC.page, "pc-a@exemple.fr", PASS, false);
+  await waitOn(PC.page, 15000, "compte A connecté sur PC");
+  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 8000, "profil à droite sur PC");
+  const m = await PC.page.evaluate(() => {
+    const l = document.querySelector("#prof-side").getBoundingClientRect(), r = document.querySelector("#prof-pane").getBoundingClientRect();
+    return { lr: l.right, rl: r.left, rr: r.right, ll: l.left, rows: [...document.querySelectorAll("#prof-side .pcrow .srow-title")].map((e) => e.textContent), av: document.querySelectorAll("#prof-pchead .av96 svg").length, sw: document.documentElement.scrollWidth, iw: innerWidth };
+  });
+  check(m.lr <= m.rl + 1 && m.rr - m.ll <= 1200.5 && m.sw <= m.iw, "deux volets côte à côte, largeur totale ≤ 1200 px : " + JSON.stringify(m));
+  check(m.rows.join("|") === "Mon profil|Amis|Importer|Sauvegarde|À propos" && m.av === 1, "lignes et grand avatar attendus : " + JSON.stringify(m));
+  check(await PC.page.locator("#prof-side [data-plogout]").isVisible(), "« Se déconnecter » en pied de liste PC");
+  await PC.page.click('#prof-side [data-psec="amis"]');
+  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "ami affiché dans le volet de droite");
+  check((await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1 && (await PC.page.locator("#prof-pane #am-q").isVisible()), "section Amis active à droite");
+  await PC.page.click('#prof-side [data-psec="profil"]');
+  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 5000, "retour à Mon profil");
+  await A.ctx.close();
+  await C.ctx.close();
+  await PC.ctx.close();
+});
+
+test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } }; });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof:not([hidden])");
+  const rows = await page.locator("#tvprof [data-tvprofrow]").allInnerTexts();
+  check(rows.some((r) => /Compte/.test(r) && /Se connecter/.test(r)) && rows.some((r) => /Importer/.test(r)) && rows.some((r) => /Sauvegarde/.test(r)) && rows.some((r) => /Version/.test(r) && /2026\./.test(r)), "lignes du Profil télé attendues : " + rows.join(" / "));
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "focus sur la première ligne");
+  check(await page.evaluate(() => document.querySelector("#v-reglages").inert && document.querySelector("header.top").inert), "le fond doit être inert");
+  const gap = await page.evaluate(() => { const bs = [...document.querySelectorAll("#tvprof [data-tvprofrow]")]; return bs.length > 1 ? bs[1].offsetTop - (bs[0].offsetTop + bs[0].offsetHeight) : 0; });
+  check(gap >= 23.5, "espace de 24 px entre les lignes focalisables : " + gap);
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvprof [data-tvproflogin="email"]');
+  check(/Tape ton e-mail|Utilise le compte Google/.test(await page.locator("#tvprof .tvs-right").innerText()), "phrase d'aide de la connexion télé attendue");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvproflogin)) === "email", "focus sur la ligne e-mail");
+  await page.evaluate(() => window.__back());
+  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "Retour revient aux lignes");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "importer", "focus sur Importer après deux flèches bas");
+  await page.keyboard.press("Enter");
+  await until(async () => /À faire depuis ton téléphone ou ton ordinateur/.test(await page.locator("#tvprof .tvs-right").innerText()), 2000, "explication Importer sur télé");
+  await page.evaluate(() => window.__back());
+  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  await page.evaluate(() => window.__back());
+  await until(async () => page.locator("#tvprof").isHidden(), 2000, "Retour ferme le Profil télé");
+  check(await page.locator("#v-tirage").isVisible() && await page.evaluate(() => !document.querySelector("#v-reglages").inert), "retour au Tirage, fond réactivé");
   await ctx.close();
 });
 

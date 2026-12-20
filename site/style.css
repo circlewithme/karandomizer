@@ -1085,3 +1085,88 @@ html.tv body:has(#tvcat:not([hidden])) #toast{display:none}
 .tvcat .tvs-artist{font-size:var(--tf2);color:var(--text-muted);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tvcat .tvs-foot .btn{min-height:var(--target-tv);font-size:var(--tf1);padding:0 var(--space-5)}
 .tvcat .tvs-foot .btn.main{width:auto}
+
+/* ======================================================================
+   #31 étape A : accueil du Profil (liste de sections, PC en deux volets,
+   télé en liste + choix) et Connexion (maquette lot5-profil.html).
+   ====================================================================== */
+.profwrap{display:block}
+.prof-side{display:block}
+/* --- en-tête du profil (téléphone) --- */
+.phead{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-4) 0 var(--space-5);text-align:center}
+.av72{width:72px;height:72px}
+.av96{width:96px;height:96px}
+.av-empty{display:inline-flex;align-items:center;justify-content:center;flex:none;width:72px;height:72px;border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-strong);color:var(--text-muted)}
+.av-empty .ic{width:32px;height:32px}
+.av-empty.av96{width:96px;height:96px}
+.av-empty.av96 .ic{width:40px;height:40px}
+.phead .pname{font-family:var(--font-heading);font-weight:400;font-size:var(--text-size-5);line-height:var(--leading-tight);color:var(--text);overflow-wrap:anywhere}
+.phead .pmail{font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal);overflow-wrap:anywhere}
+.phead .btn-link,.loginbody .btn-link{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;box-shadow:none;color:var(--text-accent);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);text-decoration:underline;text-underline-offset:4px;min-height:var(--target-touch);padding:0 var(--space-3);cursor:pointer}
+.phead .btn.main{width:100%;max-width:320px}
+.pnote{margin:0;max-width:34ch;font-size:var(--text-size-2);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
+.acc-verify{margin-top:var(--space-1);text-align:center}
+.acc-verify .linkbtn{min-height:var(--target-touch)}
+/* --- liste des sections (téléphone) --- */
+.pbody{display:flex;flex-direction:column;gap:var(--space-4)}
+.sects{display:flex;flex-direction:column;gap:var(--space-2)}
+.sect{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:56px;padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font:var(--weight-strong) var(--text-size-2)/var(--leading-normal) var(--font-body);text-align:left;white-space:nowrap;cursor:pointer}
+.sect:hover{background:var(--bg-elevated)}
+.sect>.ic{width:var(--icon-size);height:var(--icon-size);color:var(--text-muted)}
+.sect .stxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sect .count,.srow .count{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:var(--space-5);height:var(--space-5);padding:0 var(--space-1);margin:0;border-radius:var(--radius-full);background:var(--accent);color:var(--text-on-accent);font-size:var(--text-size-1);font-weight:var(--weight-strong);line-height:1}
+.sect .caret{width:var(--space-5);height:var(--space-5);color:var(--text-muted)}
+.quiet-end{display:flex;justify-content:center;margin-top:var(--space-2)}
+.quiet-end .btn-quiet-danger{min-height:var(--target-touch)}
+/* --- lignes de sections (PC) --- */
+.srows{display:flex;flex-direction:column;gap:var(--space-2)}
+.srow{display:flex;align-items:center;gap:var(--space-3);min-height:64px}
+button.srow{width:100%;padding:0;border:0;background:transparent;color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);text-align:left;line-height:var(--leading-normal);cursor:pointer}
+.srow .ic{width:var(--icon-size);height:var(--icon-size);color:var(--text-muted)}
+.srow-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
+.srow-title{font-size:var(--text-size-2);font-weight:var(--weight-strong);line-height:var(--leading-normal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcrow{height:var(--list-row-height-pc);min-height:var(--list-row-height-pc);padding:0 var(--space-3);border-radius:var(--radius-sm)}
+.pcrow:hover{background:var(--bg-elevated)}
+.pcrow[aria-current=true]{background:var(--bg-selected)}
+.qfoot{margin-top:auto;display:flex;align-items:center;justify-content:flex-start;padding:var(--space-4) var(--space-2)}
+.qfoot .btn-quiet-danger{min-height:56px}
+/* --- PC : deux volets --- */
+html.pc2:not(.tv) .profwrap{display:flex;align-items:flex-start;max-width:var(--layout-content-max);margin:0 auto}
+html.pc2:not(.tv) #prof-side{flex:none;width:380px;min-width:0;height:calc(100dvh - 128px);overflow-y:auto;display:flex;flex-direction:column;padding:var(--space-1) var(--space-4) var(--space-4) 0;border-right:var(--border-width) solid var(--border-subtle)}
+html.pc2:not(.tv) #prof-pane{flex:1;min-width:0;height:calc(100dvh - 128px);overflow-y:auto;padding:var(--space-1) var(--space-3) var(--space-4) var(--space-5)}
+html.pc2:not(.tv) .prof-sec>.viewhead{display:none}
+.pchead{display:flex;align-items:center;gap:var(--space-5)}
+.pchead .fhead-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
+.pchead .f-title{font-size:var(--text-size-5);font-weight:var(--weight-strong);line-height:var(--leading-tight);overflow-wrap:anywhere}
+.pchead .f-artist{font-size:var(--text-size-2);color:var(--text-muted);overflow-wrap:anywhere}
+.pchead .btn{flex:none}
+.pchead .acc-verify{flex-basis:100%}
+#prof-sec-profil{display:flex;flex-direction:column;gap:var(--space-3)}
+/* le titre du premier panneau fait doublon avec le bouton retour (téléphone seulement) */
+html:not(.pc2) #prof-sec-importer>.panel:first-of-type>h3,html:not(.pc2) #prof-sec-sauvegarde>.panel:first-of-type>h3,html:not(.pc2) #prof-sec-apropos>.panel:first-of-type>h3{display:none}
+/* --- Connexion --- */
+.loginbody{display:flex;flex-direction:column;gap:var(--space-4);max-width:480px}
+.loginbody .seg2{gap:var(--space-2)}
+.loginbody .seg{min-height:var(--target-touch);padding:0 var(--space-3);font-size:var(--text-size-2);font-weight:var(--weight-strong);white-space:nowrap}
+.loginbody .btn-full,.loginbody .gbtn{width:100%;min-height:var(--target-touch)}
+.orline{display:flex;align-items:center;gap:var(--space-3);margin:0;font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal)}
+.orline::before,.orline::after{content:"";flex:1;height:var(--border-width);background:var(--border-strong)}
+.gsec{display:flex;flex-direction:column;gap:var(--space-2)}
+.field{display:flex;align-items:center;gap:var(--space-3);min-height:var(--target-touch);padding:0 var(--space-3);background:var(--bg);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);color:var(--text-muted);font-weight:var(--weight-regular);font-size:16px}
+.field .ic{color:var(--text-muted)}
+.field input{flex:1;min-width:0;border:0;background:none;padding:0;min-height:0;color:var(--text);font-size:16px}
+.field input:focus{outline:0}
+.field:focus-within{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px}
+.field.err{border-color:var(--state-error)}
+.glab{margin:0;font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal)}
+.emsg{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;font-size:var(--text-size-1);font-weight:var(--weight-strong);line-height:var(--leading-normal);color:var(--state-error)}
+.emsg .ic{width:var(--space-5);height:var(--space-5);color:var(--state-error)}
+.loginbody .center{display:flex;justify-content:center}
+.loginbody .msg{text-align:center}
+/* --- Télé : Profil en liste + choix --- */
+.tvprof{z-index:12}
+.tvprof[hidden]{display:none!important}
+.tvprof .tvs-list,.tvprof .tvs-choices{gap:var(--space-5)}
+.tvprof .tvs-right .tvs-colhead{margin:0}
+.tvprof .tvs-foot .btn-quiet-danger{min-height:var(--target-tv);font-size:var(--tf1)}
+@media(prefers-reduced-motion:reduce){.sect,.pcrow{transition:none}}
