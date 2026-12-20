@@ -2064,9 +2064,17 @@ let ytCache={};try{const o=JSON.parse(localStorage.getItem('karaoke-yt')||'{}');
 function ytSave(){try{const ks=Object.keys(ytCache);if(ks.length>400)ks.sort((a,b)=>(ytCache[a].at||0)-(ytCache[b].at||0)).slice(0,ks.length-400).forEach(k=>delete ytCache[k]);localStorage.setItem('karaoke-yt',JSON.stringify(ytCache))}catch(e){}}
 // chaînes karaoké connues : leurs vidéos passent devant
 const YT_GOOD=/sing king|karafun|karaoké playback|karaoke playback|univers karaok|zoom karaoke|party tyme|karaoke version|stingray|lugn|sing2piano|karaoké studio|ameritz/i;
-async function ytSearch(s){
+// mémoire des chaînes (cet appareil) : +1 quand une vidéo de la chaîne est lue ou choisie, −1 quand le lecteur la refuse
+const YT_NOMSG='Aucune vidéo lisible ici : les grandes chaînes comme KaraFun interdisent l\'intégration. Cherche-la sur YouTube et colle son lien.';
+let ytChan={};try{const o=JSON.parse(localStorage.getItem('karaoke-ytchan')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))for(const k of Object.keys(o))if(k&&typeof o[k]==='number'&&o[k])ytChan[k]=o[k]}catch(e){}
+function ytChanSave(){try{const ks=Object.keys(ytChan);if(ks.length>100)ks.sort((a,b)=>Math.abs(ytChan[b])-Math.abs(ytChan[a])).slice(100).forEach(k=>delete ytChan[k]);localStorage.setItem('karaoke-ytchan',JSON.stringify(ytChan))}catch(e){}}
+const ytChanName=c=>String(c||'').trim().slice(0,80);
+function ytChanScore(c){const n=ytChanName(c);return n&&typeof ytChan[n]==='number'?ytChan[n]:0}
+function ytChanBump(c,d){const n=ytChanName(c);if(!n)return;const v=(ytChan[n]||0)+d;ytChan[n]=v;ytChanSave()}
+function ytChanOf(y){if(!y||!y.vid||!Array.isArray(y.list))return'';const v=y.list.find(x=>x&&x.id===y.vid);return v?ytChanName(v.c):''}
+async function ytQuery(q){
   const key=ytKey();if(!key)return null;
-  const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=FR&q='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke')+'&key='+encodeURIComponent(key);
+  const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=FR&q='+encodeURIComponent(q)+'&key='+encodeURIComponent(key);
   let r;try{r=await fetch(u)}catch(e){throw new Error('net')}
   const d=await r.json().catch(()=>({}));
   if(!r.ok){
@@ -2076,8 +2084,40 @@ async function ytSearch(s){
     if(r.status===403||/keyInvalid|ipRefererBlocked|referer|forbidden|accessNotConfigured/i.test(why))throw new Error('key');
     throw new Error('err');
   }
-  const list=(Array.isArray(d.items)?d.items:[]).map(it=>({id:String(((it||{}).id||{}).videoId||''),t:ytDec(((it||{}).snippet||{}).title).slice(0,160),c:ytDec(((it||{}).snippet||{}).channelTitle).slice(0,80)})).filter(v=>YT_ID.test(v.id));
-  const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(/\blive\b|reaction|cover|tuto/i.test(v.t)?3:0);
+  return (Array.isArray(d.items)?d.items:[]).map(it=>({id:String(((it||{}).id||{}).videoId||''),t:ytDec(((it||{}).snippet||{}).title).slice(0,160),c:ytDec(((it||{}).snippet||{}).channelTitle).slice(0,80)})).filter(v=>YT_ID.test(v.id));
+}
+// lecture possible ici : la vidéo doit être intégrable, publique ou non listée, pas bloquée hors de France.
+// En cas de doute (réponse inhabituelle, erreur réseau, quota), on ne filtre pas : la liste reste telle quelle.
+async function ytFilter(list){
+  const key=ytKey();if(!key||!list.length)return list;
+  let d=null;
+  try{
+    const u='https://www.googleapis.com/youtube/v3/videos?part=status,contentDetails&id='+list.map(v=>encodeURIComponent(v.id)).join(',')+'&key='+encodeURIComponent(key);
+    const r=await fetch(u);if(r.ok)d=await r.json().catch(()=>null);
+  }catch(e){d=null}
+  const items=d&&Array.isArray(d.items)?d.items:[];
+  const usable=items.some(it=>it&&typeof it==='object'&&((it.status&&typeof it.status==='object')||(it.contentDetails&&typeof it.contentDetails==='object')));
+  if(!usable)return list;
+  const by={};items.forEach(it=>{if(it&&typeof it.id==='string')by[it.id]=it});
+  return list.filter(v=>{
+    const it=by[v.id];if(!it)return false; // vidéo supprimée
+    const st=it.status&&typeof it.status==='object'?it.status:{};
+    if(st.embeddable===false)return false;
+    if(typeof st.privacyStatus==='string'&&st.privacyStatus&&st.privacyStatus!=='public'&&st.privacyStatus!=='unlisted')return false;
+    const rr=it.contentDetails&&it.contentDetails.regionRestriction;
+    if(rr&&typeof rr==='object'){
+      if(Array.isArray(rr.blocked)&&rr.blocked.includes('FR'))return false;
+      if(Array.isArray(rr.allowed)&&!rr.allowed.includes('FR'))return false;
+    }
+    return true;
+  });
+}
+async function ytSearch(s){
+  if(!ytKey())return null;
+  const q=s.title+' '+(s.artist||'');
+  let list=await ytFilter(await ytQuery(q+' karaoke'));
+  if(!list.length)list=await ytFilter(await ytQuery(q+' karaoke version')); // une seule 2e recherche si rien de lisible
+  const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(/\blive\b|reaction|cover|tuto/i.test(v.t)?3:0)+(ytChanScore(v.c)>0?-1:ytChanScore(v.c)<0?2:0);
   return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
 }
 let yt=null,ytShown=null,rotPaused=false,pMenuT=null;
@@ -2186,6 +2226,7 @@ function openPlayer(s,fromDraw){
   const who=fromDraw&&party&&party.cur&&!party.cur.none?party.people.find(x=>x.id===party.cur.p)||null:null;
   const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
+  if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)yt.msg=YT_NOMSG; // échec mémorisé (< 30 jours) : même message, sans nouvelle recherche
   ytShown=null;rotPaused=false;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');keepAwake(true);
   fitPlayer();enterFull(pb);
   if(yt.vid&&playerLay()==='phone')lockLand(true);
@@ -2197,7 +2238,7 @@ function openPlayer(s,fromDraw){
 }
 async function ytFind(){
   const y=yt;if(!y||y.busy)return;y.busy=true;y.msg='';renderPlayer();
-  try{const list=await ytSearch(y.s)||[];if(yt!==y)return;y.list=list;if(!y.vid&&list.length){y.vid=list[0].id;if(playerLay()==='phone')lockLand(true)}ytCache[y.key]={at:Date.now(),pick:y.vid,list};ytSave();if(!list.length){y.msg='Aucune vidéo trouvée qui puisse être lue ici (les grandes chaînes comme KaraFun interdisent l\'intégration). Cherche-la sur YouTube et colle son lien.';if(y.fromDraw&&!y.vid&&ytKey())noVideo(y.key)}}
+  try{const list=await ytSearch(y.s)||[];if(yt!==y)return;y.list=list;if(!y.vid&&list.length){y.vid=list[0].id;if(playerLay()==='phone')lockLand(true)}ytCache[y.key]={at:Date.now(),pick:y.vid,list};ytSave();if(!list.length){y.msg=YT_NOMSG;if(y.fromDraw&&!y.vid&&ytKey())noVideo(y.key)}}
   catch(e){if(yt!==y)return;const c=e&&e.message;y.msg=c==='quota'?'Le quota de recherches du jour est atteint, réessaie demain ou colle un lien':c==='key'?'La clé YouTube refuse cette adresse':c==='net'?'Pas de réponse de YouTube':'La recherche YouTube n\'a pas répondu. Colle un lien, ou ouvre YouTube.'}
   y.busy=false;renderPlayer();
 }
@@ -2207,6 +2248,9 @@ function ytChoose(id,note){
   clearTimeout(ytP.endT);ytP.endDone=false;
   if(playerLay()==='phone')lockLand(true);
   const c=ytCache[y.key]||{at:Date.now(),list:y.list||[]};c.pick=id;ytCache[y.key]=c;ytSave();
+  // chaîne choisie à la main : son score monte (+1) si elle est connue dans la liste
+  const pickV=(y.list||[]).find(x=>x&&x.id===id);
+  if(pickV&&pickV.c)ytChanBump(pickV.c,1);
   if(y.mid&&songs[y.mid]){put(y.mid,{...songs[y.mid],link:ytWatch(id)});y.own=true;y.msg=note||'Vidéo retenue pour cette chanson : elle reviendra la prochaine fois.'}
   else y.msg=note||'Vidéo retenue sur cet appareil.';
   renderPlayer();
@@ -2215,8 +2259,8 @@ function ytChoose(id,note){
    par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
-let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
+let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -2280,9 +2324,9 @@ window.addEventListener('message',e=>{
   const i=d.info;
   const prev=ytP.real;
   if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
-  else if(d.event==='onError'&&yt){yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisis-en une autre.';yt.more=true;renderPlayer()}
+  else if(d.event==='onError'&&yt){const cn=ytChanOf(yt);if(cn)ytChanBump(cn,-1);yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisis-en une autre.';yt.more=true;renderPlayer()}
   else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
-  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true}
+  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true;if(yt&&!ytP.chanDone){const cn=ytChanOf(yt);if(cn){ytChanBump(cn,1);ytP.chanDone=true}}}
   const hasCur=!!(i&&typeof i==='object'&&typeof i.currentTime==='number');
   if(yt){
     // comptage aux deux tiers : seulement sur un temps de lecture réellement rapporté par le lecteur, qui avance en lecture.

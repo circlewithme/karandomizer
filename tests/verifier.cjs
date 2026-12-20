@@ -369,6 +369,12 @@ test("Résultat du tirage : pastille, pochette en ampoules, actions (ni Chanté,
 test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, comptage aux deux tiers, rideau Bravo", async ({ base }) => {
   const fakeSearch = async (ctx, counter) => {
     await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => ({ id, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} })) }) });
+        return;
+      }
       counter.n++;
       const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson live", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
@@ -971,7 +977,7 @@ test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton
   }
   { // aucun résultat intégrable : message clair et bouton « Chercher sur YouTube » mis en évidence dans le panneau
     const r = await openSearch((route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-    check(/Aucune vidéo trouvée qui puisse être lue ici/.test(r.msg) && /KaraFun/.test(r.msg) && /Cherche-la sur YouTube et colle son lien/.test(r.msg), "message d'aucune vidéo intégrable attendu : " + r.msg);
+    check(/Aucune vidéo lisible ici/.test(r.msg) && /KaraFun/.test(r.msg) && /Cherche-la sur YouTube et colle son lien/.test(r.msg), "message d'aucune vidéo intégrable attendu : " + r.msg);
     const more = await r.page.evaluate(() => {
       const a = document.querySelector('#pl-more a[href*="youtube.com/results"]'); if (!a) return null;
       const b = a.getBoundingClientRect(), cs = getComputedStyle(a);
@@ -1498,6 +1504,107 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
   check((await page.locator("#screen .rtitle").innerText()) === restante, "les chansons de karaoke-novideo devraient être exclues du tirage");
+  await ctx.close();
+});
+test("Vidéos karaoké : vidéos non intégrables ou bloquées écartées, mémoire des chaînes", async ({ base }) => {
+  const openSong = async (handler) => {
+    const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+    await ctx.route("https://www.googleapis.com/youtube/**", handler);
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#sheet [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page };
+  };
+  // (a) embeddable:false, privée, bloquée en France, autorisée seulement ailleurs : seule la vidéo lisible est jouée
+  {
+    const searches = [];
+    let videos = 0;
+    const { ctx, page } = await openSong((route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        videos++;
+        const st = {
+          aaaaaaaaaa1: { status: { embeddable: false, privacyStatus: "public" }, contentDetails: {} },
+          bbbbbbbbbb2: { status: { embeddable: true, privacyStatus: "private" }, contentDetails: {} },
+          cccccccccc3: { status: { embeddable: true, privacyStatus: "public" }, contentDetails: { regionRestriction: { blocked: ["FR"] } } },
+          dddddddddd4: { status: { embeddable: true, privacyStatus: "public" }, contentDetails: { regionRestriction: { allowed: ["DE", "BE"] } } },
+          eeeeeeeeee5: { status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} },
+        };
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => ({ id, ...(st[id] || { status: { embeddable: false }, contentDetails: {} }) })) }) });
+        return;
+      }
+      searches.push(u.searchParams.get("q") || "");
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [
+        v("aaaaaaaaaa1", "Titre (Karaoke Version)", "Sing King"),
+        v("bbbbbbbbbb2", "Titre karaoké privé", "Autre"),
+        v("cccccccccc3", "Titre bloqué en France", "Autre"),
+        v("dddddddddd4", "Titre limité ailleurs", "Autre"),
+        v("eeeeeeeeee5", "Titre (Karaoke Version)", "Bonne Chaîne"),
+      ] }) });
+    });
+    await until(async () => /eeeeeeeeee5/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "seule la vidéo lisible devrait être lue");
+    check(searches.length === 1, "une seule recherche attendue quand la 1re donne une vidéo lisible : " + searches.length);
+    check(videos >= 1, "l'appel de lisibilité (/videos) n'a pas été fait");
+    check(!/aaaaaaaaaa1|bbbbbbbbbb2|cccccccccc3|dddddddddd4/.test((await page.locator("#player iframe").getAttribute("src")) || ""), "une vidéo illisible a été jouée");
+    // la chaîne de la vidéo effectivement lue monte (+1) dans la mémoire locale
+    await until(() => page.evaluate(() => (JSON.parse(localStorage.getItem("karaoke-ytchan") || "{}"))["Bonne Chaîne"] >= 1), 6000, "chaîne lue notée dans karaoke-ytchan");
+    await ctx.close();
+  }
+  // appel /videos en erreur (quota) : la liste déjà obtenue n'est pas cassée (on ne filtre pas)
+  {
+    const searches = [];
+    const { ctx, page } = await openSong((route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "Quota exceeded", errors: [{ reason: "quotaExceeded" }] } }) });
+      searches.push(u.searchParams.get("q") || "");
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("eeeeeeeeee5", "Titre (Karaoke Version)", "Bonne Chaîne")] }) });
+    });
+    await until(async () => /eeeeeeeeee5/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "vidéo lue malgré l'échec de l'appel de lisibilité");
+    check(searches.length === 1, "échec de /videos : aucune recherche supplémentaire attendue : " + searches.length);
+    check(!/quota/i.test(await page.locator("#pl-msg").innerText()), "l'erreur de quota de /videos ne doit pas s'afficher : " + (await page.locator("#pl-msg").innerText()));
+    await ctx.close();
+  }
+});
+test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec mémorisé 30 jours et message KaraFun", async ({ base }) => {
+  const searches = [];
+  let videos = 0;
+  const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/videos")) {
+      videos++;
+      const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => ({ id, status: { embeddable: false, privacyStatus: "public" }, contentDetails: {} })) }) });
+      return;
+    }
+    searches.push(u.searchParams.get("q") || "");
+    const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+    // 1re recherche : rien ; 2e : une seule vidéo, non intégrable
+    const items = searches.length === 1 ? [] : [v("ffffffffff6", "Titre (Karaoke Version)", "KaraFun")];
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items }) });
+  });
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await page.click('#sheet [data-yt="s1"]');
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 8000, "message d'aucune vidéo lisible");
+  const msg = await page.locator("#pl-msg").innerText();
+  check(/Aucune vidéo lisible ici/.test(msg) && /KaraFun/.test(msg) && /Cherche-la sur YouTube et colle son lien/.test(msg), "message attendu avec KaraFun : " + msg);
+  check(searches.length === 2, "2 recherches attendues (dont la 2e de secours) : " + searches.length);
+  check(searches.length === 2 && /karaok/i.test(searches[0]) && !/karaoke version/i.test(searches[0]) && /karaoke version/i.test(searches[1]), "requêtes de recherche inattendues : " + JSON.stringify(searches));
+  check(videos === 1, "un seul appel de lisibilité attendu (la 1re recherche était vide) : " + videos);
+  // même chanson rouverte : échec mémorisé, aucune nouvelle recherche, message toujours affiché
+  await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 3000, "lecteur en plein écran");
+  await closePlayerByEscape(page);
+  await page.click('#sheet [data-yt="s1"]');
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 4000, "message mémorisé affiché à la réouverture");
+  await page.waitForTimeout(400);
+  check(searches.length === 2 && videos === 1, "rouvrir la chanson ne doit relancer aucune recherche : " + searches.length + " recherche(s), " + videos + " appel(s) /videos");
   await ctx.close();
 });
 test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ base }) => {
