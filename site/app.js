@@ -26,7 +26,7 @@ function onProfResize(){
   profPc=now;renderProf();
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='';
+let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='',gBtTimer=null;
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -619,7 +619,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 /* recherche iTunes */
 // fondu : le son monte en 1,5 s au début, descend sur les 2,5 dernières secondes, et s'éteint en douceur quand on l'arrête
 function fadeTo(a,v,ms,done){const from=a.volume,t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/Math.max(1,ms));try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
-function stopAudio(){if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
+function stopAudio(){clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
 function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio();const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=stopAudio}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
@@ -2139,7 +2139,7 @@ function nextSinger(){
 /* --- jeu de soirée : moteur prévu en #32/#33 ; l'appli lit seulement les scores et les jokers s'ils existent --- */
 const modeLabel=m=>({tranquille:'Tranquille',show:'Show',delire:'Délire'})[m]||'';
 function modeHelp(m){return m==='tranquille'?'Tranquille : on chante, sans points ni jokers':m==='delire'?'Délire : points, jokers, défis Délire et rebondissements':'Show : points, jokers, défis Scène et rebondissements'}
-function gameOn(){return !!(party&&party.game&&typeof party.game==='object')}
+function gameOn(){return !!(party&&party.people&&party.people.length>1&&party.game&&typeof party.game==='object')}
 function gameScores(){
   const g=party&&party.game;if(!g||!g.scores)return null;
   const sc=g.scores,raw=Array.isArray(sc)?sc.map((v,i)=>[v&&(v.id||v.p)||String(i),v]):Object.entries(sc);
@@ -2227,10 +2227,15 @@ try{const o=JSON.parse(localStorage.getItem('karaoke-jeu')||'{}');if(o&&typeof o
 function jeuSave(){try{localStorage.setItem('karaoke-jeu',JSON.stringify(jeuCfg))}catch(e){}}
 function jeuReset(){jeuCfg=Object.assign({},JEU_DEF);jeuSave()}
 const JEU_FIELDS=[['gc-defshow','defisShow'],['gc-rebshow','rebShow'],['gc-defdelire','defisDelire'],['gc-rebdelire','rebDelire']];
-function showJeuMsg(t){const m=$('#gc-msg');if(m)m.textContent=t}
+function showJeuMsg(t){const m=$('#gc-msg');if(m)m.textContent=t;const n=$('#tv-gc-msg');if(n)n.textContent=t}
 function renderJeuCfg(){
   for(const [id,k] of JEU_FIELDS){const e=$('#'+id);if(e&&document.activeElement!==e)e.value=String(jeuCfg[k])}
   const c=$('#gc-suite');if(c)c.checked=!!jeuCfg.suite;
+  document.querySelectorAll('#tvprof [data-gckey]').forEach(e=>{if(document.activeElement!==e)e.value=String(jeuCfg[e.dataset.gckey]??0)});
+  const tg=document.querySelector('#tvprof [data-gctoggle="suite"]');
+  if(tg){tg.setAttribute('aria-pressed',String(!!jeuCfg.suite));tg.textContent='Jamais deux chansons spéciales d\'affilée : '+(jeuCfg.suite?'Oui':'Non')}
+  const lv=document.querySelector('#tvprof [data-tvprofrow="jeu"] .lval');
+  if(lv){const tn=[...lv.childNodes].find(n=>n.nodeType===3);if(tn)tn.nodeValue=jeuCfg.defisShow+'/'+jeuCfg.rebShow+'/'+jeuCfg.defisDelire+'/'+jeuCfg.rebDelire}
 }
 for(const [id,k] of JEU_FIELDS){const e=$('#'+id);if(e)e.addEventListener('change',()=>{
   const raw=String(e.value).trim(),v=raw===''?NaN:Math.floor(+raw);
@@ -2243,9 +2248,11 @@ renderJeuCfg();}
 // party.game : mode, points par personne, jokers par personne (types), défis déjà tirés, type de la dernière chanson, compteur
 function gameEnsure(){
   if(!party)return;
-  if(party.people.length<2){if(party.game)delete party.game;return}
   let g=party.game;
-  if(!g||typeof g!=='object')g=party.game={mode:'show',scores:{},jokers:{},defis:[],last:'',seenDefis:{scene:[],delire:[]},nb:0};
+  if(!g||typeof g!=='object'){
+    if(party.people.length<2)return;
+    g=party.game={mode:'show',scores:{},jokers:{},defis:[],last:'',seenDefis:{scene:[],delire:[]},nb:0};
+  }
   if(!['tranquille','show','delire'].includes(g.mode))g.mode='show';
   if(!g.scores||typeof g.scores!=='object'||Array.isArray(g.scores))g.scores={};
   if(!g.jokers||typeof g.jokers!=='object'||Array.isArray(g.jokers))g.jokers={};
@@ -2255,9 +2262,6 @@ function gameEnsure(){
   if(!Array.isArray(g.defis))g.defis=[];
   if(typeof g.last!=='string')g.last='';
   if(typeof g.nb!=='number'||!isFinite(g.nb))g.nb=0;
-  const ids=new Set(party.people.map(p=>p.id));
-  for(const k of Object.keys(g.scores))if(!ids.has(k))delete g.scores[k];
-  for(const k of Object.keys(g.jokers))if(!ids.has(k))delete g.jokers[k];
   for(const p of party.people){
     if(typeof g.scores[p.id]!=='number'||!isFinite(g.scores[p.id]))g.scores[p.id]=0;
     if(!Array.isArray(g.jokers[p.id]))g.jokers[p.id]=['autre'];
@@ -2295,14 +2299,12 @@ function gameUseJoker(pid,type){
 }
 function gamePickDefi(){
   const g=party.game,list=g.mode==='delire'?'delire':'scene',arr=DEFIS[list];
-  if(!g.seenDefis||typeof g.seenDefis!=='object')g.seenDefis={scene:[],delire:[]};
-  let seen=Array.isArray(g.seenDefis[list])?g.seenDefis[list].filter(i=>Number.isInteger(i)&&i>=0&&i<arr.length):[];
+  let seen=Array.isArray(g.seenDefis&&g.seenDefis[list])?g.seenDefis[list].filter(i=>Number.isInteger(i)&&i>=0&&i<arr.length):[];
   if(seen.length>=arr.length)seen=[];
   const avail=arr.map((_,i)=>i).filter(i=>!seen.includes(i));
-  if(!avail.length)return'';
+  if(!avail.length)return null;
   const idx=avail[Math.floor(rnd()*avail.length)];
-  g.seenDefis[list]=[...seen,idx];g.defis=[...(Array.isArray(g.defis)?g.defis:[]),idx];
-  return arr[idx];
+  return {list,idx,text:arr[idx]};
 }
 function gamePickRebond(p){
   const g=party.game,others=party.people.filter(x=>x.id!==p.id);
@@ -2317,25 +2319,60 @@ function gamePickRebond(p){
     const cands=others.filter(x=>jokersOf(x)>0);
     const victim=cands[Math.floor(rnd()*cands.length)];
     if(victim){
-      const a=g.jokers[victim.id],ji=Math.floor(rnd()*a.length),jt=a[ji];
-      if(gameGiveJoker(p.id,jt)){a.splice(ji,1);r.from=victim.id;r.joker=jt}
-      else r.type='mystere'; // joker plein : repli simple (ne devrait pas arriver, vol exclu à 3 jokers)
+      const a=g.jokers[victim.id]||[],ji=Math.floor(rnd()*Math.max(1,a.length)),jt=a[ji];
+      if(jt){r.from=victim.id;r.joker=jt}else r.type='mystere';
     }else r.type='mystere';
   }
   return r;
 }
-// selon le mode et les fréquences (réglages du jeu) : 'normal', 'defi' ou 'rebond' ; jamais les deux sur la même chanson
+// selon le mode et les fréquences (réglages du jeu) : 'normal', 'defi' ou 'rebond' ; jamais les deux sur la même chanson.
+// Un seul tirage par chanson : [0, 1/N_rebond) = rebond, puis [1/N_rebond, 1/N_rebond + 1/N_défi) = défi, le reste = normal.
+// Ne modifie pas game.last / nb / seenDefis : la chanson n'est validée qu'au démarrage réel de la vidéo (gameCommitDraw).
 function gamePickSpecial(){
   if(!gameOn())return'normal';
   const g=party.game,mode=g.mode||'show';
-  if(mode==='tranquille'){g.last='normal';return'normal'}
-  if(mode==='show'&&jeuCfg.suite&&g.last&&g.last!=='normal'){g.last='normal';return'normal'}
+  if(mode==='tranquille')return'normal';
+  if(mode==='show'&&jeuCfg.suite&&g.last&&g.last!=='normal')return'normal';
   const reb=jeuCfg[mode==='show'?'rebShow':'rebDelire'],def=jeuCfg[mode==='show'?'defisShow':'defisDelire'];
-  let kind='normal';
-  if(reb>0&&rnd()<1/reb)kind='rebond';
-  else if(def>0&&rnd()<1/def)kind='defi';
+  const pr=reb>0?1/reb:0,pd=def>0?1/def:0,x=rnd();
+  if(pr>0&&x<pr)return'rebond';
+  if(pd>0&&x<pr+pd)return'defi';
+  return'normal';
+}
+function gameStealJoker(thiefId,victimId,want,c){
+  if(!gameOn()||!thiefId||!victimId||thiefId===victimId)return'';
+  const g=party.game,thief=Array.isArray(g.jokers[thiefId])?g.jokers[thiefId]:[],vict=Array.isArray(g.jokers[victimId])?g.jokers[victimId]:[];
+  if(!vict.length||thief.length>=3)return'';
+  let i=want?vict.indexOf(want):-1;if(i<0)i=0;
+  const t=vict.splice(i,1)[0];if(!t)return'';
+  thief.push(t);g.jokers[thiefId]=thief;g.jokers[victimId]=vict;
+  if(c&&c.rebond)c.rebond.joker=t;
+  return t;
+}
+// au premier vrai démarrage de la vidéo tirée : consomme le défi tiré (seenDefis), avance last/nb et applique le vol de joker
+function gameCommitSpecial(c){
+  if(!c||c.none||!gameOn())return;
+  const g=party.game,mode=g.mode||'show';
+  if(mode==='tranquille'){g.last='normal';c.committed=true;return}
+  const kind=c.special||(c.defi?'defi':c.rebond?'rebond':'normal');
   g.last=kind;g.nb=(g.nb||0)+1;
-  return kind;
+  if(c.defiList&&Number.isInteger(c.defiIdx)){
+    if(!g.seenDefis||typeof g.seenDefis!=='object')g.seenDefis={scene:[],delire:[]};
+    const all=DEFIS[c.defiList]||[];
+    let arr=Array.isArray(g.seenDefis[c.defiList])?g.seenDefis[c.defiList]:[];
+    if(arr.length>=all.length)arr=[];
+    if(!arr.includes(c.defiIdx)){arr.push(c.defiIdx);g.seenDefis[c.defiList]=arr;g.defis=[...(Array.isArray(g.defis)?g.defis:[]),c.defiIdx]}
+  }
+  if(c.rebond&&c.rebond.type==='vol'&&c.rebond.from&&c.rebond.joker)gameStealJoker(c.p,c.rebond.from,c.rebond.joker,c);
+  c.committed=true;
+}
+function gameCommitDraw(y){
+  const c=party&&party.cur;
+  if(!c||c.none)return;
+  if(!c.committed)gameCommitSpecial(c);
+  if(c.rebond&&c.rebond.type==='mystere'&&!c.rebond.revealed)c.rebond.revealed=true;
+  partySave();
+  if(!partyBusy)showScreen();
 }
 // la personne n'a jamais chanté cette chanson (moi : compteur sung ; ami : son catalogue ; invité : chansons déjà chantées ce soir)
 function gameDiscovery(p,c){
@@ -2384,8 +2421,7 @@ function updateChrome(){updateHomeBar();renderRank()}
 /* mini-classement de l'accueil : seulement quand le moteur de jeu a créé party.game.scores */
 function renderRank(){
   const el=$('#rank-wrap'),root=$('#tirage');if(!el)return;
-  const g=party&&party.game;
-  const rows=(!partyBusy&&party&&!party.cur&&g&&(g.mode||'show')!=='tranquille')?gameScores():null;
+  const rows=(!partyBusy&&party&&!party.cur&&gameOn()&&(party.game.mode||'show')!=='tranquille')?gameScores():null;
   const on=!!(rows&&rows.length&&rows.some(r=>r.pts>0));
   el.hidden=!on;if(root)root.classList.toggle('has-rank',on);
   if(!on){el.innerHTML='';return}
@@ -2424,7 +2460,8 @@ async function partyDraw(pid,sameSinger){
     }
     if(sameSinger&&party.cur&&pool.length>1)pool=pool.filter(s=>songKey(s)!==party.cur.key);
     // « Autre chanson » : s'il ne reste que la chanson en cours dans cette ambiance, on reprend dans tout le pool
-    if(sameSinger&&party.cur&&pool.length===1&&pool[0]&&songKey(pool[0])===party.cur.key){
+    // (seulement à plusieurs : seul, on garde le comportement d'avant #32)
+    if(many&&sameSinger&&party.cur&&pool.length===1&&pool[0]&&songKey(pool[0])===party.cur.key){
       const alt=poolFor(p).filter(s=>songKey(s)!==party.cur.key);
       if(alt.length){pool=alt;wheelMood=''}
     }
@@ -2436,11 +2473,12 @@ async function partyDraw(pid,sameSinger){
     const s=fresh[Math.floor(rnd()*fresh.length)];
     const mine=all().find(x=>songKey(x)===songKey(s)),pl=plSource();
     const pick={p:p.id,key:songKey(s),id:p.kind==='me'&&mine?mine.id:null,pl:pl?'Deezer · '+dzName(s.plId):'',wheel:wheelMood,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
-    // jeu de soirée (#32) : défi, rebondissement ou chanson normale selon le mode et les fréquences
+    // jeu de soirée (#32) : défi, rebondissement ou chanson normale ; enregistré seulement au vrai démarrage de la vidéo
     if(gameOn()){
-      const kind=gamePickSpecial();
-      if(kind==='defi'){const d=gamePickDefi();if(d)pick.defi=d}
+      let kind=gamePickSpecial();
+      if(kind==='defi'){const d=gamePickDefi();if(d){pick.defi=d.text;pick.defiList=d.list;pick.defiIdx=d.idx}else kind='normal'}
       else if(kind==='rebond'){pick.rebond=gamePickRebond(p)}
+      pick.special=kind;
     }
     party.seen=[...(party.seen||[]),pick.key].slice(-3000);
     if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!(mkey(pick) in DZ_MOODS))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
@@ -2470,7 +2508,9 @@ async function partyDraw(pid,sameSinger){
         frame();
       });
     }
-    party.cur=pick;partySave();justDrawn=!reduce&&!skipAnim;autoPv={title:pick.title,artist:pick.artist};
+    party.cur=pick;partySave();justDrawn=!reduce&&!skipAnim;
+    // blind test : seul l'extrait de 10 s joue (pas l'extrait automatique de 30 s du tirage)
+    autoPv=pick.rebond&&pick.rebond.type==='blindtest'?null:{title:pick.title,artist:pick.artist};
     if(skipAnim){/* le résultat s'affiche tout de suite */}
   }finally{
     partyBusy=false;sc.removeAttribute('aria-busy');
@@ -2514,12 +2554,14 @@ function partyScreen(sc){
     :'<div class="res-actions"><button class="btn" type="button" data-pagain>'+ic('shuffle')+'Autre chanson</button></div>';
   const mine=(c.id&&songs[c.id])||(catKeys=null,inCatalogue(c.title,c.artist));
   const myst=c.rebond&&c.rebond.type==='mystere'&&!c.rebond.revealed;
+  const blind=c.rebond&&c.rebond.type==='blindtest'&&c.rebond.winner===null;
+  const hide=myst||blind;
   const gblock=game?(gameRebondHTML(c)+(c.duo&&partyPerson(c.duo)?'<div class="gcard-inline"><b>En duo</b><p>'+esc(whoName(partyPerson(c.duo)))+' chante avec toi : tous les deux gagnent les points.</p></div>':'')):'';
   const html=resultPill(p,many)
-    +bulbsHTML(c)
-    +'<div class="rtitle-block"><h2 class="rtitle">'+esc(myst?'???':c.title)+'</h2><p class="rartist">'+esc(myst?'???':c.artist||'Artiste inconnu')+'</p>'+gblock+'</div>'
+    +bulbsHTML(hide?{title:'?',art:''}:c)
+    +'<div class="rtitle-block"><h2 class="rtitle">'+esc(hide?'???':c.title)+'</h2><p class="rartist">'+esc(hide?'???':c.artist||'Artiste inconnu')+'</p>'+gblock+'</div>'
     +'<div class="res-buttons"><button class="btn main" type="button" data-ytdraw>'+IC.play+'Lancer la vidéo</button>'+actions
-    +(mine?'':'<button class="addcat" type="button" data-padd>'+IC.plus+'Ajouter à mes chansons</button>')+'</div>';
+    +(mine||hide?'':'<button class="addcat" type="button" data-padd>'+IC.plus+'Ajouter à mes chansons</button>')+'</div>';
   const changed=setScreen(sc,'screen result'+(justDrawn?' win':''),html);
   if(changed)placeBulbs(sc);
   justDrawn=false;
@@ -2642,6 +2684,7 @@ async function useJokerForCurrent(p,type){
 }
 async function openChoix(p){
   const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
+  stopAudio();
   const arr=poolFor(p).filter(s=>songKey(s)!==cur.key),out=[];
   while(out.length<3&&arr.length){const i=Math.floor(rnd()*arr.length);out.push(arr.splice(i,1)[0])}
   if(!out.length){showToast('Plus rien d\'autre à proposer.');return}
@@ -2650,10 +2693,16 @@ async function openChoix(p){
   if(!party.cur||party.cur!==cur)return;
   if(!gameUseJoker(p.id,'choix'))return;
   const s=out[k],pick=makePick(p,s);
+  // la nouvelle chanson garde le défi et le rebondissement de la chanson remplacée (pas de bouclier gratuit)
+  if(cur.special)pick.special=cur.special;
+  if(cur.defi){pick.defi=cur.defi;pick.defiList=cur.defiList;pick.defiIdx=cur.defiIdx}
+  if(cur.rebond)pick.rebond=JSON.parse(JSON.stringify(cur.rebond));
+  if(cur.duo)pick.duo=cur.duo;
+  if(cur.committed)pick.committed=true;
   stopAudio();party.seen=[...(party.seen||[]),pick.key].slice(-3000);
   if(!party.round.includes(p.id))party.round.push(p.id);
   party.cur=pick;partySave();showScreen();renderParty();
-  autoExtract(pick.title,pick.artist);
+  if(!(pick.rebond&&pick.rebond.type==='blindtest'))autoExtract(pick.title,pick.artist);
 }
 function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;c.rebond.ack=true;partySave();showScreen();renderParty()}
 function gameCadeau(to){
@@ -2663,9 +2712,8 @@ function gameCadeau(to){
   if(q.kind==='me'&&!c.id){const m=all().find(x=>songKey(x)===c.key);if(m)c.id=m.id}
   partySave();showScreen();renderParty();
 }
-let gBtTimer=null;
 async function gameBlindListen(){
-  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest')return;
+  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
   stopAudio();
   try{
     const url=await previewFor(c.title,c.artist||'');
@@ -2732,15 +2780,22 @@ function gameRebondHTML(c){
     return '<div class="gcard-inline"><b>Roue de la fortune</b><p>'+txt+'</p></div>';
   }
   if(rb.type==='vol'){
-    const v=partyPerson(rb.from);
-    return '<div class="gcard-inline"><b>Vol de joker</b><p>Joker « '+esc(JOKER_LABEL[rb.joker]||rb.joker)+' » pris à '+esc(v?whoName(v):'quelqu\'un')+'.</p></div>';
+    const v=partyPerson(rb.from),pris=!!c.committed;
+    return '<div class="gcard-inline"><b>Vol de joker</b><p>Joker « '+esc(JOKER_LABEL[rb.joker]||rb.joker)+' » '+(pris?'pris à ':'à prendre à ')+esc(v?whoName(v):'quelqu\'un')+'.</p></div>';
   }
   if(rb.type==='mystere')return '<div class="gcard-inline"><b>Chanson mystère</b><p>'+esc(info.text)+'</p></div>';
   return '';
 }
 async function startDrawVideo(){
   const c=party&&party.cur;if(!c||c.none||partyBusy)return;
-  if(c.rebond&&c.rebond.type==='cadeau'&&!c.rebond.to){showToast('Choisis d\'abord à qui offrir la chanson.');return}
+  clearTimeout(gBtTimer);gBtTimer=null;
+  if(!c.committed&&c.rebond){
+    const rb=c.rebond;
+    if(!rb.ack){showToast('Touche OK sur la carte Rebondissement d\'abord.');return}
+    if(rb.type==='cadeau'&&!rb.to){showToast('Choisis d\'abord à qui offrir la chanson.');return}
+    if(rb.type==='roue'&&!rb.result){showToast('Lance d\'abord la roue.');return}
+    if(rb.type==='blindtest'&&rb.winner===null){showToast('Désigne d\'abord qui a le titre.');return}
+  }
   const p=partyPerson(c.p);if(!p)return;
   if(c.defi){
     const btns=[{label:'OK',value:'ok',main:true}];
@@ -2751,9 +2806,11 @@ async function startDrawVideo(){
     if(!party||party.cur!==c)return;
   }
   if(!party||!party.cur||party.cur!==c)return;
+  clearTimeout(gBtTimer);gBtTimer=null;
   openPlayer(c,true);
 }
 function finishSoiree(){
+  clearTimeout(gBtTimer);gBtTimer=null;
   if(!party){partyReset();return}
   if(gameOn()&&(party.game.mode||'show')!=='tranquille'){
     for(const p of party.people)gameAward(p.id,jokersOf(p)*GAME_PTS.courage);
@@ -2863,14 +2920,28 @@ $('#tvset').addEventListener('keydown',e=>{
 });
 /* --- Profil sur la télé : liste + choix (même modèle que les réglages du tirage) --- */
 var tvProf={open:false,kind:'main',row:'compte',choices:false,who:'',fuid:'',fdata:null,fmsg:'',amRes:null,amQ:''};
-const TVP_IC={compte:'user-circle',amis:'users',importer:'upload-simple',sauvegarde:'download-simple',version:'info'};
-const TVP_LAB={compte:'Compte',amis:'Amis',importer:'Importer',sauvegarde:'Sauvegarde',version:'Version'};
-function tvProfRows(){const r=['compte'];if(fbUser)r.push('amis');r.push('importer','sauvegarde','version');return r}
+const TVP_IC={compte:'user-circle',amis:'users',importer:'upload-simple',sauvegarde:'download-simple',version:'info',jeu:'sliders-horizontal'};
+const TVP_LAB={compte:'Compte',amis:'Amis',importer:'Importer',sauvegarde:'Sauvegarde',version:'Version',jeu:'Réglages du jeu'};
+function tvProfRows(){const r=['compte'];if(fbUser)r.push('amis');r.push('importer','sauvegarde','version');if(devOn)r.push('jeu');return r}
 function tvProfRowVal(k){
   if(k==='compte')return fbUser?(profile?profile.pseudo:profPseudo()):'Se connecter';
   if(k==='amis'){const n=reqIn.length;return n?n+' demande'+(n>1?'s':''):(friendIds.length?friendIds.length+' ami'+(friendIds.length>1?'s':''):'')}
   if(k==='version')return APP_VERSION;
+  if(k==='jeu')return jeuCfg.defisShow+'/'+jeuCfg.rebShow+'/'+jeuCfg.defisDelire+'/'+jeuCfg.rebDelire;
   return '';
+}
+const TV_JEU_FIELDS=[['defisShow','Défis Show'],['rebShow','Rebondissements Show'],['defisDelire','Défis Délire'],['rebDelire','Rebondissements Délire']];
+function tvJeuHTML(){
+  return '<div class="tvjrows">'
+   +TV_JEU_FIELDS.map(([k,lab])=>'<div class="tvjrow"><span class="tvjlab">'+esc(lab)+'<small>1 chanson sur</small></span><button class="btn icon" type="button" data-gcstep="'+k+':-1" aria-label="Diminuer '+esc(lab)+'">−</button><input type="number" id="tvgc-'+k+'" data-gckey="'+k+'" min="0" max="99" step="1" inputmode="numeric" value="'+esc(String(jeuCfg[k]))+'" aria-label="'+esc(lab)+' : 1 chanson sur N"><button class="btn icon" type="button" data-gcstep="'+k+':1" aria-label="Augmenter '+esc(lab)+'">+</button></div>').join('')
+   +'<button class="btn" type="button" data-gctoggle="suite" aria-pressed="'+!!jeuCfg.suite+'">Jamais deux chansons spéciales d\'affilée : '+(jeuCfg.suite?'Oui':'Non')+'</button>'
+   +'<div class="tvjfoot"><button class="btn main" type="button" data-gcreset>Revenir aux valeurs par défaut</button></div>'
+   +'<p class="msg tvjmsg" id="tv-gc-msg" role="status"></p>'
+   +'</div>';
+}
+function tvJeuStep(k,d){
+  if(!(k in jeuCfg))return;
+  jeuCfg[k]=Math.max(0,Math.min(99,(+jeuCfg[k]||0)+d));jeuSave();renderJeuCfg();showJeuMsg('Réglage enregistré sur cet appareil.');
 }
 function tvProfChoices(k){
   if(k==='compte'){
@@ -2896,6 +2967,7 @@ function tvProfFocus(force){
     else if(tvProf.amRes!==null)b=el.querySelector('[data-tvamres]');
     else b=el.querySelector('[data-tvamwho="'+tvProf.who+'"]')||el.querySelector('[data-tvamwho]')||el.querySelector('[data-tvamsearch]');
   }else if(tvProf.kind==='friend')b=el.querySelector('[data-tvfadd]')||el.querySelector('[data-tvfriendback]');
+  else if(tvProf.choices&&tvProf.row==='jeu')b=el.querySelector('.tvjrows button, .tvjrows input')||el.querySelector('[data-tvprofrow="jeu"]');
   else if(tvProf.choices)b=el.querySelector('[data-tvprofpick]')||el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');
   else b=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]')||el.querySelector('[data-tvprofrow]')||el.querySelector('.tvs-foot button');
   if(b)try{b.focus({preventScroll:true})}catch(e){}
@@ -2965,10 +3037,13 @@ function renderTvProf(force){
     const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row='compte';
     left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(k==='version'?'':'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>')+'</span></button>').join('')+'</div>';
     if(tvProf.choices){
-      const ch=tvProfChoices(tvProf.row);
-      right=(ch.head?'<div class="tvs-colhead">'+esc(ch.head)+'</div>':'')
-        +(ch.items&&ch.items.length?'<div class="tvs-choices">'+ch.items.map(it=>'<button class="crow" type="button" data-tvprofpick="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+esc(it.label)+'</button>').join('')+'</div>':'')
-        +(ch.note?ch.note.split('\n').map(l=>'<p class="tvs-colhead">'+esc(l)+'</p>').join(''):'');
+      if(tvProf.row==='jeu'){right='<div class="tvs-colhead">Réglages du jeu</div>'+tvJeuHTML();}
+      else{
+        const ch=tvProfChoices(tvProf.row);
+        right=(ch.head?'<div class="tvs-colhead">'+esc(ch.head)+'</div>':'')
+          +(ch.items&&ch.items.length?'<div class="tvs-choices">'+ch.items.map(it=>'<button class="crow" type="button" data-tvprofpick="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+esc(it.label)+'</button>').join('')+'</div>':'')
+          +(ch.note?ch.note.split('\n').map(l=>'<p class="tvs-colhead">'+esc(l)+'</p>').join(''):'');
+      }
     }
     foot='<span></span>'+(fbUser?'<button class="btn btn-quiet-danger" type="button" data-tvplogout>Se déconnecter</button>':'');
   }
@@ -2985,8 +3060,18 @@ function closeTvProf(){
   const el=$('#tvprof');if(el){el.hidden=true;el.innerHTML='';}
   tvProfInert(false);
 }
+let tvDevTaps=0,tvDevT=null;
+function tvVerTap(){
+  if(devOn)return false;
+  clearTimeout(tvDevT);tvDevT=setTimeout(()=>{tvDevTaps=0},2000);tvDevTaps++;
+  if(tvDevTaps>=7){
+    tvDevTaps=0;clearTimeout(tvDevT);enableDev();tvProf.row='jeu';tvProf.choices=true;renderTvProf(true);return true;
+  }
+  return false;
+}
 function tvProfRowOpen(k){
   tvProf.row=k;
+  if(k==='version'&&tvVerTap())return;
   if(k==='compte'&&!fbUser&&canSync){tvProf.kind='login';renderTvProf(true);return}
   if(k==='amis'){tvProf.kind='amis';tvProf.choices=false;tvProf.who='';tvProf.amRes=null;tvProf.amQ='';renderTvProf(true);return}
   tvProf.choices=true;renderTvProf(true);
@@ -3080,6 +3165,9 @@ $('#tvprof').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!tvProf.open)return;
   if(t.dataset.tvproflogin==='google'){$('#acc-google').click();return}
   if(t.dataset.tvproflogin==='email'){if(tvOpenSaisie)tvOpenSaisie($('#acc-email'));return}
+  if(t.dataset.gcstep){const p=t.dataset.gcstep.split(':');tvJeuStep(p[0],+p[1]||0);return}
+  if(t.dataset.gctoggle==='suite'){jeuCfg.suite=!jeuCfg.suite;jeuSave();renderJeuCfg();showJeuMsg('Réglage enregistré sur cet appareil.');return}
+  if(t.hasAttribute('data-gcreset')){jeuReset();renderJeuCfg();showJeuMsg('Valeurs par défaut revenues.');return}
   if(t.dataset.tvprofrow){tvProf.row=t.dataset.tvprofrow;tvProf.choices=false;renderTvProf(true);return}
   if(t.dataset.tvprofpick!==undefined){tvProfPick(t.dataset.tvprofpick);return}
   if(t.dataset.tvamwho!==undefined){tvProf.who=t.dataset.tvamwho;tvProf.choices=true;renderTvProf(true);return}
@@ -3090,7 +3178,15 @@ $('#tvprof').addEventListener('click',e=>{
   if(t.hasAttribute('data-tvfriendback')){tvProfBack();return}
   if(t.hasAttribute('data-tvplogout')){accSignOut();return}
 });
-$('#tvprof').addEventListener('change',e=>{if(e.target.id==='tvam-q')tvAmSearch()});
+$('#tvprof').addEventListener('change',e=>{
+  if(e.target.id==='tvam-q'){tvAmSearch();return}
+  const k=e.target.dataset&&e.target.dataset.gckey;
+  if(k&&(k in jeuCfg)){
+    const raw=String(e.target.value).trim(),v=raw===''?NaN:Math.floor(+raw);
+    if(!isFinite(v)||v<0){e.target.value=String(jeuCfg[k]);showJeuMsg('Entre un nombre (0 = jamais).');return}
+    jeuCfg[k]=Math.min(99,v);jeuSave();renderJeuCfg();showJeuMsg('Réglage enregistré sur cet appareil.');
+  }
+});
 $('#tvprof').addEventListener('keydown',e=>{
   if(!tvProf.open)return;
   const el=$('#tvprof'),a=document.activeElement;
@@ -3130,6 +3226,19 @@ $('#tvprof').addEventListener('keydown',e=>{
   }
   if(e.key==='ArrowRight'&&isRow){e.preventDefault();e.stopPropagation();tvProfRowOpen(a.dataset.tvprofrow);return}
   if(e.key==='ArrowLeft'&&(isPick||tvProf.choices)){e.preventDefault();e.stopPropagation();tvProf.choices=false;renderTvProf(true);return}
+  if(tvProf.choices&&tvProf.row==='jeu'){
+    const fs=[...el.querySelectorAll('.tvjrows button, .tvjrows input')].filter(x=>!x.disabled&&x.offsetParent!==null);
+    if(dirKey){
+      e.preventDefault();e.stopPropagation();if(!fs.length)return;let i=fs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+fs.length)%fs.length;try{fs[i].focus({preventScroll:true});fs[i].scrollIntoView({block:'nearest'})}catch(x){};return;
+    }
+    if(ok){
+      e.preventDefault();e.stopPropagation();
+      if(a&&a.tagName==='INPUT'){if($('#saisie').hidden&&tvOpenSaisie)tvOpenSaisie(a);return}
+      if(a&&a.tagName==='BUTTON')a.click();
+      return;
+    }
+    return;
+  }
   if(dirKey){
     e.preventDefault();e.stopPropagation();
     if(tvProf.choices){const cs=[...el.querySelectorAll('[data-tvprofpick]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return}
@@ -3530,8 +3639,6 @@ function openPlayer(s,fromDraw){
   const who=fromDraw&&party&&party.cur&&!party.cur.none?party.people.find(x=>x.id===party.cur.p)||null:null;
   const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
-  // chanson mystère (#32) : révélée au démarrage de la vidéo
-  if(fromDraw&&party&&party.cur&&party.cur.rebond&&party.cur.rebond.type==='mystere'&&!party.cur.rebond.revealed){party.cur.rebond.revealed=true;partySave();if(!partyBusy)showScreen()}
   if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)yt.msg=YT_NOMSG; // échec mémorisé (< 30 jours) : même message, sans nouvelle recherche
   ytShown=null;rotPaused=false;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');keepAwake(true);
   fitPlayer();enterFull(pb);
@@ -3632,7 +3739,11 @@ window.addEventListener('message',e=>{
   if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
   else if(d.event==='onError'&&yt){const cn=ytChanOf(yt);if(cn)ytChanBump(cn,-1);yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisis-en une autre.';yt.more=true;renderPlayer()}
   else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
-  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true;if(yt&&!ytP.chanDone){const cn=ytChanOf(yt);if(cn){ytChanBump(cn,1);ytP.chanDone=true}}}
+  const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){
+    ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true;
+    if(yt&&yt.fromDraw)gameCommitDraw(yt);
+    if(yt&&!ytP.chanDone){const cn=ytChanOf(yt);if(cn){ytChanBump(cn,1);ytP.chanDone=true}}
+  }
   const hasCur=!!(i&&typeof i==='object'&&typeof i.currentTime==='number');
   if(yt){
     // comptage aux deux tiers : seulement sur un temps de lecture réellement rapporté par le lecteur, qui avance en lecture.

@@ -1344,3 +1344,19 @@ html:not(.tv) .screen.result .gcard-inline .gchoices{justify-content:flex-start}
 .gccheck{display:flex;align-items:center;gap:var(--space-3);min-height:var(--target-touch);font-size:var(--text-size-2);line-height:var(--leading-normal);cursor:pointer}
 .gccheck input{width:22px;height:22px;accent-color:var(--accent);flex:none}
 #gc-msg:empty{display:none}
+
+/* --- #32 : réglages du jeu dans le Profil télé (télécommande) --- */
+.tv .tvjrows{display:flex;flex-direction:column;gap:var(--space-3);max-width:620px;padding-bottom:var(--layout-tv-safe-y)}
+.tv .tvjrow{display:flex;align-items:center;gap:var(--space-3)}
+.tv .tvjlab{flex:1;min-width:0;display:flex;flex-direction:column;font-size:var(--tf2);line-height:var(--leading-tight);color:var(--text)}
+.tv .tvjlab small{font-size:var(--tf1);color:var(--text-muted)}
+.tv .tvjrow input{width:84px;min-height:var(--target-tv);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:var(--bg);color:var(--text);font-size:var(--text-size-tv-1);text-align:center}
+.tv .tvjrow .btn.icon{width:var(--target-tv);height:var(--target-tv);min-height:var(--target-tv);font-size:var(--tf2);padding:0}
+.tv .tvjrows>.btn{min-height:var(--target-tv);font-size:var(--tf1);white-space:normal;text-align:left;height:auto;padding:var(--space-2) var(--space-4)}
+.tv .tvjfoot .btn.main{min-height:var(--target-tv);font-size:var(--tf1);white-space:normal;height:auto;padding:var(--space-2) var(--space-5)}
+.tv .tvjmsg{margin:0;font-size:var(--tf1);color:var(--text-muted)}
+/* panneau des réglages du jeu : défile dans la colonne de droite, jamais sous le pied */
+.tvprof .tvs-body:has(.tvjrows){overflow:hidden;padding-top:var(--space-5)}
+.tvprof .tvs-left:has(+ .tvs-right .tvjrows) .tvs-list{gap:var(--space-3)}
+.tvprof .tvs-right:has(.tvjrows){max-height:100%;overflow-y:auto;padding-bottom:var(--space-3);scrollbar-width:thin}
+.tv .tvjrows{gap:var(--space-2);padding-bottom:0}
