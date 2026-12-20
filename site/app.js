@@ -596,6 +596,13 @@ function ficheClick(e){
 }
 $('#sheet').addEventListener('click',ficheClick);
 $('#pane-fiche').addEventListener('click',ficheClick);
+// étiquettes qui ouvrent un choix de fichier (Importer « Un fichier », « Importer une photo ») : accessibles au clavier
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.matches&&e.target.matches('label[for]')){
+    const t=document.getElementById(e.target.getAttribute('for'));
+    if(t&&t.type==='file'){e.preventDefault();t.click()}
+  }
+});
 function ficheInput(e){
   const box=e.currentTarget&&e.currentTarget.id==='pane-fiche'?e.currentTarget:$('#sheet-box');
   if(!box||!fiche||box.dataset.kind!=='song'||fiche.id)return;
@@ -1686,7 +1693,7 @@ function renderProfile(){
   const tv=tvUi();
   const photoHTML=tv
     ?(e.photo?'<div class="prof-photo"><button class="btn-link" type="button" data-pnophoto>Retirer la photo</button></div>':'')
-    :'<div class="prof-photo"><label class="btn-link" for="p-file"><svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>Importer une photo</label>'+(e.photo?'<button class="btn-link" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div><input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>';
+    :'<div class="prof-photo"><label class="btn-link" for="p-file" tabindex="0" role="button"><svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>Importer une photo</label>'+(e.photo?'<button class="btn-link" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div><input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>';
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(e.first?'Bienvenue !':'Modifier le profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +(e.first?'<p class="hint prof-intro">Choisis ton pseudo et ton avatar.</p>':'')
    +'<div class="prof-av">'+avatarHTML({...e,pseudo:e.pseudo||'?'},'av96')+'</div>'
@@ -2880,7 +2887,7 @@ function rebondWaiting(c){
   if(rb.type==='roue'&&!rb.result)return true;
   return false;
 }
-function brandLogoSVG(){const l=document.querySelector('header.top .brand h1 svg.logo');return l?l.outerHTML:''}
+function brandLogoSVG(){const l=document.querySelector('header.top .brand h1 svg.logo');return l?l.outerHTML.replace(/<defs>[\s\S]*?<\/defs>/,''):''}
 // roue de la fortune de l'annonce : 5 parts (+5 / +10 / +20 / Joker / Perdu), pointeur et étiquettes (maquette lot2)
 function roueFortuneHTML(){
   const C=150,R=138,RIM=140,ROT=18,rad=d=>d*Math.PI/180,pt=(r,a)=>[C+r*Math.cos(rad(a)),C+r*Math.sin(rad(a))];
@@ -3996,7 +4003,7 @@ function renderPlayer(){
     ytBarReset();
     // télé : la vidéo attend le rideau « Prêt ? » (bouton « Lancer la vidéo ») ; téléphone et ordinateur : lecture automatique
     const auto=isTvUi()?'0':'1';
-    vbox.innerHTML=y.vid?'<iframe src="'+YT_HOST+'/embed/'+y.vid+'?autoplay='+auto+'&playsinline=1&rel=0&controls=0&fs=0&iv_load_policy=3&disablekb=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="pl-cover" type="button" data-yc="play" hidden></button>'
+    vbox.innerHTML=y.vid?'<iframe tabindex="-1" src="'+YT_HOST+'/embed/'+y.vid+'?autoplay='+auto+'&playsinline=1&rel=0&controls=0&fs=0&iv_load_policy=3&disablekb=1&enablejsapi=1&origin='+encodeURIComponent(location.origin)+'" title="Vidéo karaoké : '+esc(y.s.title)+'" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe><button class="pl-cover" type="button" data-yc="play" hidden></button>'
       :'';
   }
   const frame=box.querySelector('.pl-frame');frame.classList.toggle('on',!!y.vid);frame.classList.add('bulbs');
