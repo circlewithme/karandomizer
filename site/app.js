@@ -2570,11 +2570,13 @@ function partyDone(){
   party.cur=null;partySave();showScreen();renderParty();
   if(gain&&gain.length)pendingGain=gain;
 }
+/* confettis statiques des écrans de fête (#33) : posés en haut et en bas, jamais sur le texte (aucune animation) */
+const PARTY_CONFETTI='<span class="confetti c-a" style="left:3%;top:5%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:9%;width:12px;height:12px"></span><span class="confetti c-c" style="left:17%;top:4%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:24%;top:7%;width:10px;height:10px"></span><span class="confetti c-a round" style="left:66%;top:4%;width:12px;height:12px"></span><span class="confetti c-d" style="left:73%;top:8%;width:16px;height:8px;transform:rotate(22deg)"></span><span class="confetti c-b round" style="left:80%;top:4%;width:12px;height:12px"></span><span class="confetti c-a" style="left:88%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:95%;top:14%;width:12px;height:12px"></span><span class="confetti c-a" style="left:4%;top:84%;width:12px;height:12px;transform:rotate(-18deg)"></span><span class="confetti c-c round" style="left:10%;top:88%;width:10px;height:10px"></span><span class="confetti c-d" style="left:16%;top:91%;width:16px;height:8px;transform:rotate(16deg)"></span><span class="confetti c-a round" style="left:71%;top:88%;width:12px;height:12px"></span><span class="confetti c-b" style="left:78%;top:91%;width:12px;height:16px;transform:rotate(-28deg)"></span><span class="confetti c-c round" style="left:86%;top:86%;width:10px;height:10px"></span><span class="confetti c-d round" style="left:93%;top:91%;width:12px;height:12px"></span>';
 function gainEntryHTML(row){
   const lines=(row.lines||[]).map(l=>'<div class="pts-row">'+ic(l.ic)+'<span>'+esc(l.label)+'</span><b>+'+l.pts+'</b></div>').join('');
   const pill=row.joker?'<span class="g-pill soft joker-pill">'+ic(JOKER_ICON[row.joker]||'cards')+'Nouveau joker : '+esc(JOKER_LABEL[row.joker])+'</span>'
     :row.jokerFull?'<span class="g-pill soft joker-pill">'+ic('cards')+'Joker perdu : tu en as déjà 3</span>':'';
-  return CONFETTI+'<div class="pts-col">'+avatarHTML(personOf(row.p),'av96')+'<div class="pts-name">'+esc(whoName(row.p))+'</div><div class="pts-big">+'+row.pts+'</div><div class="pts-rows">'+lines+'</div>'+pill+'</div>';
+  return PARTY_CONFETTI+'<div class="pts-col">'+avatarHTML(personOf(row.p),'av96')+'<div class="pts-name">'+esc(whoName(row.p))+'</div><div class="pts-big">+'+row.pts+'</div><div class="pts-rows">'+lines+'</div>'+pill+'</div>';
 }
 let gainAsk=null;
 function showGain(list){
@@ -2920,7 +2922,7 @@ function rebondAnnoHTML(c,p){
   }else if(type==='blindtest'){
     inner='<div class="g-ann-title">BLIND TEST</div><button class="g-pill g-play" type="button" data-gblisten>'+ic('waveform')+'<span class="g-play-t">Écouter l\'extrait (10 s)</span></button><div class="g-ask">Qui a trouvé le titre ?</div><div class="pickrow">'+party.people.map(o=>'<button class="pick" type="button" data-gbwinner="'+esc(o.id)+'">'+avatarHTML(personOf(o),'av64')+esc(whoName(o))+'</button>').join('')+'<button class="pick" type="button" data-gbwinner=""><span class="pico">'+ic('x-circle')+'</span>Personne</button></div>';
   }else if(type==='roue'){
-    inner='<div class="g-ann-title">ROUE DE LA FORTUNE</div>'+roueFortuneHTML()+'<span class="g-pill av">'+avatarHTML(personOf(p),'av32')+esc(whoName(p))+' tente sa chance</span><div class="g-hint">Touche l\'écran pour passer</div>';
+    inner='<div class="g-ann-title">ROUE DE LA FORTUNE</div>'+roueFortuneHTML()+'<span class="g-pill avpill">'+avatarHTML(personOf(p),'av32')+esc(whoName(p))+' tente sa chance</span><div class="g-hint">Touche l\'écran pour passer</div>';
   }else if(type==='vol'){
     const others=party.people.filter(x=>x.id!==c.p&&(x.id===rb.from||jokersOf(x)>0));
     inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('hand-grabbing')+'</span><div class="g-ann-title">VOL DE JOKER</div><p class="g-ann-text">'+esc(whoName(p))+' prend un joker à quelqu\'un.</p><div class="g-ask">À qui ?</div><div class="tgts">'+others.map(o=>{const n=jokersOf(o),sel=o.id===rb.from;return '<'+(sel?'button':'div')+' class="tgt'+(sel?' sel':'')+'"'+(sel?' type="button" data-gack':'')+'>'+avatarHTML(personOf(o),'av32')+'<span>'+esc(whoName(o))+'</span><span class="tjk">'+ic('cards')+n+' joker'+(n>1?'s':'')+'</span></'+(sel?'button':'div')+'>'}).join('')+'</div>';
@@ -2996,14 +2998,14 @@ var podiumAsk=null;
 function podiumColHTML(r,pos){
   if(!r)return '';
   const step='<div class="step s'+pos+'"><span class="step-medal">'+pos+'</span></div>';
-  return '<div class="pod-col p'+pos+'"><span class="pod-av">'+avatarHTML(personOf(r.p),'av')+(pos===1?'<svg class="pod-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="step-name">'+esc(whoName(r.p))+'</div><div class="step-pts">'+r.pts+'</div>'+(pos===1?'<div class="bulbs sm">'+step+'</div>':step)+'</div>';
+  return '<div class="pod-col p'+pos+'"><span class="pod-av">'+avatarHTML(personOf(r.p),'av')+(pos===1?'<svg class="ic pod-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="step-name">'+esc(whoName(r.p))+'</div><div class="step-pts">'+r.pts+'</div>'+(pos===1?'<div class="bulbs sm">'+step+'</div>':step)+'</div>';
 }
 function podiumHTML(rows){
   const top=rows.slice(0,3),more=rows.slice(3);
   const colFor=pos=>top[pos-1]||null;
   const order=[colFor(2),colFor(1),colFor(3)].filter(Boolean).map(r=>podiumColHTML(r,rows.indexOf(r)+1)).join('');
   const moreHTML=more.length?'<ol class="pod-more">'+more.map((r,i)=>'<li><span class="pz-pos">'+(i+4)+'e</span>'+avatarHTML(personOf(r.p),'av32')+'<span class="pz-name">'+esc(whoName(r.p))+'</span><span class="pz-pts">'+r.pts+'</span></li>').join('')+'</ol>':'';
-  return CONFETTI+'<div class="pod-center"><h2 class="pod-title">PODIUM</h2><div class="pod-row">'+order+'</div>'+moreHTML+'</div><button class="btn main" type="button" data-gpnew>Nouvelle soirée</button>';
+  return PARTY_CONFETTI+'<div class="pod-center"><h2 class="pod-title">PODIUM</h2><div class="pod-row">'+order+'</div>'+moreHTML+'</div><button class="btn main" type="button" data-gpnew>Nouvelle soirée</button>';
 }
 function placePodBulbs(root){
   root.querySelectorAll('.bulbs').forEach(b=>{

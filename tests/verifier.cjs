@@ -1,4 +1,4 @@
-﻿// Vérifications automatiques de Kararoulette.
+// Vérifications automatiques de Kararoulette.
 //
 // Lancer depuis le dossier du projet :   npm test
 // Il faut : `npm install` une fois, Playwright + Chromium, Java, et l'outil Firebase (npm install -g firebase-tools).
@@ -2101,7 +2101,7 @@ test("Jeu : rebondissements — Chanson mystère, Le cadeau, Relais, Tous en ch�
   check(cur.rebond && cur.rebond.type === "cadeau" && cur.rebond.to === null, "rebondissement cadeau attendu : " + JSON.stringify(cur.rebond));
   check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "LE CADEAU" && /À qui \?/.test(await page.locator("#screen .anno-stage").innerText()), "annonce « LE CADEAU » avec la question « À qui ? » attendue");
   const giver = cur.p;
-  const offer = await page.locator("#screen [data-gcadeau]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.gcadeau, txt: e.innerText })));
+  const offer = await page.locator("#screen [data-gcadeau]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.gcadeau, txt: e.innerText.trim().split("\n").pop().trim() })));
   const otherNames = (await partyOf(page)).people.filter((x) => x.id !== giver).map((x) => x.name === "Toi" || x.kind === "me" ? "Toi" : x.name);
   check(offer.length === 2 && otherNames.every((n) => offer.some((o) => o.txt === n)), "liste des autres participants à qui offrir attendue : " + JSON.stringify(offer));
   const to = offer[0].id;
@@ -2180,7 +2180,7 @@ test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", a
   await setRand(page, [0, 0, 0, 0, (5 + 0.5) / 7]);
   cur = await drawResult(page);
   check(cur.rebond && cur.rebond.type === "roue" && cur.rebond.result === null, "rebondissement roue attendu : " + JSON.stringify(cur.rebond));
-  check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "ROUE DE LA FORTUNE" && (await page.locator("#screen .fwbtn .wflab").count()) === 5 && /tente sa chance/.test(await page.locator("#screen .anno-stage .g-pill.av").innerText()), "annonce « ROUE DE LA FORTUNE » (5 parts, pastille du chanteur) attendue");
+  check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "ROUE DE LA FORTUNE" && (await page.locator("#screen .fwbtn .wflab").count()) === 5 && /tente sa chance/.test(await page.locator("#screen .anno-stage .g-pill.avpill").innerText()), "annonce « ROUE DE LA FORTUNE » (5 parts, pastille du chanteur) attendue");
   check((await page.locator("#screen [data-groue]").count()) === 1, "roue cliquable pour lancer attendue");
   const singerR = cur.p;
   const beforeRoue = (await partyOf(page)).game.scores;
@@ -2423,9 +2423,9 @@ test("Jeu : joker « Au choix » garde le défi et le rebondissement de la chans
     await setMode(page, "delire");
     const first = await drawRebond(page, 0);
     check(first.rebond && first.rebond.type === "mystere", "rebondissement mystère initial attendu");
-    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.game.jokers.me = ["choix"]; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.game.jokers.me = ["choix"]; p.cur.rebond.ack = true; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
     await page.reload();
-    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForSelector("#screen.result");
     await page.click("#screen [data-pjokers]");
     await page.waitForSelector(".gjokers .jc");
     await page.click('.gjokers .jc [data-gv="0"]');
@@ -2433,8 +2433,8 @@ test("Jeu : joker « Au choix » garde le défi et le rebondissement de la chans
     await page.click('.glist .grow[data-gv="0"]');
     await page.waitForTimeout(250);
     const p = await partyOf(page);
-    check(p.cur.rebond && p.cur.rebond.type === "mystere" && !p.cur.rebond.ack && p.cur.special === "rebond", "le rebondissement de la chanson remplacée doit être gardé : " + JSON.stringify(p.cur));
-    check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "CHANSON MYSTÈRE" && (await page.locator("#screen .rtitle").count()) === 0, "la chanson choisie reste mystère avec son annonce Rebondissement");
+    check(p.cur.rebond && p.cur.rebond.type === "mystere" && p.cur.rebond.ack === true && p.cur.rebond.revealed !== true && p.cur.special === "rebond", "le rebondissement de la chanson remplacée doit être gardé : " + JSON.stringify(p.cur));
+    check((await page.locator("#screen .rtitle").innerText()) === "Chanson mystère" && /Le titre apparaît au lancement de la vidéo\./.test(await page.locator("#screen .hintline").innerText()), "la chanson choisie reste mystère après « Au choix »");
     await ctx.close();
   }
 });
@@ -2553,9 +2553,9 @@ test("Jeu : rebondissements — l'annonce plein écran remplace le résultat tan
   await ctx.close();
 });
 
-test("Jeu : gBtTimer annulé quand on retire une autre chanson ou qu'on quitte la soirée (plus de message « Extrait terminé »)", async ({ base }) => {
+test("Jeu : gBtTimer annulé quand on désigne le gagnant ou qu'on quitte la soirée (plus de message « Extrait terminé »)", async ({ base }) => {
   const fast = () => { const o = window.setTimeout; window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms === 10000 ? 300 : ms, ...a); }; };
-  // 1) « Autre chanson » via un joker pendant l'extrait de 10 s
+  // 1) désigner le gagnant du blind test pendant l'extrait de 10 s
   {
     const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
     await addGuests(page, ["Léa"]);
@@ -2564,18 +2564,18 @@ test("Jeu : gBtTimer annulé quand on retire une autre chanson ou qu'on quitte l
     const req = [];
     page.on("request", (r) => { if (/api\.deezer\.com\/search/.test(r.url())) req.push(r.url()); });
     const cur = await drawRebond(page, 4);
+    const p0 = await partyOf(page);
+    const gId2 = p0.people.find((x) => x.kind === "guest").id;
     await page.click("#screen [data-gblisten]");
     await until(() => req.length > 0, 4000, "extrait de 10 s demandé");
     await page.waitForTimeout(120);
-    await page.click("#screen [data-pjokers]");
-    await page.waitForSelector(".gjokers .jc");
-    await page.click('.gjokers .jc [data-gv="0"]');
-    await until(async () => { const x = await partyOf(page); return x.cur && x.cur.key !== cur.key; }, 4000, "autre chanson après le joker");
+    await page.click('#screen [data-gbwinner="' + gId2 + '"]');
+    await until(async () => (await partyOf(page)).cur.rebond.winner === gId2, 3000, "gagnant du blind test désigné");
     await page.waitForTimeout(700);
-    check(!/Extrait terminé/.test(await page.locator("#toast .t-msg").innerText()), "« Extrait terminé » ne doit pas apparaître après « Autre chanson » : " + (await page.locator("#toast .t-msg").innerText()));
+    check(!/Extrait terminé/.test(await page.locator("#toast .t-msg").innerText()), "« Extrait terminé » ne doit pas apparaître après le choix du gagnant : " + (await page.locator("#toast .t-msg").innerText()));
     await ctx.close();
   }
-  // 2) quitter la soirée
+  // 2) quitter la soirée (l'annonce plein écran recouvre l'onglet : on passe par le clic de l'onglet dans la page)
   {
     const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
     await addGuests(page, ["Léa"]);
@@ -2587,11 +2587,12 @@ test("Jeu : gBtTimer annulé quand on retire une autre chanson ou qu'on quitte l
     await page.click("#screen [data-gblisten]");
     await until(() => req.length > 0, 4000, "extrait de 10 s demandé (quitter)");
     await page.waitForTimeout(120);
-    await page.click("#t-tirage");
+    await page.evaluate(() => document.querySelector("#t-tirage").click());
     await page.waitForSelector("#spot");
-    await openSettings(page);
-    await page.click("#sheet-box [data-pend]");
-    await page.waitForSelector(".ask");
+    await page.evaluate(() => document.querySelector("#set-open").click());
+    await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+    await page.evaluate(() => document.querySelector("#sheet-box [data-pend]").click());
+    await page.waitForSelector(".ask.gwin");
     await page.click('.ask [data-ask="1"]');
     await until(() => page.locator("#spot").isVisible(), 4000, "soirée terminée");
     await page.waitForTimeout(700);
@@ -2862,6 +2863,7 @@ test("Mode télé : Options développeur (7 appuis sur Version) et Réglages du 
 
 test("Animation du tirage : un appui ou une touche la passe tout de suite", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
   await page.click("#spot");
   await page.waitForSelector("#screen .anim-hint");
   check((await page.locator("#screen .wheelbox .wheel").count()) === 1 && (await page.locator("#screen .wheelbox .wheel .bulb").count()) === 24, "roue d'origine (ampoules et secteurs) attendue pendant l'animation");
