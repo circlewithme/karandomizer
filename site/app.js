@@ -2069,7 +2069,8 @@ let yt=null,ytShown=null,rotPaused=false,pMenuT=null;
 const isTvUi=()=>document.documentElement.classList.contains('tv');
 function playerLay(){
   if(isTvUi())return 'tv';
-  if(matchMedia('(pointer: coarse)').matches)return 'phone';
+  const w=window.innerWidth||screen.width,h=window.innerHeight||screen.height;
+  if(matchMedia('(pointer: coarse)').matches&&Math.min(w,h)<600)return 'phone';
   return 'pc';
 }
 const phonePortrait=()=>playerLay()==='phone'&&matchMedia('(orientation: portrait)').matches;
@@ -2137,8 +2138,8 @@ function ytChoose(id,note){
    par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
-let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
+let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -2207,10 +2208,15 @@ window.addEventListener('message',e=>{
   const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true}
   const hasCur=!!(i&&typeof i==='object'&&typeof i.currentTime==='number');
   if(yt){
-    // comptage aux deux tiers : seulement sur un temps de lecture réellement rapporté par le lecteur, qui avance en lecture
-    // (un saut de +10 s — flag seekPend — ne compte pas ; il faut que la lecture reprenne et avance)
+    // comptage aux deux tiers : seulement sur un temps de lecture réellement rapporté par le lecteur, qui avance en lecture.
+    // Après un saut ±10 s (seekPend) : on mémorise le temps visé (seekTo) et on ignore tout rapport tant que le temps
+    // rapporté n'a pas rejoint la cible (tolérance 2 s) ou que 3 s ne se sont pas écoulées ; ensuite seulement, la lecture doit avancer.
     if(hasCur){
-      if(ytP.seekPend){ytP.seekPend=false;ytP.lastRep=ytP.cur}
+      if(ytP.seekPend){
+        const reached=Math.abs(ytP.cur-ytP.seekTo)<=2;
+        if(reached||Date.now()>ytP.seekUntil)ytP.seekPend=false;
+        ytP.lastRep=ytP.cur;
+      }
       else{
         const playing=ytP.state===1||ytP.state===3;
         if(playing&&ytP.cur>ytP.lastRep)ytCount();
@@ -2225,11 +2231,12 @@ window.addEventListener('message',e=>{
     syncLay();ytBar();
   }
 });
+function ytSeek(to){ytP.seekPend=true;ytP.seekTo=to;ytP.seekUntil=Date.now()+3000}
 function ytControl(c){
-  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else if(ytP.state===0){ytP.endDone=false;clearTimeout(ytP.endT);ytP.seekPend=true;ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.state=1;ytWatchPlay()}else{ytCmd('playVideo');ytP.state=1;ytWatchPlay()}}
-  else if(c==='restart'){ytP.endDone=false;clearTimeout(ytP.endT);ytP.seekPend=true;ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay()}
-  else if(c==='back'){ytP.seekPend=true;ytP.cur=Math.max(0,ytP.cur-10);ytCmd('seekTo',[ytP.cur,true])}
-  else if(c==='fwd'){ytP.seekPend=true;ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytCmd('seekTo',[ytP.cur,true])}
+  if(c==='play'){if(ytP.state===1||ytP.state===3){ytCmd('pauseVideo');ytP.state=2}else if(ytP.state===0){ytP.endDone=false;clearTimeout(ytP.endT);ytSeek(0);ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.state=1;ytWatchPlay()}else{ytCmd('playVideo');ytP.state=1;ytWatchPlay()}}
+  else if(c==='restart'){ytP.endDone=false;clearTimeout(ytP.endT);ytSeek(0);ytCmd('seekTo',[0,true]);ytCmd('playVideo');ytP.cur=0;ytP.state=1;ytWatchPlay()}
+  else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytSeek(ytP.cur);ytCmd('seekTo',[ytP.cur,true])}
+  else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytSeek(ytP.cur);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='mute'){ytCmd(ytP.muted?'unMute':'mute');ytP.muted=!ytP.muted}
   ytBar();
 }
@@ -2298,7 +2305,7 @@ $('#player').addEventListener('click',async e=>{
   const t=e.target.closest('button,a');if(!t||!yt)return;
   if(t.classList.contains('pl-cover')){
     // téléphone couché : toucher la vidéo ouvre ou ferme le menu ; sinon : lancer / mettre en pause / rejouer
-    if(playerLay()==='phone'&&t.dataset.mode==='play'){pMenu(!$('#player').classList.contains('menu'));return}
+    if(playerLay()==='phone'&&(t.dataset.mode==='play'||t.dataset.mode==='go')){pMenu(!$('#player').classList.contains('menu'));return}
     ytControl('play');return;
   }
   if(t.hasAttribute('data-ytclose'))closePlayer();

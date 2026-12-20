@@ -495,6 +495,45 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   await B.ctx.close();
 });
 
+test("Lecteur : un rapport de temps antérieur au saut +10 s ne fait pas compter la chanson", async ({ base }) => {
+  // faux lecteur qui ne répond pas tout de suite au saut : on peut donc envoyer un rapport d'avant le saut, puis celui de la cible
+  const { ctx, page } = await newPhone(base, SEED);
+  const FAKE_SEEK = `<p>vidéo</p><script>
+    let st = 1, t = 0, mu = false, dur = 180;
+    const send = (o) => parent.postMessage(JSON.stringify(o), "*");
+    addEventListener("message", (e) => {
+      const d = JSON.parse(e.data);
+      if (d.event === "listening") send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: dur, muted: mu } });
+      if (d.event === "command") {
+        if (d.func === "pauseVideo") st = 2;
+        if (d.func === "playVideo") st = 1;
+        if (d.func === "mute") mu = true;
+        if (d.func === "unMute") mu = false;
+        if (d.func !== "seekTo") { send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: dur, muted: mu } }); send({ event: "onStateChange", info: st }); }
+      }
+    });
+    window.__ytSet = (o) => { if ("st" in o) st = o.st; if ("t" in o) t = o.t; if ("dur" in o) dur = o.dur; send({ event: "infoDelivery", info: { playerState: st, currentTime: t, duration: dur, muted: mu } }); };
+    window.__ytGet = () => ({ st, t, dur, mu });
+  </script>`;
+  await ctx.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: FAKE_SEEK }));
+  await page.click("#spot");
+  const t = await page.locator("#screen h2").innerText();
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
+  await page.click("#player [data-ytlink]");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
+  const seedKey = Object.keys(SEED).find((k) => SEED[k].title === t);
+  const seedSung = SEED[seedKey].sung || 0;
+  await ytSet(page, { t: 115, st: 1 });
+  await page.click('#pl-band [data-yc="fwd"]'); // saut vers 125 s, le lecteur n'a pas encore répondu
+  await ytSet(page, { t: 116, st: 1 }); // rapport antérieur au saut : ne doit pas lever le garde-fou
+  await ytSet(page, { t: 125, st: 1 }); // le temps rejoint la cible, sans lecture qui avance ensuite : ne compte pas
+  await page.waitForTimeout(300);
+  check((await songsOf(page))[seedKey].sung === seedSung, "un saut de +10 s au-delà des deux tiers ne doit pas compter la chanson sans lecture réelle après le saut");
+  await ctx.close();
+});
+
 test("Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et mouvement réduit", async ({ base }) => {
   // ----- téléphone couché (écran tactile) 844×390 : la vidéo dans son cadre d'ampoules occupe tout l'écran, menu au toucher -----
   {
