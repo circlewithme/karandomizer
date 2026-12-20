@@ -294,7 +294,7 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .tv input:focus,.tv select:focus,.tv textarea:focus{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px;box-shadow:var(--focus-ring);transform:none}
 .tv .btn:focus{box-shadow:var(--btn-relief-secondaire),var(--focus-ring)}
 .tv .btn.main:focus,.tv .btn[aria-pressed=true]:focus,.tv .btn.yt:focus{box-shadow:var(--btn-relief-principal),var(--focus-ring)}
-.tv .frow-h:focus,.tv .fswitch:focus,.tv .fline:focus,.tv .list .card:focus,.tv .dzrow:focus{outline:0;box-shadow:inset 0 0 0 var(--border-width-strong) var(--focus-ring-color);transform:none}
+.tv .frow-h:focus,.tv .fswitch:focus,.tv .fline:focus,.tv .list .card:focus{outline:0;box-shadow:inset 0 0 0 var(--border-width-strong) var(--focus-ring-color);transform:none}
 /* aucun halo sur les conteneurs (un conteneur défilant peut recevoir le focus dans la WebView Android) */
 .tv div:focus,.tv nav:focus,.tv header:focus,.tv main:focus,.tv section:focus,.tv form:focus,.tv ul:focus,.tv ol:focus,.tv svg:focus,.tv [tabindex="-1"]:focus{outline:0!important;box-shadow:none!important;transform:none!important}
 /* onglets du haut en télé : anneau à l'intérieur du bouton, sans agrandissement, 24 px entre deux onglets */
@@ -305,8 +305,8 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .tv{scroll-padding:var(--layout-tv-safe);scroll-padding-top:calc(var(--space-2) * 2 + var(--control-height) + var(--space-2))}
 .tv:has(#preview-bar:not([hidden])){scroll-padding-top:calc(var(--layout-tv-safe-y) + var(--space-2) * 2 + var(--control-height) + var(--space-2))}
 /* télé : 24 px entre deux éléments sélectionnables, pour que le halo de 8 px ne touche pas le voisin */
-.tv .ctrow,.tv .actions,.tv .grid2,.tv .results .acts,.tv .dzlist,.tv .emptystate,.tv .addzone,.tv .ideas,.tv .results li{gap:var(--space-5)}
-.tv .panel,.tv .ytsaved,.tv .ytsaved li,.tv .ffoot{gap:var(--space-5)}
+.tv .ctrow,.tv .actions,.tv .grid2,.tv .results .acts,.tv .emptystate,.tv .addzone,.tv .ideas,.tv .results li{gap:var(--space-5)}
+.tv .panel,.tv .ytsaved,.tv .ffoot{gap:var(--space-5)}
 .tv .ffoot{position:static;margin:var(--space-4) 0 0;padding:0;background:none}
 .tv .sheet .box{gap:var(--space-4)}
 .tv .sheet .box .actions,.tv .sheet .box .filters,.tv .sheet .box .row2,.tv .sheet .box .chips{gap:var(--space-5)}
@@ -1295,7 +1295,10 @@ label.sect{cursor:pointer}
 .ytplrow .pill .ic{width:var(--space-5);height:var(--space-5)}
 /* Options développeur */
 .devrow{display:grid;gap:var(--space-3)}
-.devrow .field{margin:0}
+.devfield{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.devfield .field{margin:0}
+#pv-msg{margin:0;font-size:var(--text-size-1);font-weight:var(--weight-strong);color:var(--state-error);line-height:var(--leading-normal)}
+#pv-msg:empty{display:none}
 .devrow .btn{width:100%}
 .devhide{align-self:flex-start;min-height:var(--target-touch)}
 @media(min-width:1024px) and (pointer:fine){

@@ -893,9 +893,10 @@ async function importText(text){
     if(data!==null){
       const list=Array.isArray(data)?data:data&&Array.isArray(data.songs)?data.songs:null;
       if(!list){$('#imp-msg').textContent='Ce fichier n\'est pas une sauvegarde de Kararoulette.';return 0}
+      if(!list.length){$('#imp-msg').textContent='Aucune chanson trouvée dans ce fichier.';return 0}
       const ok=await askYesNo('Restaurer cette sauvegarde ? Les chansons du fichier seront ajoutées ou mises à jour dans tes chansons.',{yes:'Restaurer',no:'Annuler'});
       if(!ok){$('#imp-msg').textContent='Restauration annulée.';return 0}
-      const n=restoreJSON(data);if(n<0)$('#imp-msg').textContent='Ce fichier n\'est pas une sauvegarde de Kararoulette.';return Math.max(n,0);
+      return restoreJSON(data);
     }
   }
   const msg=$('#imp-msg'),{n,dup}=addRows(parseImport(text));
@@ -1950,9 +1951,9 @@ function partyReset(){if(partyBusy){skipAnim=true;resetPending=true;return}doPar
 let askNo=null;
 function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{};return new Promise(res=>{
   const d=document.createElement('div');d.className='ask';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
-  // texte en deux parties comme la maquette : la question (titre), puis l'explication si elle est là
-  const m=String(text).match(/^(.*?\?)\s+(.+)$/);
-  const body=m?'<div class="win-h">'+esc(m[1])+'</div><div class="win-sub">'+esc(m[2])+'</div>':'<div class="win-h">'+esc(text)+'</div>';
+  let body;
+  if(opts.title!==undefined)body='<div class="win-h">'+esc(opts.title)+'</div>'+(opts.sub?'<div class="win-sub">'+esc(opts.sub)+'</div>':'');
+  else{const m=String(text).match(/^(.*?\?)\s+(.+)$/);body=m?'<div class="win-h">'+esc(m[1])+'</div><div class="win-sub">'+esc(m[2])+'</div>':'<div class="win-h">'+esc(text)+'</div>'}
   const row=opts.danger
     ?'<div class="ask-row col"><button class="btn danger" type="button" data-ask="1"><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg>'+esc(opts.yes||'Retirer')+'</button><button class="btn main" type="button" data-ask="0">'+esc(opts.no||'Garder')+'</button></div>'
     :'<div class="ask-row"><button class="btn" type="button" data-ask="0">'+esc(opts.no||'Non')+'</button><button class="btn main" type="button" data-ask="1">'+esc(opts.yes||'Oui')+'</button></div>';
@@ -3462,10 +3463,12 @@ function renderYtSaved(){
 async function forgetYtSaved(i){
   if(ytImpBusy)return;
   const p=ytSaved[i];if(!p)return;
-  const ok=await askYesNo('Oublier « '+p.name+' » ? Elle ne sera plus listée dans Importer (tu pourras la réimporter en te connectant à Google).',{yes:'Oublier',no:'Garder',danger:true});
+  const ok=await askYesNo('',{title:'Oublier « '+p.name+' » ?',sub:'Elle ne sera plus listée dans Importer (tu pourras la réimporter en te connectant à Google).',yes:'Oublier',no:'Garder',danger:true});
   if(!ok)return;
   const idx=ytSaved.findIndex(x=>x.id===p.id);if(idx<0)return;
   ytSaved.splice(idx,1);saveYtSaved();renderYtSaved();
+  const next=[...document.querySelectorAll('#yt-saved [data-ytforget]')][idx]||$('#imp-yt');
+  if(next)try{next.focus({preventScroll:true})}catch(e){}
 }
 async function ytUpdate(which){
   if(ytImpBusy)return;const list=which==='all'?ytSaved.slice():[ytSaved[+which]].filter(Boolean);if(!list.length)return;
@@ -3750,11 +3753,17 @@ if(app){
 const bar=$('#preview-bar');
 if(bar&&essai){bar.hidden=false;bar.querySelector('a').href='https://'+PROD+(document.documentElement.classList.contains('tv')?'/?tv=1':'/')}
 // dans Réglages : ouvrir l'aperçu d'une demande de fusion (numéro) ; sur la télé, le retour se fait par le bandeau
-const pv=$('#pv-open'),pn=$('#pv-num');
+const pv=$('#pv-open'),pn=$('#pv-num'),pvm=$('#pv-msg');
 if(pv&&pn){
   let n='';try{n=localStorage.getItem('karaoke-preview')||''}catch(e){}
   pn.value=n||'';
-  pv.addEventListener('click',()=>{const v=(pn.value||'').replace(/\D/g,'');if(!v)return;try{localStorage.setItem('karaoke-preview',v)}catch(e){}
-    location.href='https://deploy-preview-'+v+'--karandomizer.netlify.app/'+(document.documentElement.classList.contains('tv')?'?tv=1':'')});
+  const say=t=>{if(pvm)pvm.textContent=t||''};
+  pn.addEventListener('input',()=>say(''));
+  pv.addEventListener('click',()=>{
+    const raw=(pn.value||'').trim(),v=raw.replace(/\D/g,'');
+    if(!v||raw!==v||+v<=0){say('Entre le numéro de la demande.');try{pn.focus()}catch(e){}return}
+    say('');try{localStorage.setItem('karaoke-preview',v)}catch(e){}
+    location.href='https://deploy-preview-'+v+'--karandomizer.netlify.app/'+(document.documentElement.classList.contains('tv')?'?tv=1':'');
+  });
 }}
 }

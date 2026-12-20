@@ -1505,6 +1505,7 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
   await page.waitForSelector(".ask");
   await page.click('.ask [data-ask="1"]');
   await until(() => page.locator("#yt-saved").isHidden(), 4000, "playlist oubliée");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "imp-yt"), "focus sur « Une playlist YouTube » après oubli");
   await page.reload();
   await openProfSec(page, "importer");
   check(await page.locator("#yt-saved").isHidden(), "la playlist oubliée ne doit pas revenir après rechargement");
@@ -3021,7 +3022,13 @@ test("Profil : Options développeur cachées (7 appuis sur Version), aperçu et 
   await page.click("#prof-sec-apropos [data-pback]");
   await page.click('#prof-side [data-psec="dev"]');
   await page.waitForSelector("#prof-sec-dev:not([hidden])");
+  await page.click("#pv-open");
+  await until(async () => /Entre le numéro de la demande\./.test(await page.locator("#pv-msg").innerText()), 2000, "message pour numéro vide");
+  await page.fill("#pv-num", "abc");
+  await page.click("#pv-open");
+  check(/Entre le numéro de la demande\./.test(await page.locator("#pv-msg").innerText()), "message clair attendu pour un numéro invalide");
   await page.fill("#pv-num", "12");
+  check((await page.locator("#pv-msg").innerText()).trim() === "", "le message doit s'effacer quand on tape un numéro");
   await ctx.route("https://deploy-preview-12--karandomizer.netlify.app/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<p>aperçu</p>" }));
   await Promise.all([page.waitForURL("https://deploy-preview-12--karandomizer.netlify.app/"), page.click("#pv-open")]);
   check(page.url() === "https://deploy-preview-12--karandomizer.netlify.app/", "adresse d'aperçu attendue : " + page.url());
