@@ -1318,6 +1318,8 @@ $('#sg-list').addEventListener('click',e=>{
 const FB_VER='13.2.0';
 const FIREBASE={apiKey:'AIzaSyCSd64SAaSv7iFs9GCx-9EU6WftczLcmks',authDomain:'kararoulette.firebaseapp.com',projectId:'kararoulette',appId:'1:1087881384201:web:05f59c9523116f232383d8'}; // réglages publics du projet Firebase (pas des secrets)
 const TEST=/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&window.KARA_TEST||null; // simulateur, seulement en local
+// hasard du jeu et du tirage : Math.random par défaut, forçable dans les tests (window.KARA_TEST.rand, en local seulement)
+function rnd(){try{if(TEST&&typeof TEST.rand==='function'){const v=+TEST.rand();if(isFinite(v))return Math.min(.999999,Math.max(0,v))}}catch(e){}return Math.random()}
 const FBCONF=TEST?TEST.config:FIREBASE;
 const canSync=/^https?:$/.test(location.protocol)&&!!FBCONF.apiKey;
 let fb=null,fbLoading=null,fbUser=null,fbUnsub=null,fbRef=null,accBusy=false,liveOk=false,pulling=null,creating=false,remoteLoaded=false;
@@ -1633,8 +1635,8 @@ function renderProf(){
 }
 function openProfSection(sec){
   if(tvUi()){if(!tvProf.open)openTvProf();return}
-  if(pcTwo()){profState.pcSec=sec;renderProf();scrollTo(0,0);return}
-  profState.sec=sec;renderProf();scrollTo(0,0);
+  if(pcTwo()){profState.pcSec=sec;if(sec==='dev')renderJeuCfg();renderProf();scrollTo(0,0);return}
+  profState.sec=sec;if(sec==='dev')renderJeuCfg();renderProf();scrollTo(0,0);
   const b=$('#prof-pane .prof-sec:not([hidden]) [data-pback]');if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
 function profBack(){
@@ -1966,6 +1968,27 @@ function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{
   document.addEventListener('keydown',key,true);
   document.body.appendChild(d);d.querySelector('[data-ask="0"]').focus();
 })}
+/* fenêtre simple du moteur de jeu (#32) : carte défi, jokers, choix, podium… ; Échap / Retour = annuler */
+let gDlg=null;
+function gameDialog(o){
+  o=o||{};
+  return new Promise(res=>{
+    if(askNo){res(null);return}
+    const d=document.createElement('div');d.className='ask gcard'+(o.cls?' '+o.cls:'');d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
+    const btns=o.buttons||[{label:'OK',value:'ok',main:true}];
+    const row='<div class="ask-row'+(o.col?' col':'')+'">'+btns.map((b,i)=>'<button class="btn'+(b.main?' main':'')+(b.cls?' '+b.cls:'')+'" type="button" data-gd="'+i+'">'+esc(b.label)+'</button>').join('')+'</div>';
+    d.innerHTML='<div class="ask-box">'+(o.title?'<div class="win-h">'+esc(o.title)+'</div>':'')+(o.text?'<div class="win-sub">'+esc(o.text)+'</div>':'')+(o.html||'')+row+'</div>';
+    const prev=document.activeElement,escVal=o.esc!==undefined?o.esc:null;
+    const end=v=>{if(!gDlg||gDlg.d!==d)return;d.remove();document.removeEventListener('keydown',key,true);askNo=null;gDlg=null;try{prev&&prev.focus&&prev.focus({preventScroll:true})}catch(e){}res(v)};
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(escVal)}};
+    gDlg={d,end};
+    askNo=()=>end(escVal);
+    d.addEventListener('click',e=>{const b=e.target.closest('button[data-gd]');if(!b)return;const x=btns[+b.dataset.gd];if(x)end(x.value)});
+    document.addEventListener('keydown',key,true);
+    document.body.appendChild(d);
+    const f=d.querySelector('.btn.main')||d.querySelector('button[data-gd]');if(f)try{f.focus({preventScroll:true})}catch(e){}
+  });
+}
 function partyEnsure(){
   if(!party)party={people:[],round:[],done:[],cur:null,started:new Date().toISOString()};
   if(/^dz:\d/.test(party.source||'')){party.pls=[party.source.slice(3)];party.source='pl'}
@@ -1973,6 +1996,7 @@ function partyEnsure(){
   const me=party.people.find(p=>p.kind==='me');
   const myName=profile?profile.pseudo:'Toi';
   if(!me)party.people.unshift({id:'me',kind:'me',name:myName});else me.name=myName;
+  gameEnsure();
   partySave();
 }
 const songKey=s=>norm(stripVersions(s.title))+'|'+norm(s.artist);
@@ -2110,7 +2134,7 @@ function nextSinger(){
   if(!cand.length){party.round=[];cand=party.people.slice()}
   const lastP=party.done.length?party.done[party.done.length-1].p:null;
   if(cand.length>1)cand=cand.filter(p=>p.id!==lastP);
-  return cand[Math.floor(Math.random()*cand.length)];
+  return cand[Math.floor(rnd()*cand.length)];
 }
 /* --- jeu de soirée : moteur prévu en #32/#33 ; l'appli lit seulement les scores et les jokers s'ils existent --- */
 const modeLabel=m=>({tranquille:'Tranquille',show:'Show',delire:'Délire'})[m]||'';
@@ -2122,8 +2146,7 @@ function gameScores(){
   return raw.map(([id,v])=>{
     const p=party.people.find(x=>x.id===id)||party.people.find(x=>x.id===(v&&(v.p||v.id)));if(!p)return null;
     const pts=typeof v==='number'?v:+(((v&&(v.pts!==undefined?v.pts:v.points!==undefined?v.points:v.score))||0))||0;
-    let jk=v&&typeof v==='object'?(v.jokers!==undefined?v.jokers:v.jk):0;if(Array.isArray(jk))jk=jk.length;
-    return {p,pts,jokers:Math.max(0,+jk||0)};
+    return {p,pts,jokers:jokersOf(p)};
   }).filter(Boolean).sort((a,b)=>b.pts-a.pts);
 }
 function jokersOf(p){
@@ -2131,6 +2154,221 @@ function jokersOf(p){
   if(g.jokers&&typeof g.jokers==='object')v=g.jokers[p.id]!==undefined?g.jokers[p.id]:g.jokers[p.uid];
   if(v===undefined||v===null){const s=g.scores&&(Array.isArray(g.scores)?g.scores.find(x=>x&&(x.id===p.id||x.p===p.id)):g.scores[p.id]);if(s&&typeof s==='object')v=s.jokers!==undefined?s.jokers:s.jk}
   if(Array.isArray(v))v=v.length;return Math.max(0,+v||0);
+}
+/* --- moteur de jeu (#32) : points, jokers, défis et rebondissements à plusieurs (2 personnes et plus) --- */
+const GAME_PTS={chanter:10,defi:20,decouverte:10,courage:5,bonus:10};
+const DEFIS={
+  scene:[
+    'Chante le refrain en chuchotant, version intimiste.',
+    'Chante le dernier refrain comme un chanteur d\'opéra.',
+    'Chante un couplet avec toute l\'émotion du monde, comme si tu allais pleurer.',
+    'Fais une chorégraphie sur le refrain.',
+    'Fais chanter le refrain au public.',
+    'Fais lever tout le monde au dernier refrain.',
+    'Présente la chanson comme un animateur de télé avant de commencer.',
+    'Fais applaudir le public en rythme.',
+    'Entre sur « scène » comme une rock star.',
+    'Termine par un salut de théâtre et un « Merci ! » comme au Zénith.',
+    'Chante comme si c\'était la chanson de ta vie.',
+    'Fais une dédicace avant de commencer.',
+    'Chante comme un crooner de Las Vegas, avec un clin d\'œil à chaque phrase.',
+    'Chante en mode comédie musicale : raconte l\'histoire avec les mains et le visage.',
+    'Descends dans le public et chante un couplet au milieu des gens.',
+    'Tiens la dernière note le plus longtemps possible.',
+    'Choisis un choriste dans le public pour le refrain.',
+  ],
+  delire:[
+    'Chante un couplet avec un accent (belge, québécois, marseillais…).',
+    'Chante le refrain en faisant l\'écho de toi-même.',
+    'Chante comme un chanteur de metal, voix saturée et headbang compris.',
+    'Chante comme un commentateur de foot surexcité.',
+    'Chaque fois que le public tape dans ses mains, passe de la voix la plus aiguë à la plus grave (et inversement).',
+    'Mime les paroles d\'un couplet sans chanter : le public chante à ta place.',
+    'Statue ! Quand le public crie « Statue ! », tu te figes ; tu repars quand il crie « Go ! ».',
+    'Remplace un mot du refrain par « banane » à chaque fois.',
+    'Chante un couplet en te pinçant le nez.',
+    'Chante comme un robot.',
+    'Chante en sautant sur place pendant le refrain.',
+    'Chante comme si tu avais 4 ans.',
+    'Chante comme une diva capricieuse : interromps-toi pour te plaindre de la lumière, du public, du micro.',
+    'Chante comme si tu avais respiré de l\'hélium.',
+    'Chante comme un pirate, avec des « Arrr ! » à la fin de chaque phrase.',
+    'Fais la poule pendant tout le refrain.',
+    'Après chaque refrain, trouve une rime improvisée avec le prénom de quelqu\'un du public.',
+    'Chante comme le grand méchant d\'un film, avec un rire diabolique entre les phrases.',
+    'Chante en berceuse, pour endormir tout le public.',
+    'Chante comme un super-héros qui sauve le monde, pose héroïque à chaque refrain.',
+    'La ferme en chœur : le public fait les chœurs en cris d\'animaux (meuh, ouaf, cot-cot) pendant le refrain.',
+  ]};
+const JOKER_TYPES=['autre','choix','ami','bouclier'];
+const JOKER_LABEL={autre:'Autre chanson',choix:'Au choix',ami:'Appel à un ami',bouclier:'Bouclier'};
+const JOKER_HELP={
+  autre:'Retire une autre chanson, pour le même chanteur.',
+  choix:'L\'appli propose 3 chansons : tu choisis celle que tu chantes.',
+  ami:'Un autre participant chante en duo avec toi : tous les deux gagnent les points.',
+  bouclier:'Refuse le défi tiré sans perdre de points : la chanson se chante sans défi.'
+};
+const REBOND_TYPES=['mystere','cadeau','relais','choeur','blindtest','roue','vol'];
+const REBONDS={
+  mystere:{name:'Chanson mystère',text:'Le titre et l\'artiste restent cachés jusqu\'au démarrage de la vidéo.'},
+  cadeau:{name:'Le cadeau',text:'Offre ta chanson à quelqu\'un d\'autre : cette personne la chante et gagne 10 points de bonus.'},
+  relais:{name:'Relais',text:'Une deuxième personne alterne les couplets avec toi : toutes les deux gagnent les points.'},
+  choeur:{name:'Tous en chœur',text:'Tout le monde chante : chacun gagne les points de chant.'},
+  blindtest:{name:'Blind test',text:'Écoute l\'extrait de 10 secondes : le premier qui donne le titre gagne 10 points, puis la personne tirée chante.'},
+  roue:{name:'Roue de la fortune',text:'Tente ta chance : +5, +10, +20, un joker ou perdu.'},
+  vol:{name:'Vol de joker',text:'Prends un joker au hasard à quelqu\'un d\'autre.'}
+};
+const JEU_DEF={defisShow:4,rebShow:5,defisDelire:1,rebDelire:6,suite:true};
+let jeuCfg=Object.assign({},JEU_DEF);
+try{const o=JSON.parse(localStorage.getItem('karaoke-jeu')||'{}');if(o&&typeof o==='object'){
+  for(const k of ['defisShow','rebShow','defisDelire','rebDelire'])if(typeof o[k]==='number'&&isFinite(o[k])&&o[k]>=0)jeuCfg[k]=Math.floor(o[k]);
+  if(typeof o.suite==='boolean')jeuCfg.suite=o.suite;
+}}catch(e){}
+function jeuSave(){try{localStorage.setItem('karaoke-jeu',JSON.stringify(jeuCfg))}catch(e){}}
+function jeuReset(){jeuCfg=Object.assign({},JEU_DEF);jeuSave()}
+const JEU_FIELDS=[['gc-defshow','defisShow'],['gc-rebshow','rebShow'],['gc-defdelire','defisDelire'],['gc-rebdelire','rebDelire']];
+function showJeuMsg(t){const m=$('#gc-msg');if(m)m.textContent=t}
+function renderJeuCfg(){
+  for(const [id,k] of JEU_FIELDS){const e=$('#'+id);if(e&&document.activeElement!==e)e.value=String(jeuCfg[k])}
+  const c=$('#gc-suite');if(c)c.checked=!!jeuCfg.suite;
+}
+for(const [id,k] of JEU_FIELDS){const e=$('#'+id);if(e)e.addEventListener('change',()=>{
+  const raw=String(e.value).trim(),v=raw===''?NaN:Math.floor(+raw);
+  if(!isFinite(v)||v<0){e.value=String(jeuCfg[k]);showJeuMsg('Entre un nombre (0 = jamais).');return}
+  jeuCfg[k]=Math.min(99,v);jeuSave();e.value=String(jeuCfg[k]);showJeuMsg('Réglage enregistré sur cet appareil.');
+})}
+{const c=$('#gc-suite');if(c)c.addEventListener('change',()=>{jeuCfg.suite=!!c.checked;jeuSave();showJeuMsg('Réglage enregistré sur cet appareil.')});
+const r=$('#gc-reset');if(r)r.addEventListener('click',()=>{jeuReset();renderJeuCfg();showJeuMsg('Valeurs par défaut revenues.')});
+renderJeuCfg();}
+// party.game : mode, points par personne, jokers par personne (types), défis déjà tirés, type de la dernière chanson, compteur
+function gameEnsure(){
+  if(!party)return;
+  if(party.people.length<2){if(party.game)delete party.game;return}
+  let g=party.game;
+  if(!g||typeof g!=='object')g=party.game={mode:'show',scores:{},jokers:{},defis:[],last:'',seenDefis:{scene:[],delire:[]},nb:0};
+  if(!['tranquille','show','delire'].includes(g.mode))g.mode='show';
+  if(!g.scores||typeof g.scores!=='object'||Array.isArray(g.scores))g.scores={};
+  if(!g.jokers||typeof g.jokers!=='object'||Array.isArray(g.jokers))g.jokers={};
+  if(!g.seenDefis||typeof g.seenDefis!=='object'||Array.isArray(g.seenDefis))g.seenDefis={scene:[],delire:[]};
+  if(!Array.isArray(g.seenDefis.scene))g.seenDefis.scene=[];
+  if(!Array.isArray(g.seenDefis.delire))g.seenDefis.delire=[];
+  if(!Array.isArray(g.defis))g.defis=[];
+  if(typeof g.last!=='string')g.last='';
+  if(typeof g.nb!=='number'||!isFinite(g.nb))g.nb=0;
+  const ids=new Set(party.people.map(p=>p.id));
+  for(const k of Object.keys(g.scores))if(!ids.has(k))delete g.scores[k];
+  for(const k of Object.keys(g.jokers))if(!ids.has(k))delete g.jokers[k];
+  for(const p of party.people){
+    if(typeof g.scores[p.id]!=='number'||!isFinite(g.scores[p.id]))g.scores[p.id]=0;
+    if(!Array.isArray(g.jokers[p.id]))g.jokers[p.id]=['autre'];
+    else g.jokers[p.id]=g.jokers[p.id].filter(t=>JOKER_LABEL[t]).slice(0,3);
+  }
+}
+function gameAward(pid,pts){
+  if(!gameOn()||!pid||!pts)return 0;
+  const g=party.game;if(typeof g.scores[pid]!=='number'||!isFinite(g.scores[pid]))g.scores[pid]=0;
+  g.scores[pid]+=pts;return pts;
+}
+function gameHasJoker(p,type){
+  if(!gameOn()||!p)return false;
+  const a=party.game.jokers[p.id];return Array.isArray(a)&&a.includes(type);
+}
+function gameListJokers(p){
+  if(!gameOn()||!p)return[];
+  const a=party.game.jokers[p.id];return Array.isArray(a)?a.slice():[];
+}
+function gameGiveJoker(pid,type){
+  if(!gameOn()||!pid)return'';
+  const g=party.game,id=typeof pid==='string'?pid:pid.id;
+  if(!g.jokers||typeof g.jokers!=='object')g.jokers={};
+  const arr=Array.isArray(g.jokers[id])?g.jokers[id]:[];
+  if(arr.length>=3)return'';
+  const t=type&&JOKER_LABEL[type]?type:JOKER_TYPES[Math.floor(rnd()*JOKER_TYPES.length)];
+  arr.push(t);g.jokers[id]=arr;return t;
+}
+function gameUseJoker(pid,type){
+  if(!gameOn()||!pid)return false;
+  const g=party.game,id=typeof pid==='string'?pid:pid.id;
+  const arr=g.jokers&&g.jokers[id];if(!Array.isArray(arr))return false;
+  const i=arr.indexOf(type);if(i<0)return false;
+  arr.splice(i,1);return true;
+}
+function gamePickDefi(){
+  const g=party.game,list=g.mode==='delire'?'delire':'scene',arr=DEFIS[list];
+  if(!g.seenDefis||typeof g.seenDefis!=='object')g.seenDefis={scene:[],delire:[]};
+  let seen=Array.isArray(g.seenDefis[list])?g.seenDefis[list].filter(i=>Number.isInteger(i)&&i>=0&&i<arr.length):[];
+  if(seen.length>=arr.length)seen=[];
+  const avail=arr.map((_,i)=>i).filter(i=>!seen.includes(i));
+  if(!avail.length)return'';
+  const idx=avail[Math.floor(rnd()*avail.length)];
+  g.seenDefis[list]=[...seen,idx];g.defis=[...(Array.isArray(g.defis)?g.defis:[]),idx];
+  return arr[idx];
+}
+function gamePickRebond(p){
+  const g=party.game,others=party.people.filter(x=>x.id!==p.id);
+  const canVol=others.some(x=>jokersOf(x)>0)&&jokersOf(p)<3;
+  const types=REBOND_TYPES.filter(t=>t!=='vol'||canVol);
+  const type=types[Math.floor(rnd()*types.length)],r={type};
+  if(type==='cadeau')r.to=null;
+  else if(type==='relais'){const o=others[Math.floor(rnd()*others.length)];r.other=o?o.id:''}
+  else if(type==='blindtest')r.winner=null;
+  else if(type==='roue')r.result=null;
+  else if(type==='vol'){
+    const cands=others.filter(x=>jokersOf(x)>0);
+    const victim=cands[Math.floor(rnd()*cands.length)];
+    if(victim){
+      const a=g.jokers[victim.id],ji=Math.floor(rnd()*a.length),jt=a[ji];
+      if(gameGiveJoker(p.id,jt)){a.splice(ji,1);r.from=victim.id;r.joker=jt}
+      else r.type='mystere'; // joker plein : repli simple (ne devrait pas arriver, vol exclu à 3 jokers)
+    }else r.type='mystere';
+  }
+  return r;
+}
+// selon le mode et les fréquences (réglages du jeu) : 'normal', 'defi' ou 'rebond' ; jamais les deux sur la même chanson
+function gamePickSpecial(){
+  if(!gameOn())return'normal';
+  const g=party.game,mode=g.mode||'show';
+  if(mode==='tranquille'){g.last='normal';return'normal'}
+  if(mode==='show'&&jeuCfg.suite&&g.last&&g.last!=='normal'){g.last='normal';return'normal'}
+  const reb=jeuCfg[mode==='show'?'rebShow':'rebDelire'],def=jeuCfg[mode==='show'?'defisShow':'defisDelire'];
+  let kind='normal';
+  if(reb>0&&rnd()<1/reb)kind='rebond';
+  else if(def>0&&rnd()<1/def)kind='defi';
+  g.last=kind;g.nb=(g.nb||0)+1;
+  return kind;
+}
+// la personne n'a jamais chanté cette chanson (moi : compteur sung ; ami : son catalogue ; invité : chansons déjà chantées ce soir)
+function gameDiscovery(p,c){
+  const k=c.key||songKey(c);
+  if(p.kind==='me'){const s=(c.id&&songs[c.id])||all().find(x=>songKey(x)===k);return !s||!(s.sung>0)}
+  if(p.kind==='friend'){const m=(partyCats[p.uid]||[]).find(x=>songKey(x)===k);return !m||!(m.sung>0)}
+  return !party.done.some(d=>d.key===k);
+}
+// points d'une chanson comptée (aux deux tiers) : chanter, découverte, défi réussi, bonus éventuel ; joker gagné par défi réussi
+function gameRewardSong(){
+  if(!gameOn()||!party.cur)return[];
+  const c=party.cur,g=party.game,p=party.people.find(x=>x.id===c.p);
+  if(!p||(g.mode||'show')==='tranquille')return[];
+  const rb=c.rebond||{};
+  let ids=[p.id];const bonus={};
+  if(rb.type==='cadeau')bonus[p.id]=(bonus[p.id]||0)+GAME_PTS.bonus;
+  else if(rb.type==='relais'&&rb.other)ids=[p.id,rb.other];
+  else if(rb.type==='choeur')ids=party.people.map(x=>x.id);
+  if(c.duo&&!ids.includes(c.duo)&&party.people.some(x=>x.id===c.duo))ids=[...ids,c.duo];
+  const gain=[];
+  for(const id of new Set(ids)){
+    const q=party.people.find(x=>x.id===id);if(!q)continue;
+    let pts=GAME_PTS.chanter;
+    if(gameDiscovery(q,c))pts+=GAME_PTS.decouverte;
+    if(c.defi)pts+=GAME_PTS.defi;
+    if(bonus[id])pts+=bonus[id];
+    if(!pts)continue;
+    gameAward(id,pts);
+    const row={p:q,pts};
+    if(c.defi&&jokersOf(q)<3){const t=gameGiveJoker(id);if(t)row.joker=t}
+    gain.push(row);
+  }
+  return gain;
 }
 // noms affichés (tutoiement) : « Toi » pour moi, le prénom sinon, le pseudo s'il existe
 function whoName(p){if(!p)return'';if(p.kind==='me')return profile&&profile.pseudo?profile.pseudo:'Toi';return p.name||''}
@@ -2146,8 +2384,9 @@ function updateChrome(){updateHomeBar();renderRank()}
 /* mini-classement de l'accueil : seulement quand le moteur de jeu a créé party.game.scores */
 function renderRank(){
   const el=$('#rank-wrap'),root=$('#tirage');if(!el)return;
-  const rows=(!partyBusy&&party&&!party.cur)?gameScores():null;
-  const on=!!(rows&&rows.length);
+  const g=party&&party.game;
+  const rows=(!partyBusy&&party&&!party.cur&&g&&(g.mode||'show')!=='tranquille')?gameScores():null;
+  const on=!!(rows&&rows.length&&rows.some(r=>r.pts>0));
   el.hidden=!on;if(root)root.classList.toggle('has-rank',on);
   if(!on){el.innerHTML='';return}
   const max=Math.max(1,...rows.map(r=>r.pts));
@@ -2180,18 +2419,29 @@ async function partyDraw(pid,sameSinger){
       const seen0=new Set(party.seen||[]);let base=pool.filter(s=>!seen0.has(songKey(s)));if(!base.length){const ks=new Set(pool.map(songKey));party.seen=(party.seen||[]).filter(k=>!ks.has(k));base=pool}
       const have=['festif','energie','doux'].filter(m=>base.some(s=>s.mood===m));
       if(sameSinger&&party.cur&&MOODL[party.cur.wheel])wheelMood=party.cur.wheel;
-      else if(have.length){wheelMood=have[Math.floor(Math.random()*have.length)];if(!reduce){const sec=[];while(sec.length<6||sec.length%have.length)sec.push(...have);const idx=sec.map((m,i)=>m===wheelMood?i:-1).filter(i=>i>=0);await spinOn(sc,wheelMoods(sec),idx[Math.floor(Math.random()*idx.length)],'La roue choisit l\'ambiance')}}
+      else if(have.length){wheelMood=have[Math.floor(rnd()*have.length)];if(!reduce){const sec=[];while(sec.length<6||sec.length%have.length)sec.push(...have);const idx=sec.map((m,i)=>m===wheelMood?i:-1).filter(i=>i>=0);await spinOn(sc,wheelMoods(sec),idx[Math.floor(rnd()*idx.length)],'La roue choisit l\'ambiance')}}
       if(wheelMood)pool=pool.filter(s=>s.mood===wheelMood);
     }
     if(sameSinger&&party.cur&&pool.length>1)pool=pool.filter(s=>songKey(s)!==party.cur.key);
+    // « Autre chanson » : s'il ne reste que la chanson en cours dans cette ambiance, on reprend dans tout le pool
+    if(sameSinger&&party.cur&&pool.length===1&&pool[0]&&songKey(pool[0])===party.cur.key){
+      const alt=poolFor(p).filter(s=>songKey(s)!==party.cur.key);
+      if(alt.length){pool=alt;wheelMood=''}
+    }
     if(!party.round.includes(p.id))party.round.push(p.id);
     if(!pool.length){party.cur={p:p.id,none:true};partySave();return}
     // sans répétition : chaque chanson sort une fois avant de pouvoir revenir (party.seen)
     const seen=new Set(party.seen||[]);let fresh=pool.filter(s=>!seen.has(songKey(s)));
     if(!fresh.length){const ks=new Set(pool.map(songKey));party.seen=(party.seen||[]).filter(k=>!ks.has(k));fresh=pool}
-    const s=fresh[Math.floor(Math.random()*fresh.length)];
+    const s=fresh[Math.floor(rnd()*fresh.length)];
     const mine=all().find(x=>songKey(x)===songKey(s)),pl=plSource();
     const pick={p:p.id,key:songKey(s),id:p.kind==='me'&&mine?mine.id:null,pl:pl?'Deezer · '+dzName(s.plId):'',wheel:wheelMood,title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
+    // jeu de soirée (#32) : défi, rebondissement ou chanson normale selon le mode et les fréquences
+    if(gameOn()){
+      const kind=gamePickSpecial();
+      if(kind==='defi'){const d=gamePickDefi();if(d)pick.defi=d}
+      else if(kind==='rebond'){pick.rebond=gamePickRebond(p)}
+    }
     party.seen=[...(party.seen||[]),pick.key].slice(-3000);
     if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!(mkey(pick) in DZ_MOODS))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
     // 3. les titres défilent, ralentissent, puis « Et ce sera… » (22 images, comme avant la refonte)
@@ -2234,9 +2484,12 @@ function partyDone(){
   if(!party||!party.cur||party.cur.none)return;
   stopAudio();
   const c=party.cur,p=party.people.find(x=>x.id===c.p);
+  // moteur de jeu (#32) : points et jokers avant de compter la chanson (la découverte lit le compteur d'avant)
+  const gain=gameOn()?gameRewardSong():[];
   party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
   if(c.id&&songs[c.id])sung(c.id);
   party.cur=null;partySave();showScreen();renderParty();
+  if(gain&&gain.length)showToast(gain.length===1?'+'+gain[0].pts:gain.map(x=>whoName(x.p)+' +'+x.pts).join(' · '));
 }
 function partyScreen(sc){
   partyEnsure();
@@ -2257,12 +2510,14 @@ function partyScreen(sc){
   const game=gameOn();
   const jk=jokersOf(p);
   const actions=many
-    ?'<div class="res-actions row2">'+(game?'<button class="btn" type="button" data-pjokers>'+ic('cards')+'Jokers<span class="jk-count">'+jk+'</span></button>':'')+'<button class="btn" type="button" data-pskip>'+ic('skip-forward')+'Passer son tour</button></div>'
+    ?'<div class="res-actions row2">'+(game&&jk>0?'<button class="btn" type="button" data-pjokers>'+ic('cards')+'Jokers<span class="jk-count">'+jk+'</span></button>':'')+'<button class="btn" type="button" data-pskip>'+ic('skip-forward')+'Passer son tour</button></div>'
     :'<div class="res-actions"><button class="btn" type="button" data-pagain>'+ic('shuffle')+'Autre chanson</button></div>';
   const mine=(c.id&&songs[c.id])||(catKeys=null,inCatalogue(c.title,c.artist));
+  const myst=c.rebond&&c.rebond.type==='mystere'&&!c.rebond.revealed;
+  const gblock=game?(gameRebondHTML(c)+(c.duo&&partyPerson(c.duo)?'<div class="gcard-inline"><b>En duo</b><p>'+esc(whoName(partyPerson(c.duo)))+' chante avec toi : tous les deux gagnent les points.</p></div>':'')):'';
   const html=resultPill(p,many)
     +bulbsHTML(c)
-    +'<div class="rtitle-block"><h2 class="rtitle">'+esc(c.title)+'</h2><p class="rartist">'+esc(c.artist||'Artiste inconnu')+'</p></div>'
+    +'<div class="rtitle-block"><h2 class="rtitle">'+esc(myst?'???':c.title)+'</h2><p class="rartist">'+esc(myst?'???':c.artist||'Artiste inconnu')+'</p>'+gblock+'</div>'
     +'<div class="res-buttons"><button class="btn main" type="button" data-ytdraw>'+IC.play+'Lancer la vidéo</button>'+actions
     +(mine?'':'<button class="addcat" type="button" data-padd>'+IC.plus+'Ajouter à mes chansons</button>')+'</div>';
   const changed=setScreen(sc,'screen result'+(justDrawn?' win':''),html);
@@ -2343,6 +2598,171 @@ function addGuest(){
   inp.value='';partySave();renderParty();showScreen();
   if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='party-people'){renderPartySheet('people');const n=$('#p-guest');if(n)n.focus()}
 }
+/* --- écrans du jeu de soirée (#32) : jokers, choix de chanson, appel à un ami, rebondissements, podium --- */
+const ROUE_SECTORS=[{label:'+5',pts:5},{label:'+10',pts:10},{label:'+20',pts:20},{label:'Joker'},{label:'Perdu'}];
+function partyPerson(id){return party&&party.people?party.people.find(x=>x.id===id)||null:null}
+function wheelRoue(){
+  return ROUE_SECTORS.map((s,i)=>({label:s.label,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'var(--accent-contrast)',icon:'<text y="-92" text-anchor="middle" font-size="'+(s.label.length>3?22:28)+'" font-family="Bungee,Impact,sans-serif">'+esc(s.label)+'</text>',win:'<b>'+(s.pts?s.label+' points':s.label==='Joker'?'Un joker !':'Perdu…')+'</b>'}));
+}
+function makePick(p,s){
+  const mine=all().find(x=>songKey(x)===songKey(s)),pl=plSource();
+  return {p:p.id,key:songKey(s),id:p.kind==='me'&&mine?mine.id:null,pl:pl?'Deezer · '+dzName(s.plId):'',wheel:'',title:s.title,artist:s.artist||'',year:s.year||null,style:s.style||'',mood:s.mood||'',diff:s.diff,lang:s.lang||'',art:safeImg(s.art),link:/^https:\/\//.test(s.link||'')?s.link:'',from:p.kind==='guest'?'':p.name};
+}
+async function openJokers(){
+  if(!gameOn()||!party.cur)return;
+  const p=partyPerson(party.cur.p);if(!p)return;
+  const list=gameListJokers(p);
+  if(!list.length){showToast('Plus de joker pour cette chanson.');return}
+  const btns=list.map((t,i)=>({label:(i+1)+'. '+JOKER_LABEL[t]+' : '+JOKER_HELP[t],value:i})).concat([{label:'Fermer',value:null}]);
+  const i=await gameDialog({title:'Jokers de '+whoName(p),text:'Choisis un joker pour l\'utiliser.',buttons:btns,col:true,cls:'jokers'});
+  if(i===null||i===undefined)return;
+  const type=list[i];if(type)useJokerForCurrent(p,type);
+}
+async function useJokerForCurrent(p,type){
+  const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
+  if(type==='autre'){
+    if(!gameUseJoker(p.id,'autre'))return;
+    partySave();skipAnim=false;await partyDraw(p.id,true);return;
+  }
+  if(type==='choix'){openChoix(p);return}
+  if(type==='ami'){
+    const others=party.people.filter(x=>x.id!==p.id);
+    if(!others.length){showToast('Personne pour le duo.');return}
+    const j=await gameDialog({title:'Appel à un ami',text:'Avec qui chantes-tu en duo ?',buttons:others.map(o=>({label:whoName(o),value:o.id})).concat([{label:'Annuler',value:null}]),col:true});
+    if(j===null||j===undefined)return;
+    if(!party.cur||party.cur!==cur||!party.people.some(x=>x.id===j))return;
+    if(!gameUseJoker(p.id,'ami'))return;
+    cur.duo=j;partySave();showScreen();renderParty();return;
+  }
+  if(type==='bouclier'){
+    if(!cur.defi){showToast('Le bouclier sert quand un défi tombe.');return}
+    if(!gameUseJoker(p.id,'bouclier'))return;
+    delete cur.defi;partySave();showScreen();renderParty();
+  }
+}
+async function openChoix(p){
+  const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
+  const arr=poolFor(p).filter(s=>songKey(s)!==cur.key),out=[];
+  while(out.length<3&&arr.length){const i=Math.floor(rnd()*arr.length);out.push(arr.splice(i,1)[0])}
+  if(!out.length){showToast('Plus rien d\'autre à proposer.');return}
+  const k=await gameDialog({title:'Au choix',text:'Choisis la chanson que tu chantes :',buttons:out.map((s,i)=>({label:s.title+(s.artist?' — '+s.artist:''),value:i})).concat([{label:'Annuler',value:null}]),col:true});
+  if(k===null||k===undefined||!out[k])return;
+  if(!party.cur||party.cur!==cur)return;
+  if(!gameUseJoker(p.id,'choix'))return;
+  const s=out[k],pick=makePick(p,s);
+  stopAudio();party.seen=[...(party.seen||[]),pick.key].slice(-3000);
+  if(!party.round.includes(p.id))party.round.push(p.id);
+  party.cur=pick;partySave();showScreen();renderParty();
+  autoExtract(pick.title,pick.artist);
+}
+function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;c.rebond.ack=true;partySave();showScreen();renderParty()}
+function gameCadeau(to){
+  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='cadeau'||c.rebond.to)return;
+  const q=partyPerson(to);if(!q||to===c.p)return;
+  c.rebond.to=to;c.p=to;if(!party.round.includes(to))party.round.push(to);
+  if(q.kind==='me'&&!c.id){const m=all().find(x=>songKey(x)===c.key);if(m)c.id=m.id}
+  partySave();showScreen();renderParty();
+}
+let gBtTimer=null;
+async function gameBlindListen(){
+  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest')return;
+  stopAudio();
+  try{
+    const url=await previewFor(c.title,c.artist||'');
+    if(!party.cur||party.cur!==c)return;
+    if(!url){showToast('Pas d\'extrait trouvé pour cette chanson.');return}
+    const t=document.createElement('button');
+    playPreview(t,url);
+    clearTimeout(gBtTimer);gBtTimer=setTimeout(()=>{stopAudio();showToast('Extrait terminé : qui a le titre ?')},10000);
+  }catch(e){showToast('Extrait indisponible pour l\'instant.')}
+}
+function gameBlindWinner(id){
+  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
+  stopAudio();clearTimeout(gBtTimer);
+  const w=id?partyPerson(id):null;
+  c.rebond.winner=w?id:'';
+  if(w)gameAward(w.id,GAME_PTS.bonus);
+  partySave();showScreen();renderParty();
+  showToast(w?whoName(w)+' +'+GAME_PTS.bonus+' (blind test)':'Personne n\'a trouvé le titre.');
+}
+function gameRoueSet(i){
+  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='roue'||c.rebond.result)return;
+  const sec=ROUE_SECTORS[i]||ROUE_SECTORS[ROUE_SECTORS.length-1];
+  if(sec.pts){c.rebond.result={kind:'pts',pts:sec.pts};gameAward(c.p,sec.pts)}
+  else if(sec.label==='Joker'){const t=gameGiveJoker(c.p);c.rebond.result=t?{kind:'joker',joker:t}:{kind:'none'}}
+  else c.rebond.result={kind:'none'};
+  partySave();
+}
+async function gameSpinRoue(){
+  const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='roue'||c.rebond.result||partyBusy)return;
+  const i=Math.floor(rnd()*ROUE_SECTORS.length),sc=$('#screen');
+  if(prefersReduced()){gameRoueSet(i);showScreen();renderParty();return}
+  partyBusy=true;skipAnim=false;sc.setAttribute('aria-busy','true');updateChrome();
+  try{await spinOn(sc,wheelRoue(),i,'La roue de la fortune')}
+  finally{
+    partyBusy=false;sc.removeAttribute('aria-busy');
+    if(resetPending){resetPending=false;return}
+    gameRoueSet(i);showScreen();renderParty();
+  }
+}
+function gameRebondHTML(c){
+  const rb=c.rebond;if(!rb||!REBONDS[rb.type])return'';
+  const info=REBONDS[rb.type],name=info.name;
+  if(!rb.ack)return '<div class="gcard-inline" role="note"><b>Rebondissement · '+esc(name)+'</b><p>'+esc(info.text)+'</p><button class="btn small" type="button" data-gack>OK</button></div>';
+  if(rb.type==='cadeau'){
+    if(!rb.to){
+      const others=party.people.filter(x=>x.id!==c.p);
+      return '<div class="gcard-inline"><b>Le cadeau</b><p>À qui offres-tu la chanson ?</p><div class="gchoices">'+others.map(o=>'<button class="btn" type="button" data-gcadeau="'+esc(o.id)+'">'+esc(whoName(o))+'</button>').join('')+'</div></div>';
+    }
+    const to=partyPerson(rb.to);
+    return '<div class="gcard-inline"><b>Le cadeau</b><p>'+esc(to?whoName(to):'')+' chante la chanson et gagne 10 points de bonus.</p></div>';
+  }
+  if(rb.type==='relais')return '<div class="gcard-inline"><b>Relais</b><p>'+esc(info.text)+'</p></div>';
+  if(rb.type==='choeur')return '<div class="gcard-inline"><b>Tous en chœur</b><p>'+esc(info.text)+'</p></div>';
+  if(rb.type==='blindtest'){
+    if(rb.winner===null){
+      return '<div class="gcard-inline"><b>Blind test</b><p>'+esc(info.text)+'</p><div class="gchoices"><button class="btn" type="button" data-gblisten>'+IC.play+'Écouter l\'extrait (10 s)</button></div><p class="gq">Qui a le titre ?</p><div class="gchoices">'+party.people.map(o=>'<button class="btn" type="button" data-gbwinner="'+esc(o.id)+'">'+esc(whoName(o))+'</button>').join('')+'<button class="btn" type="button" data-gbwinner="">Personne</button></div></div>';
+    }
+    const w=rb.winner?partyPerson(rb.winner):null;
+    return '<div class="gcard-inline"><b>Blind test</b><p>'+esc(w?whoName(w)+' a trouvé le titre : +'+GAME_PTS.bonus:'Personne n\'a trouvé le titre.')+'</p></div>';
+  }
+  if(rb.type==='roue'){
+    if(!rb.result)return '<div class="gcard-inline"><b>Roue de la fortune</b><p>'+esc(info.text)+'</p><button class="btn main" type="button" data-groue>Lancer la roue</button></div>';
+    const r=rb.result,txt=r.kind==='pts'?'+'+r.pts+' points':r.kind==='joker'?'Un joker gagné : '+esc(JOKER_LABEL[r.joker]||''):'Perdu… rien cette fois.';
+    return '<div class="gcard-inline"><b>Roue de la fortune</b><p>'+txt+'</p></div>';
+  }
+  if(rb.type==='vol'){
+    const v=partyPerson(rb.from);
+    return '<div class="gcard-inline"><b>Vol de joker</b><p>Joker « '+esc(JOKER_LABEL[rb.joker]||rb.joker)+' » pris à '+esc(v?whoName(v):'quelqu\'un')+'.</p></div>';
+  }
+  if(rb.type==='mystere')return '<div class="gcard-inline"><b>Chanson mystère</b><p>'+esc(info.text)+'</p></div>';
+  return '';
+}
+async function startDrawVideo(){
+  const c=party&&party.cur;if(!c||c.none||partyBusy)return;
+  if(c.rebond&&c.rebond.type==='cadeau'&&!c.rebond.to){showToast('Choisis d\'abord à qui offrir la chanson.');return}
+  const p=partyPerson(c.p);if(!p)return;
+  if(c.defi){
+    const btns=[{label:'OK',value:'ok',main:true}];
+    if(gameHasJoker(p,'bouclier'))btns.push({label:'Refuser le défi (Bouclier)',value:'shield'});
+    const r=await gameDialog({title:'Ton défi',text:c.defi,html:'<p class="gcard-note">Réussi automatiquement si la vidéo est regardée aux deux tiers.</p>',buttons:btns});
+    if(r==='shield'){if(gameUseJoker(p.id,'bouclier')){delete c.defi;partySave();showScreen();renderParty()}}
+    else if(r!=='ok')return;
+    if(!party||party.cur!==c)return;
+  }
+  if(!party||!party.cur||party.cur!==c)return;
+  openPlayer(c,true);
+}
+function finishSoiree(){
+  if(!party){partyReset();return}
+  if(gameOn()&&(party.game.mode||'show')!=='tranquille'){
+    for(const p of party.people)gameAward(p.id,jokersOf(p)*GAME_PTS.courage);
+    partySave();
+    const rows=gameScores()||[];
+    const list=rows.map((r,i)=>'<li class="'+(i===0?'first':'')+'"><span class="pz-pos">'+(i===0?'1er':(i+1)+'e')+'</span>'+avatarHTML(personOf(r.p),'av32')+'<span class="pz-name">'+esc(whoName(r.p))+'</span><span class="pz-pts">'+r.pts+' pts</span></li>').join('');
+    gameDialog({title:'Podium',html:'<ol class="podium">'+list+'</ol><p class="gcard-note">Bravo à tous ! La soirée repart à zéro.</p>',buttons:[{label:'OK',value:'ok',main:true}]}).then(()=>partyReset());
+  }else partyReset();
+}
 function partyClick(t){
   const d=t.dataset,openKind=$('#sheet').hidden?'':$('#sheet-box').dataset.kind;
   if(d.psheet){partyEnsure();if(openKind==='party-settings')sheetReturn='settings';renderPartySheet(d.psheet)}
@@ -2357,7 +2777,7 @@ function partyClick(t){
   else if(d.fmood){fT.mood=fT.mood===d.fmood?'roue':d.fmood;render();if(openKind==='party-settings')renderPartySheet('settings');if(tvSet.open)renderTvSet()}
   else if(t.hasAttribute('data-pfilters')){if(!document.documentElement.classList.contains('tv'))sheetReturn='settings';openFilters('T')}
   else if(t.hasAttribute('data-pend')){
-    askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(ok)partyReset()});
+    askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(!ok)return;if(!$('#sheet').hidden)closeSheet();finishSoiree()});
   }
 }
 /* --- réglages du tirage sur la télé : liste à gauche, choix à droite --- */
@@ -2424,7 +2844,7 @@ $('#tvset').addEventListener('click',e=>{
   if(t.dataset.tvrow){tvSet.row=t.dataset.tvrow;tvSet.choices=false;renderTvSet();return}
   if(t.dataset.tvchoice!==undefined){tvSetChoose(t.dataset.tvchoice);return}
   if(t.hasAttribute('data-tvclose')){closeTvSet();return}
-  if(t.hasAttribute('data-pend')){askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(ok){closeTvSet();partyReset()}})}
+  if(t.hasAttribute('data-pend')){askYesNo(party&&party.people.length>1?'Terminer la soirée ? Les invités sont retirés et les tours remis à zéro.':'Tout remettre à zéro ?').then(ok=>{if(ok){closeTvSet();finishSoiree()}})}
 });
 $('#tvset').addEventListener('keydown',e=>{
   if(!tvSet.open)return;
@@ -2899,12 +3319,17 @@ $('#sheet').addEventListener('input',e=>{
 $('#screen').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.psheet||t.hasAttribute('data-pplay')){partyClick(t);return}
-  if(t.hasAttribute('data-ytdraw')){if(party.cur&&!party.cur.none)openPlayer(party.cur,true);return}
+  if(t.hasAttribute('data-ytdraw')){startDrawVideo();return}
   if(t.hasAttribute('data-pnext')){if(partyBusy)return;party.cur=null;partyDraw()}
   else if(t.hasAttribute('data-pagain')&&party.cur)partyDraw(party.cur.p,true);
   else if(t.hasAttribute('data-pskip')){stopAudio();party.cur=null;partySave();showScreen();renderParty()}
   else if(t.hasAttribute('data-padd')&&party.cur){const c=party.cur;const nid=addSuggestion({title:c.title,artist:c.artist,year:c.year,style:c.style,lang:c.lang,mood:c.mood,art:c.art});if(DIFF[c.diff]&&songs[nid])put(nid,{...songs[nid],diff:c.diff});catKeys=null;showScreen();renderParty();openSheet(nid)}
-  else if(t.hasAttribute('data-pjokers')){/* moteur de jeu (#32) */}
+  else if(t.hasAttribute('data-pjokers')){openJokers();return}
+  else if(t.hasAttribute('data-gack')){gameAckRebond();return}
+  else if(t.dataset.gcadeau){gameCadeau(t.dataset.gcadeau);return}
+  else if(t.hasAttribute('data-gbwinner')){gameBlindWinner(t.dataset.gbwinner);return}
+  else if(t.hasAttribute('data-gblisten')){gameBlindListen();return}
+  else if(t.hasAttribute('data-groue')){gameSpinRoue();return}
 });
 /* « Pas de version karaoké » : chanson retirée du tirage pour cet appareil, sans coût */
 let noVideoKeys=[];try{const v=JSON.parse(localStorage.getItem('karaoke-novideo')||'[]');if(Array.isArray(v))noVideoKeys=v.filter(x=>typeof x==='string').slice(-500)}catch(e){}
@@ -3105,6 +3530,8 @@ function openPlayer(s,fromDraw){
   const who=fromDraw&&party&&party.cur&&!party.cur.none?party.people.find(x=>x.id===party.cur.p)||null:null;
   const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
+  // chanson mystère (#32) : révélée au démarrage de la vidéo
+  if(fromDraw&&party&&party.cur&&party.cur.rebond&&party.cur.rebond.type==='mystere'&&!party.cur.rebond.revealed){party.cur.rebond.revealed=true;partySave();if(!partyBusy)showScreen()}
   if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)yt.msg=YT_NOMSG; // échec mémorisé (< 30 jours) : même message, sans nouvelle recherche
   ytShown=null;rotPaused=false;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');keepAwake(true);
   fitPlayer();enterFull(pb);

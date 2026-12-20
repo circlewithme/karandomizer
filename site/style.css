@@ -1305,3 +1305,42 @@ label.sect{cursor:pointer}
   html:not(.tv) .devrow{grid-template-columns:minmax(0,1fr) auto;align-items:center}
   html:not(.tv) .devrow .btn{width:auto}
 }
+
+/* ======================================================================
+   #32 : jeu de soirée (moteur) : fenêtres du jeu, carte rebond, podium
+   ====================================================================== */
+.gcard .ask-box{max-height:90vh;max-height:90dvh;overflow:auto;width:min(100%,460px)}
+.gcard .win-sub{color:var(--text-muted);font-size:var(--tf2);line-height:var(--leading-normal);margin:0;overflow-wrap:anywhere}
+.gcard .ask-row.col{align-items:stretch;width:100%}
+.gcard .ask-row.col .btn{white-space:normal;text-align:center;height:auto;padding:var(--space-2) var(--space-3);line-height:var(--leading-tight)}
+.gcard-note{margin:0;font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal)}
+.gcard .ask-box .win-h{font-family:var(--font-heading);font-size:var(--tf3);line-height:var(--leading-tight);color:var(--text)}
+.podium{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--space-2);width:100%}
+.podium li{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--bg);font-size:var(--tf2);text-align:left}
+.podium li.first{background:var(--accent-soft)}
+.podium .pz-pos{font-family:var(--font-heading);font-size:var(--tf2);color:var(--accent);flex:none;min-width:2.6em}
+.podium .pz-name{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:var(--weight-strong)}
+.podium .pz-pts{flex:none;font-weight:var(--weight-strong)}
+.gcard-inline{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);width:100%;max-width:420px;margin-top:var(--space-2);padding:var(--space-3);border-radius:var(--radius-sm);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);text-align:center}
+.gcard-inline b{font-family:var(--font-heading);font-weight:400;font-size:var(--tf2);color:var(--accent);line-height:var(--leading-tight)}
+.gcard-inline p{margin:0;font-size:var(--tf1);color:var(--text);line-height:var(--leading-normal)}
+.gcard-inline .gq{font-weight:var(--weight-strong)}
+.gchoices{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2);width:100%}
+.gchoices .btn{min-height:var(--target-touch);padding:0 var(--space-3);font-size:var(--text-size-2)}
+.gcard-inline>.btn{min-height:var(--target-touch)}
+html:not(.tv) .screen.result .gcard-inline{align-items:flex-start;text-align:left}
+html:not(.tv) .screen.result .gcard-inline .gchoices{justify-content:flex-start}
+.tv .gcard .ask-box{width:min(100%,560px)}
+.tv .gcard .ask-row.col .btn{min-height:var(--target-tv);font-size:var(--tf1)}
+.tv .gcard-inline{padding:var(--space-3) var(--space-4);max-width:520px}
+.tv .gcard-inline b{font-size:var(--tf2)}
+.tv .gcard-inline p{font-size:var(--tf1)}
+.tv .gchoices .btn{min-height:var(--target-tv);font-size:var(--tf1)}
+
+/* --- Options développeur : réglages du jeu (fréquences, règle des spéciales) --- */
+.gcrows{display:flex;flex-direction:column;gap:var(--space-3)}
+.gcrow{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;font-size:var(--text-size-2);line-height:var(--leading-normal);min-height:var(--target-touch)}
+.gcrow input[type=number]{width:72px;min-height:var(--target-touch);padding:0 var(--space-2);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:var(--bg);color:var(--text);font:var(--text-size-2)/var(--leading-normal) var(--font-body);font-size:16px;text-align:center}
+.gccheck{display:flex;align-items:center;gap:var(--space-3);min-height:var(--target-touch);font-size:var(--text-size-2);line-height:var(--leading-normal);cursor:pointer}
+.gccheck input{width:22px;height:22px;accent-color:var(--accent);flex:none}
+#gc-msg:empty{display:none}

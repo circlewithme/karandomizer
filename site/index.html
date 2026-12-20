@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <!-- Sites que l'appli a le droit de contacter. 127.0.0.1:9099 et :8080 = simulateur Firebase des tests (npm test). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com https://api.deezer.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com https://i.ytimg.com https://cdn-images.dzcdn.net https://e-cdns-images.dzcdn.net; media-src https://*.apple.com https://*.mzstatic.com https://*.dzcdn.net; connect-src 'self' https://api.reccobeats.com https://en.wikipedia.org https://fr.wikipedia.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com http://127.0.0.1:9099 http://127.0.0.1:8080; frame-src https://www.youtube-nocookie.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com https://api.deezer.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com https://i.ytimg.com https://cdn-images.dzcdn.net https://e-cdns-images.dzcdn.net; media-src https://*.apple.com https://*.mzstatic.com https://*.dzcdn.net; connect-src 'self' https://api.reccobeats.com https://en.wikipedia.org https://fr.wikipedia.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com http://127.0.0.1:9099 http://127.0.0.1:8080; frame-src https://www.youtube-nocookie.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com http://127.0.0.1:9099; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d4145a">
 <meta name="description" content="Kararoulette, le karaoké au hasard ! Votre catalogue de chansons : filtrez, tirez au sort, chantez.">
@@ -264,6 +264,19 @@
             <p class="hint">L'appli écoute l'énergie de chaque chanson (ReccoBeats) et regarde si c'est une ballade (Wikipédia), puis la range en 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion. Les ambiances que tu choisis toi-même ne sont jamais modifiées.</p>
             <button class="btn" type="button" id="reclass">Reclasser avec la musique</button>
             <p class="msg" id="reclass-msg" role="status"></p>
+          </div>
+          <div class="secblock" id="jeu-cfg">
+            <div class="seclab">Réglages du jeu</div>
+            <p class="hint">Fréquences par chanson tirée, à plusieurs : 1 = à chaque chanson, 0 = jamais. Ces réglages restent sur cet appareil.</p>
+            <div class="gcrows">
+              <label class="gcrow">Défis Show : 1 chanson sur <input type="number" id="gc-defshow" min="0" max="99" step="1" inputmode="numeric" aria-label="Défis Show : 1 chanson sur N"></label>
+              <label class="gcrow">Rebondissements Show : 1 chanson sur <input type="number" id="gc-rebshow" min="0" max="99" step="1" inputmode="numeric" aria-label="Rebondissements Show : 1 chanson sur N"></label>
+              <label class="gcrow">Défis Délire : 1 chanson sur <input type="number" id="gc-defdelire" min="0" max="99" step="1" inputmode="numeric" aria-label="Défis Délire : 1 chanson sur N"></label>
+              <label class="gcrow">Rebondissements Délire : 1 chanson sur <input type="number" id="gc-rebdelire" min="0" max="99" step="1" inputmode="numeric" aria-label="Rebondissements Délire : 1 chanson sur N"></label>
+              <label class="gccheck"><input type="checkbox" id="gc-suite"> Jamais deux chansons spéciales d'affilée (Show)</label>
+            </div>
+            <button class="btn" type="button" id="gc-reset">Revenir aux valeurs par défaut</button>
+            <p class="msg" id="gc-msg" role="status"></p>
           </div>
           <button class="btn-quiet-danger devhide" type="button" id="dev-hide">Masquer les options développeur</button>
         </div>
