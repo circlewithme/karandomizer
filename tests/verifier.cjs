@@ -238,8 +238,17 @@ async function singViaPlayer(page) {
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
   await ytSet(page, { t: 125, st: 1 });
   await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return !p || !p.cur; }), 4000, "chanson comptée aux deux tiers");
+  await closePlayerByEscape(page);
+}
+// ferme le lecteur avec Échap : en plein écran, le premier Échap quitte seulement le plein écran (comme dans un vrai navigateur)
+async function closePlayerByEscape(page) {
+  if (await page.evaluate(() => document.fullscreenElement === document.querySelector("#player"))) {
+    await page.keyboard.press("Escape");
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "Échap quitte le plein écran");
+    check(!(await page.locator("#player").isHidden()), "Échap en plein écran ne doit pas fermer le lecteur");
+  }
   await page.keyboard.press("Escape");
-  await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé après le comptage");
+  await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé par Échap");
 }
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
@@ -477,8 +486,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   await page.click(`#sheet [data-yt="${id}"]`);
   await until(async () => /aaaaaaaaaa1/.test((await src()) || ""), 3000, "vidéo retenue relue");
   check(pcSearch.n === 1, "recherche YouTube relancée inutilement : " + pcSearch.n);
-  await page.keyboard.press("Escape");
-  await until(() => page.locator("#player").isHidden(), 3000, "Échap ferme le lecteur");
+  await closePlayerByEscape(page);
   await ctx.close();
   // sans clé : on colle le lien, un mauvais lien est refusé
   const B = await newPhone(base, SEED);
@@ -729,10 +737,10 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     checkMesure(m, "PC 1280×800 en plein écran");
     check(m.bandVis && m.band.t >= m.frame.b - 0.5 && m.band.b <= m.ih + 0.5, "bande du bas coupée en plein écran : " + JSON.stringify([m.frame, m.band, m.ih]));
     // sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : il reste ouvert en mode normal
-    await page.evaluate(() => document.exitFullscreen());
-    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "sortie du plein écran");
+    await page.keyboard.press("Escape");
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "Échap quitte le plein écran");
     await page.waitForTimeout(250);
-    check(!(await page.locator("#player").isHidden()), "sortir du plein écran ne doit pas fermer le lecteur");
+    check(!(await page.locator("#player").isHidden()), "Échap en plein écran ne doit pas fermer le lecteur");
     // plusieurs tailles d'écran d'ordinateur : ampoules contenues, bande du bas dans la fenêtre
     for (const vp of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(vp);
@@ -752,8 +760,19 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     check(m.pv && m.frame.t >= m.pv.b - 0.5, "le cadre doit rester sous le bandeau d'aperçu : " + JSON.stringify([m.pv, m.frame]));
     checkMesure(m, "PC 1280×800 avec bandeau d'aperçu");
     check(m.bandVis && m.band.b <= m.ih + 0.5 && m.band.t >= m.frame.b - 0.5, "bande du bas coupée avec le bandeau d'aperçu : " + JSON.stringify([m.frame, m.band, m.pv, m.ih]));
-    // Échap en mode normal (sans plein écran) ferme toujours le lecteur
     await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; window.dispatchEvent(new Event("resize")); });
+    await page.waitForTimeout(150);
+    // bouton « Plein écran » de la bande ordinateur (44 px minimum) : permet d'y revenir après en être sorti
+    const fsBtn = page.locator("#pl-band [data-ytfs]");
+    const fsb = await fsBtn.boundingBox();
+    check(await fsBtn.isVisible() && fsb && fsb.width >= 44 && fsb.height >= 44, "bouton « Plein écran » 44 px attendu dans la bande ordinateur : " + JSON.stringify(fsb));
+    await fsBtn.click();
+    await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 4000, "plein écran retrouvé par le bouton");
+    // Échap en plein écran : quitte le plein écran sans fermer le lecteur ; Échap en mode normal ferme le lecteur
+    await page.keyboard.press("Escape");
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "Échap quitte le plein écran");
+    check(!(await page.locator("#player").isHidden()), "Échap en plein écran ne doit pas fermer le lecteur");
+    await page.waitForTimeout(200);
     await page.keyboard.press("Escape");
     await until(() => page.locator("#player").isHidden(), 3000, "Échap ferme le lecteur en mode normal");
     // rouvert depuis la fiche d'une chanson : plein écran demandé, la croix ferme le lecteur et quitte le plein écran
@@ -787,6 +806,7 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     check((await page.evaluate(() => window.__fsCalls.length)) === 0 && !(await page.evaluate(() => !!document.fullscreenElement)), "pas de plein écran demandé en mode télé");
     await page.keyboard.press("ArrowDown"); // ouvre le menu du bas
     await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu télé ouvert");
+    check(await page.locator("#pl-bar [data-ytfs]").isHidden(), "le bouton « Plein écran » doit être caché en mode télé");
     for (const vp of [{ width: 960, height: 540 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(250);
@@ -1283,8 +1303,7 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
   await page.click("#novideo [data-nvother]");
   await until(() => page.locator("#novideo").isHidden(), 3000, "fenêtre fermée par « Autre vidéo »");
   check(await page.locator("#pl-more").isVisible(), "panneau « Autre vidéo » attendu après « Autre vidéo »");
-  await page.keyboard.press("Escape");
-  await until(() => page.locator("#player").isHidden(), 3000, "lecteur fermé");
+  await closePlayerByEscape(page);
   // « Autre chanson » : la chanson est retirée du tirage et une autre est tirée pour la même personne
   await page.evaluate(() => { localStorage.removeItem("karaoke-novideo"); localStorage.removeItem("karaoke-party"); localStorage.removeItem("karaoke-yt"); });
   await page.reload();

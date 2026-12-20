@@ -2087,9 +2087,10 @@ function enterFull(P){
   }catch(e){}
 }
 function exitFull(){
+  const P=$('#player');if(!P||fsEl()!==P)return;   // ne quitte le plein écran que si c'est le lecteur
   try{
-    if(document.fullscreenElement){const f=document.exitFullscreen;if(f)f.call(document)}
-    else if(document.webkitFullscreenElement){const f=document.webkitExitFullscreen;if(f)f.call(document)}
+    if(document.fullscreenElement&&document.exitFullscreen){const p=document.exitFullscreen.call(document);if(p&&typeof p.catch==='function')p.catch(()=>{})}
+    else if(document.webkitFullscreenElement&&document.webkitExitFullscreen){const p=document.webkitExitFullscreen.call(document);if(p&&typeof p.catch==='function')p.catch(()=>{})}
   }catch(e){}
 }
 // hauteur réellement disponible : sous le bandeau d'aperçu s'il est affiché (jamais en plein écran)
@@ -2103,8 +2104,21 @@ function fitPlayer(){
   if(cur!==top+'px')P.style.setProperty('--pl-top',top+'px');
   if(curH!==h+'px')P.style.setProperty('--pl-vh',h+'px');
 }
-// sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : on recalcule le cadre et ses ampoules
-function onFsChange(){const P=$('#player');if(!P)return;fitPlayer();if(P.hidden||!yt)return;syncLay();placeVideoBulbs()}
+// sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : on recalcule le cadre et ses ampoules.
+// Android libère le verrou d'orientation en quittant le plein écran : sur téléphone on le reprend aussitôt,
+// sans mettre la vidéo en pause à cause de cette seule sortie.
+let plFsOn=false,fsExitUntil=0;
+function onFsChange(){
+  const P=$('#player');if(!P)return;
+  const on=fsEl()===P,left=plFsOn&&!on;plFsOn=on;
+  fitPlayer();if(P.hidden||!yt)return;
+  if(left&&playerLay()==='phone'){
+    fsExitUntil=Date.now()+2000;
+    lockLand(true).then(()=>{if(!P.hidden&&yt){syncLay();placeVideoBulbs()}});
+    return;
+  }
+  syncLay();placeVideoBulbs();
+}
 document.addEventListener('fullscreenchange',onFsChange);
 document.addEventListener('webkitfullscreenchange',onFsChange);
 // disposition du lecteur : télé (html.tv), téléphone (écran tactile seulement) ou ordinateur (une fenêtre étroite reste en PC)
@@ -2139,7 +2153,7 @@ function syncLay(){
   const o=P.querySelector('.pl-outer');if(o)o.hidden=rot;
   const band=P.querySelector('#pl-band');if(band)band.hidden=lay!=='pc';
   if(lay!=='phone'){clearTimeout(pMenuT);P.classList.remove('menu')}
-  if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
+  if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
   else if(!rot&&rotPaused){rotPaused=false;ytControl('play')}
 }
 function ytMine(s){if(s.id&&songs[s.id])return s.id;const k=songKey(s),m=all().find(x=>songKey(x)===k);return m?m.id:''}
@@ -2353,6 +2367,7 @@ $('#player').addEventListener('click',async e=>{
     ytControl('play');return;
   }
   if(t.hasAttribute('data-ytclose'))closePlayer();
+  else if(t.hasAttribute('data-ytfs')){enterFull($('#player'))}
   else if(t.hasAttribute('data-ytmore')){yt.more=true;renderPlayer();if(isTvUi()){const b=$('#pl-more input')||$('#pl-more button');if(b)try{b.focus({preventScroll:true})}catch(x){}}}
   else if(t.hasAttribute('data-ytmoreclose')){yt.more=false;renderPlayer()}
   else if(t.dataset.yc){ytControl(t.dataset.yc);if(playerLay()==='phone'&&!yt.more)pMenu(true)}
@@ -2362,7 +2377,7 @@ $('#player').addEventListener('click',async e=>{
   else if(t.hasAttribute('data-ytclip')){let v='';try{v=await navigator.clipboard.readText()}catch(x){}const id=ytId(v);if(id)ytChoose(id);else{yt.msg=v?'Le lien copié n\'est pas une vidéo YouTube.':'Rien à coller : copie d\'abord le lien de la vidéo dans YouTube.';renderPlayer()}}
 });
 $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pl-url'){e.preventDefault();const b=$('#player [data-ytlink]');if(b)b.click()}});
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden&&$('#saisie').hidden){e.stopImmediatePropagation();const m=$('#novideo');if(m&&!m.hidden)closeNoVideo();closePlayer()}},true);
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden&&$('#saisie').hidden){e.stopImmediatePropagation();const P=$('#player');if(fsEl()===P){exitFull();return}const m=$('#novideo');if(m&&!m.hidden)closeNoVideo();closePlayer()}},true);
 
 /* démarrage */
 loadLocal();

@@ -816,7 +816,10 @@ body:has(#player:not([hidden])){overflow:hidden}
 .curtain .tagpill .av.av-none{font-size:22px}
 .pl-c-btn{margin-top:var(--space-5);min-height:var(--target-tv);padding:0 var(--space-5);font-size:var(--tf2);pointer-events:none;position:relative;z-index:1}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px var(--font-body);color:color-mix(in srgb,var(--text) 55%,transparent);letter-spacing:.02em}
-.player:fullscreen,.player:-webkit-full-screen{top:0!important;--pl-top:0px;width:100vw!important;height:100vh!important}
+.player:fullscreen,.player:-webkit-full-screen{top:0!important;--pl-top:0px;width:100vw!important;height:100dvh!important}
+/* bouton « Plein écran » du lecteur (téléphone et ordinateur seulement, caché en mode télé) : 44 px minimum */
+.btn.pl-fs{width:44px;height:44px;min-height:44px;padding:0;font-size:20px;line-height:1;flex:none}
+.player[data-lay=tv] .pl-fs{display:none}
 .player[data-lay=tv] .pl-cover:not([data-mode=play]):not([data-mode=go]){position:fixed;inset:0;z-index:8}
 .player[data-lay=tv] .pl-cover:not([data-mode=play]) .pl-curtain{padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
 .player[data-lay=tv] .pl-curtain{gap:var(--space-4)}
