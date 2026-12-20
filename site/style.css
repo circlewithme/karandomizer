@@ -756,9 +756,14 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pvdefi{position:absolute;top:var(--space-6);left:var(--space-6);z-index:3;height:var(--space-7);padding:0 var(--space-4);gap:var(--space-2);font-size:var(--tf1);font-weight:var(--weight-strong);background:var(--accent-soft);border-color:transparent;color:var(--text);white-space:nowrap}
 .pvdefi[hidden]{display:none}
 .pvdefi .ic{width:var(--tic);height:var(--tic);color:var(--accent);flex:none}
-/* barre basse posée sur le bas de la vidéo (télé et téléphone paysage) */
+/* barre basse posée sur le bas de la vidéo (télé, téléphone paysage et ordinateur en plein écran) */
 .pvbar{position:absolute;left:var(--space-4);right:var(--space-4);bottom:var(--space-4);z-index:4;display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);height:88px;padding:var(--space-4);background:var(--bg);border-radius:var(--radius-sm)}
 .pvbar[hidden]{display:none}
+.pvtit{display:none}
+.pvright{display:flex;align-items:center;gap:var(--space-2);flex:none;min-width:0}
+.pvright .tagpill.has-av{height:var(--target-tv);padding:var(--space-1) var(--space-4) var(--space-1) var(--space-1);font-size:var(--tf1);gap:var(--space-2);flex:none}
+.pvright .tagpill .av{width:var(--space-6);height:var(--space-6);flex:none;border-radius:var(--radius-full);overflow:hidden}
+.pvright .tagpill[hidden]{display:none}
 .pvctl{display:flex;align-items:center;gap:var(--space-5);flex:none}
 .pvctl .btn{min-height:var(--target-tv);height:var(--target-tv);padding:0 var(--space-4);font-size:var(--tf2)}
 .pvctl .btn.main{box-shadow:var(--btn-relief-principal)}
@@ -767,12 +772,12 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pvsong{flex:1;min-width:0;text-align:center;font-size:var(--tf2);font-weight:var(--weight-strong);line-height:var(--leading-normal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pvsong b{font-weight:inherit}
 .pvbar .btn-link,.pcp-right .btn-link{flex:none;background:transparent;border:0;color:var(--text-accent);text-decoration:underline;text-underline-offset:4px;font:var(--weight-strong) var(--tf1)/var(--leading-normal) var(--font-body);cursor:pointer;min-height:var(--target-touch);padding:var(--space-2) var(--space-4);white-space:nowrap}
-/* ordinateur : une bande sous la vidéo (titre + artiste + pastille à gauche, commandes au centre, défi + Autre vidéo à droite) */
-.pcp-band{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);width:var(--pl-w);min-height:72px}
+/* ordinateur : une bande sous la vidéo (titre et artiste empilés à gauche, commandes au centre, pastille + défi + Autre vidéo à droite) */
+.pcp-band{display:flex;align-items:center;justify-content:space-between;gap:var(--space-5);width:var(--pl-w);min-height:72px}
 .pcp-band[hidden]{display:none}
-.pcp-left{display:flex;align-items:baseline;gap:var(--space-3);min-width:0;flex:1 1 0}
-.pcp-title{font-size:var(--tf4);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
-.pcp-artist{font-size:var(--tf2);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;max-width:45%}
+.pcp-left{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;flex:1 1 0}
+.pcp-title{font-size:var(--tf4);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
+.pcp-artist{font-size:var(--tf2);color:var(--text-muted);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%}
 .pcp-right .tagpill{font-size:var(--tf1);flex:none;min-height:var(--target-pc)}
 .pcp-right .tagpill[hidden]{display:none}
 .pcp-right .tagpill .av,.curtain .tagpill .av{width:var(--space-6);height:var(--space-6);flex:none;border-radius:var(--radius-full);overflow:hidden}
@@ -784,16 +789,19 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pcp-right{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-4);flex:1 1 0;min-width:0}
 .pcp-right .pvdefi{position:static;flex:none;height:var(--space-7);padding:0 var(--space-4);font-size:var(--tf1)}
 .pcp-right .btn-link{min-height:var(--target-pc)}
-/* téléphone couché : la vidéo dans son cadre d'ampoules occupe tout l'écran ; menu bas au toucher */
-.player[data-lay=phone] .pl-frame{padding:var(--space-2);width:min(100vw,calc((var(--pl-vh,100dvh) - var(--space-4)) * 16 / 9 + var(--space-4)))}
+/* téléphone couché : le cadre d'ampoules occupe tout l'écran (bordure fine de 8 px), la vidéo 16:9 est la plus
+   grande possible, centrée, sans être recadrée ; les côtés restent aux couleurs de la scène ; menu bas au toucher */
+.player[data-lay=phone] .pl-frame{display:flex;align-items:center;justify-content:center;padding:var(--space-2);width:100vw;height:var(--pl-vh,100dvh);border-radius:0;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--brand) 30%,var(--neutral-900)) 0%,transparent 62%),repeating-linear-gradient(90deg,var(--neutral-900) 0 56px,color-mix(in srgb,var(--neutral-800) 85%,var(--neutral-900)) 56px 112px)}
+.player[data-lay=phone] .pl-frame:not(.on){display:none}
+.player[data-lay=phone] .pl-video{width:auto;height:100%;max-width:100%;aspect-ratio:16/9;flex:none}
 .player[data-lay=phone] .bulbs .bulb{width:var(--space-2);height:var(--space-2)}
-.player[data-lay=phone] .pvbar{left:var(--space-4);right:var(--space-4);bottom:var(--space-4);height:72px;padding:var(--space-3);gap:var(--space-2)}
+.player[data-lay=phone] .pvbar{--pl-vw:calc((var(--pl-vh,100dvh) - var(--space-4)) * 16 / 9);left:max(var(--space-4),calc((100vw - var(--pl-vw)) / 2 + var(--space-4)));right:max(var(--space-4),calc((100vw - var(--pl-vw)) / 2 + var(--space-4)));bottom:var(--space-4);height:72px;padding:var(--space-3);gap:var(--space-2)}
 .player[data-lay=phone] .pvctl{gap:var(--space-3)}
 .player[data-lay=phone] .pvctl .btn{min-height:var(--target-touch);height:var(--target-touch);padding:0 var(--space-3);font-size:var(--tf1)}
 .player[data-lay=phone] .pl-play{width:var(--target-tv);height:var(--target-tv);min-height:var(--target-tv)}
 .player[data-lay=phone] .pvsong{font-size:var(--tf1)}
 .player[data-lay=phone] .pvbar .btn-link{min-height:var(--target-touch);padding:var(--space-2) var(--space-3)}
-.player[data-lay=phone] .pvdefi{top:var(--space-5);left:var(--space-5)}
+.player[data-lay=phone] .pvdefi{top:var(--space-4);left:max(var(--space-4),calc((100vw - (var(--pl-vh,100dvh) - var(--space-4)) * 16 / 9) / 2 + var(--space-4)))}
 .player[data-lay=phone]:not(.menu) .pvbar,.player[data-lay=phone]:not(.menu) .pvdefi{opacity:0;visibility:hidden;pointer-events:none}
 /* téléphone tenu à la verticale (iPhone, verrouillage refusé) */
 .rot{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--space-4);text-align:center}
@@ -817,9 +825,6 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-c-btn{margin-top:var(--space-5);min-height:var(--target-tv);padding:0 var(--space-5);font-size:var(--tf2);pointer-events:none;position:relative;z-index:1}
 .pl-c-yt{position:absolute;right:14px;bottom:10px;font:600 12px var(--font-body);color:color-mix(in srgb,var(--text) 55%,transparent);letter-spacing:.02em}
 .player:fullscreen,.player:-webkit-full-screen{top:0!important;--pl-top:0px;width:100vw!important;height:100dvh!important}
-/* bouton « Plein écran » du lecteur (téléphone et ordinateur seulement, caché en mode télé) : 44 px minimum */
-.btn.pl-fs{width:44px;height:44px;min-height:44px;padding:0;font-size:20px;line-height:1;flex:none}
-.player[data-lay=tv] .pl-fs{display:none}
 .player[data-lay=tv] .pl-cover:not([data-mode=play]):not([data-mode=go]){position:fixed;inset:0;z-index:8}
 .player[data-lay=tv] .pl-cover:not([data-mode=play]) .pl-curtain{padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
 .player[data-lay=tv] .pl-curtain{gap:var(--space-4)}
@@ -879,9 +884,27 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=pc] .pl-frame{width:var(--pl-w)}
 .player[data-lay=pc] .pvbar{display:none}
 .player[data-lay=pc] .pl-more-box{width:min(100%,720px)}
+/* ordinateur en plein écran : le cadre d'ampoules prend toute la hauteur disponible (largeur = hauteur × 16/9,
+   ou 100 % si plus étroit) et la barre (titre, artiste, pastille, commandes, Autre vidéo) est posée sur le bas
+   de la vidéo, à l'intérieur du cadre ; elle s'ouvre au mouvement de la souris ou au clic et se referme seule */
+.player[data-lay=pc].pl-full .pl-frame{width:min(100vw,calc((var(--pl-vh,100dvh) - var(--space-8)) * 16 / 9 + var(--space-8)))}
+.player[data-lay=pc].pl-full .pl-video{width:min(calc(100vw - var(--space-8)),calc((var(--pl-vh,100dvh) - var(--space-8)) * 16 / 9));height:auto}
+.player[data-lay=pc].pl-full #pl-band{display:none}
+.player[data-lay=pc].pl-full .pvbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:var(--space-5);left:calc(var(--space-6) + var(--space-4));right:calc(var(--space-6) + var(--space-4));bottom:calc(var(--space-6) + var(--space-4));height:88px;padding:var(--space-4);transition:opacity .15s ease}
+.player[data-lay=pc].pl-full .pvbar>*{grid-row:1}
+.player[data-lay=pc].pl-full .pvtit{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-width:0;grid-column:1;text-align:left}
+.player[data-lay=pc].pl-full .pvtit b{max-width:100%;font-size:var(--tf4);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player[data-lay=pc].pl-full .pvbar-a{max-width:100%;font-size:var(--tf2);color:var(--text-muted);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.player[data-lay=pc].pl-full .pvctl{grid-column:2}
+.player[data-lay=pc].pl-full .pvsong{display:none}
+.player[data-lay=pc].pl-full .pvright{grid-column:3;justify-content:flex-end}
+.player[data-lay=pc].pl-full .pvbar .btn-link{min-height:var(--target-touch);font-size:var(--tf2)}
+.player[data-lay=pc].pl-full:not(.menu) .pvbar{opacity:0;visibility:hidden;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.player[data-lay=pc].pl-full .pvbar{transition:none}}
 @media(max-width:760px){
-  .player[data-lay=pc] .pcp-band{flex-wrap:wrap;padding:0 var(--space-2);row-gap:var(--space-2)}
-  .player[data-lay=pc] .pcp-left,.player[data-lay=pc] .pcp-right{flex:1 1 100%;justify-content:center}
+  .player[data-lay=pc] .pcp-band{flex-wrap:wrap;padding:0 var(--space-3);row-gap:var(--space-5)}
+  .player[data-lay=pc] .pcp-left,.player[data-lay=pc] .pcp-right{flex:1 1 100%}
+  .player[data-lay=pc] .pcp-ctl,.player[data-lay=pc] .pcp-right{justify-content:center;flex:1 1 auto}
 }
 
 /* ---------- écran de démarrage télé (classe .app posée par boot.js) ---------- */

@@ -250,6 +250,14 @@ async function closePlayerByEscape(page) {
   await page.keyboard.press("Escape");
   await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé par Échap");
 }
+// sort du plein écran du lecteur (comme Échap) pour tester la disposition normale (bande sous le cadre, redimensionnement)
+async function exitPlayerFullscreen(page) {
+  if (await page.evaluate(() => document.fullscreenElement === document.querySelector("#player"))) {
+    await page.evaluate(() => document.exitFullscreen());
+    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "sortie du plein écran");
+    await page.waitForTimeout(120);
+  }
+}
 async function until(fn, ms, what) {
   const end = Date.now() + ms;
   for (;;) {
@@ -428,6 +436,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   const src = () => page.locator("#player iframe").getAttribute("src");
   await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await src()), 8000, "vidéo karaoké de Sing King choisie en premier");
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
+  await exitPlayerFullscreen(page); // hors plein écran : la bande est sous le cadre
   check((await page.evaluate(() => document.querySelector("#player").dataset.lay)) === "pc", "disposition ordinateur attendue");
   check((await page.locator("#pl-band").isVisible()) && (await page.locator("#pl-pc-h").innerText()) === t, "bande ordinateur avec le titre absente");
   const vw = (await page.locator("#player iframe").boundingBox()).width;
@@ -533,6 +542,7 @@ test("Lecteur : un rapport de temps antérieur au saut +10 s ne fait pas compter
   await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
   await page.click("#player [data-ytlink]");
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
+  await exitPlayerFullscreen(page);
   const seedKey = Object.keys(SEED).find((k) => SEED[k].title === t);
   const seedSung = SEED[seedKey].sung || 0;
   await ytSet(page, { t: 115, st: 1 });
@@ -642,12 +652,16 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
   await page.waitForSelector("#player:not([hidden])");
   await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "vidéo karaoké choisie");
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
+  await exitPlayerFullscreen(page); // hors plein écran : bande sous le cadre
   const m = await page.evaluate(() => {
     const t = document.querySelector("#pl-pc-h"), a = document.querySelector("#pl-pc-a"), w = document.querySelector("#pl-who"), av = w.querySelector(".av"), play = document.querySelector("#pl-band [data-yc=play]");
+    const ctl = document.querySelector("#pl-band .pcp-ctl"), left = document.querySelector("#pl-band .pcp-left");
     const r = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
     return {
       title: t.innerText, titleFits: t.scrollWidth <= t.clientWidth + 1, artist: a.innerText, artistFits: a.scrollWidth <= a.clientWidth + 1,
-      titleW: t.clientWidth, titleSW: t.scrollWidth,
+      titleW: t.clientWidth, titleSW: t.scrollWidth, tf: parseFloat(getComputedStyle(t).fontSize), af: parseFloat(getComputedStyle(a).fontSize),
+      stacked: a.getBoundingClientRect().top >= t.getBoundingClientRect().bottom - 1, leftAlign: Math.abs(t.getBoundingClientRect().left - a.getBoundingClientRect().left) <= 1,
+      gap: ctl.getBoundingClientRect().left - left.getBoundingClientRect().right,
       who: w.innerText.trim(), whoVis: !w.hidden && w.getBoundingClientRect().width > 0, av: av ? r(av) : null, avFont: av ? parseFloat(getComputedStyle(av).fontSize) : 0,
       band: r(document.querySelector("#pl-band")), sh: document.querySelector("#player").scrollHeight, ih: innerHeight,
       playMid: (r(play).l + r(play).r) / 2, iw: innerWidth,
@@ -655,6 +669,8 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
   });
   check(m.title === "Le Lion est mort ce soir" && m.artist === "Pow Wow", "titre/artiste attendus dans la bande : " + m.title + " / " + m.artist);
   check(m.titleFits && m.artistFits, "titre et artiste ne doivent pas être tronqués sur ordinateur : " + JSON.stringify(m));
+  check(m.stacked && m.leftAlign && m.tf >= 22 && m.af >= 16, "titre et artiste empilés, alignés à gauche, tailles lisibles (≥ 22 px / ≥ 16 px) attendus : " + JSON.stringify(m));
+  check(m.gap >= 24, "au moins 24 px entre le bloc titre/artiste et les commandes attendus : " + m.gap);
   check(m.whoVis && m.who.length > 0 && m.av && Math.abs(m.av.w - 32) <= 1 && Math.abs(m.av.h - 32) <= 1 && m.avFont >= 14, "avatar de la pastille (32 px, initiale lisible) attendu : " + JSON.stringify(m));
   check(Math.abs(m.playMid - m.iw / 2) <= 1, "commandes centrées attendues : " + m.playMid);
   check(m.sh <= m.ih + 1 && m.band.b <= m.ih + 1, "cadre + bande doivent tenir sans défilement à 1280×800");
@@ -672,9 +688,18 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
   await until(async () => (await N.page.locator("#player iframe").count()) > 0, 6000, "vidéo chargée");
   const n = await N.page.evaluate(() => ({ lay: document.querySelector("#player").dataset.lay, rot: document.querySelector("#player").classList.contains("rot-on"), rotHidden: document.querySelector("#pl-rot").hidden, outerHidden: document.querySelector(".pl-outer").hidden }));
   check(n.lay === "pc" && !n.rot && n.rotHidden && !n.outerHidden, "fenêtre étroite de PC : mise en page ordinateur attendue sans « Tourne ton téléphone » : " + JSON.stringify(n));
+  // fenêtre étroite : titre/artiste empilés et commandes sans chevauchement
+  await exitPlayerFullscreen(N.page);
+  await N.page.waitForTimeout(200);
+  const nn = await N.page.evaluate(() => {
+    const r = (e) => e.getBoundingClientRect(), t = document.querySelector("#pl-pc-h"), a = document.querySelector("#pl-pc-a"), ctl = document.querySelector("#pl-band .pcp-ctl"), left = document.querySelector("#pl-band .pcp-left"), band = document.querySelector("#pl-band").getBoundingClientRect();
+    return { stacked: r(a).top >= r(t).bottom - 1, overlapX: Math.min(r(left).right, r(ctl).right) - Math.max(r(left).left, r(ctl).left), overlapY: Math.min(r(left).bottom, r(ctl).bottom) - Math.max(r(left).top, r(ctl).top), tf: parseFloat(getComputedStyle(t).fontSize), af: parseFloat(getComputedStyle(a).fontSize), bandIn: band.left >= -1 && band.right <= innerWidth + 1 && band.bottom <= innerHeight + 1 };
+  });
+  check(nn.stacked && nn.tf >= 22 && nn.af >= 16 && nn.bandIn, "fenêtre étroite : titre/artiste empilés lisibles dans la fenêtre attendus : " + JSON.stringify(nn));
+  check(!(nn.overlapX > 1 && nn.overlapY > 1), "fenêtre étroite : titre/artiste ne doivent pas chevaucher les commandes : " + JSON.stringify(nn));
   await N.ctx.close();
 });
-test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans la bordure du cadre, barre visible à plusieurs tailles", async ({ base }) => {
+test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoules et bande à plusieurs tailles", async ({ base }) => {
   const fakeSearch = async (ctx) => {
     await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
       const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
@@ -694,7 +719,8 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     const R = (b) => ({ l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height });
     return {
       lay: document.querySelector("#player").dataset.lay, iw: innerWidth, ih: innerHeight,
-      fs: document.fullscreenElement ? document.fullscreenElement.id : "", frame: R(fb), video: R(vb),
+      fs: document.fullscreenElement ? document.fullscreenElement.id : "", full: document.querySelector("#player").classList.contains("pl-full"),
+      menu: document.querySelector("#player").classList.contains("menu"), frame: R(fb), video: R(vb),
       bulbs: bulbs.length, overlap, outside,
       barVis: vis(bar), bar: R(br), bandVis: vis(band), band: R(bd),
       pv: pv && !pv.hidden ? R(pv.getBoundingClientRect()) : null,
@@ -707,7 +733,7 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     check(m.video.l >= m.frame.l + 4 && m.video.r <= m.frame.r - 4 && m.video.t >= m.frame.t + 4 && m.video.b <= m.frame.b - 4, "la vidéo doit être dans son cadre (" + quoi + ") : " + JSON.stringify([m.frame, m.video]));
     check(m.frame.l >= -0.5 && m.frame.r <= m.iw + 0.5 && m.frame.t >= -0.5 && m.frame.b <= m.ih + 0.5, "cadre hors de la fenêtre (" + quoi + ") : " + JSON.stringify(m.frame));
   };
-  // ----- ordinateur : le clic « Lancer la vidéo » passe #player en plein écran -----
+  // ----- ordinateur : le clic « Lancer la vidéo » passe #player en plein écran (pas de bouton ⛶) -----
   {
     const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
     await fakeSearch(ctx);
@@ -718,6 +744,7 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     });
     await page.reload();
     await page.waitForSelector("#screen");
+    check((await page.locator("[data-ytfs]").count()) === 0, "aucun bouton ⛶ « Plein écran » ne doit rester dans la page");
     await page.click("#spot");
     await page.waitForSelector("#screen.result");
     await page.click("#screen [data-ytdraw]");
@@ -725,31 +752,74 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden && document.fullscreenElement === document.querySelector("#player"); }), 6000, "lecteur prêt en plein écran");
     const calls = await page.evaluate(() => window.__fsCalls.slice());
     check(calls.includes("player") && calls.every((x) => x === "player"), "requestFullscreen devrait être appelé sur #player à l'ouverture : " + JSON.stringify(calls));
+    check((await page.evaluate(() => document.querySelector("#player").classList.contains("pl-full"))), "classe du plein écran attendue sur #player");
+    // en plein écran : cadre à toute la hauteur disponible (ici largeur 100 %), bande remplacée par la barre dans la vidéo
+    let m = await mesure(page);
+    check(m.fs === "player" && m.lay === "pc" && m.full, "plein écran ordinateur attendu : " + JSON.stringify([m.lay, m.fs, m.full]));
+    checkMesure(m, "PC 1280×800 en plein écran");
+    check(!m.bandVis && !m.menu && !m.barVis, "en plein écran : bande cachée et barre fermée attendues au départ : " + JSON.stringify([m.bandVis, m.menu, m.barVis]));
+    check(Math.abs(m.frame.w - 1280) <= 1 && m.frame.h >= 700 && m.video.w >= 1200 && m.video.h >= 660, "cadre et vidéo les plus grands possibles à 1280×800 en plein écran : " + JSON.stringify([m.frame, m.video]));
+    // un mouvement de la souris ouvre la barre sur le bas de la vidéo, à l'intérieur du cadre
+    await page.mouse.move(200, 300);
+    await page.mouse.move(260, 320);
+    await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "barre ouverte au mouvement de la souris");
+    m = await mesure(page);
+    check(m.barVis, "barre du bas visible attendue en plein écran");
+    check(m.bar.l >= m.video.l + 15 && m.bar.r <= m.video.r - 15 && m.bar.t >= m.video.t && m.bar.b <= m.video.b - 15, "barre posée DANS la vidéo (marges 16 px) attendue : " + JSON.stringify([m.bar, m.video]));
+    const pcBar = await page.evaluate(() => {
+      const R = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+      const t = document.querySelector("#pl-bt"), a = document.querySelector("#pl-ba"), ctl = document.querySelector("#pl-bar .pvctl"), tit = document.querySelector("#pl-bar .pvtit"), who = document.querySelector("#pl-who-bar"), more = document.querySelector("#pl-bar [data-ytmore]"), bar = document.querySelector("#pl-bar");
+      return {
+        title: t.innerText, artist: a.innerText, tf: parseFloat(getComputedStyle(t).fontSize), af: parseFloat(getComputedStyle(a).fontSize),
+        stacked: R(a).t >= R(t).b - 1, leftAlign: Math.abs(R(t).l - R(a).l) <= 1,
+        gap: R(ctl).l - R(tit).r,
+        ctlOk: ctl.querySelectorAll("[data-yc]").length === 3,
+        whoVis: !who.hidden && who.getBoundingClientRect().width > 0 && who.innerText.trim().length > 0,
+        moreTxt: more.innerText.trim(), moreVis: more.getBoundingClientRect().width > 0,
+        titleIn: R(t).l >= R(bar).l && R(t).r <= R(bar).r,
+      };
+    });
+    check(pcBar.title.length > 0 && pcBar.artist.length > 0 && pcBar.stacked && pcBar.leftAlign && pcBar.tf >= 22 && pcBar.af >= 16, "barre PC : titre et artiste empilés, alignés à gauche, lisibles (≥ 22 / ≥ 16 px) attendus : " + JSON.stringify(pcBar));
+    check(pcBar.gap >= 24 && pcBar.titleIn, "barre PC : au moins 24 px entre titre/artiste et les commandes attendus : " + JSON.stringify(pcBar));
+    check(pcBar.ctlOk && pcBar.whoVis && pcBar.moreVis && pcBar.moreTxt === "Autre vidéo", "barre PC : commandes, pastille du chanteur et « Autre vidéo » attendus : " + JSON.stringify(pcBar));
     // la fenêtre « Autre vidéo » reste visible et utilisable en plein écran
-    await page.click("#pl-band [data-ytmore]");
+    await page.click("#pl-bar [data-ytmore]");
     await page.waitForSelector("#pl-more:not([hidden])");
     const more = await page.evaluate(() => { const r = document.querySelector("#pl-more .pl-more-box").getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, iw: innerWidth, ih: innerHeight }; });
     check(more.w > 200 && more.l >= 0 && more.t >= 0 && more.r <= more.iw + 1 && more.b <= more.ih + 1, "fenêtre « Autre vidéo » invisible ou coupée en plein écran : " + JSON.stringify(more));
     await page.click("#pl-more [data-ytmoreclose]");
-    // en plein écran à 1280×800 : ampoules dans la bordure, bande du bas entièrement visible
-    let m = await mesure(page);
-    check(m.fs === "player" && m.lay === "pc", "plein écran ordinateur attendu : " + JSON.stringify([m.lay, m.fs]));
-    checkMesure(m, "PC 1280×800 en plein écran");
-    check(m.bandVis && m.band.t >= m.frame.b - 0.5 && m.band.b <= m.ih + 0.5, "bande du bas coupée en plein écran : " + JSON.stringify([m.frame, m.band, m.ih]));
+    // la barre se referme seule après ~4 s sans mouvement de la souris
+    await page.mouse.move(300, 300);
+    await page.mouse.move(340, 320);
+    await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "barre rouverte");
+    await page.waitForTimeout(1200);
+    check(await page.evaluate(() => document.querySelector("#player").classList.contains("menu")), "la barre ne doit pas se fermer tout de suite");
+    await until(() => page.evaluate(() => !document.querySelector("#player").classList.contains("menu")), 6000, "la barre se referme seule après ~4 s sans mouvement");
+    // jamais fermée pendant qu'on la survole
+    await page.mouse.move(320, 310);
+    await page.mouse.move(360, 330);
+    await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "barre rouverte avant survol");
+    const barBox = await page.locator("#pl-bar").boundingBox();
+    await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + barBox.height / 2);
+    await page.waitForTimeout(4600);
+    check(await page.evaluate(() => document.querySelector("#player").classList.contains("menu")), "la barre ne doit jamais se fermer pendant qu'on la survole");
+    await page.mouse.move(120, 120);
+    await until(() => page.evaluate(() => !document.querySelector("#player").classList.contains("menu")), 6000, "la barre se referme après avoir quitté le survol");
     // sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : il reste ouvert en mode normal
     await page.keyboard.press("Escape");
     await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "Échap quitte le plein écran");
     await page.waitForTimeout(250);
     check(!(await page.locator("#player").isHidden()), "Échap en plein écran ne doit pas fermer le lecteur");
-    // plusieurs tailles d'écran d'ordinateur : ampoules contenues, bande du bas dans la fenêtre
+    // plusieurs tailles d'écran d'ordinateur : ampoules contenues, bande du bas dans la fenêtre, vidéo la plus grande possible
     for (const vp of [{ width: 1280, height: 800 }, { width: 1366, height: 768 }, { width: 1920, height: 1080 }]) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(250);
       m = await mesure(page);
-      check(m.lay === "pc" && m.fs === "", "disposition ordinateur attendue (" + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.lay, m.fs]));
+      check(m.lay === "pc" && m.fs === "" && !m.full, "disposition ordinateur attendue (" + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.lay, m.fs, m.full]));
       checkMesure(m, "PC " + vp.width + "×" + vp.height);
       check(m.bandVis, "bande de commandes absente (PC " + vp.width + "×" + vp.height + ")");
       check(m.band.t >= m.frame.b - 0.5 && m.band.b <= m.ih + 0.5 && m.band.l >= -0.5 && m.band.r <= m.iw + 0.5, "bande du bas coupée ou hors fenêtre (PC " + vp.width + "×" + vp.height + ") : " + JSON.stringify([m.frame, m.band, m.ih]));
+      check(m.video.w >= m.frame.w - 70 && m.video.w >= 1000, "vidéo pleine largeur attendue (" + vp.width + "×" + vp.height + ") : " + m.video.w);
     }
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.waitForTimeout(200);
@@ -762,17 +832,7 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     check(m.bandVis && m.band.b <= m.ih + 0.5 && m.band.t >= m.frame.b - 0.5, "bande du bas coupée avec le bandeau d'aperçu : " + JSON.stringify([m.frame, m.band, m.pv, m.ih]));
     await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; window.dispatchEvent(new Event("resize")); });
     await page.waitForTimeout(150);
-    // bouton « Plein écran » de la bande ordinateur (44 px minimum) : permet d'y revenir après en être sorti
-    const fsBtn = page.locator("#pl-band [data-ytfs]");
-    const fsb = await fsBtn.boundingBox();
-    check(await fsBtn.isVisible() && fsb && fsb.width >= 44 && fsb.height >= 44, "bouton « Plein écran » 44 px attendu dans la bande ordinateur : " + JSON.stringify(fsb));
-    await fsBtn.click();
-    await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 4000, "plein écran retrouvé par le bouton");
-    // Échap en plein écran : quitte le plein écran sans fermer le lecteur ; Échap en mode normal ferme le lecteur
-    await page.keyboard.press("Escape");
-    await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "Échap quitte le plein écran");
-    check(!(await page.locator("#player").isHidden()), "Échap en plein écran ne doit pas fermer le lecteur");
-    await page.waitForTimeout(200);
+    // Échap en mode normal (sans plein écran) ferme toujours le lecteur
     await page.keyboard.press("Escape");
     await until(() => page.locator("#player").isHidden(), 3000, "Échap ferme le lecteur en mode normal");
     // rouvert depuis la fiche d'une chanson : plein écran demandé, la croix ferme le lecteur et quitte le plein écran
@@ -787,7 +847,7 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     await until(() => page.evaluate(() => !document.fullscreenElement), 3000, "fermer le lecteur doit quitter le plein écran");
     await ctx.close();
   }
-  // ----- mode télé : jamais de plein écran, ampoules et barre dans l'écran (960×540 et 1280×720) -----
+  // ----- mode télé : jamais de plein écran, ni de bouton ⛶, ampoules et barre dans l'écran (960×540 et 1280×720) -----
   {
     const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytKey: "cle-test" }, { viewport: { width: 960, height: 540 }, reducedMotion: "no-preference" });
     await fakeSearch(ctx);
@@ -804,9 +864,11 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     await page.waitForSelector("#player:not([hidden])");
     await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt en télé");
     check((await page.evaluate(() => window.__fsCalls.length)) === 0 && !(await page.evaluate(() => !!document.fullscreenElement)), "pas de plein écran demandé en mode télé");
+    check((await page.locator("[data-ytfs]").count()) === 0, "aucun bouton ⛶ ne doit rester en mode télé");
     await page.keyboard.press("ArrowDown"); // ouvre le menu du bas
     await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu télé ouvert");
-    check(await page.locator("#pl-bar [data-ytfs]").isHidden(), "le bouton « Plein écran » doit être caché en mode télé");
+    const tvm = await page.evaluate(() => ({ tit: getComputedStyle(document.querySelector("#pl-bar .pvtit")).display, song: getComputedStyle(document.querySelector("#pl-bar .pvsong")).display }));
+    check(tvm.tit === "none" && tvm.song !== "none", "barre télé : « Titre · Artiste » sur une ligne, pas de bloc empilé : " + JSON.stringify(tvm));
     for (const vp of [{ width: 960, height: 540 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(250);
@@ -820,6 +882,106 @@ test("Lecteur : plein écran à l'ouverture (PC, pas en télé), ampoules dans l
     await ctx.close();
   }
 });
+test("Lecteur : téléphone plein écran, cadre d'ampoules sur tout l'écran et vidéo 16:9 centrée (844×390, 915×412, 932×430, 780×360)", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 844, height: 390 }, hasTouch: true });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+    const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
+  });
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "vidéo karaoké choisie");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
+  // le menu du téléphone s'ouvre au toucher sur la vidéo ; la barre reste posée sur le bas de la vidéo
+  await until(async () => ["play", "go"].includes(await page.locator(".pl-cover").getAttribute("data-mode")), 9000, "vitre de lecture");
+  if (await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))) { await page.click("#player .pl-cover"); await page.waitForTimeout(80); }
+  await page.click("#player .pl-cover");
+  await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu téléphone ouvert au toucher");
+  const first = await page.evaluate(() => {
+    const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+    return { video: r("#player .pl-video"), bar: r("#pl-bar"), barVis: getComputedStyle(document.querySelector("#pl-bar")).visibility };
+  });
+  check(first.barVis === "visible" && first.bar.l >= first.video.l - 0.5 && first.bar.r <= first.video.r + 0.5 && first.bar.t >= first.video.t && first.bar.b <= first.video.b + 0.5, "barre du téléphone posée sur le bas de la vidéo attendue : " + JSON.stringify(first));
+  await page.click("#player .pl-cover");
+  await page.waitForTimeout(80);
+  for (const [w, h] of [[844, 390], [915, 412], [932, 430], [780, 360]]) {
+    await exitPlayerFullscreen(page);
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(250);
+    const m = await page.evaluate(() => {
+      const f = document.querySelector("#pl-frame"), v = document.querySelector("#player .pl-video");
+      const fb = f.getBoundingClientRect(), vb = v.getBoundingClientRect();
+      const bulbs = [...f.querySelectorAll(":scope > .bulb")].map((e) => e.getBoundingClientRect());
+      const overlap = bulbs.filter((x) => x.right > vb.left + 0.01 && x.left < vb.right - 0.01 && x.bottom > vb.top + 0.01 && x.top < vb.bottom - 0.01).length;
+      const outside = bulbs.filter((x) => x.left < fb.left - 0.51 || x.right > fb.right + 0.51 || x.top < fb.top - 0.51 || x.bottom > fb.bottom + 0.51).length;
+      const cs = getComputedStyle(f);
+      return {
+        lay: document.querySelector("#player").dataset.lay, rot: document.querySelector("#player").classList.contains("rot-on"), iw: innerWidth, ih: innerHeight,
+        frame: { l: fb.left, r: fb.right, t: fb.top, b: fb.bottom, w: fb.width, h: fb.height },
+        video: { l: vb.left, r: vb.right, t: vb.top, b: vb.bottom, w: vb.width, h: vb.height },
+        n: bulbs.length, overlap, outside, bg: cs.backgroundImage, bgc: cs.backgroundColor,
+        bandHidden: document.querySelector("#pl-band").hidden || getComputedStyle(document.querySelector("#pl-band")).display === "none",
+        barDisp: getComputedStyle(document.querySelector("#pl-bar")).display,
+      };
+    });
+    const quoi = "téléphone " + w + "×" + h;
+    check(m.lay === "phone" && !m.rot, "disposition téléphone paysage attendue (" + quoi + ") : " + JSON.stringify([m.lay, m.rot]));
+    check(Math.abs(m.frame.l) <= 0.5 && Math.abs(m.frame.t) <= 0.5 && Math.abs(m.frame.w - m.iw) <= 1 && Math.abs(m.frame.h - m.ih) <= 1, "le cadre d'ampoules doit occuper tout l'écran (" + quoi + ") : " + JSON.stringify(m.frame));
+    check(m.n > 20 && m.overlap === 0 && m.outside === 0, "ampoules sur le pourtour de l'écran, aucune sur la vidéo (" + quoi + ") : " + JSON.stringify([m.n, m.overlap, m.outside]));
+    check(Math.abs(m.video.w / m.video.h - 16 / 9) < 0.02, "la vidéo 16:9 ne doit pas être recadrée ni zoomée (" + quoi + ") : " + m.video.w + "×" + m.video.h);
+    check(m.video.h >= m.ih * 0.95 - 0.5, "vidéo à au moins 95 % de la hauteur utile (" + quoi + ") : " + m.video.h + " / " + m.ih);
+    check(Math.abs((m.video.l + m.video.r) / 2 - m.iw / 2) <= 1 && m.video.t >= m.frame.t + 4 && m.video.b <= m.frame.b - 4, "vidéo centrée dans le cadre (" + quoi + ") : " + JSON.stringify(m.video));
+    check(/gradient/i.test(m.bg) && !/rgb\(0, 0, 0\)/.test(m.bgc), "les côtés du cadre doivent être aux couleurs de la scène, pas en noir (" + quoi + ") : " + m.bg + " / " + m.bgc);
+    check(m.bandHidden && m.barDisp !== "none", "téléphone : bande PC cachée, barre du téléphone présente (" + quoi + ") : " + JSON.stringify([m.bandHidden, m.barDisp]));
+  }
+  await ctx.close();
+});
+test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton « Chercher sur YouTube » mis en évidence", async ({ base }) => {
+  const openSearch = async (handler) => {
+    const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+    await ctx.route("https://www.googleapis.com/youtube/**", handler);
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#sheet [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => { const p = document.querySelector("#pl-msg"); return p.textContent.trim().length > 0; }), 8000, "message de recherche YouTube");
+    return { ctx, page, msg: (await page.locator("#pl-msg").innerText()).trim() };
+  };
+  { // quota épuisé (403 quotaExceeded)
+    const r = await openSearch((route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "The request cannot be completed because you have exceeded your quota.", errors: [{ reason: "quotaExceeded" }] } }) }));
+    check(/Le quota de recherches du jour est atteint, réessaie demain ou colle un lien/.test(r.msg), "message de quota épuisé attendu : " + r.msg);
+    await r.ctx.close();
+  }
+  { // clé refusée / adresse non autorisée (403 sans « quota »)
+    const r = await openSearch((route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "The referer is not allowed.", errors: [{ reason: "ipRefererBlocked" }] } }) }));
+    check(/La clé YouTube refuse cette adresse/.test(r.msg), "message de clé refusée (403 referer) attendu : " + r.msg);
+    await r.ctx.close();
+  }
+  { // 403 générique, sans « quota »
+    const r = await openSearch((route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, errors: [{ reason: "forbidden" }] } }) }));
+    check(/La clé YouTube refuse cette adresse/.test(r.msg), "message de clé refusée (403 sans quota) attendu : " + r.msg);
+    await r.ctx.close();
+  }
+  { // réseau coupé
+    const r = await openSearch((route) => route.abort("failed"));
+    check(/Pas de réponse de YouTube/.test(r.msg), "message de panne réseau attendu : " + r.msg);
+    await r.ctx.close();
+  }
+  { // aucun résultat intégrable : message clair et bouton « Chercher sur YouTube » mis en évidence dans le panneau
+    const r = await openSearch((route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+    check(/Aucune vidéo trouvée qui puisse être lue ici/.test(r.msg) && /KaraFun/.test(r.msg) && /Cherche-la sur YouTube et colle son lien/.test(r.msg), "message d'aucune vidéo intégrable attendu : " + r.msg);
+    const more = await r.page.evaluate(() => {
+      const a = document.querySelector('#pl-more a[href*="youtube.com/results"]'); if (!a) return null;
+      const b = a.getBoundingClientRect(), cs = getComputedStyle(a);
+      return { txt: a.innerText.trim(), cls: a.className, vis: cs.display !== "none" && b.width > 0 && b.height > 0, panel: !document.querySelector("#pl-more").hidden, inPanelEmpty: !!a.closest("#pl-more") };
+    });
+    check(more && /Chercher sur YouTube/.test(more.txt) && /main/.test(more.cls) && more.vis && more.panel && more.inPanelEmpty, "bouton « Chercher sur YouTube » mis en évidence attendu dans le panneau « Autre vidéo » : " + JSON.stringify(more));
+    await r.ctx.close();
+  }
+});
+
 test("Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; difficulté dans les filtres avancés", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await openSettings(page);

@@ -2069,7 +2069,13 @@ async function ytSearch(s){
   const u='https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoEmbeddable=true&maxResults=8&regionCode=FR&q='+encodeURIComponent(s.title+' '+(s.artist||'')+' karaoke')+'&key='+encodeURIComponent(key);
   let r;try{r=await fetch(u)}catch(e){throw new Error('net')}
   const d=await r.json().catch(()=>({}));
-  if(!r.ok){const why=(((d||{}).error||{}).errors||[{}])[0].reason||'';throw new Error(/quota|limit/i.test(why)?'quota':'err')}
+  if(!r.ok){
+    // vraie raison de l'échec : quota épuisé, clé refusée / adresse non autorisée (403 sans « quota »), autre
+    const er=(d||{}).error||{},why=(((er.errors||[])[0]||{}).reason)||'',em=String(er.message||'');
+    if(/quota|limit/i.test(why)||(/quota|limit|exceeded/i.test(em)&&r.status===403))throw new Error('quota');
+    if(r.status===403||/keyInvalid|ipRefererBlocked|referer|forbidden|accessNotConfigured/i.test(why))throw new Error('key');
+    throw new Error('err');
+  }
   const list=(Array.isArray(d.items)?d.items:[]).map(it=>({id:String(((it||{}).id||{}).videoId||''),t:ytDec(((it||{}).snippet||{}).title).slice(0,160),c:ytDec(((it||{}).snippet||{}).channelTitle).slice(0,80)})).filter(v=>YT_ID.test(v.id));
   const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(/\blive\b|reaction|cover|tuto/i.test(v.t)?3:0);
   return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
@@ -2142,17 +2148,30 @@ function playerDefi(){return yt&&yt.fromDraw&&yt.defi?yt.defi:''}
 const CONFETTI='<span class="confetti c-a" style="left:4%;top:10%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:30%;width:12px;height:12px"></span><span class="confetti c-c" style="left:14%;top:54%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:6%;top:72%;width:12px;height:12px"></span><span class="confetti c-a round" style="left:12%;top:88%;width:12px;height:12px"></span><span class="confetti c-a" style="left:82%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:90%;top:24%;width:12px;height:12px"></span><span class="confetti c-c round" style="left:94%;top:46%;width:10px;height:10px"></span><span class="confetti c-d" style="left:84%;top:62%;width:16px;height:8px;transform:rotate(-16deg)"></span><span class="confetti c-a round" style="left:91%;top:80%;width:12px;height:12px"></span>';
 // menu bas du téléphone couché (s'ouvre et se ferme au toucher, se referme seul)
 function pMenu(on){const P=$('#player');if(playerLay()!=='phone'||!yt||!yt.vid){P.classList.remove('menu');return}P.classList.toggle('menu',!!on);clearTimeout(pMenuT);if(on)pMenuT=setTimeout(()=>{if(yt&&yt.vid&&!yt.more&&playerLay()==='phone')pMenu(false)},7000)}
+// barre de l'ordinateur en plein écran : s'ouvre au mouvement de la souris ou au clic, se referme seule après ~4 s
+// sans mouvement (jamais pendant qu'on la survole)
+let pcMenuT=null,pcBarHover=false;
+const pcFsOn=()=>{const P=$('#player');return !!P&&!P.hidden&&playerLay()==='pc'&&fsEl()===P};
+function pcMenu(on){
+  const P=$('#player');if(!pcFsOn()||!yt||!yt.vid){P.classList.remove('menu');clearTimeout(pcMenuT);return}
+  clearTimeout(pcMenuT);
+  if(on&&!yt.more){P.classList.add('menu');if(!pcBarHover)pcMenuT=setTimeout(()=>{if(!pcBarHover&&yt&&!yt.more&&pcFsOn())pcMenu(false)},4000)}
+  else if(!on)P.classList.remove('menu');
+}
 // met la disposition à jour (téléphone couché / vertical, ordinateur, télé) et met la vidéo en pause tant que le téléphone est vertical
 function syncLay(){
   const P=$('#player');if(P.hidden||!yt)return;
   fitPlayer();
   const lay=playerLay();P.dataset.lay=lay;
+  P.classList.toggle('pl-full',fsEl()===P);
   const rot=phonePortrait()&&!!yt.vid;
   P.classList.toggle('rot-on',rot);
   const r=P.querySelector('#pl-rot');if(r)r.hidden=!rot;
   const o=P.querySelector('.pl-outer');if(o)o.hidden=rot;
   const band=P.querySelector('#pl-band');if(band)band.hidden=lay!=='pc';
-  if(lay!=='phone'){clearTimeout(pMenuT);P.classList.remove('menu')}
+  const pcFs=lay==='pc'&&P.classList.contains('pl-full');
+  if(lay!=='phone'&&!pcFs){clearTimeout(pMenuT);P.classList.remove('menu')}
+  if(!pcFs){clearTimeout(pcMenuT);pcBarHover=false}
   if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
   else if(!rot&&rotPaused){rotPaused=false;ytControl('play')}
 }
@@ -2178,8 +2197,8 @@ function openPlayer(s,fromDraw){
 }
 async function ytFind(){
   const y=yt;if(!y||y.busy)return;y.busy=true;y.msg='';renderPlayer();
-  try{const list=await ytSearch(y.s)||[];if(yt!==y)return;y.list=list;if(!y.vid&&list.length){y.vid=list[0].id;if(playerLay()==='phone')lockLand(true)}ytCache[y.key]={at:Date.now(),pick:y.vid,list};ytSave();if(!list.length){y.msg='Aucune vidéo karaoké trouvée pour cette chanson. Cherche-la sur YouTube et colle son lien.';if(y.fromDraw&&!y.vid&&ytKey())noVideo(y.key)}}
-  catch(e){if(yt!==y)return;y.msg=e.message==='quota'?'La recherche automatique est épuisée pour aujourd\'hui (limite gratuite de YouTube). Colle un lien, ou réessaie demain.':'La recherche YouTube ne répond pas. Colle un lien, ou ouvre YouTube.'}
+  try{const list=await ytSearch(y.s)||[];if(yt!==y)return;y.list=list;if(!y.vid&&list.length){y.vid=list[0].id;if(playerLay()==='phone')lockLand(true)}ytCache[y.key]={at:Date.now(),pick:y.vid,list};ytSave();if(!list.length){y.msg='Aucune vidéo trouvée qui puisse être lue ici (les grandes chaînes comme KaraFun interdisent l\'intégration). Cherche-la sur YouTube et colle son lien.';if(y.fromDraw&&!y.vid&&ytKey())noVideo(y.key)}}
+  catch(e){if(yt!==y)return;const c=e&&e.message;y.msg=c==='quota'?'Le quota de recherches du jour est atteint, réessaie demain ou colle un lien':c==='key'?'La clé YouTube refuse cette adresse':c==='net'?'Pas de réponse de YouTube':'La recherche YouTube n\'a pas répondu. Colle un lien, ou ouvre YouTube.'}
   y.busy=false;renderPlayer();
 }
 function ytChoose(id,note){
@@ -2320,11 +2339,15 @@ function renderPlayer(){
   box.querySelector('.pvsong-a').textContent=y.s.artist||'Artiste inconnu';
   box.querySelector('#pl-pc-h').textContent=y.s.title;
   box.querySelector('#pl-pc-a').textContent=y.s.artist||'Artiste inconnu';
+  box.querySelector('#pl-bt').textContent=y.s.title;
+  box.querySelector('#pl-ba').textContent=y.s.artist||'Artiste inconnu';
   box.setAttribute('aria-label','Vidéo : '+y.s.title+(y.s.artist?' — '+y.s.artist:''));
-  // pastille « Au tour de Léa » avec avatar dans la bande ordinateur (chanteur gardé à l'ouverture : ne change pas après le comptage)
-  const w=box.querySelector('#pl-who');
-  if(y.fromDraw&&w){w.hidden=false;w.outerHTML=playerWhoHTML('av32').replace('<span class="tagpill','<span id="pl-who" class="tagpill')}
-  else if(w)w.hidden=true;
+  // pastille « Au tour de Léa » avec avatar (bande ordinateur et barre plein écran ; chanteur gardé à l'ouverture : ne change pas après le comptage)
+  for(const wid of ['pl-who','pl-who-bar']){
+    const w=box.querySelector('#'+wid);
+    if(y.fromDraw&&w){w.hidden=false;w.outerHTML=playerWhoHTML('av32').replace('<span class="tagpill','<span id="'+wid+'" class="tagpill')}
+    else if(w)w.hidden=true;
+  }
   // défi (masqué tant qu'aucun défi n'existe)
   const df=playerDefi();
   box.querySelectorAll('.pvdefi').forEach(e=>{e.hidden=!df;const t=e.querySelector('.pvdefi-t');if(t)t.textContent=df?'Défi : '+df:''});
@@ -2334,9 +2357,9 @@ function renderPlayer(){
   if(open){
     more.innerHTML='<div class="pl-more-box">'
       +'<div class="pl-more-h"><b>'+(y.vid?'Autre vidéo':'Choisir une vidéo')+'</b><button class="btn small" type="button" data-ytmoreclose>Fermer</button></div>'
-      +(!y.vid?'<div class="pl-empty">'+(y.busy?'<p class="pl-big">Recherche de la vidéo karaoké…</p>':'<p class="pl-big">Pas encore de vidéo pour cette chanson</p><p>'+(ytKey()?'':'Cherche-la sur YouTube, copie son lien (« Partager » puis « Copier le lien ») et colle-le ci-dessous.')+'</p>')+'</div>':'')
+      +(!y.vid?'<div class="pl-empty">'+(y.busy?'<p class="pl-big">Recherche de la vidéo karaoké…</p>':'<p class="pl-big">Pas encore de vidéo pour cette chanson</p>'+(y.msg?'<p class="pl-err">'+esc(y.msg)+'</p>':'<p>'+(ytKey()?'':'Cherche-la sur YouTube, copie son lien (« Partager » puis « Copier le lien ») et colle-le ci-dessous.')+'</p>'))+'</div>':'')
       +(others.length?'<p class="pl-lab">Autres vidéos karaoké</p><ul class="pl-list">'+others.map(v=>'<li><button type="button" data-ytpick="'+esc(v.id)+'"><img src="'+ytThumb(v.id)+'" alt="" loading="lazy" width="120" height="68"><span><b>'+esc(v.t)+'</b><small>'+esc(v.c)+'</small></span></button></li>').join('')+'</ul>':'')
-      +(!y.vid?'<a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">Chercher sur YouTube</a>':'')
+      +(!y.vid?'<a class="btn main" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">Chercher sur YouTube</a>':'')
       +'<div class="pl-paste"><label class="pl-lab" for="pl-url">'+(y.vid?'Ou colle le lien d\'une vidéo':'Lien de la vidéo YouTube')+'</label><div class="pl-row"><input type="url" id="pl-url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button class="btn" type="button" data-ytlink>Lire</button></div>'+(clip?'<button class="btn ghost" type="button" data-ytclip>Coller le lien copié</button>':'')+'</div>'
       +(y.vid?'<div class="row2"><a class="btn" href="'+esc(ytUrl(y.s))+'" target="_blank" rel="noopener">Chercher sur YouTube</a><a class="btn" href="'+ytWatch(y.vid)+'" target="_blank" rel="noopener">Ouvrir dans YouTube</a></div>':ytKey()&&!y.busy?'<button class="btn" type="button" data-ytfind>Rechercher à nouveau</button>':'')
       +'</div>';
@@ -2351,7 +2374,7 @@ window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTime
 function closePlayer(){
   const b=$('#player');if(b.hidden||b.classList.contains('closing'))return;
   exitFull();
-  lockLand(false);rotPaused=false;clearTimeout(pMenuT);b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
+  lockLand(false);rotPaused=false;clearTimeout(pMenuT);clearTimeout(pcMenuT);pcBarHover=false;b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
   const finish=()=>{
     if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}
     b.classList.remove('closing');b.classList.remove('rot-on');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';const mm=b.querySelector('#pl-more');if(mm){mm.hidden=true;mm.innerHTML=''}ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden)openSheet(y.mid);
@@ -2359,7 +2382,11 @@ function closePlayer(){
   if(prefersReduced()){finish();return}
   b.classList.add('closing');playerCloseT=setTimeout(finish,180);
 }
+$('#player').addEventListener('mousemove',()=>{if(pcFsOn()&&yt&&yt.vid&&!yt.more)pcMenu(true)});
+$('#pl-bar').addEventListener('mouseenter',()=>{if(!pcFsOn())return;pcBarHover=true;clearTimeout(pcMenuT)});
+$('#pl-bar').addEventListener('mouseleave',()=>{if(!pcFsOn())return;pcBarHover=false;if($('#player').classList.contains('menu')&&yt&&!yt.more)pcMenu(true)});
 $('#player').addEventListener('click',async e=>{
+  if(pcFsOn()&&yt&&yt.vid&&!yt.more)pcMenu(true);
   const t=e.target.closest('button,a');if(!t||!yt)return;
   if(t.classList.contains('pl-cover')){
     // téléphone couché : toucher la vidéo ouvre ou ferme le menu ; sinon : lancer / mettre en pause / rejouer
@@ -2367,7 +2394,6 @@ $('#player').addEventListener('click',async e=>{
     ytControl('play');return;
   }
   if(t.hasAttribute('data-ytclose'))closePlayer();
-  else if(t.hasAttribute('data-ytfs')){enterFull($('#player'))}
   else if(t.hasAttribute('data-ytmore')){yt.more=true;renderPlayer();if(isTvUi()){const b=$('#pl-more input')||$('#pl-more button');if(b)try{b.focus({preventScroll:true})}catch(x){}}}
   else if(t.hasAttribute('data-ytmoreclose')){yt.more=false;renderPlayer()}
   else if(t.dataset.yc){ytControl(t.dataset.yc);if(playerLay()==='phone'&&!yt.more)pMenu(true)}
