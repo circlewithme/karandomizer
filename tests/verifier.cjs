@@ -1,4 +1,4 @@
-// Vérifications automatiques de Kararoulette.
+﻿// Vérifications automatiques de Kararoulette.
 //
 // Lancer depuis le dossier du projet :   npm test
 // Il faut : `npm install` une fois, Playwright + Chromium, Java, et l'outil Firebase (npm install -g firebase-tools).
@@ -2882,7 +2882,7 @@ test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ ba
   await PC.page.click('#prof-side [data-psec="amis"]');
   await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis ouvert avant redimensionnement");
   await PC.page.setViewportSize({ width: 900, height: 800 });
-  await until(async () => await PC.page.locator("#prof-sec-amis").isVisible() && await PC.page.locator("#prof-am-back, #prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis ouvert avec bouton retour, pas de volet gauche");
+  await until(async () => await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis ouvert avec bouton retour, pas de volet gauche");
   await PC.page.click("#prof-amis #am-back");
   await until(async () => await PC.page.locator("#prof-side .sect").first().isVisible() && await PC.page.locator("#prof-pane .prof-sec:not([hidden])").count() === 0, 3000, "étroit : retour à l'accueil du Profil");
   await PC.page.click('#prof-side [data-psec="sauvegarde"]');
@@ -2892,9 +2892,9 @@ test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ ba
   await PC.page.click('#prof-side [data-psec="amis"]');
   await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis rouvert dans le volet");
   await PC.page.setViewportSize({ width: 900, height: 800 });
-  await until(async () => await PC.page.locator("#prof-sec-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis toujours ouvert");
+  await until(async () => await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis toujours ouvert");
   await PC.page.setViewportSize({ width: 1280, height: 800 });
-  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-sec-amis").isVisible() && (await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1, 3000, "retour en PC : Amis dans le volet droit");
+  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-amis").isVisible() && (await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1, 3000, "retour en PC : Amis dans le volet droit");
   await A.ctx.close();
   await C.ctx.close();
   await PC.ctx.close();
