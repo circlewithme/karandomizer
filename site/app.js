@@ -10,15 +10,21 @@ const tvUi=()=>document.documentElement.classList.contains('tv');
 const pcTwo=()=>!tvUi()&&matchMedia('(min-width:1024px) and (pointer:fine)').matches;
 function syncPcClass(){document.documentElement.classList.toggle('pc2',pcTwo())}
 syncPcClass();
-addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync()});
-try{matchMedia('(min-width:1024px) and (pointer:fine)').addEventListener('change',()=>{syncPcClass();if(typeof paneSync==='function')paneSync()})}catch(e){}
+addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()});
+try{matchMedia('(min-width:1024px) and (pointer:fine)').addEventListener('change',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()})}catch(e){}
 /* change le contenu de l'écran du tirage (les transitions CSS font apparaître le nouveau contenu en fondu) */
 function phaseSwap(sc,cls,html){sc.className=cls;sc.innerHTML=html}
 function setScreen(sc,cls,html){
   if(sc.innerHTML===html){sc.className=cls;return false}
   phaseSwap(sc,cls,html);return true;
 }
-var sheetCloseT=null,nvCloseT=null,playerCloseT=null;
+var sheetCloseT=null,nvCloseT=null,playerCloseT=null,profPc=null;
+function onProfResize(){
+  if(typeof renderProf!=='function'||typeof profState==='undefined'||!$('#prof-side'))return;
+  const now=pcTwo()&&!tvUi();
+  if(profPc!==null&&now!==profPc)syncProfMode(now);
+  profPc=now;renderProf();
+}
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='';
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
@@ -461,6 +467,7 @@ function setView(v){
   if(v==='ajouter')v='catalogue';
   if(v==='amis'){profState.sec='amis';profState.pcSec='amis';v='reglages'}
   else if(v==='reglages'&&!tvUi()){profState.sec='';profState.pcSec='profil'}
+  if(tvUi()&&v!=='reglages'&&typeof tvProf!=='undefined'&&tvProf.open)closeTvProf();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
   ['tirage','catalogue','reglages'].forEach(x=>$('#v-'+x).hidden=x!==v);
   if(v==='reglages'){if(tvUi())openTvProf();else renderProf()}
@@ -1314,10 +1321,15 @@ function applyOps(base,ops){const r={...base};for(const o of ops){if(o.song===nu
 function cleanServer(d){const r={};if(d&&d.songs&&typeof d.songs==='object'&&!Array.isArray(d.songs))for(const [id,s] of Object.entries(d.songs))if(/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(id)&&s&&typeof s==='object'&&typeof s.title==='string')r[id]=s.mood==='triste'?{...s,mood:'doux'}:s;return r}
 function scheduleSync(ms){if(!fbUser||!syncBase)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncNow,ms===undefined?1500:ms)}
 const hhmm=()=>new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+const SYNC_TOAST=/^(Tu es déconnecté|Compte créé !|E-mail de confirmation renvoyé|Profil enregistré|Hors ligne|Pas de connexion au catalogue en ligne|Le compte en ligne a refusé|Accès au compte en ligne refusé|Impossible de joindre le service des comptes|Si un compte existe pour|Connexion annulée)/;
 function showSync(text){
   const on=!!fbUser;
   const ob=$('#offline-banner');if(ob)ob.hidden=!(fbUser&&syncErr);
-  if(text!==undefined)document.querySelectorAll('[data-sync-msg]').forEach(e=>{e.textContent=text});
+  if(text!==undefined){
+    document.querySelectorAll('[data-sync-msg]').forEach(e=>{e.textContent=text});
+    // un message qui ne s'affiche dans aucun panneau visible (accueil, télé, autre rubrique) passe par le toast
+    if(text&&SYNC_TOAST.test(text)&&![...document.querySelectorAll('[data-sync-msg]')].some(e=>e.offsetParent!==null))showToast(text,null,null);
+  }
   if(saveErr){setStatus('Mémoire pleine · fais une sauvegarde','warn');}
   else if(qRun&&pendingList().length){}
   else if(!on){setStatus(accUid&&canSync?'Connexion…':'Sur cet appareil',accUid&&canSync?'busy':'local');}
@@ -1343,7 +1355,7 @@ function loadFb(){
 }
 function authMsg(e){
   const c=(e&&e.code)||'';
-  return ({'auth/invalid-credential':'Mot de passe incorrect. Réessaie ou demande un nouveau mot de passe.','auth/wrong-password':'Mot de passe incorrect. Réessaie ou demande un nouveau mot de passe.','auth/user-not-found':'Aucun compte avec cet e-mail.',
+  return ({'auth/invalid-credential':'E-mail ou mot de passe incorrect. Réessaie ou demande un nouveau mot de passe.','auth/wrong-password':'Mot de passe incorrect. Réessaie ou demande un nouveau mot de passe.','auth/user-not-found':'Aucun compte avec cet e-mail.',
     'auth/email-already-in-use':'Un compte existe déjà avec cet e-mail : utilise « Se connecter » (ou « Continuer avec Google » si tu l\'as créé ainsi).',
     'auth/invalid-email':'Cette adresse e-mail n\'est pas valide.','auth/weak-password':'Mot de passe trop court : 8 caractères minimum.','auth/missing-password':'Tape ton mot de passe.',
     'auth/too-many-requests':'Trop d\'essais : patiente quelques minutes.','auth/network-request-failed':'Pas de connexion Internet pour l\'instant.',
@@ -1477,6 +1489,7 @@ async function accSignOut(){
     songs={};syncBase=null;accUid='';syncAt='';syncErr=false;saveSync();saveLocal(true);stopSocial();profile=null;profAsked=false;saveProfileCache();renderSocial();
     try{localStorage.removeItem('karaoke-bag')}catch(e){}
     render();showSync('Tu es déconnecté. Tes chansons restent dans ton compte ; cet appareil a été vidé.');
+    if(typeof tvProf!=='undefined'&&tvProf.open){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf(true)}
   });
 }
 document.addEventListener('visibilitychange',async()=>{if(!fbUser)return;if(!liveOk&&document.visibilityState==='visible')await pullNow();syncNow()});
@@ -1549,18 +1562,25 @@ const profPseudo=()=>profile&&profile.pseudo?profile.pseudo:(fbUser?(fbUser.disp
 const accIntroText=()=>location.protocol==='file:'?'Les comptes fonctionnent sur le site publié, pas quand le fichier est ouvert directement sur l\'ordinateur. Tes chansons restent sur cet appareil.':'Les comptes ne sont pas encore activés sur ce site. Tes chansons restent sur cet appareil.';
 const profVerifyHTML=()=>'<p class="hint acc-verify" id="acc-verify" hidden>Pense à confirmer ton adresse : un e-mail t\'a été envoyé. <button class="linkbtn" type="button" id="acc-resend">Renvoyer l\'e-mail</button></p>';
 const profEmptyAv=cls=>'<span class="av-empty'+(cls?' '+cls:'')+'" aria-hidden="true"><svg class="ic"><use href="#i-user-circle"></use></svg></span>';
+function syncProfMode(toPc){
+  if(toPc){profState.pcSec=profState.sec||'profil';profState.sec='';}
+  else{profState.sec=profState.pcSec==='profil'?'':profState.pcSec;}
+}
 function renderLogin(){
   const create=loginMode==='create',t1=$('#acc-tab-login'),t2=$('#acc-tab-create'),sub=$('#acc-submit'),hint=$('#acc-pass-hint'),rst=$('#acc-reset-wrap');
   if(!t1)return;
   t1.classList.toggle('on',!create);t1.setAttribute('aria-pressed',String(!create));
   t2.classList.toggle('on',create);t2.setAttribute('aria-pressed',String(create));
   sub.textContent=create?'Créer un compte':'Se connecter';
+  $('#acc-email').setAttribute('autocomplete',create?'email':'username');
   $('#acc-pass').setAttribute('autocomplete',create?'new-password':'current-password');
   hint.hidden=!create;rst.hidden=create;
 }
 function renderProf(){
   const on=!!fbUser,pc=pcTwo()&&!tvUi(),view=$('#v-reglages'),side=$('#prof-side');
   if(!view||!side)return;
+  if(profPc!==null&&profPc!==pc)syncProfMode(pc);
+  profPc=pc;
   if(on&&profState.sec==='login')profState.sec='';
   if(on&&profState.pcSec==='login')profState.pcSec='profil';
   if(!on&&profState.sec==='amis')profState.sec='';
@@ -1607,6 +1627,7 @@ function profBack(){
   const was=profState.sec;profState.sec='';renderProf();
   const b=$('#prof-side [data-psec="'+(was==='login'?'':was)+'"]')||$('#prof-side [data-psec]');if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
+const profSectionOpen=()=>!$('#v-reglages').hidden&&!tvUi()&&(pcTwo()?profState.pcSec!=='profil':!!profState.sec);
 /* --- fiche « Votre profil » --- */
 let profEdit=null;
 function openProfile(first){
@@ -2355,8 +2376,11 @@ function tvProfChoices(k){
   if(k==='importer'||k==='sauvegarde')return {head:TVP_LAB[k],items:[],note:'À faire depuis ton téléphone ou ton ordinateur.'};
   return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes : Deezer. Aperçus : Apple. Vidéos : YouTube.'};
 }
-function tvProfFocus(){
+function tvProfFocus(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
+  if(!$('#sheet').hidden||!$('#player').hidden||askNo||!$('#novideo').hidden)return;
+  const a=document.activeElement;
+  if(!force&&a&&el.contains(a)&&a!==el)return;
   let b=null;
   if(tvProf.kind==='login')b=el.querySelector('[data-tvproflogin]');
   else if(tvProf.choices)b=el.querySelector('[data-tvprofpick]')||el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');
@@ -2364,7 +2388,7 @@ function tvProfFocus(){
   if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
 function tvProfInert(on){['header.top','nav.tabs','#v-reglages','#screen'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
-function renderTvProf(){
+function renderTvProf(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
   let left='',right='',foot='';
@@ -2386,11 +2410,11 @@ function renderTvProf(){
     foot='<span></span>'+(fbUser?'<button class="btn btn-quiet-danger" type="button" data-tvplogout>Se déconnecter</button>':'');
   }
   el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Profil</h2></header><div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div>'+(foot?'<div class="tvs-foot">'+foot+'</div>':'');
-  tvProfFocus();
+  tvProfFocus(force);
 }
 function openTvProf(){
   tvProf.open=true;tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;
-  const el=$('#tvprof');if(!el)return;el.hidden=false;tvProfInert(true);renderTvProf();
+  const el=$('#tvprof');if(!el)return;el.hidden=false;tvProfInert(true);renderTvProf(true);
 }
 function closeTvProf(){
   tvProf.open=false;tvProf.choices=false;tvProf.kind='main';
@@ -2399,13 +2423,13 @@ function closeTvProf(){
 }
 function tvProfRowOpen(k){
   tvProf.row=k;
-  if(k==='compte'&&!fbUser&&canSync){tvProf.kind='login';renderTvProf();return}
-  tvProf.choices=true;renderTvProf();
+  if(k==='compte'&&!fbUser&&canSync){tvProf.kind='login';renderTvProf(true);return}
+  tvProf.choices=true;renderTvProf(true);
 }
 function tvProfBack(){
   if(!tvProf.open)return false;
-  if(tvProf.kind==='login'){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf();return true}
-  if(tvProf.choices){tvProf.choices=false;renderTvProf();return true}
+  if(tvProf.kind==='login'){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf(true);return true}
+  if(tvProf.choices){tvProf.choices=false;renderTvProf(true);return true}
   closeTvProf();setView('tirage');return true;
 }
 function tvProfPick(v){
@@ -2419,7 +2443,7 @@ $('#tvprof').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!tvProf.open)return;
   if(t.dataset.tvproflogin==='google'){$('#acc-google').click();return}
   if(t.dataset.tvproflogin==='email'){if(tvOpenSaisie)tvOpenSaisie($('#acc-email'));return}
-  if(t.dataset.tvprofrow){tvProf.row=t.dataset.tvprofrow;tvProf.choices=false;renderTvProf();return}
+  if(t.dataset.tvprofrow){tvProf.row=t.dataset.tvprofrow;tvProf.choices=false;renderTvProf(true);return}
   if(t.dataset.tvprofpick!==undefined){tvProfPick(t.dataset.tvprofpick);return}
   if(t.hasAttribute('data-tvplogout')){accSignOut();return}
 });
@@ -2434,7 +2458,7 @@ $('#tvprof').addEventListener('keydown',e=>{
     return;
   }
   if(e.key==='ArrowRight'&&isRow){e.preventDefault();e.stopPropagation();tvProfRowOpen(a.dataset.tvprofrow);return}
-  if(e.key==='ArrowLeft'&&(isPick||tvProf.choices)){e.preventDefault();e.stopPropagation();tvProf.choices=false;renderTvProf();return}
+  if(e.key==='ArrowLeft'&&(isPick||tvProf.choices)){e.preventDefault();e.stopPropagation();tvProf.choices=false;renderTvProf(true);return}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
     e.preventDefault();e.stopPropagation();const dir=e.key==='ArrowDown'?1:-1;
     if(tvProf.choices){const cs=[...el.querySelectorAll('[data-tvprofpick]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dir>0?-1:0;i=(i+dir+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return}
@@ -3208,7 +3232,7 @@ if(app){
     // sélection : au lancement (et si le focus se perd sur le fond de la page), aller sur l'action principale de l'écran :
     // #spot, sinon le premier bouton principal visible, sinon l'onglet actif. Jamais pendant une saisie ni une fenêtre ouverte.
     const tvVis=e=>{if(!e||e.disabled||e.hidden)return false;if(e.closest('[hidden],[inert]'))return false;const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden'};
-    const tvView=()=>['tirage','catalogue','reglages','amis'].find(x=>{const e=$('#v-'+x);return e&&!e.hidden})||'tirage';
+    const tvView=()=>['tirage','catalogue','reglages'].find(x=>{const e=$('#v-'+x);return e&&!e.hidden})||'tirage';
     const tvMain=allowTab=>{
       if(!$('#sheet').hidden||!$('#player').hidden||askNo||!$('#novideo').hidden||tvCat.open||tvProf.open)return null;        // fenêtre ouverte : on ne touche pas au focus
       const V=$('#v-tirage');if(V.classList.contains('setopen')||tvSet.open)return null;      // réglages du tirage ouverts sur la télé
@@ -3451,6 +3475,7 @@ if(app){
     else if(!$('#player').hidden){if(fsEl()===$('#player'))exitFull();else if(tvBack)tvBack();else closePlayer()}
     else if(!$('#sheet').hidden)closeSheet();
     else if(tvAux&&tvAux()){}
+    else if(profSectionOpen())profBack();
     else if($('#v-tirage').hidden)setView('tirage');
     else{partyReset();A.exitApp()}
   });

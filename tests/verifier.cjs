@@ -2785,10 +2785,11 @@ test("Profil : accueil non connecté, écran Connexion et retour", async ({ base
   await page.waitForSelector("#prof-sec-login:not([hidden])");
   check((await page.locator("#prof-sec-login .viewhead h2").innerText()) === "Connexion", "titre « Connexion » attendu");
   check((await page.locator("#acc-tab-login").getAttribute("aria-pressed")) === "true" && (await page.locator("#acc-submit").innerText()) === "Se connecter", "écran Connexion en mode Se connecter");
-  check((await page.locator("#acc-email").getAttribute("autocomplete")) === "email" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "autocomplete attendus");
+  check((await page.locator("#acc-email").getAttribute("autocomplete")) === "username" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "autocomplete attendus en connexion");
   check((await page.locator("#acc-reset-wrap").isVisible()) && (await page.locator("#acc-pass-hint").isHidden()), "« Mot de passe oublié ? » visible, aide 8 caractères cachée en connexion");
   await page.click("#acc-tab-create");
   check((await page.locator("#acc-submit").innerText()) === "Créer un compte" && (await page.locator("#acc-pass-hint").isVisible()) && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "new-password", "mode Créer un compte attendu");
+  check((await page.locator("#acc-email").getAttribute("autocomplete")) === "email", "autocomplete e-mail attendu en création de compte");
   check(await page.locator("#acc-reset-wrap").isHidden(), "« Mot de passe oublié ? » caché en création");
   // Entrée dans un champ vide : message d'erreur en ligne sous le champ e-mail
   await page.click("#acc-submit");
@@ -2816,6 +2817,7 @@ test("Compte : accueil du Profil connecté et déconnexion Oui / Non", async ({ 
   await waitOn(A.page, 15000, "compte créé");
   await welcome(A.page, "Lea_Test", "etoile");
   await until(async () => (await A.page.locator("#acc-name").innerText()) === "Lea_Test", 8000, "pseudo dans l'en-tête");
+  await until(async () => !(await A.page.locator("#toast").isHidden()) && /Profil enregistré/.test(await A.page.locator("#toast").innerText()), 5000, "toast « Profil enregistré » visible sur l'accueil");
   const h = await A.page.evaluate(() => ({
     av: document.querySelectorAll("#prof-side .phead .av svg").length,
     mail: document.querySelector("#prof-side .pmail").textContent,
@@ -2833,10 +2835,11 @@ test("Compte : accueil du Profil connecté et déconnexion Oui / Non", async ({ 
   await A.page.click('.ask [data-ask="0"]');
   await A.page.waitForTimeout(400);
   check((await A.page.locator("#v-reglages").getAttribute("data-on")) === "1", "Non doit garder la connexion");
-  // Oui : déconnecté, accueil non connecté
+  // Oui : déconnecté, accueil non connecté, message par le toast
   await signOut(A.page, true);
   await waitOff(A.page, 8000, "déconnexion");
   check(await A.page.locator("#prof-side [data-popenlogin]").isVisible(), "l'accueil non connecté revient après déconnexion");
+  await until(async () => !(await A.page.locator("#toast").isHidden()) && /Tu es déconnecté/.test(await A.page.locator("#toast").innerText()), 5000, "toast « Tu es déconnecté » visible sur l'accueil");
   await A.ctx.close();
 });
 
@@ -2875,6 +2878,23 @@ test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ ba
   check((await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1 && (await PC.page.locator("#prof-pane #am-q").isVisible()), "section Amis active à droite");
   await PC.page.click('#prof-side [data-psec="profil"]');
   await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 5000, "retour à Mon profil");
+  // redimensionnement 1280 → 900 → 1280 : la même section reste ouverte, sans volet caché ni contenu décalé
+  await PC.page.click('#prof-side [data-psec="amis"]');
+  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis ouvert avant redimensionnement");
+  await PC.page.setViewportSize({ width: 900, height: 800 });
+  await until(async () => await PC.page.locator("#prof-sec-amis").isVisible() && await PC.page.locator("#prof-am-back, #prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis ouvert avec bouton retour, pas de volet gauche");
+  await PC.page.click("#prof-amis #am-back");
+  await until(async () => await PC.page.locator("#prof-side .sect").first().isVisible() && await PC.page.locator("#prof-pane .prof-sec:not([hidden])").count() === 0, 3000, "étroit : retour à l'accueil du Profil");
+  await PC.page.click('#prof-side [data-psec="sauvegarde"]');
+  await until(async () => await PC.page.locator("#prof-sec-sauvegarde").isVisible(), 3000, "étroit : Sauvegarde ouverte");
+  await PC.page.setViewportSize({ width: 1280, height: 800 });
+  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-sec-sauvegarde").isVisible() && (await PC.page.locator("#prof-side [data-psec='sauvegarde'][aria-current='true']").count()) === 1, 3000, "PC : Sauvegarde affichée dans le volet droit, liste visible");
+  await PC.page.click('#prof-side [data-psec="amis"]');
+  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis rouvert dans le volet");
+  await PC.page.setViewportSize({ width: 900, height: 800 });
+  await until(async () => await PC.page.locator("#prof-sec-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis toujours ouvert");
+  await PC.page.setViewportSize({ width: 1280, height: 800 });
+  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-sec-amis").isVisible() && (await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1, 3000, "retour en PC : Amis dans le volet droit");
   await A.ctx.close();
   await C.ctx.close();
   await PC.ctx.close();

@@ -1110,7 +1110,7 @@ html.tv body:has(#tvcat:not([hidden])) #toast{display:none}
 /* --- liste des sections (téléphone) --- */
 .pbody{display:flex;flex-direction:column;gap:var(--space-4)}
 .sects{display:flex;flex-direction:column;gap:var(--space-2)}
-.sect{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:56px;padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font:var(--weight-strong) var(--text-size-2)/var(--leading-normal) var(--font-body);text-align:left;white-space:nowrap;cursor:pointer}
+.sect{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:calc(var(--target-touch) + var(--space-2));padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font:var(--weight-strong) var(--text-size-2)/var(--leading-normal) var(--font-body);text-align:left;white-space:nowrap;cursor:pointer}
 .sect:hover{background:var(--bg-elevated)}
 .sect>.ic{width:var(--icon-size);height:var(--icon-size);color:var(--text-muted)}
 .sect .stxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1120,7 +1120,7 @@ html.tv body:has(#tvcat:not([hidden])) #toast{display:none}
 .quiet-end .btn-quiet-danger{min-height:var(--target-touch)}
 /* --- lignes de sections (PC) --- */
 .srows{display:flex;flex-direction:column;gap:var(--space-2)}
-.srow{display:flex;align-items:center;gap:var(--space-3);min-height:64px}
+.srow{display:flex;align-items:center;gap:var(--space-3);min-height:var(--list-row-height)}
 button.srow{width:100%;padding:0;border:0;background:transparent;color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);text-align:left;line-height:var(--leading-normal);cursor:pointer}
 .srow .ic{width:var(--icon-size);height:var(--icon-size);color:var(--text-muted)}
 .srow-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-1)}
@@ -1129,7 +1129,7 @@ button.srow{width:100%;padding:0;border:0;background:transparent;color:var(--tex
 .pcrow:hover{background:var(--bg-elevated)}
 .pcrow[aria-current=true]{background:var(--bg-selected)}
 .qfoot{margin-top:auto;display:flex;align-items:center;justify-content:flex-start;padding:var(--space-4) var(--space-2)}
-.qfoot .btn-quiet-danger{min-height:56px}
+.qfoot .btn-quiet-danger{min-height:var(--list-row-height-pc)}
 /* --- PC : deux volets --- */
 html.pc2:not(.tv) .profwrap{display:flex;align-items:flex-start;max-width:var(--layout-content-max);margin:0 auto}
 html.pc2:not(.tv) #prof-side{flex:none;width:380px;min-width:0;height:calc(100dvh - 128px);overflow-y:auto;display:flex;flex-direction:column;padding:var(--space-1) var(--space-4) var(--space-4) 0;border-right:var(--border-width) solid var(--border-subtle)}
