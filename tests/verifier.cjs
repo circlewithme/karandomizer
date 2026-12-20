@@ -2548,6 +2548,9 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await waitOn(C.page, 15000, "compte C créé");
   await welcome(C.page, "julie_K", "chat");
   await until(async () => /déjà pris/.test(await C.page.locator("#p-msg").innerText()), 8000, "« pseudo déjà pris » (même en changeant les majuscules)");
+  check((await C.page.locator("#p-msg svg.ic").count()) === 1, "le message « déjà pris » doit avoir une icône");
+  await until(async () => /Déjà pris/.test(await C.page.locator("#p-check").innerText()), 5000, "vérification en direct « Déjà pris »");
+  check((await C.page.locator("#p-check svg.ic").count()) === 1, "la vérification en direct « Déjà pris » doit avoir une icône");
   await C.page.fill("#p-pseudo", "Marco");
   await C.page.click("#sheet-box [data-psave]");
   await until(() => C.page.locator("#sheet").isHidden(), 8000, "profil de C enregistré");
@@ -2683,9 +2686,24 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(async () => (await A.page.locator("#acc-name").innerText()) === "JulieK2", 8000, "nouveau pseudo enregistré");
   check((await rawDoc("pseudos/julie_k")) === null && ((await rawDoc("pseudos/juliek2")) || {}).uid === uidA, "l'ancien pseudo devrait être libéré");
 
-  // C retire Julie de ses amis : il ne peut plus lire son catalogue
+  // C retire Julie de ses amis par la fenêtre Oui / Non : « Garder » ne retire rien, « Retirer » retire des deux côtés
+  check(await C.page.locator("#fr-list .done").innerText().then((t) => /Déjà là/.test(t)), "la pastille « Déjà là » attendue");
   await C.page.click("#sheet-box [data-unfriend]");
+  await C.page.waitForSelector(".ask");
+  const ask = await C.page.evaluate(() => ({
+    txt: document.querySelector(".ask").innerText,
+    danger: document.querySelectorAll(".ask .btn.danger svg.ic").length,
+    yes: document.querySelector(".ask [data-ask='1']").textContent,
+    no: document.querySelector(".ask [data-ask='0']").textContent,
+  }));
+  check(/Retirer .* de tes amis \?/.test(ask.txt) && /Tu ne verras plus ses chansons/.test(ask.txt), "fenêtre « Retirer… de tes amis ? » attendue : " + ask.txt.replace(/\n/g, " / "));
+  check(ask.danger === 1 && ask.yes === "Retirer" && ask.no === "Garder", "bouton danger « Retirer » et bouton principal « Garder » attendus : " + JSON.stringify(ask));
+  await C.page.click('.ask [data-ask="0"]');
+  await C.page.waitForTimeout(300);
+  check(!(await C.page.locator("#sheet").isHidden()) && (await rawDoc(`profils/${uidA}/amis/${uidC}`)) !== null, "« Garder » ne doit pas retirer l'ami");
   await C.page.click("#sheet-box [data-unfriend]");
+  await C.page.waitForSelector(".ask");
+  await C.page.click('.ask [data-ask="1"]');
   await until(() => C.page.locator("#sheet").isHidden(), 8000, "ami retiré");
   check((await rawDoc(`profils/${uidA}/amis/${uidC}`)) === null && (await rawDoc(`profils/${uidC}/amis/${uidA}`)) === null, "l'amitié devrait être supprimée des deux côtés");
   const read = await C.page.evaluate(async ([ver, uid]) => {
@@ -2693,6 +2711,135 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
     try { await F.getDocFromServer(F.doc(F.getFirestore(), "catalogues", uid)); return "autorisé"; } catch (e) { return e.code; }
   }, [FB_VER, uidA]);
   check(read === "permission-denied", "après « retirer des amis », le catalogue devrait être fermé : " + read);
+  await A.ctx.close();
+  await C.ctx.close();
+});
+
+test("Compte : Bienvenue une fois, grille 15 + 8, cadrage Annuler / Utiliser", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, EMAIL, PASS, true);
+  await waitOn(A.page, 15000, "compte A créé");
+  await until(() => A.page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "profile"), 10000, "fenêtre « Bienvenue »");
+  const bw = await A.page.evaluate(() => {
+    const av = [...document.querySelectorAll("#sheet-box .avgrid .avcell")], col = [...document.querySelectorAll("#sheet-box .colgrid .colcell")];
+    return { title: document.querySelector("#s-title").textContent, btn: document.querySelector("#sheet-box [data-psave]").textContent, later: document.querySelector("#sheet-box .ffoot [data-close]").textContent,
+      av: av.length, col: col.length, aw: av[0].offsetWidth, cw: col[0].offsetWidth, labels: av.map((b) => b.getAttribute("aria-label")), intro: document.querySelector("#sheet-box .prof-intro").textContent };
+  });
+  check(bw.title === "Bienvenue !" && bw.btn === "C'est parti" && bw.later === "Plus tard", "écran Bienvenue attendu : " + JSON.stringify(bw));
+  check(/Choisis ton pseudo/.test(bw.intro), "phrase de bienvenue tutoyée attendue : " + bw.intro);
+  check(bw.av === 15 && bw.col === 8 && bw.aw >= 48 && bw.cw >= 48, "grille 15 personnages + 8 fonds (48 px) attendue : " + JSON.stringify(bw));
+  check(bw.labels.every(Boolean) && bw.labels.includes("Chat rock"), "noms des personnages en aria-label attendus : " + bw.labels.join(", "));
+  await A.page.fill("#p-pseudo", "Grille_Test");
+  await until(async () => /Pseudo libre/.test(await A.page.locator("#p-check").innerText()), 8000, "vérification en direct « Pseudo libre »");
+  check((await A.page.locator("#p-check svg.ic").count()) === 1, "« Pseudo libre » avec icône attendu");
+  await A.page.click('#sheet-box [data-av="chat"]');
+  await A.page.click('#sheet-box [data-fond="vert"]');
+  check((await A.page.locator('#sheet-box [data-av="chat"]').getAttribute("aria-pressed")) === "true" && (await A.page.locator('#sheet-box [data-fond="vert"]').getAttribute("aria-pressed")) === "true", "sélection personnage + fond visible attendue");
+  await A.page.click("#sheet-box [data-psave]");
+  await until(() => A.page.locator("#sheet").isHidden(), 8000, "profil enregistré");
+  const uidA = await uidOf(A.page);
+  const doc = await rawDoc(`profils/${uidA}`);
+  check(doc && doc.pseudo === "Grille_Test" && doc.avatar === "chat" && doc.fond === "vert" && !doc.photo, "profil enregistré avec le personnage et le fond : " + JSON.stringify(doc));
+  check((await A.page.locator("#t-profil.has-av .av svg").count()) === 1 && (await A.page.locator("#prof-side .phead .av svg").count()) === 1 && (await A.page.locator("#prof-side .phead .pname").innerText()) === "Grille_Test", "avatar et pseudo affichés dans l'en-tête");
+  check((await A.page.evaluate(() => localStorage.getItem("karaoke-welcome"))) === uidA, "compte marqué comme déjà accueilli");
+  // modifier le profil : sélection d'un autre personnage et d'un autre fond, enregistrement
+  await A.page.click("#acc-prof");
+  await A.page.waitForSelector('#sheet-box[data-kind="profile"]');
+  check((await A.page.locator("#s-title").innerText()) === "Modifier le profil", "titre « Modifier le profil » attendu");
+  check((await A.page.locator("#sheet-box .avgrid .avcell").count()) === 15 && (await A.page.locator("#sheet-box .colgrid .colcell").count()) === 8, "15 personnages et 8 fonds dans modifier le profil");
+  await A.page.click('#sheet-box [data-av="disco"]');
+  await A.page.click('#sheet-box [data-fond="orange"]');
+  await A.page.click("#sheet-box [data-psave]");
+  await until(() => A.page.locator("#sheet").isHidden(), 8000, "modification enregistrée");
+  const doc2 = await rawDoc(`profils/${uidA}`);
+  check(doc2.avatar === "disco" && doc2.fond === "orange", "nouveau personnage et nouveau fond enregistrés : " + JSON.stringify(doc2));
+  // photo : annuler ne change rien, utiliser la photo l'enregistre
+  const image = Buffer.from((await A.page.evaluate(() => {
+    const c = document.createElement("canvas"); c.width = 300; c.height = 300; const x = c.getContext("2d");
+    x.fillStyle = "#00aa00"; x.fillRect(0, 0, 300, 300); return c.toDataURL("image/png");
+  })).split(",")[1], "base64");
+  await A.page.click("#acc-prof");
+  await A.page.setInputFiles("#p-file", { name: "photo.png", mimeType: "image/png", buffer: image });
+  await until(() => A.page.locator("#p-crop").isVisible(), 8000, "cadrage affiché");
+  check(/Glisse la photo sous le cercle, zoome avec le curseur ou deux doigts/.test(await A.page.locator(".crop-hint").innerText()), "texte d'aide du cadrage attendu");
+  await A.page.click('#sheet-box .crop-foot [data-pcrop-no]');
+  await A.page.waitForSelector("#p-pseudo");
+  check((await A.page.locator("#sheet-box .prof-av img").count()) === 0 && (await A.page.locator("#sheet-box .prof-av svg").count()) === 1, "« Annuler » au cadrage ne change pas l'avatar");
+  await A.page.click("#sheet-box [data-psave]");
+  await until(() => A.page.locator("#sheet").isHidden(), 8000, "profil réenregistré sans photo");
+  check(!(await rawDoc(`profils/${uidA}`)).photo, "« Annuler » au cadrage ne doit pas enregistrer de photo");
+  await A.page.click("#acc-prof");
+  await A.page.setInputFiles("#p-file", { name: "photo.png", mimeType: "image/png", buffer: image });
+  await until(() => A.page.locator("#p-crop").isVisible(), 8000, "cadrage affiché");
+  await A.page.click("#sheet-box [data-pcrop-ok]");
+  await until(async () => /Photo prête/.test(await A.page.locator("#p-msg").innerText()), 8000, "photo cadrée");
+  check((await A.page.locator("#sheet-box .prof-av img").count()) === 1, "aperçu de la photo dans l'en-tête du profil");
+  await A.page.click("#sheet-box [data-psave]");
+  await until(() => A.page.locator("#sheet").isHidden(), 8000, "profil avec photo enregistré");
+  check(/^data:image\/jpeg/.test((await rawDoc(`profils/${uidA}`)).photo || ""), "« Utiliser la photo » enregistre la photo");
+  // « Bienvenue » une seule fois par appareil : « Plus tard », puis rechargement
+  const B = await newPhone(base, null);
+  await signUp(B.page, "bienvenue@exemple.fr", PASS, true);
+  await waitOn(B.page, 15000, "compte B créé");
+  await until(() => B.page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "profile"), 10000, "Bienvenue B");
+  await B.page.click("#sheet-box .ffoot [data-close]");
+  await until(() => B.page.locator("#sheet").isHidden(), 4000, "Plus tard ferme Bienvenue");
+  const uidB = await uidOf(B.page);
+  check((await B.page.evaluate(() => localStorage.getItem("karaoke-welcome"))) === uidB, "compte B marqué comme accueilli");
+  await B.page.reload();
+  await waitOn(B.page, 15000, "compte B rechargé");
+  await B.page.waitForTimeout(1200);
+  check(await B.page.locator("#sheet").isHidden(), "Bienvenue ne doit pas réapparaître sur le même appareil");
+  await A.ctx.close();
+  await B.ctx.close();
+});
+
+test("Compte : Amis, demandes Accepter, Refuser, Annuler", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, EMAIL, PASS, true);
+  await waitOn(A.page, 15000, "compte A créé");
+  await welcome(A.page, "Julie_A", "disco");
+  const C = await newPhone(base, null);
+  await signUp(C.page, "marco2@exemple.fr", PASS, true);
+  await waitOn(C.page, 15000, "compte C créé");
+  await welcome(C.page, "Marco_A", "chat");
+  const uidA = await uidOf(A.page), uidC = await uidOf(C.page);
+  // C cherche A et envoie une demande
+  await C.page.click('#prof-side [data-psec="amis"]');
+  check((await C.page.locator("#am-q").getAttribute("placeholder")) === "Chercher un ami par pseudo", "champ « Chercher un ami par pseudo » attendu");
+  check(/Tu n'as pas encore d'amis\. Cherche un pseudo pour envoyer une demande\./.test(await C.page.locator("#am-body").innerText()), "état vide des amis attendu");
+  await C.page.fill("#am-q", "jul");
+  await until(async () => (await C.page.locator("#am-res li").count()) === 1, 8000, "recherche par début de pseudo");
+  await C.page.click("#am-res [data-amadd]");
+  await until(async () => /Demande envoyée/.test(await C.page.locator("#am-msg").innerText()), 8000, "demande envoyée");
+  await until(async () => (await C.page.locator("#am-body [data-amcancel]").count()) === 1, 8000, "ligne « Demandes envoyées » avec Annuler");
+  check(/Demandes envoyées/.test(await C.page.locator("#am-body").innerText()), "titre « Demandes envoyées » attendu");
+  // C annule sa demande
+  await C.page.click("#am-body [data-amcancel]");
+  await until(async () => /annulée/.test(await C.page.locator("#am-msg").innerText()), 8000, "message « Demande annulée »");
+  check((await rawDoc(`demandes/${uidC}_${uidA}`)) === null, "la demande annulée devrait être supprimée");
+  // C renvoie une demande, A la refuse
+  await until(async () => (await C.page.locator("#am-res [data-amadd]").count()) === 1, 8000, "bouton Ajouter revenu après annulation");
+  await C.page.click("#am-res [data-amadd]");
+  await until(async () => (await C.page.locator("#am-body [data-amcancel]").count()) === 1, 8000, "2e demande envoyée");
+  await A.page.click('#prof-side [data-psec="amis"]');
+  await until(async () => (await A.page.locator("#am-body [data-amref]").count()) === 1, 10000, "demande reçue chez A");
+  check(/Demandes reçues/.test(await A.page.locator("#am-body").innerText()) && /Tu n'as pas encore d'amis/.test(await A.page.locator("#am-body").innerText()), "bloc Demandes reçues + état vide des amis attendus");
+  check((await A.page.locator("#am-body [data-amacc]").innerText()) === "Accepter" && (await A.page.locator("#am-body [data-amref]").innerText()) === "Refuser", "boutons Accepter / Refuser attendus");
+  await A.page.click("#am-body [data-amref]");
+  await until(async () => /refusée/.test(await A.page.locator("#am-msg").innerText()), 8000, "message « Demande refusée »");
+  check((await rawDoc(`demandes/${uidC}_${uidA}`)) === null && (await A.page.locator("#am-body [data-amref]").count()) === 0, "la demande refusée devrait être supprimée");
+  // C renvoie une demande, A l'accepte
+  await until(async () => (await C.page.locator("#am-res [data-amadd]").count()) === 1, 8000, "bouton Ajouter revenu après refus");
+  await C.page.click("#am-res [data-amadd]");
+  await until(async () => (await A.page.locator("#am-body [data-amacc]").count()) === 1, 10000, "nouvelle demande chez A");
+  await A.page.click("#am-body [data-amacc]");
+  await until(async () => /maintenant ami/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
+  await until(async () => (await A.page.locator("#am-body [data-amopen]").count()) === 1, 8000, "ami dans « Mes amis » chez A");
+  const liste = await A.page.locator("#am-body").innerText();
+  check(/Mes amis/.test(liste) && /Marco_A/.test(liste) && /Ses chansons/.test(liste), "ligne d'ami avec « Ses chansons » attendue : " + liste);
+  check(!/Retirer/.test(liste) && (await A.page.locator("#am-body [data-unfriend], #am-body .btn-quiet-danger").count()) === 0, "« Retirer » ne doit pas apparaître dans la liste des amis");
+  check((await A.page.locator('#am-res [data-amadd], #am-res [data-amacc]').count()) <= 1, "résultat de recherche cohérent");
   await A.ctx.close();
   await C.ctx.close();
 });
@@ -2932,6 +3079,65 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await ctx.close();
 });
 
+test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)", async ({ base }) => {
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, "tv-a@exemple.fr", PASS, true);
+  await waitOn(A.page, 15000, "compte A créé");
+  await welcome(A.page, "Julie_TV", "disco");
+  const seedC = { s1: SEED.s1, s9: { title: "Halo", artist: "Beyoncé", year: 2008, style: "Pop", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-07" } };
+  const C = await newPhone(base, seedC);
+  await signUp(C.page, "tv-c@exemple.fr", PASS, true);
+  await waitOn(C.page, 15000, "compte C créé");
+  await welcome(C.page, "Marco_TV", "chat");
+  const uidC = await uidOf(C.page);
+  await C.page.click('#prof-side [data-psec="amis"]');
+  await C.page.fill("#am-q", "julie");
+  await until(async () => (await C.page.locator("#am-res li").count()) === 1, 8000, "recherche");
+  await C.page.click("#am-res [data-amadd]");
+  await until(async () => (await C.page.locator("#am-body [data-amcancel]").count()) === 1, 8000, "demande de C");
+  await until(() => A.page.locator("#t-profil.dot").count(), 10000, "pastille A");
+  await A.page.click('#prof-side [data-psec="amis"]');
+  await A.page.click("#am-body [data-amacc]");
+  await until(async () => /maintenant ami/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
+  // télé : connexion de A, puis Amis et chansons de Marco_TV
+  const { ctx, page } = await newPhone(base + "?tv=1", null, null, { viewport: { width: 960, height: 540 } });
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof:not([hidden])");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvprof [data-tvproflogin="email"]');
+  await page.evaluate(([e, p]) => { document.querySelector("#acc-email").value = e; document.querySelector("#acc-pass").value = p; document.querySelector("#acc-submit").click(); }, ["tv-a@exemple.fr", PASS]);
+  await until(() => page.evaluate(() => document.querySelector("#t-profil").classList.contains("has-av")), 15000, "compte A connecté sur la télé");
+  await until(async () => Object.values(await songsOf(page)).length === 6, 15000, "catalogue de A reçu sur la télé");
+  await until(async () => Object.keys((await onlineSongs(uidC)) || {}).length === 2, 15000, "catalogue de C en ligne");
+  await until(async () => /^Compte/.test(await page.locator('#tvprof [data-tvprofrow="compte"]').innerText()), 8000, "profil principal sur la télé");
+  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), 4000, "focus sur Compte");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "amis", "focus sur Amis après une flèche bas");
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator('#tvprof [data-tvamwho^="fr:"]').count()) === 1, 10000, "Marco_TV dans la liste Amis de la télé");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvamwho)) === "fr:" + uidC, "focus sur la première personne de la liste Amis");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvprof [data-tvampick]');
+  const picks = await page.locator('#tvprof [data-tvampick]').allInnerTexts();
+  check(picks.join("|").includes("Ses chansons") && picks.join("|").includes("Retirer"), "choix « Ses chansons » / « Retirer » attendus : " + picks.join("|"));
+  check(await page.evaluate(() => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.tvampick && a.dataset.tvampick.indexOf("open:") === 0); }), "focus sur « Ses chansons »");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvprof .tvfriend .tvfrow");
+  await until(async () => (await page.locator("#tvprof [data-tvfadd]").count()) === 1, 8000, "Halo à ajouter et Dancing Queen déjà là");
+  check((await page.locator("#tvprof .tvfrow .pill.soft").count()) === 1 && /Déjà là/.test(await page.locator("#tvprof .tvfrow .pill.soft").innerText()), "pastille « Déjà là » attendue");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvfadd !== undefined), "focus sur « Ajouter » (pas sur « Déjà là »)");
+  await page.keyboard.press("Enter");
+  await until(async () => Object.values(await songsOf(page)).some((s) => s.title === "Halo"), 8000, "Halo copiée dans les chansons de A");
+  await until(async () => (await page.locator("#tvprof .tvfrow .pill.soft").count()) === 2, 5000, "Halo marquée « Déjà là » après l'ajout");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#tvprof [data-tvamwho]");
+  const focusBack = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvamwho);
+  check(focusBack === "fr:" + uidC, "Retour revient à Amis avec le focus sur l'ami : " + focusBack);
+  await ctx.close();
+  await A.ctx.close();
+  await C.ctx.close();
+});
+
 // ---------- Lancement ----------
 (async () => {
   const stopEmu = await startEmulators();
@@ -2958,3 +3164,4 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   console.log(failed ? `\n${failed} vérification(s) en échec sur ${TESTS.length}.` : `\nTout est bon : ${TESTS.length} vérifications réussies.`);
   process.exit(failed ? 1 : 0);
 })();
+

@@ -1502,7 +1502,7 @@ addEventListener('offline',()=>{if(fbUser){syncErr=true;showSync('Hors ligne');t
 const SEARCH_IC='<svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>';
 const AVS=window.KARA_AVATARS||{list:{},colors:{},svg:()=>''},AV=AVS.list;
 const PSEUDO_RE=/^[A-Za-z0-9_.-]{3,20}$/,PHOTO_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/,PHOTO_MAX=40000;
-let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friendIds=[],people={},friendView=null,unfriendArmed=false,pseudoTimer=null,amSearch=[];
+let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friendIds=[],people={},friendView=null,pseudoTimer=null,amSearch=[];
 try{profile=JSON.parse(localStorage.getItem('karaoke-profile')||'null')}catch(e){}
 const goodPhoto=v=>typeof v==='string'&&v.length<=PHOTO_MAX&&PHOTO_RE.test(v);
 // p = {avatar, fond, photo, pseudo} : photo importée, sinon personnage dessiné sur sa couleur de fond, sinon l'initiale
@@ -1628,38 +1628,50 @@ function profBack(){
   const b=$('#prof-side [data-psec="'+(was==='login'?'':was)+'"]')||$('#prof-side [data-psec]');if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
 const profSectionOpen=()=>!$('#v-reglages').hidden&&!tvUi()&&(pcTwo()?profState.pcSec!=='profil':!!profState.sec);
-/* --- fiche « Votre profil » --- */
+/* --- Modifier le profil et Bienvenue (maquette lot5-profil.html, blocs 10 à 12) --- */
 let profEdit=null;
 function openProfile(first){
   if(!fbUser)return;
   const sugg=(fbUser.displayName||(fbUser.email||'').split('@')[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_.-]+/g,'').slice(0,20);
-  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||'',fond:profile&&profile.fond||'',photo:profile&&profile.photo||''};sheetReturn='';
-  renderProfile();showSheet();
+  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||'',fond:profile&&profile.fond||'',photo:profile&&profile.photo||'',crop:null};
+  sheetReturn='';renderProfile();showSheet();
   if(profEdit.pseudo)checkPseudo();
 }
+function profNote(txt,icn){return txt?'<svg class="ic" aria-hidden="true"><use href="#i-'+icn+'"></use></svg><span>'+esc(txt)+'</span>':''}
+function setProfMsg(txt,icn,cls){const m=$('#p-msg');if(!m)return;m.innerHTML=profNote(txt,icn||'warning-circle');m.className='msg prof-msg'+(cls?' '+cls:'')}
+function setProfCheck(txt,icn,cls){const c=$('#p-check');if(!c)return;c.innerHTML=profNote(txt,icn||'info');c.className='pcheck'+(cls?' '+cls:'')}
 function renderProfile(){
-  const box=$('#sheet-box'),e=profEdit,keep=$('#p-pseudo')&&box.dataset.kind==='profile';
+  const box=$('#sheet-box'),e=profEdit,keep=!!$('#p-pseudo')&&box.dataset.kind==='profile';
   if(keep)e.pseudo=$('#p-pseudo').value;
-  const chk=keep?$('#p-check').outerHTML:'<p class="hint" id="p-check">3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.</p>',msg=keep?$('#p-msg').textContent:'';
   const top=box.scrollTop;box.dataset.kind='profile';
+  if(e.crop){
+    const msg=keep&&$('#p-msg')?$('#p-msg').textContent:'';
+    box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">Cadrer la photo</h2><button class="iconbtn" type="button" data-pcrop-no aria-label="Annuler">'+IC.x+'</button></div>'
+      +'<div class="crop" id="p-crop"><img id="p-cimg" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span></div>'
+      +'<label class="zoom"><span class="sr">Zoom</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="range" id="p-zoom" min="1" max="4" step="0.01" value="'+e.crop.z+'"></label>'
+      +'<p class="hint crop-hint">Glisse la photo sous le cercle, zoome avec le curseur ou deux doigts.</p>'
+      +'<p class="msg prof-msg" id="p-msg" role="status">'+esc(msg)+'</p>'
+      +'<div class="ffoot crop-foot"><button class="btn-link" type="button" data-pcrop-no>Annuler</button><button class="btn main" type="button" data-pcrop-ok>Utiliser la photo</button></div>';
+    box.scrollTop=top;
+    const im=$('#p-cimg');im.src=e.crop.url;requestAnimationFrame(()=>placeCrop(true));
+    return;
+  }
+  const chk=keep&&$('#p-check')?$('#p-check').outerHTML:'<p class="pcheck" id="p-check">'+profNote('3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.','info')+'</p>';
+  const msg=keep&&$('#p-msg')?$('#p-msg').innerHTML:'';
   const fond=e.fond||(AV[e.avatar]&&AV[e.avatar].color)||'magenta';
-  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(e.first?'Bienvenue ! 🎤':'Ton profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
-   +(e.first?'<p class="hint">Choisis un pseudo et un avatar : tes amis te trouveront ainsi, et ils s\'afficheront en soirée.</p>':'')
-   +'<div class="me">'+avatarHTML({...e,pseudo:e.pseudo||'?'},'av-me')+'<div class="me-t"><label>Pseudo<input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(e.pseudo)+'"></label></div></div>'
-   +chk
-   +(e.crop?'<p class="flabel">Cadre ta photo</p><div class="crop" id="p-crop"><img id="p-cimg" alt="" draggable="false"><span class="crop-ring" aria-hidden="true"></span></div>'
-     +'<label class="zoom">Zoom<input type="range" id="p-zoom" min="1" max="4" step="0.01" value="'+e.crop.z+'"></label>'
-     +'<p class="hint">Fais glisser la photo, et zoome avec le curseur (ou en pinçant avec deux doigts).</p>'
-     +'<p class="msg" id="p-msg" role="status">'+esc(msg)+'</p>'
-     +'<div class="ffoot"><button class="btn" type="button" data-pcrop-no>Annuler</button><button class="btn main" type="button" data-pcrop-ok>Valider le cadrage</button></div>':'')
-   +(e.crop?'':'<div class="actions"><label class="btn" for="p-file">📷 Importer une photo</label>'+(e.photo?'<button class="btn" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div>'
+  const avs=Object.entries(AV).map(([id,a])=>'<button type="button" class="avcell" data-av="'+id+'" aria-pressed="'+(!e.photo&&e.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML({avatar:id,fond:e.fond||a.color},'av48')+'</button>').join('');
+  const cols=Object.entries(AVS.colors).map(([k,c])=>'<button type="button" class="colcell" data-fond="'+k+'" aria-pressed="'+(!e.photo&&fond===k)+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'"><span class="coldot" style="background:linear-gradient(135deg,'+esc(c.c1)+','+esc(c.c2)+')"></span></button>').join('');
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(e.first?'Bienvenue !':'Modifier le profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +(e.first?'<p class="hint prof-intro">Choisis ton pseudo et ton avatar.</p>':'')
+   +'<div class="prof-av">'+avatarHTML({...e,pseudo:e.pseudo||'?'},'av96')+'</div>'
+   +'<div class="prof-photo"><label class="btn-link" for="p-file"><svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>Importer une photo</label>'+(e.photo?'<button class="btn-link" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div>'
    +'<input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>'
-   +'<p class="flabel">'+(e.photo?'Ou un personnage':'Avatar')+'</p><div class="avgrid" role="group" aria-label="Avatar">'+Object.entries(AV).map(([id,a])=>'<button type="button" data-av="'+id+'" aria-pressed="'+(!e.photo&&e.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML({avatar:id,fond:e.fond||a.color})+'</button>').join('')+'</div>'
-   +'<p class="flabel">Couleur du fond</p><div class="swatches" role="group" aria-label="Couleur du fond">'+Object.entries(AVS.colors).map(([k,c])=>'<button type="button" data-fond="'+k+'" aria-pressed="'+(!e.photo&&fond===k)+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'" style="background:radial-gradient(circle at 50% 38%,'+c.c1+','+c.c2+')"></button>').join('')+'</div>'
-   +'<p class="msg" id="p-msg" role="status">'+esc(msg)+'</p>'
-   +'<div class="ffoot"><button class="btn" type="button" data-close>'+(e.first?'Plus tard':'Annuler')+'</button><button class="btn main" type="button" data-psave>Enregistrer</button></div>');
+   +'<div class="gsec"><label class="glab" for="p-pseudo">Pseudo</label><label class="field"><svg class="ic" aria-hidden="true"><use href="#i-user-circle"></use></svg><input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(e.pseudo)+'"></label>'+chk+'</div>'
+   +'<div class="gsec"><p class="glab">Avatar</p><div class="avgrid" role="group" aria-label="Avatar">'+avs+'</div></div>'
+   +'<div class="gsec"><p class="glab">Couleur du fond</p><div class="colgrid" role="group" aria-label="Couleur du fond">'+cols+'</div></div>'
+   +'<p class="msg prof-msg" id="p-msg" role="status">'+msg+'</p>'
+   +'<div class="ffoot prof-foot"><button class="btn main big" type="button" data-psave>'+(e.first?'C\'est parti':'Enregistrer')+'</button>'+(e.first?'<button class="btn-link" type="button" data-close>Plus tard</button>':'')+'</div>';
   box.scrollTop=top;
-  if(e.crop){const im=$('#p-cimg');im.src=e.crop.url;requestAnimationFrame(()=>placeCrop(true))}
 }
 /* recadrage de la photo : on déplace et on zoome l'image sous un masque rond, puis on découpe le carré visible */
 function placeCrop(first){
@@ -1686,7 +1698,7 @@ function cropDone(ok){
     if(goodPhoto(d)){profEdit.photo=d}else ok=false;
   }
   URL.revokeObjectURL(c.url);profEdit.crop=null;renderProfile();
-  $('#p-msg').textContent=ok?'Photo prête : touchez « Enregistrer ».':'';
+  if(ok)setProfMsg('Photo prête : touche « Enregistrer ».','check-circle','ok');
 }
 const ptrs=new Map();let pinch=null;
 $('#sheet').addEventListener('pointerdown',e=>{const v=e.target.closest('#p-crop');if(!v||!profEdit||!profEdit.crop)return;e.preventDefault();v.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -1704,38 +1716,48 @@ addEventListener('resize',()=>{if(profEdit&&profEdit.crop)placeCrop()});
 $('#sheet').addEventListener('change',e=>{
   if(e.target.id!=='p-file'||!profEdit)return;const f=e.target.files&&e.target.files[0];if(!f)return;
   const url=URL.createObjectURL(f),img=new Image();
-  $('#p-msg').textContent='Ouverture de la photo…';
-  img.onload=()=>{if(!img.naturalWidth){img.onerror();return}$('#p-msg').textContent='';profEdit.crop={img,url,z:1,ox:null,oy:null};renderProfile()};
-  img.onerror=()=>{URL.revokeObjectURL(url);$('#p-msg').textContent='Cette image ne peut pas être ouverte. Essaie une photo JPEG ou PNG.'};
+  setProfMsg('Ouverture de la photo…','info','');
+  img.onload=()=>{if(!img.naturalWidth){img.onerror();return}setProfMsg('','info');profEdit.crop={img,url,z:1,ox:null,oy:null};renderProfile()};
+  img.onerror=()=>{URL.revokeObjectURL(url);setProfMsg('Cette image ne peut pas être ouverte. Essaie une photo JPEG ou PNG.','warning-circle','bad')};
   img.src=url;
 });
 async function checkPseudo(){
-  const v=$('#p-pseudo').value.trim(),out=$('#p-check');if(!out)return false;
-  if(!PSEUDO_RE.test(v)){out.textContent='3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.';out.className='hint';return false}
-  if(profile&&profile.cle===v.toLowerCase()){out.textContent='C\'est ton pseudo actuel.';out.className='hint ok';return true}
-  try{const s=await fb.getDoc(fb.doc(fb.db,'pseudos',v.toLowerCase()));if($('#p-pseudo').value.trim()!==v)return false;
-    const free=!s.exists()||s.data().uid===fbUser.uid;out.textContent=free?'✓ Disponible':'✗ Déjà pris, essaie une variante.';out.className='hint '+(free?'ok':'bad');return free}
-  catch(e){out.textContent='';return true}
+  const inp=$('#p-pseudo'),out=$('#p-check');if(!inp||!out)return false;
+  const v=inp.value.trim();
+  if(!PSEUDO_RE.test(v)){setProfCheck('3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.','info');return false}
+  if(profile&&profile.cle===v.toLowerCase()){setProfCheck('Pseudo libre','check-circle','ok');return true}
+  try{
+    const s=await fb.getDoc(fb.doc(fb.db,'pseudos',v.toLowerCase()));
+    if(!$('#p-pseudo')||$('#p-pseudo').value.trim()!==v)return false;
+    const free=!s.exists()||s.data().uid===fbUser.uid;
+    setProfCheck(free?'Pseudo libre':'Déjà pris : essaie une variante.',free?'check-circle':'warning-circle',free?'ok':'bad');
+    return free;
+  }catch(e){setProfCheck('','info');return true}
 }
 async function saveProfile(){
   const pseudo=$('#p-pseudo').value.trim(),{avatar,fond,photo}=profEdit,msg=$('#p-msg');
-  if(!PSEUDO_RE.test(pseudo)){msg.textContent='Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.';$('#p-pseudo').focus();return}
-  if(!avatar&&!photo){msg.textContent='Choisis un avatar ou importe une photo.';return}
+  if(!PSEUDO_RE.test(pseudo)){setProfMsg('Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.','warning-circle','bad');$('#p-pseudo').focus();return}
+  if(!avatar&&!photo){setProfMsg('Choisis un avatar ou importe une photo.','warning-circle','bad');return}
   const cle=pseudo.toLowerCase(),uid=fbUser.uid,b=fb.writeBatch(fb.db);
   const data={pseudo,cle,avatar:avatar||'',fond:fond||'',updated:fb.serverTimestamp()};if(photo)data.photo=photo;
   b.set(fb.doc(fb.db,'profils',uid),data);
   if(!profile||profile.cle!==cle){b.set(fb.doc(fb.db,'pseudos',cle),{uid});if(profile&&profile.cle)b.delete(fb.doc(fb.db,'pseudos',profile.cle))}
-  msg.textContent='Enregistrement…';
+  setProfMsg('Enregistrement…','info','');
   try{await withTimeout(b.commit(),20000)}
-  catch(e){msg.textContent=e&&e.code==='permission-denied'?'Ce pseudo est déjà pris : essaie une variante.':'Enregistrement impossible pour l\'instant'+errCode(e)+'.';return}
+  catch(e){setProfMsg(e&&e.code==='permission-denied'?'Ce pseudo est déjà pris : essaie une variante.':'Enregistrement impossible pour l\'instant'+errCode(e)+'.','warning-circle','bad');return}
   profile={pseudo,cle,avatar:avatar||'',fond:fond||'',photo:photo||''};saveProfileCache();closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.');
 }
-$('#sheet').addEventListener('input',e=>{if(e.target.id==='p-pseudo'){clearTimeout(pseudoTimer);const c=$('#p-check');c.textContent='Vérification…';c.className='hint';pseudoTimer=setTimeout(checkPseudo,400)}else if(e.target.id==='fr-q')renderFriendSongs()});
+$('#sheet').addEventListener('input',e=>{
+  if(e.target.id==='p-pseudo'){
+    if(profEdit)profEdit.pseudo=e.target.value;
+    clearTimeout(pseudoTimer);setProfCheck('Vérification…','info');pseudoTimer=setTimeout(checkPseudo,400);
+  }else if(e.target.id==='fr-q')renderFriendSongs();
+});
 $('#sheet').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!profEdit&&!friendView)return;
   const kind=$('#sheet-box').dataset.kind;
-  if(kind==='profile'&&t.dataset.av){profEdit.avatar=t.dataset.av;profEdit.photo='';renderProfile()}
-  else if(kind==='profile'&&t.dataset.fond){profEdit.fond=t.dataset.fond;profEdit.photo='';if(!profEdit.avatar)profEdit.avatar=Object.keys(AV)[0];renderProfile()}
+  if(kind==='profile'&&t.dataset.av){const id=t.dataset.av;profEdit.avatar=id;profEdit.photo='';renderProfile();const b=$('#sheet-box [data-av="'+id+'"]');if(b)try{b.focus({preventScroll:true})}catch(x){}}
+  else if(kind==='profile'&&t.dataset.fond){const k=t.dataset.fond;profEdit.fond=k;profEdit.photo='';if(!profEdit.avatar)profEdit.avatar=Object.keys(AV)[0];renderProfile();const b=$('#sheet-box [data-fond="'+k+'"]');if(b)try{b.focus({preventScroll:true})}catch(x){}}
   else if(kind==='profile'&&t.hasAttribute('data-pnophoto')){profEdit.photo='';renderProfile()}
   else if(kind==='profile'&&t.hasAttribute('data-pcrop-ok'))cropDone(true);
   else if(kind==='profile'&&t.hasAttribute('data-pcrop-no'))cropDone(false);
@@ -1744,38 +1766,56 @@ $('#sheet').addEventListener('click',e=>{
     const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
     if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
     catKeys=null;renderFriendSongs();showToast('Ajoutée à mes chansons','Modifier',()=>openSheet(nid,{friend:friendView.uid}),false)}
-  else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid,t);
+  else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid);
 });
-/* --- vue « Mes amis » --- */
-function amRow(uid,acts){const p=people[uid]||{};return '<li>'+avatarHTML(p,'av-row')+'<div><div class="t">'+esc(p.pseudo||'Profil sans pseudo')+'</div></div><div class="acts">'+acts+'</div></li>'}
+/* --- vue « Amis » (maquette lot5-profil.html, blocs 13 à 15) --- */
+function amRow(uid,acts){const p=people[uid]||{};return '<li class="srow amrow">'+avatarHTML(p,'av48')+'<div class="srow-t"><div class="srow-title">'+esc(p.pseudo||'Profil sans pseudo')+'</div></div><div class="amacts">'+acts+'</div></li>'}
+function amBlock(cls,title,inside,hint){return '<div class="secblock amblock am-'+cls+'"><div class="seclab">'+title+'</div>'+(inside?'<ul class="srows amlist">'+inside+'</ul>':'<p class="hint">'+hint+'</p>')+'</div>'}
 function renderAmis(){
-  const box=$('#am-body');if(!fbUser){box.innerHTML='<p class="hint">Connecte-toi pour ajouter des amis.</p>';return}
+  const box=$('#am-body');if(!box)return;
+  if(!fbUser){box.innerHTML='<p class="hint">Connecte-toi pour ajouter des amis.</p>';return}
   let h='';
-  if(!profile)h+='<div class="panel"><p>Pour que tes amis te trouvent, choisis d\'abord ton pseudo.</p><button class="btn main" type="button" data-amprof style="justify-self:start">Choisir mon pseudo</button></div>';
-  if(reqIn.length)h+='<div class="panel"><h3>Demandes reçues</h3><ul class="results">'+reqIn.map(u=>amRow(u,'<button class="btn small main" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('')+'</ul></div>';
-  h+='<div class="panel"><h3>Tes amis'+(friendIds.length?' ('+friendIds.length+')':'')+'</h3>'+(friendIds.length?'<ul class="results">'+[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr')).map(u=>'<li class="tap">'+avatarHTML(people[u],'av-row')+'<div><div class="t">'+esc(people[u]?.pseudo||'Profil sans pseudo')+'</div><div class="a">Voir ses chansons</div></div><div class="acts"><button class="btn small" type="button" data-amopen="'+esc(u)+'">Ses chansons</button></div></li>').join('')+'</ul>':'<p class="hint">Pas encore d\'amis. Cherche leur pseudo ci-dessus !</p>')+'</div>';
-  if(reqOut.length)h+='<div class="panel"><h3>Demandes envoyées</h3><ul class="results">'+reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('')+'</ul></div>';
+  if(!profile)h+='<div class="panel"><p>Pour que tes amis te trouvent, choisis d\'abord ton pseudo.</p><button class="btn main" type="button" data-amprof>Choisir mon pseudo</button></div>';
+  const inRows=reqIn.map(u=>amRow(u,'<button class="btn main small" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn-link amlink" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('');
+  const frRows=[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr')).map(u=>amRow(u,'<button class="btn small" type="button" data-amopen="'+esc(u)+'">Ses chansons</button>')).join('');
+  const outRows=reqOut.map(u=>amRow(u,'<button class="btn-link amlink" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('');
+  h+='<div class="amgrid">'
+   +(inRows?amBlock('in','Demandes reçues',inRows):'')
+   +amBlock('fr','Mes amis',frRows,'Tu n\'as pas encore d\'amis. Cherche un pseudo pour envoyer une demande.')
+   +(outRows?amBlock('out','Demandes envoyées',outRows):'')
+   +'</div>';
   box.innerHTML=h;renderAmSearch();
 }
-function amState(uid){return uid===fbUser.uid?'<span class="done">C\'est toi</span>':friendIds.includes(uid)?'<span class="done">✓ Ami</span>':reqOut.includes(uid)?'<span class="done">Demande envoyée</span>':reqIn.includes(uid)?'<button class="btn small main" type="button" data-amacc="'+esc(uid)+'">Accepter</button>':'<button class="btn small main" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>'}
-function renderAmSearch(){const ul=$('#am-res');ul.innerHTML=amSearch.map(u=>amRow(u,amState(u))).join('')}
+function amState(uid){
+  if(uid===fbUser.uid)return '<span class="pill soft">C\'est toi</span>';
+  if(friendIds.includes(uid))return '<span class="pill soft">✓ Ami</span>';
+  if(reqOut.includes(uid))return '<span class="pill soft">Demande envoyée</span>';
+  if(reqIn.includes(uid))return '<button class="btn main small" type="button" data-amacc="'+esc(uid)+'">Accepter</button>';
+  return '<button class="btn main small" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>';
+}
+function renderAmSearch(){const ul=$('#am-res');if(ul)ul.innerHTML=amSearch.map(u=>amRow(u,amState(u))).join('')}
 let amTimer=null;
 $('#am-q').addEventListener('input',()=>{clearTimeout(amTimer);amTimer=setTimeout(searchFriends,350)});
+async function friendSearch(q){
+  const s=await withTimeout(fb.getDocs(fb.query(fb.collection(fb.db,'profils'),fb.where('cle','>=',q),fb.where('cle','<=',q+''),fb.orderBy('cle'),fb.limit(10))),20000);
+  return s.docs.map(d=>{const p=cleanProfile(d.data());if(p)people[d.id]=p;return p?d.id:null}).filter(Boolean);
+}
 async function searchFriends(){
   const q=$('#am-q').value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,''),msg=$('#am-msg');
   if(q.length<2){amSearch=[];renderAmSearch();msg.textContent=q?'Tape au moins 2 caractères.':'';return}
   if(!fbUser){msg.textContent='Connecte-toi d\'abord.';return}
   try{
-    const s=await withTimeout(fb.getDocs(fb.query(fb.collection(fb.db,'profils'),fb.where('cle','>=',q),fb.where('cle','<=',q+''),fb.orderBy('cle'),fb.limit(10))),20000);
+    const ids=await friendSearch(q);
     if($('#am-q').value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'')!==q)return;
-    amSearch=s.docs.map(d=>{const p=cleanProfile(d.data());if(p)people[d.id]=p;return p?d.id:null}).filter(Boolean);
+    amSearch=ids;
     msg.textContent=amSearch.length?'':'Personne avec ce pseudo.';renderAmSearch();
   }catch(e){msg.textContent='Recherche impossible pour l\'instant'+errCode(e)+'.'}
 }
 async function addFriend(uid){
   if(reqIn.includes(uid))return acceptFriend(uid);
   await withTimeout(fb.setDoc(fb.doc(fb.db,'demandes',fbUser.uid+'_'+uid),{de:fbUser.uid,pour:uid,le:fb.serverTimestamp()}),20000);
-  if(!reqOut.includes(uid))reqOut=[...reqOut,uid];renderSocial();$('#am-msg').textContent='Demande envoyée à '+(people[uid]?.pseudo||'cette personne')+'.';
+  if(!reqOut.includes(uid))reqOut=[...reqOut,uid];renderSocial();
+  const m=$('#am-msg');if(m)m.textContent='Demande envoyée à '+(people[uid]?.pseudo||'cette personne')+'.';
 }
 async function acceptFriend(uid){
   const me=fbUser.uid,b=fb.writeBatch(fb.db);
@@ -1785,55 +1825,66 @@ async function acceptFriend(uid){
   if(reqOut.includes(uid))b.delete(fb.doc(fb.db,'demandes',me+'_'+uid));
   await withTimeout(b.commit(),20000);
   reqIn=reqIn.filter(x=>x!==uid);reqOut=reqOut.filter(x=>x!==uid);if(!friendIds.includes(uid))friendIds=[...friendIds,uid];
-  renderSocial();$('#am-msg').textContent='Tu es maintenant ami avec '+(people[uid]?.pseudo||'cette personne')+' 🎉';
+  renderSocial();
+  const m=$('#am-msg');if(m)m.textContent='Tu es maintenant ami avec '+(people[uid]?.pseudo||'cette personne')+' 🎉';
 }
 async function dropRequest(de,pour){
   await withTimeout(fb.deleteDoc(fb.doc(fb.db,'demandes',de+'_'+pour)),20000);
   reqIn=reqIn.filter(x=>x!==de);reqOut=reqOut.filter(x=>x!==pour);renderSocial();
 }
-async function unfriend(uid,btn){
-  if(!unfriendArmed){unfriendArmed=true;btn.textContent='Confirmer : retirer des amis';return}
-  unfriendArmed=false;const me=fbUser.uid,b=fb.writeBatch(fb.db);
+async function unfriend(uid){
+  const name=(people[uid]&&people[uid].pseudo)||'cette personne';
+  const ok=await askYesNo('Retirer '+name+' de tes amis ? Tu ne verras plus ses chansons depuis ton profil.',{yes:'Retirer',no:'Garder',danger:true});
+  if(!ok||!fbUser)return false;
+  const me=fbUser.uid,b=fb.writeBatch(fb.db);
   b.delete(fb.doc(fb.db,'profils',me,'amis',uid));b.delete(fb.doc(fb.db,'profils',uid,'amis',me));
-  try{await withTimeout(b.commit(),20000)}catch(e){$('#fr-msg').textContent='Impossible pour l\'instant'+errCode(e)+'.';return}
-  friendIds=friendIds.filter(x=>x!==uid);closeSheet();renderSocial();
+  try{await withTimeout(b.commit(),20000)}catch(e){const m=$('#fr-msg');if(m)m.textContent='Impossible pour l\'instant'+errCode(e)+'.';return false}
+  friendIds=friendIds.filter(x=>x!==uid);
+  if(!$('#sheet').hidden)closeSheet();
+  renderSocial();
+  if(typeof tvProf!=='undefined'&&tvProf.open)renderTvProf(true);
+  return true;
 }
 $('#prof-amis').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset,msg=$('#am-msg');
   const run=fn=>accRun(async()=>{try{await fn()}catch(err){msg.textContent='Impossible pour l\'instant'+errCode(err)+'.'}});
   if(d.amadd)run(()=>addFriend(d.amadd));
   else if(d.amacc)run(()=>acceptFriend(d.amacc));
-  else if(d.amref)run(()=>dropRequest(d.amref,fbUser.uid));
-  else if(d.amcancel)run(()=>dropRequest(fbUser.uid,d.amcancel));
+  else if(d.amref)run(async()=>{await dropRequest(d.amref,fbUser.uid);msg.textContent='Demande refusée.'});
+  else if(d.amcancel)run(async()=>{await dropRequest(fbUser.uid,d.amcancel);msg.textContent='Demande annulée.'});
   else if(d.amopen)openFriend(d.amopen);
   else if(t.hasAttribute('data-amprof'))openProfile(false);
 });
 /* --- chansons d'un ami (lecture seule, on peut lui « emprunter » des chansons) --- */
 async function openFriend(uid,keep,note){
-  const p=people[uid]||{};unfriendArmed=false;sheetReturn='';
+  if(tvUi()){openTvFriend(uid);return}
+  const p=people[uid]||{},name=p.pseudo||'Ami';
+  sheetReturn='';
   const cached=keep&&friendView&&friendView.uid===uid&&friendView.list;
   if(!cached)friendView={uid,list:null};
   const box=$('#sheet-box');box.dataset.kind='friend';
-  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><span class="fr-who">'+avatarHTML(p,'av-row')+'<h2 id="s-title">'+esc(p.pseudo||'Ami')+'</h2></span><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
-   +'<label class="search"><span class="sr">Chercher dans ses chansons</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="fr-q" placeholder="Titre ou artiste" autocomplete="off"></label>'
-   +'<p class="msg" id="fr-msg" role="status">Je charge ses chansons…</p><ul class="results" id="fr-list"></ul>'
-   +'<button class="btn" type="button" data-unfriend style="justify-self:start">Retirer des amis</button>';
+  box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">Chansons de '+esc(name)+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
+   +'<div class="fr-head">'+avatarHTML(p,'av48')+'<div class="fr-txt"><div class="fr-name">'+esc(name)+'</div><div class="fr-count" id="fr-count"></div></div></div>'
+   +'<label class="search"><span class="sr">Chercher une chanson</span>'+SEARCH_IC+'<input type="search" id="fr-q" placeholder="Chercher une chanson" autocomplete="off"></label>'
+   +'<p class="msg" id="fr-msg" role="status">Je charge ses chansons…</p><ul class="srows amlist frlist" id="fr-list"></ul>'
+   +'<button class="btn-quiet-danger fr-unfriend" type="button" data-unfriend>Retirer '+esc(name)+' de mes amis</button>';
   showSheet();
   if(cached){catKeys=null;$('#fr-msg').textContent=note||'';renderFriendSongs();return}
   try{
     const s=await withTimeout(fb.getDoc(fb.doc(fb.db,'catalogues',uid)),20000);
     if(!friendView||friendView.uid!==uid)return;
     friendView.list=Object.values(cleanServer(s.data()||{})).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
-    $('#fr-msg').textContent=friendView.list.length?plural(friendView.list.length)+'. Touche + pour l\'ajouter à tes chansons.':'Il n\'a pas encore de chansons.';
+    if($('#fr-msg'))$('#fr-msg').textContent=friendView.list.length?'':'Pas encore de chansons.';
     renderFriendSongs();
   }catch(e){if($('#fr-msg'))$('#fr-msg').textContent='Ses chansons sont inaccessibles pour l\'instant'+errCode(e)+'.'}
 }
 function renderFriendSongs(){
   if(!friendView||!friendView.list||!$('#fr-list'))return;
   const q=norm($('#fr-q').value);
+  const cnt=$('#fr-count');if(cnt)cnt.textContent=plural(friendView.list.length);
   $('#fr-list').innerHTML=friendView.list.map((s,i)=>[s,i]).filter(([s])=>!q||norm(s.title+' '+s.artist).includes(q)).slice(0,200).map(([s,i])=>
-    '<li>'+pic({title:s.title,art:safeImg(s.art)})+'<div><div class="t">'+esc(s.title)+'</div><div class="a">'+esc(s.artist||'')+'</div></div><div class="acts">'
-    +(inCatalogue(s.title,s.artist)?'<span class="done">✓ Déjà là</span>':'<button class="btn main icon" type="button" data-borrow="'+i+'" aria-label="Ajouter '+esc(s.title)+' à mes chansons">'+IC.plus+'</button>')+'</div></li>').join('');
+    '<li class="srow frrow">'+pic({title:s.title,art:safeImg(s.art)})+'<div class="srow-t"><div class="srow-title">'+esc(s.title)+'</div><div class="srow-sub">'+esc(s.artist||'')+'</div></div>'
+    +(inCatalogue(s.title,s.artist)?'<span class="pill soft done"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Déjà là</span>':'<button class="btn main icon fr-plus" type="button" data-borrow="'+i+'" aria-label="Ajouter '+esc(s.title)+'">'+IC.plus+'</button>')+'</li>').join('');
 }
 $('#v-reglages').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
@@ -1858,12 +1909,15 @@ function doPartyReset(){stopAudio();sheetReturn='';party=null;partySave();closeP
 function partyReset(){if(partyBusy){skipAnim=true;resetPending=true;return}doPartyReset()}
 // petite fenêtre « Oui / Non » (à la place de l'ancien double appui « Confirmer »)
 let askNo=null;
-function askYesNo(text){return new Promise(res=>{
+function askYesNo(text,opts){opts=opts||{};return new Promise(res=>{
   const d=document.createElement('div');d.className='ask';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
   // texte en deux parties comme la maquette : la question (titre), puis l'explication si elle est là
   const m=String(text).match(/^(.*?\?)\s+(.+)$/);
   const body=m?'<div class="win-h">'+esc(m[1])+'</div><div class="win-sub">'+esc(m[2])+'</div>':'<div class="win-h">'+esc(text)+'</div>';
-  d.innerHTML='<div class="ask-box">'+body+'<div class="ask-row"><button class="btn" type="button" data-ask="0">Non</button><button class="btn main" type="button" data-ask="1">Oui</button></div></div>';
+  const row=opts.danger
+    ?'<div class="ask-row col"><button class="btn danger" type="button" data-ask="1"><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg>'+esc(opts.yes||'Retirer')+'</button><button class="btn main" type="button" data-ask="0">'+esc(opts.no||'Garder')+'</button></div>'
+    :'<div class="ask-row"><button class="btn" type="button" data-ask="0">'+esc(opts.no||'Non')+'</button><button class="btn main" type="button" data-ask="1">'+esc(opts.yes||'Oui')+'</button></div>';
+  d.innerHTML='<div class="ask-box">'+body+row+'</div>';
   const prev=document.activeElement;
   const end=v=>{d.remove();document.removeEventListener('keydown',key,true);askNo=null;try{prev&&prev.focus&&prev.focus()}catch(e){}res(v)};
   const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false)}};
@@ -2348,7 +2402,7 @@ $('#tvset').addEventListener('keydown',e=>{
   }
 });
 /* --- Profil sur la télé : liste + choix (même modèle que les réglages du tirage) --- */
-var tvProf={open:false,kind:'main',row:'compte',choices:false};
+var tvProf={open:false,kind:'main',row:'compte',choices:false,who:'',fuid:'',fdata:null,fmsg:'',amRes:null,amQ:''};
 const TVP_IC={compte:'user-circle',amis:'users',importer:'upload-simple',sauvegarde:'download-simple',version:'info'};
 const TVP_LAB={compte:'Compte',amis:'Amis',importer:'Importer',sauvegarde:'Sauvegarde',version:'Version'};
 function tvProfRows(){const r=['compte'];if(fbUser)r.push('amis');r.push('importer','sauvegarde','version');return r}
@@ -2367,12 +2421,6 @@ function tvProfChoices(k){
     }
     return {head:canSync?'':'',items:[],note:canSync?'':'Pas de comptes sur cet appareil.'};
   }
-  if(k==='amis'){
-    const byName=(a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr');
-    const items=reqIn.slice().sort(byName).map(u=>({v:'acc:'+u,label:(people[u]?.pseudo||'Profil sans pseudo')+' — demande reçue'}))
-      .concat(friendIds.slice().sort(byName).map(u=>({v:'open:'+u,label:people[u]?.pseudo||'Profil sans pseudo'})));
-    return {head:'Amis',items,note:items.length?'':'Pas encore d\'amis.'};
-  }
   if(k==='importer'||k==='sauvegarde')return {head:TVP_LAB[k],items:[],note:'À faire depuis ton téléphone ou ton ordinateur.'};
   return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes : Deezer. Aperçus : Apple. Vidéos : YouTube.'};
 }
@@ -2383,21 +2431,68 @@ function tvProfFocus(force){
   if(!force&&a&&el.contains(a)&&a!==el)return;
   let b=null;
   if(tvProf.kind==='login')b=el.querySelector('[data-tvproflogin]');
+  else if(tvProf.kind==='amis'){
+    if(tvProf.choices)b=el.querySelector('[data-tvampick]')||el.querySelector('[data-tvamwho="'+tvProf.who+'"]');
+    else if(tvProf.amRes!==null)b=el.querySelector('[data-tvamres]');
+    else b=el.querySelector('[data-tvamwho="'+tvProf.who+'"]')||el.querySelector('[data-tvamwho]')||el.querySelector('[data-tvamsearch]');
+  }else if(tvProf.kind==='friend')b=el.querySelector('[data-tvfadd]');
   else if(tvProf.choices)b=el.querySelector('[data-tvprofpick]')||el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');
   else b=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]')||el.querySelector('[data-tvprofrow]')||el.querySelector('.tvs-foot button');
   if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
 function tvProfInert(on){['header.top','nav.tabs','#v-reglages','#screen'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
+function tvAmName(u){const p=people[u]||{};return p.pseudo||'Profil sans pseudo'}
+function tvAmState(u){
+  if(u===fbUser.uid)return'C\'est toi';
+  if(friendIds.includes(u))return'✓ Ami';
+  if(reqOut.includes(u))return'Demande envoyée';
+  if(reqIn.includes(u))return'Accepter';
+  return'Ajouter';
+}
+function tvAmRight(){
+  if(!tvProf.who)return '<div class="tvs-colhead">Choisis un ami à gauche.</div>';
+  const i=tvProf.who.indexOf(':'),k=tvProf.who.slice(0,i),u=tvProf.who.slice(i+1);
+  if(!tvProf.choices)return '';
+  const name=tvAmName(u);
+  const items=k==='in'?[['acc:'+u,'Accepter'],['ref:'+u,'Refuser']]:[['open:'+u,'Ses chansons'],['rm:'+u,'Retirer']];
+  return '<div class="tvs-colhead">'+(k==='in'?'Demande de ':'')+esc(name)+'</div><div class="tvs-choices">'+items.map(([v,l])=>'<button class="crow" type="button" data-tvampick="'+esc(v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+esc(l)+'</button>').join('')+'</div>';
+}
 function renderTvProf(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
-  let left='',right='',foot='';
+  let left='',right='',foot='',title='Profil';
   if(tvProf.kind==='login'){
     const g=!!nativeGoogle(),rows=[];
     if(g)rows.push(['google','Continuer avec Google','play']);
     rows.push(['email','Se connecter par e-mail','envelope']);
     left='<div class="tvs-list">'+rows.map(([k,lab,ico])=>'<button class="lrow" type="button" data-tvproflogin="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+ico+'"></use></svg><span class="ltxt">'+lab+'</span></button>').join('')+'</div>';
     right='<div class="tvs-colhead">'+(g?'Utilise le compte Google de la télé, ou tape ton e-mail.':'Tape ton e-mail.')+'</div>';
+  }else if(tvProf.kind==='amis'){
+    title='Amis';
+    const byName=(a,b)=>tvAmName(a).localeCompare(tvAmName(b),'fr');
+    let rows='';
+    if(tvProf.amRes!==null){
+      rows=tvProf.amRes.map(u=>'<button class="lrow" type="button" data-tvamres="'+esc(u)+'">'+avatarHTML(people[u]||{},'av32')+'<span class="ltxt">'+esc(tvAmName(u))+'</span><span class="lval">'+esc(tvAmState(u))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('');
+      if(!rows)rows='<div class="tvs-colhead">Personne avec ce pseudo.</div>';
+      right='<div class="tvs-colhead">Chercher un ami</div>';
+    }else{
+      rows=reqIn.slice().sort(byName).map(u=>'<button class="lrow" type="button" data-tvamwho="in:'+esc(u)+'">'+avatarHTML(people[u]||{},'av32')+'<span class="ltxt">'+esc(tvAmName(u))+'</span><span class="lval">demande reçue<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')
+        +friendIds.slice().sort(byName).map(u=>'<button class="lrow" type="button" data-tvamwho="fr:'+esc(u)+'">'+avatarHTML(people[u]||{},'av32')+'<span class="ltxt">'+esc(tvAmName(u))+'</span><span class="lval"><svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')
+        +'<button class="lrow" type="button" data-tvamsearch><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><span class="ltxt">Chercher un ami</span><span class="lval"><svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>';
+      right=tvProf.choices?tvAmRight():(reqIn.length||friendIds.length?'':'<div class="tvs-colhead">Pas encore d\'amis. Cherche un pseudo pour envoyer une demande.</div>');
+    }
+    left='<div class="tvs-list">'+rows+'</div><input type="search" id="tvam-q" class="sr" tabindex="-1" value="'+esc(tvProf.amQ)+'" autocomplete="off" autocapitalize="off" spellcheck="false">';
+  }else if(tvProf.kind==='friend'){
+    const p=people[tvProf.fuid]||{},name=tvAmName(tvProf.fuid);title='Chansons de '+name;
+    const fhead='<div class="tvfhead"><span class="pill has-av">'+avatarHTML(p,'av32')+esc(name)+'</span></div>';
+    if(tvProf.fdata===null)left=fhead+'<p class="tvf-msg">'+(tvProf.fmsg||'Je charge ses chansons…')+'</p>';
+    else if(!tvProf.fdata.length)left=fhead+'<p class="tvf-msg">'+(tvProf.fmsg||'Pas encore de chansons.')+'</p>';
+    else left=fhead+'<div class="tvfriend">'+tvProf.fdata.map((s,i)=>{
+      const cover=pic({title:s.title,art:safeImg(s.art)}),txt='<span class="tr-txt"><span class="tvf-t">'+esc(s.title)+'</span><span class="tvf-a">'+esc(s.artist||'')+'</span></span>';
+      return inCatalogue(s.title,s.artist)
+        ?'<div class="tvfrow">'+cover+txt+'<span class="pill soft"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Déjà là</span></div>'
+        :'<button class="tvfrow" type="button" data-tvfadd="'+i+'">'+cover+txt+'<span class="pill"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Ajouter</span></button>';
+    }).join('')+'</div>';
   }else{
     const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row='compte';
     left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(k==='version'?'':'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>')+'</span></button>').join('')+'</div>';
@@ -2409,11 +2504,12 @@ function renderTvProf(force){
     }
     foot='<span></span>'+(fbUser?'<button class="btn btn-quiet-danger" type="button" data-tvplogout>Se déconnecter</button>':'');
   }
-  el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Profil</h2></header><div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div>'+(foot?'<div class="tvs-foot">'+foot+'</div>':'');
+  const body=tvProf.kind==='friend'?'<div class="tvs-body tvfbody"><div class="tvs-left">'+left+'</div></div>':'<div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div>';
+  el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+esc(title)+'</h2></header>'+body+(foot?'<div class="tvs-foot">'+foot+'</div>':'');
   tvProfFocus(force);
 }
 function openTvProf(){
-  tvProf.open=true;tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;
+  tvProf.open=true;tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;tvProf.who='';tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';tvProf.amRes=null;tvProf.amQ='';
   const el=$('#tvprof');if(!el)return;el.hidden=false;tvProfInert(true);renderTvProf(true);
 }
 function closeTvProf(){
@@ -2424,20 +2520,77 @@ function closeTvProf(){
 function tvProfRowOpen(k){
   tvProf.row=k;
   if(k==='compte'&&!fbUser&&canSync){tvProf.kind='login';renderTvProf(true);return}
+  if(k==='amis'){tvProf.kind='amis';tvProf.choices=false;tvProf.who='';tvProf.amRes=null;tvProf.amQ='';renderTvProf(true);return}
   tvProf.choices=true;renderTvProf(true);
 }
 function tvProfBack(){
   if(!tvProf.open)return false;
+  if(tvProf.kind==='friend'){tvProf.kind='amis';tvProf.choices=false;tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';renderTvProf(true);return true}
+  if(tvProf.kind==='amis'){
+    if(tvProf.choices){tvProf.choices=false;renderTvProf(true);return true}
+    if(tvProf.amRes!==null){tvProf.amRes=null;tvProf.amQ='';renderTvProf(true);return true}
+    tvProf.kind='main';tvProf.row='amis';tvProf.choices=false;renderTvProf(true);return true;
+  }
   if(tvProf.kind==='login'){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf(true);return true}
   if(tvProf.choices){tvProf.choices=false;renderTvProf(true);return true}
   closeTvProf();setView('tirage');return true;
+}
+function openTvFriend(uid){
+  if(!fbUser&&!people[uid])return;
+  catKeys=null;
+  tvProf.open=true;tvProf.kind='friend';tvProf.fuid=uid;tvProf.fdata=null;tvProf.fmsg='';tvProf.choices=false;
+  const el=$('#tvprof');if(!el)return;el.hidden=false;tvProfInert(true);renderTvProf(true);
+  if(!fbUser){tvProf.fdata=[];renderTvProf(true);return}
+  withTimeout(fb.getDoc(fb.doc(fb.db,'catalogues',uid)),20000).then(s=>{
+    if(!tvProf.open||tvProf.kind!=='friend'||tvProf.fuid!==uid)return;
+    catKeys=null;
+    tvProf.fdata=Object.values(cleanServer(s.data()||{})).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
+    renderTvProf(true);
+  }).catch(e=>{
+    if(!tvProf.open||tvProf.kind!=='friend'||tvProf.fuid!==uid)return;
+    tvProf.fdata=[];tvProf.fmsg='Ses chansons sont inaccessibles pour l\'instant'+errCode(e)+'.';renderTvProf(true);
+  });
+}
+function tvBorrow(i){
+  const s=tvProf.fdata&&tvProf.fdata[i];if(!s||inCatalogue(s.title,s.artist))return;
+  const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
+  if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
+  catKeys=null;renderTvProf(true);
+  showToast('Ajoutée à mes chansons','Modifier',()=>openSheet(nid),true);
+}
+let tvAmTimer=null;
+function tvAmSearch(){
+  clearTimeout(tvAmTimer);
+  const inp=$('#tvam-q');if(!inp||!fbUser)return;
+  const q=inp.value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'');tvProf.amQ=q;
+  if(q.length<2){tvProf.amRes=[];tvProf.choices=false;renderTvProf(true);return}
+  tvAmTimer=setTimeout(async()=>{
+    try{
+      const ids=await friendSearch(q);
+      if(!tvProf.open||tvProf.kind!=='amis')return;
+      if(!$('#tvam-q')||$('#tvam-q').value.trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'')!==q)return;
+      tvProf.amRes=ids;tvProf.choices=false;renderTvProf(true);
+    }catch(e){if(tvProf.open&&tvProf.kind==='amis'){tvProf.amRes=[];renderTvProf(true)}}
+  },350);
+}
+function tvAmResPick(uid){
+  accRun(async()=>{
+    try{
+      if(friendIds.includes(uid)){openTvFriend(uid);return}
+      if(reqIn.includes(uid)){await acceptFriend(uid);renderTvProf(true);return}
+      if(reqOut.includes(uid))return;
+      await addFriend(uid);renderTvProf(true);
+    }catch(err){showSync('Impossible pour l\'instant'+errCode(err)+'.')}
+  });
 }
 function tvProfPick(v){
   if(v==='edit'){openProfile(false);return}
   if(v==='sync'){accRun(async()=>{showSync('Synchronisation…');await pullNow();await syncNow();renderTvProf()});return}
   if(v==='resend'){accRun(async()=>{await fb.sendEmailVerification(fbUser);showSync('E-mail de confirmation renvoyé.');renderTvProf()});return}
-  if(v.indexOf('acc:')===0){const u=v.slice(4);accRun(async()=>{try{await acceptFriend(u)}catch(err){showSync('Impossible pour l\'instant'+errCode(err)+'.')}renderTvProf()});return}
-  if(v.indexOf('open:')===0){openFriend(v.slice(5));return}
+  if(v.indexOf('acc:')===0){const u=v.slice(4);accRun(async()=>{try{await acceptFriend(u)}catch(err){showSync('Impossible pour l\'instant'+errCode(err)+'.')}renderTvProf(true)});return}
+  if(v.indexOf('ref:')===0){const u=v.slice(4);accRun(async()=>{try{await dropRequest(u,fbUser.uid)}catch(err){showSync('Impossible pour l\'instant'+errCode(err)+'.')}renderTvProf(true)});return}
+  if(v.indexOf('open:')===0){openTvFriend(v.slice(5));return}
+  if(v.indexOf('rm:')===0){unfriend(v.slice(3));return}
 }
 $('#tvprof').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!tvProf.open)return;
@@ -2445,26 +2598,59 @@ $('#tvprof').addEventListener('click',e=>{
   if(t.dataset.tvproflogin==='email'){if(tvOpenSaisie)tvOpenSaisie($('#acc-email'));return}
   if(t.dataset.tvprofrow){tvProf.row=t.dataset.tvprofrow;tvProf.choices=false;renderTvProf(true);return}
   if(t.dataset.tvprofpick!==undefined){tvProfPick(t.dataset.tvprofpick);return}
+  if(t.dataset.tvamwho!==undefined){tvProf.who=t.dataset.tvamwho;tvProf.choices=true;renderTvProf(true);return}
+  if(t.hasAttribute('data-tvamsearch')){if(tvOpenSaisie)tvOpenSaisie($('#tvam-q'));return}
+  if(t.dataset.tvamres!==undefined){tvAmResPick(t.dataset.tvamres);return}
+  if(t.dataset.tvampick!==undefined){tvProfPick(t.dataset.tvampick);return}
+  if(t.dataset.tvfadd!==undefined){tvBorrow(+t.dataset.tvfadd);return}
   if(t.hasAttribute('data-tvplogout')){accSignOut();return}
 });
+$('#tvprof').addEventListener('change',e=>{if(e.target.id==='tvam-q')tvAmSearch()});
 $('#tvprof').addEventListener('keydown',e=>{
   if(!tvProf.open)return;
   const el=$('#tvprof'),a=document.activeElement;
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tvProfBack();return}
   const isRow=!!(a&&a.dataset&&a.dataset.tvprofrow!==undefined),isPick=!!(a&&a.dataset&&a.dataset.tvprofpick!==undefined),isLogin=!!(a&&a.dataset&&a.dataset.tvproflogin!==undefined);
+  const ok=e.key==='Enter'||e.key===' '||e.keyCode===23,dirKey=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
   if(tvProf.kind==='login'){
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();e.stopPropagation();const cs=[...el.querySelectorAll('[data-tvproflogin]')];if(!cs.length)return;let i=cs.indexOf(a)+(e.key==='ArrowDown'?1:-1);if(i<0)i=cs.length-1;if(i>=cs.length)i=0;try{cs[i].focus({preventScroll:true})}catch(x){}return}
-    if(e.key==='Enter'||e.key===' '||e.keyCode===23){e.preventDefault();e.stopPropagation();if(isLogin)a.click();return}
+    if(dirKey){e.preventDefault();e.stopPropagation();const cs=[...el.querySelectorAll('[data-tvproflogin]')];if(!cs.length)return;let i=cs.indexOf(a)+dirKey;if(i<0)i=cs.length-1;if(i>=cs.length)i=0;try{cs[i].focus({preventScroll:true})}catch(x){}return}
+    if(ok){e.preventDefault();e.stopPropagation();if(isLogin)a.click();return}
+    return;
+  }
+  if(tvProf.kind==='amis'){
+    const isWho=!!(a&&a.dataset&&a.dataset.tvamwho!==undefined),isAmPick=!!(a&&a.dataset&&a.dataset.tvampick!==undefined),isRes=!!(a&&a.dataset&&a.dataset.tvamres!==undefined),isSearch=!!(a&&a.hasAttribute&&a.hasAttribute('data-tvamsearch'));
+    if(e.key==='ArrowRight'&&(isWho||isRes)){e.preventDefault();e.stopPropagation();if(isWho){tvProf.who=a.dataset.tvamwho;tvProf.choices=true;renderTvProf(true)}else a.click();return}
+    if(e.key==='ArrowLeft'&&(isAmPick||tvProf.choices)){e.preventDefault();e.stopPropagation();tvProf.choices=false;renderTvProf(true);return}
+    if(dirKey){
+      e.preventDefault();e.stopPropagation();
+      const sel=tvProf.choices?'[data-tvampick]':tvProf.amRes!==null?'[data-tvamres]':'[data-tvamwho], [data-tvamsearch]';
+      const cs=[...el.querySelectorAll(sel)];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return;
+    }
+    if(ok){
+      e.preventDefault();e.stopPropagation();if(!a)return;
+      if(isAmPick){tvProfPick(a.dataset.tvampick);return}
+      if(isWho){tvProf.who=a.dataset.tvamwho;tvProf.choices=true;renderTvProf(true);return}
+      if(isRes){a.click();return}
+      if(isSearch){a.click();return}
+      if(a.tagName==='BUTTON')a.click();
+    }
+    return;
+  }
+  if(tvProf.kind==='friend'){
+    if(dirKey){
+      e.preventDefault();e.stopPropagation();const cs=[...el.querySelectorAll('[data-tvfadd]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return;
+    }
+    if(ok){e.preventDefault();e.stopPropagation();if(a&&a.dataset&&a.dataset.tvfadd!==undefined)a.click();return}
     return;
   }
   if(e.key==='ArrowRight'&&isRow){e.preventDefault();e.stopPropagation();tvProfRowOpen(a.dataset.tvprofrow);return}
   if(e.key==='ArrowLeft'&&(isPick||tvProf.choices)){e.preventDefault();e.stopPropagation();tvProf.choices=false;renderTvProf(true);return}
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-    e.preventDefault();e.stopPropagation();const dir=e.key==='ArrowDown'?1:-1;
-    if(tvProf.choices){const cs=[...el.querySelectorAll('[data-tvprofpick]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dir>0?-1:0;i=(i+dir+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return}
-    const bs=[...el.querySelectorAll('[data-tvprofrow], .tvs-foot button')].filter(b=>b.offsetParent!==null);if(!bs.length)return;let i=bs.indexOf(a);if(i<0)i=dir>0?-1:0;i=(i+dir+bs.length)%bs.length;try{bs[i].focus({preventScroll:true})}catch(x){}return;
+  if(dirKey){
+    e.preventDefault();e.stopPropagation();
+    if(tvProf.choices){const cs=[...el.querySelectorAll('[data-tvprofpick]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return}
+    const bs=[...el.querySelectorAll('[data-tvprofrow], .tvs-foot button')].filter(b=>b.offsetParent!==null);if(!bs.length)return;let i=bs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+bs.length)%bs.length;try{bs[i].focus({preventScroll:true})}catch(x){}return;
   }
-  if(e.key==='Enter'||e.key===' '||e.keyCode===23){
+  if(ok){
     e.preventDefault();e.stopPropagation();if(!a)return;
     if(isPick){tvProfPick(a.dataset.tvprofpick);return}
     if(isRow){tvProfRowOpen(a.dataset.tvprofrow);return}

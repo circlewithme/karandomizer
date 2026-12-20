@@ -190,13 +190,12 @@
 
       <div class="prof-sec" id="prof-amis" data-sec="amis" hidden>
         <div class="viewhead"><button class="iconbtn" type="button" id="am-back" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Amis</h2></div>
-        <div class="panel">
-          <h3>Ajouter un ami</h3>
-          <label class="search"><span class="sr">Pseudo de ton ami</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="am-q" placeholder="Pseudo de ton ami" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <div class="amwrap">
+          <label class="search"><span class="sr">Chercher un ami par pseudo</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="am-q" placeholder="Chercher un ami par pseudo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
           <p class="msg" id="am-msg" role="status"></p>
-          <ul class="results" id="am-res"></ul>
+          <ul class="srows amlist" id="am-res"></ul>
+          <div id="am-body"></div>
         </div>
-        <div id="am-body"></div>
       </div>
 
       <div class="prof-sec" id="prof-sec-importer" data-sec="importer" hidden>
