@@ -1097,6 +1097,16 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   await page.fill("#e-link", "https://www.youtube.com/watch?v=exemple");
   await page.locator("#e-link").blur();
   await until(async () => (await song("s1")).link === "https://www.youtube.com/watch?v=exemple", 2000, "lien enregistré à la fin de la saisie");
+  // titre vidé : message clair, l'ancien titre est gardé et la fiche ne se ferme pas
+  await page.fill("#e-title", "");
+  await page.locator("#e-title").blur();
+  await until(async () => /Le titre ne peut pas être vide/.test(await page.locator("#e-msg").innerText()), 2000, "message « Le titre ne peut pas être vide »");
+  check((await song("s1")).title === "Dancing Queen (live)", "un titre vide ne doit pas écraser l'ancien titre");
+  await page.click("#sheet-box [data-close]");
+  await page.waitForTimeout(150);
+  check(!(await page.evaluate(() => document.querySelector("#sheet").hidden)), "la fiche ne doit pas se fermer tant que le titre est vide");
+  await page.fill("#e-title", "Dancing Queen (live)");
+  await page.locator("#e-title").blur();
   await page.click("#sheet-box [data-ftoggle]");
   // « Sans karaoké » : interrupteur, marque dans la liste, chanson jamais tirée
   await page.click("#sheet-box [data-fnokar]");
@@ -1113,6 +1123,25 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
     vus.push(await page.locator("#screen .rtitle").innerText());
   }
   check(vus.length === 5 && new Set(vus).size === 5 && !vus.some((t) => /Dancing Queen/.test(t)), "une chanson « Sans karaoké » ne doit jamais être tirée : " + vus.join(", "));
+  // décochée : la chanson redevient tirable, même si elle avait été exclue par la fenêtre « Pas de version karaoké »
+  await tab(page, "catalogue");
+  await page.evaluate(() => localStorage.setItem("karaoke-novideo", JSON.stringify(["dancing queen|abba"])));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche rouverte pour décocher");
+  await page.click("#sheet-box [data-fnokar]");
+  check((await song("s1")).nokar === false, "« Sans karaoké » décoché attendu");
+  const nvKeys = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
+  check(!nvKeys.includes("dancing queen|abba"), "décocher « Sans karaoké » doit retirer la chanson de karaoke-novideo : " + JSON.stringify(nvKeys));
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
+  await tab(page, "tirage");
+  await goHome(page);
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  check(/Dancing Queen/.test(await page.locator("#screen .rtitle").innerText()), "une chanson décochée de « Sans karaoké » doit redevenir tirable : " + (await page.locator("#screen .rtitle").innerText()));
   // suppression : fenêtre Oui / Non, « Non » ne supprime rien, « Oui » supprime puis « Annuler » remet la chanson
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s1"]');
@@ -1131,6 +1160,34 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   await until(() => page.evaluate(() => !document.querySelector("#toast").hidden && /Supprimée/.test(document.querySelector("#toast").innerText)), 2000, "toast « Supprimée »");
   await page.click("#toast [data-toast-act]");
   check((await song("s1")) && (await song("s1")).title === "Dancing Queen (live)", "« Annuler » doit remettre la chanson supprimée");
+  await ctx.close();
+});
+
+test("Fiche chanson : l'ambiance proposée en arrière-plan ne coupe pas la saisie en cours", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.route("https://api.reccobeats.com/**", async (route) => {
+    const u = new URL(route.request().url());
+    await new Promise((r) => setTimeout(r, 500));
+    if (/\/audio-features$/.test(u.pathname)) route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8, valence: 0.5 }) });
+    else route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "tr1", trackTitle: "Chanson test", artists: [{ name: "Artiste test" }] }] }) });
+  });
+  await tab(page, "catalogue");
+  await page.click("#manual-open");
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche neuve ouverte");
+  await page.fill("#e-title", "Chanson test");
+  await page.fill("#e-artist", "Artiste test");
+  await page.click("#sheet-box [data-fcreate]");
+  await until(() => page.evaluate(() => !document.querySelector("#toast").hidden && /Ajoutée/.test(document.querySelector("#toast").innerText)), 3000, "toast « Ajoutée »");
+  await page.click("#toast [data-toast-act]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche de la chanson créée ouverte");
+  await page.click("#sheet-box [data-ftoggle]");
+  await page.fill("#e-title", "Titre en cours");
+  await page.locator("#e-title").focus();
+  await until(() => page.evaluate(() => { const s = Object.values(JSON.parse(localStorage.getItem("karaoke-songs") || "{}")).find((x) => x.title === "Chanson test"); return s && s.mood === "festif"; }), 6000, "ambiance proposée par ReccoBeats");
+  await page.waitForTimeout(150);
+  check((await page.inputValue("#e-title")) === "Titre en cours", "le texte tapé dans « Modifier titre et artiste » ne doit pas être effacé par l'ambiance proposée");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "e-title"), "le focus doit rester dans le champ Titre");
+  check((await page.locator('#sheet-box [data-fmood="festif"]').getAttribute("aria-pressed")) === "true", "la tuile de l'ambiance proposée doit être mise à jour");
   await ctx.close();
 });
 
@@ -2327,6 +2384,14 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   await until(() => C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song"), 5000, "« Modifier » ouvre la fiche");
   await C.page.click('#sheet-box [data-fdiff="3"]');
   await until(async () => Object.values(await songsOf(C.page))[0].diff === 3, 3000, "difficulté enregistrée automatiquement");
+  // « Lancer la vidéo » depuis cette fiche : fermer le lecteur garde la fiche liée à l'ami, et sa fermeture revient à son catalogue
+  const borrowedId = Object.keys(await songsOf(C.page))[0];
+  await C.page.click(`#sheet-box [data-yt="${borrowedId}"]`);
+  await C.page.waitForSelector("#player:not([hidden])");
+  await C.page.waitForTimeout(300);
+  await closePlayerByEscape(C.page);
+  await C.page.waitForTimeout(200);
+  check((await C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind)) === "song" && !(await C.page.locator("#sheet").isHidden()), "la fiche reste ouverte après la fermeture du lecteur");
   await C.page.click("#sheet-box [data-close]");
   await until(() => C.page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "friend"), 5000, "retour au catalogue de l'ami après fermeture");
   check(Object.values(await songsOf(C.page))[0].diff === 3, "la difficulté choisie dans la fiche n'a pas été enregistrée");
