@@ -16,7 +16,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 
 let chromium;
 try {
@@ -110,6 +110,9 @@ async function startEmulators() {
   }
   return () => {
     try { process.kill(-proc.pid, "SIGTERM"); } catch {}
+    // Windows ne connaît pas les groupes de processus : sans taskkill, le simulateur (et son Java) restait allumé
+    // après le test et bloquait le port 8080 de la fois suivante.
+    if (process.platform === "win32") { try { spawnSync("taskkill", ["/pid", String(proc.pid), "/T", "/F"]); } catch {} }
   };
 }
 async function resetEmulators() {

@@ -3,7 +3,6 @@ document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'&&
 const STYLES=['Pop','Rock','Variété française','Rap','R&B / Soul','Disco / Funk','Électro','Metal','Reggae','Jazz','Comédie musicale / Film','Country','Autre'];
 const DIFF={1:'Facile',2:'Moyen',3:'Difficile'};
 const ERAS=[['','Toutes'],['old','Avant 1970'],['1970','Années 70'],['1980','Années 80'],['1990','Années 90'],['2000','Années 2000'],['2010','Années 2010'],['2020','Années 2020']];
-const DEMO=[['Bohemian Rhapsody','Queen',1975,'Rock',3],['Les Lacs du Connemara','Michel Sardou',1981,'Variété française',2],['I Will Survive','Gloria Gaynor',1978,'Disco / Funk',2],['Wonderwall','Oasis',1995,'Rock',1],['Alexandrie Alexandra','Claude François',1978,'Variété française',1],['Dancing Queen','ABBA',1976,'Disco / Funk',2],['Toxic','Britney Spears',2003,'Pop',2],['Shallow','Lady Gaga & Bradley Cooper',2018,'Pop',3]];
 const $=s=>document.querySelector(s);
 const prefersReduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const tvUi=()=>document.documentElement.classList.contains('tv');
@@ -163,7 +162,7 @@ function render(){
   showScreen();
 }
 
-const WCOL={festif:['var(--festif)','var(--accent-contrast)'],energie:['var(--energie)','var(--accent-contrast)'],doux:['var(--doux)','var(--text)'],triste:['var(--triste)','var(--text)']};
+const WCOL={festif:['var(--festif)','var(--accent-contrast)'],energie:['var(--energie)','var(--accent-contrast)'],doux:['var(--doux)','var(--text)']};
 /* roue générique (participants ou ambiances) : secteurs colorés, ampoules, dé au centre ; tourne puis s'arrête sur un secteur */
 const WHEEL_FILL=['var(--accent)','#ff5ea8','#3ad6c5','#ff9f43','#8b5cf6','#5bb8ff','#4ade80','#ff3d86'];
 const WHEEL_HUB='<span class="whub" aria-hidden="true"><svg viewBox="146 94 220 220"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="var(--accent-contrast)"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></span>';
@@ -271,7 +270,6 @@ function openSheet(id,o){
   if(!wasOpen){const f=box.querySelector('[data-close]');if(f)f.focus({preventScroll:true})}
   if(!id)setTimeout(()=>{const t=$('#e-title');if(t)t.focus()},50);
 }
-function openEdit(id,o){return openSheet(id,o)}
 function updateFicheHead(){
   if(!fiche)return;const d=ficheData();if(!d)return;
   const t=fq('#s-title'),a=fq('#f-artist');
@@ -1066,7 +1064,6 @@ const CLASSICS=[
 ];
 
 /* ambiance */
-const MOOD=MOODL;
 for(const c of CLASSICS)if(c[5]==='triste')c[5]='doux';
 const CLASSIC_MOOD={};for(const c of CLASSICS)CLASSIC_MOOD[norm(c[0])+'|'+norm(c[1])]=c[5];
 function withMood(s){if(s.mood===undefined){const m=CLASSIC_MOOD[norm(s.title)+'|'+norm(s.artist)];return m?{...s,mood:m,moodAuto:true}:{...s,mood:''}}return s}
@@ -1998,27 +1995,6 @@ function closeGameOverlays(){
   if(gOv)try{gOv.end(null)}catch(e){}
   closePodium();
   closeGain();
-}
-/* fenêtre simple du moteur de jeu (#32) : jokers, choix, podium… ; Échap / Retour = annuler */
-let gDlg=null;
-function gameDialog(o){
-  o=o||{};
-  return new Promise(res=>{
-    if(askNo){res(null);return}
-    const d=document.createElement('div');d.className='ask gcard'+(o.cls?' '+o.cls:'');d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
-    const btns=o.buttons||[{label:'OK',value:'ok',main:true}];
-    const row='<div class="ask-row'+(o.col?' col':'')+'">'+btns.map((b,i)=>'<button class="btn'+(b.main?' main':'')+(b.cls?' '+b.cls:'')+'" type="button" data-gd="'+i+'">'+esc(b.label)+'</button>').join('')+'</div>';
-    d.innerHTML='<div class="ask-box">'+(o.title?'<div class="win-h">'+esc(o.title)+'</div>':'')+(o.text?'<div class="win-sub">'+esc(o.text)+'</div>':'')+(o.html||'')+row+'</div>';
-    const prev=document.activeElement,escVal=o.esc!==undefined?o.esc:null;
-    const end=v=>{if(!gDlg||gDlg.d!==d)return;d.remove();document.removeEventListener('keydown',key,true);askNo=null;gDlg=null;try{prev&&prev.focus&&prev.focus({preventScroll:true})}catch(e){}res(v)};
-    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(escVal)}};
-    gDlg={d,end};
-    askNo=()=>end(escVal);
-    d.addEventListener('click',e=>{const b=e.target.closest('button[data-gd]');if(!b)return;const x=btns[+b.dataset.gd];if(x)end(x.value)});
-    document.addEventListener('keydown',key,true);
-    document.body.appendChild(d);
-    const f=d.querySelector('.btn.main')||d.querySelector('button[data-gd]');if(f)try{f.focus({preventScroll:true})}catch(e){}
-  });
 }
 function partyEnsure(){
   if(!party)party={people:[],round:[],done:[],cur:null,started:new Date().toISOString()};
@@ -3915,7 +3891,6 @@ function ytHello(){
   const f=$('#player .pl-video iframe');if(!f)return;ytP.win=f.contentWindow;let n=0;
   clearInterval(ytP.hello);ytP.hello=setInterval(()=>{if(ytP.ready||++n>60){clearInterval(ytP.hello);return}ytPost({event:'listening'});ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError'])},250);
 }
-const ytTime=t=>{t=Math.max(0,Math.floor(t||0));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
 function ytBar(){
   const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;
   const playing=ytP.state===1||ytP.state===3;
