@@ -430,7 +430,7 @@ function resetAddSearch(){
   const rt=$('#s-retry');if(rt)rt.hidden=true;
   render();
 }
-function showSheet(){if(sheetCloseT){clearTimeout(sheetCloseT);sheetCloseT=null}const s=$('#sheet');s.classList.remove('closing');s.hidden=false}
+function showSheet(){if(sheetCloseT){clearTimeout(sheetCloseT);sheetCloseT=null}const s=$('#sheet');s.classList.remove('closing');s.hidden=false;if(tvUi()){const tp=$('#tvprof');if(tp)tp.inert=true}}
 function closeSheet(){
   const sheetOpen=!$('#sheet').hidden;
   if(fiche&&fiche.pane&&!sheetOpen){
@@ -450,6 +450,7 @@ function closeSheet(){
   const finish=()=>{
     if(sheetCloseT){clearTimeout(sheetCloseT);sheetCloseT=null}
     const sh=$('#sheet');sh.classList.remove('closing');sh.hidden=true;$('#sheet-box').dataset.kind='';
+    if(tvUi()){const tp=$('#tvprof');if(tp)tp.inert=false;}
     if(reopen){renderPartySheet('settings');syncPane();return}
     if(friend&&fbUser){syncPane();openFriend(friend,true,'');return}
     if(onTv){setTimeout(()=>{try{if(typeof tvSet!=='undefined'&&tvSet.open)tvSetFocus();else if(typeof tvProf!=='undefined'&&tvProf.open)tvProfFocus()}catch(e){}},0);return}
@@ -1635,6 +1636,7 @@ function openProfile(first){
   const sugg=(fbUser.displayName||(fbUser.email||'').split('@')[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_.-]+/g,'').slice(0,20);
   profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||'',fond:profile&&profile.fond||'',photo:profile&&profile.photo||'',crop:null};
   sheetReturn='';renderProfile();showSheet();
+  if(tvUi()){const f=$('#sheet-box [data-close]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
   if(profEdit.pseudo)checkPseudo();
 }
 function profNote(txt,icn){return txt?'<svg class="ic" aria-hidden="true"><use href="#i-'+icn+'"></use></svg><span>'+esc(txt)+'</span>':''}
@@ -1656,17 +1658,20 @@ function renderProfile(){
     const im=$('#p-cimg');im.src=e.crop.url;requestAnimationFrame(()=>placeCrop(true));
     return;
   }
-  const chk=keep&&$('#p-check')?$('#p-check').outerHTML:'<p class="pcheck" id="p-check">'+profNote('3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.','info')+'</p>';
+  const chk=keep&&$('#p-check')?$('#p-check').outerHTML:'<p class="pcheck" id="p-check" role="status" aria-live="polite">'+profNote('3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.','info')+'</p>';
   const msg=keep&&$('#p-msg')?$('#p-msg').innerHTML:'';
   const fond=e.fond||(AV[e.avatar]&&AV[e.avatar].color)||'magenta';
   const avs=Object.entries(AV).map(([id,a])=>'<button type="button" class="avcell" data-av="'+id+'" aria-pressed="'+(!e.photo&&e.avatar===id)+'" aria-label="'+esc(a.name)+'" title="'+esc(a.name)+'">'+avatarHTML({avatar:id,fond:e.fond||a.color},'av48')+'</button>').join('');
   const cols=Object.entries(AVS.colors).map(([k,c])=>'<button type="button" class="colcell" data-fond="'+k+'" aria-pressed="'+(!e.photo&&fond===k)+'" aria-label="'+esc(c.name)+'" title="'+esc(c.name)+'"><span class="coldot" style="background:linear-gradient(135deg,'+esc(c.c1)+','+esc(c.c2)+')"></span></button>').join('');
+  const tv=tvUi();
+  const photoHTML=tv
+    ?(e.photo?'<div class="prof-photo"><button class="btn-link" type="button" data-pnophoto>Retirer la photo</button></div>':'')
+    :'<div class="prof-photo"><label class="btn-link" for="p-file"><svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>Importer une photo</label>'+(e.photo?'<button class="btn-link" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div><input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>';
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(e.first?'Bienvenue !':'Modifier le profil')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
    +(e.first?'<p class="hint prof-intro">Choisis ton pseudo et ton avatar.</p>':'')
    +'<div class="prof-av">'+avatarHTML({...e,pseudo:e.pseudo||'?'},'av96')+'</div>'
-   +'<div class="prof-photo"><label class="btn-link" for="p-file"><svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>Importer une photo</label>'+(e.photo?'<button class="btn-link" type="button" data-pnophoto>Retirer la photo</button>':'')+'</div>'
-   +'<input type="file" id="p-file" accept="image/jpeg,image/png,image/webp,image/heic,image/*" hidden>'
-   +'<div class="gsec"><label class="glab" for="p-pseudo">Pseudo</label><label class="field"><svg class="ic" aria-hidden="true"><use href="#i-user-circle"></use></svg><input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false" value="'+esc(e.pseudo)+'"></label>'+chk+'</div>'
+   +photoHTML
+   +'<div class="gsec"><label class="glab" for="p-pseudo">Pseudo</label><label class="field"><svg class="ic" aria-hidden="true"><use href="#i-user-circle"></use></svg><input type="text" id="p-pseudo" maxlength="20" autocomplete="nickname" autocapitalize="off" spellcheck="false"'+(tv?' readonly':'')+' value="'+esc(e.pseudo)+'"></label>'+chk+'</div>'
    +'<div class="gsec"><p class="glab">Avatar</p><div class="avgrid" role="group" aria-label="Avatar">'+avs+'</div></div>'
    +'<div class="gsec"><p class="glab">Couleur du fond</p><div class="colgrid" role="group" aria-label="Couleur du fond">'+cols+'</div></div>'
    +'<p class="msg prof-msg" id="p-msg" role="status">'+msg+'</p>'
@@ -1699,6 +1704,7 @@ function cropDone(ok){
   }
   URL.revokeObjectURL(c.url);profEdit.crop=null;renderProfile();
   if(ok)setProfMsg('Photo prête : touche « Enregistrer ».','check-circle','ok');
+  if($('#p-pseudo'))checkPseudo();
 }
 const ptrs=new Map();let pinch=null;
 $('#sheet').addEventListener('pointerdown',e=>{const v=e.target.closest('#p-crop');if(!v||!profEdit||!profEdit.crop)return;e.preventDefault();v.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -1832,17 +1838,28 @@ async function dropRequest(de,pour){
   await withTimeout(fb.deleteDoc(fb.doc(fb.db,'demandes',de+'_'+pour)),20000);
   reqIn=reqIn.filter(x=>x!==de);reqOut=reqOut.filter(x=>x!==pour);renderSocial();
 }
+let unfriendBusy=false;
 async function unfriend(uid){
+  if(unfriendBusy||askNo)return false;
   const name=(people[uid]&&people[uid].pseudo)||'cette personne';
-  const ok=await askYesNo('Retirer '+name+' de tes amis ? Tu ne verras plus ses chansons depuis ton profil.',{yes:'Retirer',no:'Garder',danger:true});
+  const tvIdx=(typeof tvProf!=='undefined'&&tvProf.open&&tvProf.kind==='amis')?tvAmRowIndex('fr:'+uid):-1;
+  unfriendBusy=true;
+  let ok=false;
+  try{ok=await askYesNo('Retirer '+name+' de tes amis ? Tu ne verras plus ses chansons depuis ton profil.',{yes:'Retirer',no:'Garder',danger:true})}
+  finally{unfriendBusy=false}
   if(!ok||!fbUser)return false;
   const me=fbUser.uid,b=fb.writeBatch(fb.db);
   b.delete(fb.doc(fb.db,'profils',me,'amis',uid));b.delete(fb.doc(fb.db,'profils',uid,'amis',me));
   try{await withTimeout(b.commit(),20000)}catch(e){const m=$('#fr-msg');if(m)m.textContent='Impossible pour l\'instant'+errCode(e)+'.';return false}
   friendIds=friendIds.filter(x=>x!==uid);
+  const tvAmis=typeof tvProf!=='undefined'&&tvProf.open&&tvProf.kind==='amis';
+  if(tvAmis){tvProf.choices=false;tvProf.who='';}
   if(!$('#sheet').hidden)closeSheet();
   renderSocial();
-  if(typeof tvProf!=='undefined'&&tvProf.open)renderTvProf(true);
+  if(typeof tvProf!=='undefined'&&tvProf.open){
+    renderTvProf(true);
+    if(tvAmis)tvAmFocusAfter(tvIdx);
+  }
   return true;
 }
 $('#prof-amis').addEventListener('click',e=>{
@@ -1873,6 +1890,7 @@ async function openFriend(uid,keep,note){
   try{
     const s=await withTimeout(fb.getDoc(fb.doc(fb.db,'catalogues',uid)),20000);
     if(!friendView||friendView.uid!==uid)return;
+    catKeys=null;
     friendView.list=Object.values(cleanServer(s.data()||{})).sort((a,b)=>a.title.localeCompare(b.title,'fr'));
     if($('#fr-msg'))$('#fr-msg').textContent=friendView.list.length?'':'Pas encore de chansons.';
     renderFriendSongs();
@@ -2435,13 +2453,20 @@ function tvProfFocus(force){
     if(tvProf.choices)b=el.querySelector('[data-tvampick]')||el.querySelector('[data-tvamwho="'+tvProf.who+'"]');
     else if(tvProf.amRes!==null)b=el.querySelector('[data-tvamres]');
     else b=el.querySelector('[data-tvamwho="'+tvProf.who+'"]')||el.querySelector('[data-tvamwho]')||el.querySelector('[data-tvamsearch]');
-  }else if(tvProf.kind==='friend')b=el.querySelector('[data-tvfadd]');
+  }else if(tvProf.kind==='friend')b=el.querySelector('[data-tvfadd]')||el.querySelector('[data-tvfriendback]');
   else if(tvProf.choices)b=el.querySelector('[data-tvprofpick]')||el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');
   else b=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]')||el.querySelector('[data-tvprofrow]')||el.querySelector('.tvs-foot button');
   if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
 function tvProfInert(on){['header.top','nav.tabs','#v-reglages','#screen'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
 function tvAmName(u){const p=people[u]||{};return p.pseudo||'Profil sans pseudo'}
+function tvAmRowIndex(who){const rows=[...document.querySelectorAll('#tvprof [data-tvamwho]')];return rows.findIndex(x=>x.dataset.tvamwho===who)}
+function tvAmFocusAfter(idx){
+  const el=$('#tvprof');if(!el)return;
+  const rows=[...el.querySelectorAll('[data-tvamwho]')];
+  const b=(idx>=0&&(rows[Math.min(idx,rows.length-1)]||rows[idx-1]))||rows[0]||el.querySelector('[data-tvamsearch]');
+  if(b)try{b.focus({preventScroll:true})}catch(e){}
+}
 function tvAmState(u){
   if(u===fbUser.uid)return'C\'est toi';
   if(friendIds.includes(u))return'✓ Ami';
@@ -2485,14 +2510,15 @@ function renderTvProf(force){
   }else if(tvProf.kind==='friend'){
     const p=people[tvProf.fuid]||{},name=tvAmName(tvProf.fuid);title='Chansons de '+name;
     const fhead='<div class="tvfhead"><span class="pill has-av">'+avatarHTML(p,'av32')+esc(name)+'</span></div>';
-    if(tvProf.fdata===null)left=fhead+'<p class="tvf-msg">'+(tvProf.fmsg||'Je charge ses chansons…')+'</p>';
-    else if(!tvProf.fdata.length)left=fhead+'<p class="tvf-msg">'+(tvProf.fmsg||'Pas encore de chansons.')+'</p>';
+    if(tvProf.fdata===null)left=fhead+'<p class="tvf-msg">'+esc(tvProf.fmsg||'Je charge ses chansons…')+'</p>';
+    else if(!tvProf.fdata.length)left=fhead+'<p class="tvf-msg">'+esc(tvProf.fmsg||'Pas encore de chansons.')+'</p>';
     else left=fhead+'<div class="tvfriend">'+tvProf.fdata.map((s,i)=>{
       const cover=pic({title:s.title,art:safeImg(s.art)}),txt='<span class="tr-txt"><span class="tvf-t">'+esc(s.title)+'</span><span class="tvf-a">'+esc(s.artist||'')+'</span></span>';
       return inCatalogue(s.title,s.artist)
         ?'<div class="tvfrow">'+cover+txt+'<span class="pill soft"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Déjà là</span></div>'
         :'<button class="tvfrow" type="button" data-tvfadd="'+i+'">'+cover+txt+'<span class="pill"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Ajouter</span></button>';
     }).join('')+'</div>';
+    foot='<span></span><button class="btn btn-quiet-danger" type="button" data-tvfriendback>Retour</button>';
   }else{
     const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row='compte';
     left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(k==='version'?'':'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>')+'</span></button>').join('')+'</div>';
@@ -2553,10 +2579,17 @@ function openTvFriend(uid){
 }
 function tvBorrow(i){
   const s=tvProf.fdata&&tvProf.fdata[i];if(!s||inCatalogue(s.title,s.artist))return;
+  const el=$('#tvprof'),sc0=el?el.querySelector('.tvfbody .tvs-left'):null,top=sc0?sc0.scrollTop:0;
   const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
   if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
   catKeys=null;renderTvProf(true);
-  showToast('Ajoutée à mes chansons','Modifier',()=>openSheet(nid),true);
+  const sc=el?el.querySelector('.tvfbody .tvs-left'):null;if(sc)sc.scrollTop=top;
+  if(el){
+    const adds=[...el.querySelectorAll('[data-tvfadd]')];
+    const b=adds.find(x=>+x.dataset.tvfadd>i)||adds[adds.length-1]||el.querySelector('[data-tvfriendback]');
+    if(b)try{b.focus({preventScroll:true})}catch(e){}
+  }
+  showToast('Ajoutée à mes chansons','Modifier',()=>openTvFiche(nid),true);
 }
 let tvAmTimer=null;
 function tvAmSearch(){
@@ -2587,8 +2620,17 @@ function tvProfPick(v){
   if(v==='edit'){openProfile(false);return}
   if(v==='sync'){accRun(async()=>{showSync('Synchronisation…');await pullNow();await syncNow();renderTvProf()});return}
   if(v==='resend'){accRun(async()=>{await fb.sendEmailVerification(fbUser);showSync('E-mail de confirmation renvoyé.');renderTvProf()});return}
-  if(v.indexOf('acc:')===0){const u=v.slice(4);accRun(async()=>{try{await acceptFriend(u)}catch(err){showSync('Impossible pour l\'instant'+errCode(err)+'.')}renderTvProf(true)});return}
-  if(v.indexOf('ref:')===0){const u=v.slice(4);accRun(async()=>{try{await dropRequest(u,fbUser.uid)}catch(err){showSync('Impossible pour l\'instant'+errCode(err)+'.')}renderTvProf(true)});return}
+  if(v.indexOf('acc:')===0||v.indexOf('ref:')===0){
+    const k=v.slice(0,v.indexOf(':')),u=v.slice(v.indexOf(':')+1),idx=tvAmRowIndex('in:'+u);
+    accRun(async()=>{
+      let ok=true;
+      try{if(k==='acc')await acceptFriend(u);else await dropRequest(u,fbUser.uid)}
+      catch(err){ok=false;showSync('Impossible pour l\'instant'+errCode(err)+'.')}
+      if(ok){tvProf.choices=false;tvProf.who='';renderTvProf(true);tvAmFocusAfter(idx)}
+      else renderTvProf(true);
+    });
+    return;
+  }
   if(v.indexOf('open:')===0){openTvFriend(v.slice(5));return}
   if(v.indexOf('rm:')===0){unfriend(v.slice(3));return}
 }
@@ -2603,6 +2645,7 @@ $('#tvprof').addEventListener('click',e=>{
   if(t.dataset.tvamres!==undefined){tvAmResPick(t.dataset.tvamres);return}
   if(t.dataset.tvampick!==undefined){tvProfPick(t.dataset.tvampick);return}
   if(t.dataset.tvfadd!==undefined){tvBorrow(+t.dataset.tvfadd);return}
+  if(t.hasAttribute('data-tvfriendback')){tvProfBack();return}
   if(t.hasAttribute('data-tvplogout')){accSignOut();return}
 });
 $('#tvprof').addEventListener('change',e=>{if(e.target.id==='tvam-q')tvAmSearch()});
@@ -2638,9 +2681,9 @@ $('#tvprof').addEventListener('keydown',e=>{
   }
   if(tvProf.kind==='friend'){
     if(dirKey){
-      e.preventDefault();e.stopPropagation();const cs=[...el.querySelectorAll('[data-tvfadd]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return;
+      e.preventDefault();e.stopPropagation();const cs=[...el.querySelectorAll('[data-tvfadd], [data-tvfriendback]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return;
     }
-    if(ok){e.preventDefault();e.stopPropagation();if(a&&a.dataset&&a.dataset.tvfadd!==undefined)a.click();return}
+    if(ok){e.preventDefault();e.stopPropagation();if(a&&((a.dataset&&a.dataset.tvfadd!==undefined)||a.hasAttribute&&a.hasAttribute('data-tvfriendback')))a.click();return}
     return;
   }
   if(e.key==='ArrowRight'&&isRow){e.preventDefault();e.stopPropagation();tvProfRowOpen(a.dataset.tvprofrow);return}
@@ -2705,7 +2748,7 @@ function tvCatFocus(){
   if(tvCat.choices){const on=el.querySelector('[data-tvcatchoice].on');tvCatFocusEl(on||el.querySelector('[data-tvcatchoice]'));return}
   tvCatFocusEl(el.querySelector('[data-tvcatrow="'+tvCat.row+'"]')||el.querySelector('[data-tvcatrow]')||el.querySelector('.tvs-foot button'));
 }
-function tvCatInert(on){['header.top','nav.tabs','#screen'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
+function tvCatInert(on){['header.top','nav.tabs','#screen','#tvprof'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
 function renderTvCat(){
   const el=$('#tvcat');if(!el||!tvCat.open)return;
   const fiche=tvCat.kind==='fiche';
@@ -2745,6 +2788,7 @@ function tvCatBack(){
   const kind=tvCat.kind,ret=tvCat.returnId;tvCat.open=false;tvCat.choices=false;
   const el=$('#tvcat');if(el){el.hidden=true;el.innerHTML='';}
   tvCatInert(false);
+  if(typeof tvProf!=='undefined'&&tvProf.open){renderTvProf(true);return true}
   let target=null;
   if(kind==='fiche')target=[...document.querySelectorAll('#list button[data-id]')].find(b=>b.dataset.id===ret)||$('#list button[data-id]')||$('#empty-state .btn.main');
   else target=$('#tv-filters')||$('#tv-search');

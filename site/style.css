@@ -1057,7 +1057,7 @@ html.tv #manual-open{display:none!important}
 html.tv body:has(#tvcat:not([hidden])) #toast{display:none}
 .tv .toast .t-msg{flex:none;font-size:var(--tf1);overflow:visible}
 .tv .toast .btn-link{min-height:var(--target-tv);font-size:var(--tf1)}
-.tvcat{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
+.tvcat{position:fixed;inset:0;z-index:13;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
 .tvcat[hidden]{display:none!important}
 .tvcat .tvs-body{align-items:flex-start;gap:var(--space-7);padding:var(--space-5) var(--layout-tv-safe) 0;overflow:hidden}
 .tvcat .tvs-left{flex:none;width:calc(var(--space-7) * 9);max-height:100%;overflow-y:auto}
@@ -1153,6 +1153,7 @@ html:not(.pc2) #prof-sec-importer>.panel:first-of-type>h3,html:not(.pc2) #prof-s
 /* --- Télé : Profil en liste + choix --- */
 .tvprof{z-index:12}
 .tvprof[hidden]{display:none!important}
+.tv .sheet{z-index:14}
 .tvprof .tvs-list,.tvprof .tvs-choices{gap:var(--space-5)}
 .tvprof .tvs-right .tvs-colhead{margin:0}
 .tvprof .tvs-foot .btn-quiet-danger{min-height:var(--target-tv);font-size:var(--tf1)}
@@ -1229,7 +1230,7 @@ html:not(.pc2) #prof-sec-importer>.panel:first-of-type>h3,html:not(.pc2) #prof-s
 .frrow .pic{width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-sm)}
 .frrow .pic b{font-size:var(--text-size-3)}
 .srow-sub{font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fr-plus{width:var(--target-touch);height:var(--target-touch);min-height:var(--target-touch);border-radius:var(--radius-full);flex:none}
+.btn.fr-plus{width:var(--target-touch);height:var(--target-touch);min-height:var(--target-touch);border-radius:var(--radius-full);flex:none}
 .fr-unfriend{justify-self:center;margin-top:var(--space-2);white-space:normal;text-align:center;min-height:var(--target-touch)}
 /* --- fenêtre Oui / Non : action dangereuse en rouge, choix sûr en jaune --- */
 .ask-row.col{flex-direction:column;align-items:stretch;width:100%;gap:var(--space-3)}

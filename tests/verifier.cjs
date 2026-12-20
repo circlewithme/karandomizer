@@ -32,6 +32,7 @@ const PROJECT = "demo-kararoulette"; // « demo- » : le simulateur fonctionne s
 const FB_DIR = path.join(ROOT, "node_modules", "firebase");
 const FB_VER = require(path.join(FB_DIR, "package.json")).version;
 const KARA_TEST = { emulator: true, ytKey: "", config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
+const SHOTS_DIR = process.env.KARA_SHOTS || "";
 // faux lecteur YouTube (les tests peuvent le remplacer par un autre avec ctx.route)
 const FAKE_YT = `<p>vidéo</p><script>
   const auto = new URLSearchParams(location.search).get("autoplay") === "1";
@@ -2690,6 +2691,8 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   check(await C.page.locator("#fr-list .done").innerText().then((t) => /Déjà là/.test(t)), "la pastille « Déjà là » attendue");
   await C.page.click("#sheet-box [data-unfriend]");
   await C.page.waitForSelector(".ask");
+  await C.page.evaluate(() => { const b = document.querySelector("#sheet-box [data-unfriend]"); if (b) b.click(); });
+  check((await C.page.locator(".ask").count()) === 1, "une seule fenêtre Oui / Non à la fois (double appui)");
   const ask = await C.page.evaluate(() => ({
     txt: document.querySelector(".ask").innerText,
     danger: document.querySelectorAll(".ask .btn.danger svg.ic").length,
@@ -2732,6 +2735,7 @@ test("Compte : Bienvenue une fois, grille 15 + 8, cadrage Annuler / Utiliser", a
   await A.page.fill("#p-pseudo", "Grille_Test");
   await until(async () => /Pseudo libre/.test(await A.page.locator("#p-check").innerText()), 8000, "vérification en direct « Pseudo libre »");
   check((await A.page.locator("#p-check svg.ic").count()) === 1, "« Pseudo libre » avec icône attendu");
+  check((await A.page.locator('#p-check[role="status"][aria-live="polite"]').count()) === 1, "role=status et aria-live=polite sur la vérification du pseudo");
   await A.page.click('#sheet-box [data-av="chat"]');
   await A.page.click('#sheet-box [data-fond="vert"]');
   check((await A.page.locator('#sheet-box [data-av="chat"]').getAttribute("aria-pressed")) === "true" && (await A.page.locator('#sheet-box [data-fond="vert"]').getAttribute("aria-pressed")) === "true", "sélection personnage + fond visible attendue");
@@ -2774,6 +2778,7 @@ test("Compte : Bienvenue une fois, grille 15 + 8, cadrage Annuler / Utiliser", a
   await A.page.click("#sheet-box [data-pcrop-ok]");
   await until(async () => /Photo prête/.test(await A.page.locator("#p-msg").innerText()), 8000, "photo cadrée");
   check((await A.page.locator("#sheet-box .prof-av img").count()) === 1, "aperçu de la photo dans l'en-tête du profil");
+  await until(async () => /Pseudo libre/.test(await A.page.locator("#p-check").innerText()), 8000, "vérification du pseudo relancée après le cadrage");
   await A.page.click("#sheet-box [data-psave]");
   await until(() => A.page.locator("#sheet").isHidden(), 8000, "profil avec photo enregistré");
   check(/^data:image\/jpeg/.test((await rawDoc(`profils/${uidA}`)).photo || ""), "« Utiliser la photo » enregistre la photo");
@@ -3129,13 +3134,168 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await page.keyboard.press("Enter");
   await until(async () => Object.values(await songsOf(page)).some((s) => s.title === "Halo"), 8000, "Halo copiée dans les chansons de A");
   await until(async () => (await page.locator("#tvprof .tvfrow .pill.soft").count()) === 2, 5000, "Halo marquée « Déjà là » après l'ajout");
-  await page.keyboard.press("Escape");
+  check(await page.evaluate(() => { const a = document.activeElement; return !!(a && a.hasAttribute && a.hasAttribute("data-tvfriendback")); }), "focus sur « Retour » quand il n'y a plus de « Ajouter »");
+  await page.keyboard.press("Enter");
   await page.waitForSelector("#tvprof [data-tvamwho]");
   const focusBack = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvamwho);
   check(focusBack === "fr:" + uidC, "Retour revient à Amis avec le focus sur l'ami : " + focusBack);
+  // Modifier le profil sur la télé : fond inert, pas d'import de photo, seul le pseudo (verrouillé) est un champ
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "amis"), 3000, "focus sur la ligne Amis");
+  await page.keyboard.press("ArrowUp");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), "focus sur Compte");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvprof [data-tvprofpick]");
+  check(/Modifier le profil/.test(await page.locator("#tvprof [data-tvprofpick]").first().innerText()), "choix « Modifier le profil » attendu");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#sheet-box[data-kind="profile"]');
+  const ed = await page.evaluate(() => ({
+    inert: document.querySelector("#tvprof").inert,
+    bgInert: document.querySelector("header.top").inert && document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert,
+    photos: document.querySelectorAll('#sheet-box label[for="p-file"], #sheet-box #p-file').length,
+    inputs: [...document.querySelectorAll('#sheet-box input:not([type="hidden"]), #sheet-box textarea')].map((i) => i.id),
+    pseudoRo: document.querySelector("#p-pseudo") && document.querySelector("#p-pseudo").readOnly,
+    av: document.querySelectorAll("#sheet-box .avcell").length,
+    col: document.querySelectorAll("#sheet-box .colcell").length,
+    checkRole: !!document.querySelector('#p-check[role="status"][aria-live="polite"]'),
+  }));
+  check(ed.inert && ed.bgInert, "fond inert pendant la feuille de profil sur la télé : " + JSON.stringify(ed));
+  check(ed.photos === 0, "pas d'import de photo sur la télé : " + JSON.stringify(ed));
+  check(ed.inputs.join("|") === "p-pseudo" && ed.pseudoRo, "seul le champ pseudo verrouillé est présent : " + JSON.stringify(ed));
+  check(ed.av === 15 && ed.col === 8 && ed.checkRole, "grille et vérification du pseudo sur la télé : " + JSON.stringify(ed));
+  await page.evaluate(() => document.querySelector("#p-pseudo").focus());
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#saisie:not([hidden])");
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
+  await page.evaluate(() => document.querySelector('#sheet-box [data-close]').click());
+  await until(() => page.locator("#sheet").isHidden(), 3000, "feuille de profil fermée");
+  await until(() => page.evaluate(() => !document.querySelector("#tvprof").inert), 3000, "fond réactivé après la feuille");
   await ctx.close();
   await A.ctx.close();
   await C.ctx.close();
+});
+
+if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
+  fs.mkdirSync(SHOTS_DIR, { recursive: true });
+  const shot = async (page, name) => {
+    await page.evaluate(() => { const t = document.querySelector("#toast"); if (t) t.hidden = true; });
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: path.join(SHOTS_DIR, name) });
+    console.log("    capture : " + name);
+  };
+  // comptes de démonstration : RastaBebar (A), Lea (amie, 6 chansons), Julie (demande reçue), Marc (demande envoyée)
+  const A = await newPhone(base, { s1: SEED.s1 });
+  await signUp(A.page, "rasta@exemple.fr", PASS, true);
+  await waitOn(A.page, 15000, "compte A créé");
+  await welcome(A.page, "RastaBebar", "micro");
+  const Lea = await newPhone(base, SEED);
+  await signUp(Lea.page, "lea@exemple.fr", PASS, true);
+  await waitOn(Lea.page, 15000, "compte Lea créé");
+  await welcome(Lea.page, "Lea", "chat");
+  const Julie = await newPhone(base, null);
+  await signUp(Julie.page, "julie@exemple.fr", PASS, true);
+  await waitOn(Julie.page, 15000, "compte Julie créé");
+  await welcome(Julie.page, "Julie", "disco");
+  const Marc = await newPhone(base, null);
+  await signUp(Marc.page, "marc@exemple.fr", PASS, true);
+  await waitOn(Marc.page, 15000, "compte Marc créé");
+  await welcome(Marc.page, "Marc", "couronne");
+  // A et Lea amis
+  await A.page.click('#prof-side [data-psec="amis"]');
+  await A.page.fill("#am-q", "lea");
+  await until(async () => (await A.page.locator("#am-res [data-amadd]").count()) === 1, 8000, "recherche Lea");
+  await A.page.click("#am-res [data-amadd]");
+  await until(async () => (await A.page.locator("#am-body [data-amcancel]").count()) === 1, 8000, "demande vers Lea");
+  await until(() => Lea.page.locator("#t-profil.dot").count(), 10000, "pastille Lea");
+  await Lea.page.click('#prof-side [data-psec="amis"]');
+  await Lea.page.click("#am-body [data-amacc]");
+  await until(async () => (await A.page.locator("#am-body [data-amopen]").count()) === 1, 10000, "Lea amie chez A");
+  // Julie envoie une demande à A
+  await Julie.page.click('#prof-side [data-psec="amis"]');
+  await Julie.page.fill("#am-q", "rasta");
+  await until(async () => (await Julie.page.locator("#am-res [data-amadd]").count()) === 1, 8000, "recherche A");
+  await Julie.page.click("#am-res [data-amadd]");
+  await until(async () => (await A.page.locator("#am-body [data-amref]").count()) === 1, 10000, "demande reçue de Julie");
+  // A envoie une demande à Marc
+  await A.page.fill("#am-q", "marc");
+  await until(async () => (await A.page.locator("#am-res [data-amadd]").count()) === 1, 8000, "recherche Marc");
+  await A.page.click("#am-res [data-amadd]");
+  await until(async () => (await A.page.locator("#am-body [data-amcancel]").count()) === 1, 8000, "demande envoyée à Marc");
+  await A.ctx.close();
+  await Lea.ctx.close();
+  await Julie.ctx.close();
+  await Marc.ctx.close();
+  // Bienvenue (compte tout neuf) en 390×844 et 1280×800
+  for (const [w, h, suffix, email] of [[390, 844, "390x844", "bienvenue-tel@exemple.fr"], [1280, 800, "1280x800", "bienvenue-pc@exemple.fr"]]) {
+    const W = await newPhone(base, null, null, { viewport: { width: w, height: h } });
+    await signUp(W.page, email, PASS, true);
+    await waitOn(W.page, 15000, "compte Bienvenue " + suffix);
+    await until(() => W.page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "profile"), 10000, "Bienvenue " + suffix);
+    await shot(W.page, `bienvenue-${suffix}.png`);
+    await W.ctx.close();
+  }
+  // Profil connecté, Modifier le profil, Amis, Chansons d'un ami, fenêtre Retirer
+  for (const [w, h, suffix] of [[390, 844, "390x844"], [1280, 800, "1280x800"]]) {
+    const S = await newPhone(base, null, null, { viewport: { width: w, height: h } });
+    await signUp(S.page, "rasta@exemple.fr", PASS, false);
+    await waitOn(S.page, 15000, "compte A connecté " + suffix);
+    await until(async () => (await S.page.locator("#acc-name:visible").innerText()) === "RastaBebar", 10000, "profil A affiché " + suffix);
+    await until(async () => Object.keys(await songsOf(S.page)).length === 1, 15000, "chanson de A " + suffix);
+    await S.page.waitForTimeout(400);
+    await shot(S.page, `profil-${suffix}.png`);
+    await S.page.locator("#acc-prof:visible").click();
+    await S.page.waitForSelector('#sheet-box[data-kind="profile"]');
+    await S.page.waitForTimeout(300);
+    await shot(S.page, `modifier-profil-${suffix}.png`);
+    await S.page.click('#sheet-box .shead2 [data-close]');
+    await until(() => S.page.locator("#sheet").isHidden(), 4000, "feuille profil fermée");
+    await S.page.click('#prof-side [data-psec="amis"]');
+    await until(async () => (await S.page.locator("#am-body [data-amref]").count()) === 1 && (await S.page.locator("#am-body [data-amopen]").count()) === 1 && (await S.page.locator("#am-body [data-amcancel]").count()) === 1, 12000, "Amis complets " + suffix);
+    await S.page.evaluate(() => { const m = document.querySelector("#am-msg"); if (m) m.textContent = ""; });
+    await shot(S.page, `amis-${suffix}.png`);
+    await S.page.click("#am-body [data-amopen]");
+    await until(async () => (await S.page.locator("#fr-list li").count()) === 6, 10000, "chansons de Lea " + suffix);
+    await S.page.waitForTimeout(300);
+    await shot(S.page, `chansons-ami-${suffix}.png`);
+    await S.page.click("#sheet-box [data-unfriend]");
+    await S.page.waitForSelector(".ask");
+    await shot(S.page, `retirer-${suffix}.png`);
+    await S.page.click('.ask [data-ask="0"]');
+    await S.page.waitForTimeout(250);
+    await S.page.click('#sheet-box .shead2 [data-close]');
+    await until(() => S.page.locator("#sheet").isHidden(), 4000, "feuille ami fermée");
+    await S.ctx.close();
+  }
+  // Télé 960×540 (?tv=1)
+  const TV = await newPhone(base + "?tv=1", null, null, { viewport: { width: 960, height: 540 } });
+  await tab(TV.page, "reglages");
+  await TV.page.waitForSelector("#tvprof:not([hidden])");
+  await TV.page.keyboard.press("Enter");
+  await TV.page.waitForSelector('#tvprof [data-tvproflogin="email"]');
+  await TV.page.evaluate(([e, p]) => { document.querySelector("#acc-email").value = e; document.querySelector("#acc-pass").value = p; document.querySelector("#acc-submit").click(); }, ["rasta@exemple.fr", PASS]);
+  await until(() => TV.page.evaluate(() => document.querySelector("#t-profil").classList.contains("has-av")), 15000, "compte A sur la télé");
+  await until(async () => Object.values(await songsOf(TV.page)).length === 1, 15000, "chanson de A sur la télé");
+  await until(async () => /^Compte/.test(await TV.page.locator('#tvprof [data-tvprofrow="compte"]').innerText()), 8000, "profil télé");
+  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), 4000, "focus Compte télé");
+  await shot(TV.page, "profil-tv-960x540.png");
+  await TV.page.keyboard.press("ArrowDown");
+  await TV.page.keyboard.press("Enter");
+  await until(async () => (await TV.page.locator("#tvprof [data-tvamwho]").count()) === 2, 10000, "Amis télé");
+  await TV.page.keyboard.press("Enter");
+  await TV.page.waitForSelector("#tvprof [data-tvampick]");
+  await shot(TV.page, "amis-tv-960x540.png");
+  await TV.page.keyboard.press("ArrowLeft");
+  await TV.page.keyboard.press("ArrowDown");
+  await until(() => TV.page.evaluate(() => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.tvamwho && a.dataset.tvamwho.indexOf("fr:") === 0); }), 3000, "focus sur Lea");
+  await TV.page.keyboard.press("Enter");
+  await TV.page.waitForSelector("#tvprof [data-tvampick]");
+  await TV.page.keyboard.press("Enter");
+  await TV.page.waitForSelector("#tvprof .tvfriend .tvfrow");
+  await TV.page.waitForTimeout(600);
+  await shot(TV.page, "chansons-ami-tv-960x540.png");
+  await TV.ctx.close();
 });
 
 // ---------- Lancement ----------
