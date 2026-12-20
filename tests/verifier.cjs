@@ -239,6 +239,11 @@ async function goHome(page) {
 // joue une chanson dans le lecteur : colle un lien, puis simule la lecture jusqu'aux deux tiers (la chanson est comptée toute seule)
 async function singViaPlayer(page) {
   await page.click("#screen [data-ytdraw]");
+  // carte défi éventuelle (#32) : OK lance la vidéo
+  await until(() => page.evaluate(() => !document.querySelector("#player").hidden || !!document.querySelector(".gcard")), 4000, "lecteur ou carte défi");
+  if (await page.locator(".gcard").count()) {
+    await page.click('.gcard [data-gd="0"]');
+  }
   await page.waitForSelector("#player:not([hidden])");
   await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
   await page.click("#player [data-ytlink]");
@@ -277,6 +282,62 @@ async function until(fn, ms, what) {
 function check(cond, msg) {
   if (!cond) throw new Error(msg);
 }
+// ---------- Jeu de soirée (#32) : petits outils des vérifications ----------
+const partyOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party") || "null"));
+const setRand = (page, seq) => page.evaluate((s) => { window.__rq = (s || []).slice(); window.KARA_TEST.rand = () => window.__rq.length ? window.__rq.shift() : 0.99; }, seq || []);
+async function addGuests(page, names) {
+  await openSettings(page);
+  await page.click('#sheet-box [data-psheet="people"]');
+  await page.waitForSelector('#sheet-box[data-kind="party-people"]');
+  for (const n of names) { await page.fill("#p-guest", n); await page.click("[data-pguest]"); }
+  await page.click("#sheet-box .sheet-foot [data-close]");
+  await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+  await closeSettings(page);
+}
+async function setMode(page, mode) {
+  await openSettings(page);
+  await page.click(`#sheet-box [data-pmode="${mode}"]`);
+  await closeSettings(page);
+}
+async function drawResult(page) {
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  return page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).cur);
+}
+async function openDrawPlayer(page, cardIdx) {
+  await page.click("#screen [data-ytdraw]");
+  await until(() => page.evaluate(() => !document.querySelector("#player").hidden || !!document.querySelector(".gcard")), 4000, "lecteur ou carte défi");
+  if (await page.locator(".gcard").count()) await page.click(`.gcard [data-gd="${cardIdx === undefined ? 0 : cardIdx}"]`);
+  await page.waitForSelector("#player:not([hidden])");
+}
+async function playerReady(page) {
+  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
+  await page.click("#player [data-ytlink]");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
+}
+async function singNow(page) {
+  await openDrawPlayer(page);
+  await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return !p || !p.cur; }), 4000, "chanson comptée aux deux tiers");
+  await closePlayerByEscape(page);
+  await page.waitForSelector("#spot");
+}
+async function closePlayerSafe(page) {
+  for (let i = 0; i < 4; i++) {
+    if (await page.locator("#player").isHidden()) return;
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+  }
+  await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé");
+}
+const DEFIS_SCENE = [
+  "Chante le refrain en chuchotant, version intimiste.", "Chante le dernier refrain comme un chanteur d'opéra.", "Chante un couplet avec toute l'émotion du monde, comme si tu allais pleurer.", "Fais une chorégraphie sur le refrain.", "Fais chanter le refrain au public.", "Fais lever tout le monde au dernier refrain.", "Présente la chanson comme un animateur de télé avant de commencer.", "Fais applaudir le public en rythme.", "Entre sur « scène » comme une rock star.", "Termine par un salut de théâtre et un « Merci ! » comme au Zénith.", "Chante comme si c'était la chanson de ta vie.", "Fais une dédicace avant de commencer.", "Chante comme un crooner de Las Vegas, avec un clin d'œil à chaque phrase.", "Chante en mode comédie musicale : raconte l'histoire avec les mains et le visage.", "Descends dans le public et chante un couplet au milieu des gens.", "Tiens la dernière note le plus longtemps possible.", "Choisis un choriste dans le public pour le refrain.",
+];
+const DEFIS_DELIRE = [
+  "Chante un couplet avec un accent (belge, québécois, marseillais…).", "Chante le refrain en faisant l'écho de toi-même.", "Chante comme un chanteur de metal, voix saturée et headbang compris.", "Chante comme un commentateur de foot surexcité.", "Chaque fois que le public tape dans ses mains, passe de la voix la plus aiguë à la plus grave (et inversement).", "Mime les paroles d'un couplet sans chanter : le public chante à ta place.", "Statue ! Quand le public crie « Statue ! », tu te figes ; tu repars quand il crie « Go ! ».", "Remplace un mot du refrain par « banane » à chaque fois.", "Chante un couplet en te pinçant le nez.", "Chante comme un robot.", "Chante en sautant sur place pendant le refrain.", "Chante comme si tu avais 4 ans.", "Chante comme une diva capricieuse : interromps-toi pour te plaindre de la lumière, du public, du micro.", "Chante comme si tu avais respiré de l'hélium.", "Chante comme un pirate, avec des « Arrr ! » à la fin de chaque phrase.", "Fais la poule pendant tout le refrain.", "Après chaque refrain, trouve une rime improvisée avec le prénom de quelqu'un du public.", "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.", "Chante en berceuse, pour endormir tout le public.", "Chante comme un super-héros qui sauve le monde, pose héroïque à chaque refrain.", "La ferme en chœur : le public fait les chœurs en cris d'animaux (meuh, ouaf, cot-cot) pendant le refrain.",
+];
+const JOKERS_ALL = ["autre", "choix", "ami", "bouclier"];
 
 // ---------- Les vérifications ----------
 const TESTS = [];
@@ -1538,6 +1599,7 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
 
 test("Soirée : participants, chacun son tour, pas de répétition, ambiance, historique", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
   check(await page.locator("#spot").isVisible(), "« Tirer au sort » visible");
   const spot = await page.locator("#spot").boundingBox();
   check(spot && spot.y + spot.height <= 844 - 70, "« Tirer au sort » devrait être visible sans faire défiler");
@@ -1571,7 +1633,7 @@ test("Soirée : participants, chacun son tour, pas de répétition, ambiance, hi
   for (let i = 0; i < 4; i++) {
     await page.click("#spot");
     await page.waitForSelector("#screen.result");
-    check((await page.locator("#screen [data-pjokers]").count()) === 0, "« Jokers » ne doit pas apparaître sans moteur de jeu");
+    check((await page.locator("#screen [data-pjokers]").count()) === 1 && /Jokers\s*1/.test(await page.locator("#screen [data-pjokers]").innerText()), "« Jokers » (1) attendu avec le moteur de jeu à plusieurs");
     check((await page.locator("#screen [data-pskip]").count()) === 1, "« Passer son tour » absent à plusieurs");
     check(await page.locator("#screen .tagpill.has-av .av").count() === 1, "pastille du chanteur avec avatar absente");
     const st = await party();
@@ -1666,10 +1728,10 @@ test("Playlists Deezer : fenêtre Playlists, ambiance, ajout, recherche, retour 
   await ctx.close();
 });
 
-test("Jokers et classement : cachés sans moteur, affichés avec party.game", async ({ base }) => {
+test("Jokers et classement : cachés seul, affichés avec party.game", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.evaluate(() => {
-    const p = { people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: { pts: 20, jokers: 2 }, g1: { pts: 35, jokers: 1 } } } };
+    const p = { people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: 20, g1: 35 }, jokers: { me: ["autre", "choix"], g1: ["autre"] }, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0 } };
     localStorage.setItem("karaoke-party", JSON.stringify(p));
   });
   await page.reload();
@@ -1689,16 +1751,486 @@ test("Jokers et classement : cachés sans moteur, affichés avec party.game", as
   check((await page.locator("#sheet-box [data-fmood]").count()) === 4, "4 ambiances");
   await closeSettings(page);
   check((await page.locator("#set-sum .pipmode").innerText()) === "Délire", "nom du mode attendu dans le résumé");
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; });
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
   check((await page.locator("#screen [data-pjokers]").count()) === 1, "bouton « Jokers » absent avec le moteur");
   check(/Jokers\s*\d+/.test(await page.locator("#screen [data-pjokers]").innerText()), "compte de jokers absent : " + (await page.locator("#screen [data-pjokers]").innerText()));
   check((await page.locator("#rank-wrap .rank").count()) === 0, "le classement ne devrait pas rester sur le résultat");
-  // sans moteur : rien
-  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); delete p.game; p.cur = null; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  // seul : pas de moteur, rien
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); delete p.game; p.cur = null; p.people = [p.people[0]]; p.round = []; p.seen = []; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
   await page.reload();
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 0 && (await page.locator("#rank-wrap").isHidden()), "classement visible sans moteur");
+  check((await page.evaluate(() => !JSON.parse(localStorage.getItem("karaoke-party") || "{}").game)), "parti seul, party.game devrait être supprimé");
+  await ctx.close();
+});
+
+test("Jeu : points (chanter, découverte, défi), carte avant la vidéo, défi réussi aux deux tiers seulement, joker gagné", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  let p = await partyOf(page);
+  const gId = p.people.find((x) => x.kind === "guest").id;
+  check(p.game && p.game.mode === "show" && p.game.scores.me === 0 && p.game.scores[gId] === 0, "party.game Show attendu avec 2 personnes : " + JSON.stringify(p.game));
+  check(JSON.stringify(p.game.jokers.me) === '["autre"]' && JSON.stringify(p.game.jokers[gId]) === '["autre"]', "1 joker « autre » au départ pour chacun");
+  check(JSON.stringify(p.game.seenDefis) === '{"scene":[],"delire":[]}' && p.game.last === "" && p.game.defis.length === 0 && p.game.nb === 0, "état initial du jeu incorrect : " + JSON.stringify(p.game));
+  // tirage forcé : moi, ambiance festif, 1re chanson (Dancing Queen, jamais chantée), défi Show (1/4)
+  await setRand(page, [0, 0, 0, 0.99, 0, 0.5]);
+  const cur = await drawResult(page);
+  check(cur.p === "me" && cur.title === "Dancing Queen" && cur.defi === DEFIS_SCENE[8], "défi Show attendu sur Dancing Queen : " + JSON.stringify(cur));
+  check(!cur.rebond, "pas de rebondissement sur une chanson à défi");
+  check((await page.locator("#screen [data-pjokers]").count()) === 1 && /Jokers\s*1/.test(await page.locator("#screen [data-pjokers]").innerText()), "bouton Jokers (1) attendu sur le résultat");
+  // « Lancer la vidéo » ouvre d'abord la carte « Ton défi » ; OK lance la vidéo
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector(".gcard");
+  check((await page.locator(".gcard .win-h").innerText()) === "Ton défi" && (await page.locator(".gcard .win-sub").innerText()) === cur.defi, "carte « Ton défi » avec le texte du défi attendue");
+  check(await page.locator("#player").isHidden(), "la vidéo ne doit pas encore démarrer avant OK");
+  await page.click('.gcard [data-gd="0"]');
+  await page.waitForSelector("#player:not([hidden])");
+  const defPill = await page.evaluate(() => { const e = document.querySelector("#pl-frame .pvdefi"); return { hidden: e.hidden, txt: e.querySelector(".pvdefi-t").textContent }; });
+  check(!defPill.hidden && defPill.txt === "Défi : " + cur.defi, "rappel du défi attendu dans le lecteur : " + JSON.stringify(defPill));
+  await playerReady(page);
+  // en dessous des deux tiers : rien n'est compté, pas de points, pas de joker en plus
+  await ytSet(page, { t: 100, st: 1 });
+  await page.waitForTimeout(500);
+  p = await partyOf(page);
+  check(p.cur && p.game.scores.me === 0 && p.game.scores[gId] === 0 && p.game.jokers.me.length === 1, "avant les deux tiers, le défi ne doit pas être réussi ni rapporter de points : " + JSON.stringify(p.game));
+  // aux deux tiers : chanté (10) + découverte (10) + défi réussi (20) = 40 ; +1 joker (2 en main)
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => partyOf(page).then((x) => !x.cur), 4000, "chanson comptée aux deux tiers avec défi");
+  p = await partyOf(page);
+  check(p.game.scores.me === 40 && p.game.scores[gId] === 0, "points attendus : moi 40, Léa 0 : " + JSON.stringify(p.game.scores));
+  check(p.game.jokers.me.length === 2 && JOKERS_ALL.includes(p.game.jokers.me[1]), "un joker gagné (type parmi les 4) attendu : " + JSON.stringify(p.game.jokers));
+  check(p.game.seenDefis.scene.length === 1 && p.game.defis.length === 1 && p.done.length === 1, "défi noté et chanson chantée attendus");
+  check((await page.locator("#toast .t-msg").innerText()) === "+40", "toast « +40 » attendu : " + (await page.locator("#toast .t-msg").innerText()));
+  await closePlayerByEscape(page);
+  await page.waitForSelector("#spot");
+  check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement sur l'accueil attendu dès qu'il y a des points");
+  const rank = await page.locator("#rank-wrap .rk-row").allInnerTexts();
+  check(/Toi/.test(rank[0]) && /40/.test(rank[0]), "classement attendu : Toi 40 : " + rank.join(" | "));
+  await ctx.close();
+});
+
+test("Jeu : défis sans doublon, liste Scène en Show et Délire en Délire, liste qui repart", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  const setState = async (fn) => { await page.evaluate(fn); await page.reload(); await page.waitForSelector("#screen"); };
+  // Show : 0 et 1 déjà tirés, le prochain défi avec rnd=0 doit être le n° 2 de Scène
+  await setState(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.game.seenDefis.scene = [0, 1]; p.game.defis = [0, 1]; p.game.last = "normal"; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await setRand(page, [0, 0, 0, 0.99, 0, 0]);
+  let cur = await drawResult(page);
+  check(cur.defi === DEFIS_SCENE[2], "3e défi Scène attendu (sans doublon) : " + cur.defi);
+  let p = await partyOf(page);
+  check(JSON.stringify(p.game.seenDefis.scene) === "[0,1,2]" && p.game.seenDefis.delire.length === 0, "défi Scène noté, liste Délire intacte : " + JSON.stringify(p.game.seenDefis));
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  // liste épuisée : elle repart à zéro
+  await setState(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.game.seenDefis.scene = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16]; p.game.last = "normal"; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await setRand(page, [0, 0, 0, 0.99, 0, 0]);
+  cur = await drawResult(page);
+  check(cur.defi === DEFIS_SCENE[0], "liste Scène épuisée : elle doit repartir par le début : " + cur.defi);
+  p = await partyOf(page);
+  check(p.game.seenDefis.scene.length === 1 && p.game.seenDefis.scene[0] === 0, "liste Scène repartie attendue : " + JSON.stringify(p.game.seenDefis.scene));
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  // Délire : un défi à chaque chanson, textes Délire uniquement, sans doublon
+  await setMode(page, "delire");
+  await setRand(page, []);
+  cur = await drawResult(page);
+  check(cur.defi === DEFIS_DELIRE[20] && !DEFIS_SCENE.includes(cur.defi), "défi Délire attendu en mode Délire : " + cur.defi);
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  await setRand(page, []);
+  const cur2 = await drawResult(page);
+  check(cur2.defi === DEFIS_DELIRE[19] && cur2.defi !== cur.defi && !DEFIS_SCENE.includes(cur2.defi), "2e défi Délire sans doublon attendu : " + cur2.defi);
+  p = await partyOf(page);
+  check(p.game.seenDefis.delire.length === 2 && DEFIS_DELIRE.includes(cur2.defi), "2 défis Délire notés attendus : " + JSON.stringify(p.game.seenDefis.delire));
+  await ctx.close();
+});
+
+test("Jeu : jokers — Autre chanson, Au choix, Appel à un ami, Bouclier", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  let p = await partyOf(page);
+  const gId = p.people.find((x) => x.kind === "guest").id;
+  const seedJokers = async (arr, id) => {
+    await page.evaluate(([a, who]) => { const x = JSON.parse(localStorage.getItem("karaoke-party")); x.game.jokers[who || "me"] = a; localStorage.setItem("karaoke-party", JSON.stringify(x)); }, [arr, id || "me"]);
+    await page.reload();
+    await page.waitForSelector("#screen.result, #screen.idle");
+  };
+  // tirage normal
+  await setRand(page, [0, 0, 0, 0.99, 0.99]);
+  let cur = await drawResult(page);
+  const key0 = cur.key;
+  check(cur.p === "me" && !cur.defi && !cur.rebond, "tirage normal attendu : " + JSON.stringify(cur));
+  // 1) Autre chanson : même chanteur, autre chanson, joker consommé, plus de bouton Jokers
+  await page.click("#screen [data-pjokers]");
+  await page.waitForSelector(".gcard");
+  check((await page.locator(".gcard .win-h").innerText()) === "Jokers de Toi", "titre « Jokers de Toi » attendu");
+  check((await page.locator(".gcard [data-gd]").count()) === 2 && /Autre chanson/.test(await page.locator('.gcard [data-gd="0"]').innerText()) && /Retire une autre chanson/.test(await page.locator('.gcard [data-gd="0"]').innerText()), "joker « Autre chanson » avec explication + Fermer attendus");
+  await setRand(page, []);
+  await page.click('.gcard [data-gd="0"]');
+  await until(async () => { const x = await partyOf(page); return x.cur && x.cur.key !== key0; }, 5000, "autre chanson tirée pour le même chanteur");
+  p = await partyOf(page);
+  check(p.cur.p === "me" && p.game.jokers.me.length === 0, "même chanteur et joker consommé attendus : " + JSON.stringify([p.cur.p, p.game.jokers.me]));
+  check((await page.locator("#screen [data-pjokers]").count()) === 0 && (await page.locator("#screen [data-pskip]").count()) === 1, "plus de bouton Jokers à 0, « Passer son tour » toujours là");
+  // 2) Au choix : 3 chansons proposées, on en choisit une, joker consommé
+  await seedJokers(["choix"]);
+  await page.click("#screen [data-pjokers]");
+  await page.waitForSelector(".gcard");
+  await page.click('.gcard [data-gd="0"]');
+  await until(() => page.evaluate(() => { const h = document.querySelector(".gcard .win-h"); return h && h.textContent === "Au choix"; }), 4000, "fenêtre « Au choix »");
+  const choices = await page.locator(".gcard .ask-row.col [data-gd]").allInnerTexts();
+  check(choices.length === 4 && /Annuler/.test(choices[3]), "3 chansons + Annuler attendues : " + JSON.stringify(choices));
+  const chosenTitle = choices[0].split(" — ")[0];
+  await page.click('.gcard [data-gd="0"]');
+  await until(async () => (await partyOf(page)).cur && (await partyOf(page)).cur.title === chosenTitle, 4000, "chanson choisie affichée");
+  p = await partyOf(page);
+  check(p.game.jokers.me.length === 0 && p.cur.title === chosenTitle, "joker « Au choix » consommé et chanson choisie : " + JSON.stringify([p.game.jokers.me, p.cur.title]));
+  // 3) Appel à un ami : choisir Léa, duo, les deux gagnent des points
+  await seedJokers(["ami"]);
+  await page.click("#screen [data-pjokers]");
+  await page.waitForSelector(".gcard");
+  await page.click('.gcard [data-gd="0"]');
+  await until(() => page.evaluate(() => { const h = document.querySelector(".gcard .win-h"); return h && h.textContent === "Appel à un ami"; }), 4000, "fenêtre « Appel à un ami »");
+  const friends = await page.locator(".gcard [data-gd]").allInnerTexts();
+  check(friends.length === 2 && friends[0] === "Léa" && friends[1] === "Annuler", "choix du partenaire + Annuler attendus : " + JSON.stringify(friends));
+  await page.click('.gcard [data-gd="0"]');
+  await until(async () => (await partyOf(page)).cur && (await partyOf(page)).cur.duo === gId, 4000, "duo enregistré");
+  p = await partyOf(page);
+  check(p.game.jokers.me.length === 0 && /En duo/.test(await page.locator("#screen .rtitle-block").innerText()) && /Léa/.test(await page.locator("#screen .rtitle-block").innerText()), "mention du duo avec Léa attendue");
+  // chanter en duo : les deux gagnent des points
+  await singNow(page);
+  p = await partyOf(page);
+  check(p.game.scores.me >= 10 && p.game.scores[gId] >= 10, "en duo, les deux doivent gagner des points : " + JSON.stringify(p.game.scores));
+  // 4) Bouclier : refuser le défi sur la carte, sans perdre de points, joker consommé, vidéo lancée sans défi
+  await setRand(page, [0, 0, 0, 0.99, 0, 0.5]);
+  cur = await drawResult(page);
+  const defiText = cur.defi;
+  const defender = cur.p;
+  check(defiText && !cur.rebond, "défi attendu pour tester le bouclier");
+  await seedJokers(["bouclier"], defender);
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector(".gcard");
+  check((await page.locator(".gcard .win-h").innerText()) === "Ton défi" && (await page.locator(".gcard .win-sub").innerText()) === defiText, "carte « Ton défi » attendue");
+  const cbtns = await page.locator(".gcard [data-gd]").allInnerTexts();
+  check(cbtns.length === 2 && cbtns[0] === "OK" && cbtns[1] === "Refuser le défi (Bouclier)", "bouton « Refuser le défi (Bouclier) » attendu : " + JSON.stringify(cbtns));
+  await page.click('.gcard [data-gd="1"]');
+  await page.waitForSelector("#player:not([hidden])");
+  p = await partyOf(page);
+  check(p.cur && !p.cur.defi && p.game.jokers[defender].length === 0, "défi retiré et bouclier consommé attendus : " + JSON.stringify([p.cur.defi, defender, p.game.jokers]));
+  check(await page.evaluate(() => document.querySelector("#pl-frame .pvdefi").hidden === true), "pas de rappel de défi dans le lecteur après le bouclier");
+  await closePlayerByEscape(page);
+  await ctx.close();
+});
+
+test("Jeu : jokers — plafond de 3 en main, aucun joker gagné en plus par défi, nouvel invité = 1 joker", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.game.jokers.me = ["autre", "autre", "autre"]; p.game.last = "normal"; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await setRand(page, [0, 0, 0, 0.99, 0, 0.5]);
+  const cur = await drawResult(page);
+  check(cur.defi && cur.p === "me", "défi attendu");
+  await singNow(page);
+  let p = await partyOf(page);
+  const gId = p.people.find((x) => x.kind === "guest").id;
+  check(p.game.scores.me === 40 && p.game.scores[gId] === 0, "points attendus : moi 40, Léa 0 : " + JSON.stringify(p.game.scores));
+  check(JSON.stringify(p.game.jokers.me) === '["autre","autre","autre"]', "avec 3 jokers en main, le défi réussi n'en ajoute pas : " + JSON.stringify(p.game.jokers.me));
+  // un invité qui arrive en cours de soirée reçoit 1 joker « autre »
+  await addGuests(page, ["Zoé"]);
+  p = await partyOf(page);
+  const zId = p.people.find((x) => x.name === "Zoé").id;
+  check(p.game.scores[zId] === 0 && JSON.stringify(p.game.jokers[zId]) === '["autre"]', "nouvel invité : score 0 et 1 joker autre : " + JSON.stringify([p.game.scores[zId], p.game.jokers[zId]]));
+  await ctx.close();
+});
+
+test("Jeu : mode Tranquille — 1 joker Autre chanson puis plus de bouton, aucun point, pas de podium", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  await setMode(page, "tranquille");
+  let p = await partyOf(page);
+  const gId = p.people.find((x) => x.kind === "guest").id;
+  check(p.game.mode === "tranquille" && JSON.stringify(p.game.jokers.me) === '["autre"]', "mode Tranquille avec 1 joker autre attendu");
+  await setRand(page, [0, 0, 0]);
+  const cur = await drawResult(page);
+  check(!cur.defi && !cur.rebond, "aucun défi ni rebondissement en Tranquille : " + JSON.stringify(cur));
+  check((await page.locator("#screen [data-pjokers]").count()) === 1 && /Jokers\s*1/.test(await page.locator("#screen [data-pjokers]").innerText()), "1 joker « Autre chanson » au départ en Tranquille");
+  // chanter : aucun point
+  await singNow(page);
+  p = await partyOf(page);
+  check(p.game.scores.me === 0 && p.game.scores[gId] === 0 && p.game.jokers.me.length === 1, "Tranquille : aucun point, joker inchangé : " + JSON.stringify(p.game));
+  // utiliser l'unique joker d'une soirée = plus de bouton Jokers
+  await setRand(page, [0, 0, 0]);
+  const cur2 = await drawResult(page);
+  await setRand(page, []);
+  await page.click("#screen [data-pjokers]");
+  await page.waitForSelector(".gcard");
+  await page.click('.gcard [data-gd="0"]');
+  await until(async () => { const x = await partyOf(page); return x.cur && x.cur.key !== cur2.key; }, 5000, "autre chanson par le joker");
+  p = await partyOf(page);
+  check(p.game.jokers[cur2.p].length === 0 && (await page.locator("#screen [data-pjokers]").count()) === 0, "plus de joker ni de bouton Jokers après utilisation : " + JSON.stringify([cur2.p, p.game.jokers]));
+  check((await page.locator("#screen [data-pskip]").count()) === 1, "« Passer son tour » reste là");
+  check((await page.locator("#screen [data-pagain]").count()) === 0, "pas de bouton « Autre chanson » gratuit à plusieurs");
+  // Terminer la soirée : confirmation, pas de podium, remise à zéro
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  await openSettings(page);
+  await page.click("#sheet-box [data-pend]");
+  await page.waitForSelector(".ask");
+  await page.click('.ask [data-ask="1"]');
+  await until(() => page.locator("#spot").isVisible(), 4000, "soirée terminée et écran d'accueil");
+  check((await page.locator(".gcard").count()) === 0, "pas de podium en mode Tranquille");
+  const fin = await partyOf(page);
+  check(fin && !fin.game && fin.people.length === 1, "Tranquille : tout repart à zéro après « Terminer la soirée » : " + JSON.stringify(fin && { people: fin.people.length, game: !!fin.game }));
+  await ctx.close();
+});
+
+// force un rebondissement (type : 0 mystere, 1 cadeau, 2 relais, 3 choeur, 4 blindtest, 5 roue, 6 vol) en mode Délire
+async function drawRebond(page, i, count) {
+  const seq = [0, 0, 0, 0, (i + 0.5) / (count || 7)];
+  await setRand(page, seq);
+  return drawResult(page);
+}
+test("Jeu : rebondissements — Chanson mystère, Le cadeau, Relais, Tous en chœur", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa", "Tom"]);
+  await setMode(page, "delire");
+  let p = await partyOf(page);
+  const ids = p.people.map((x) => x.id);
+  const others = ids.filter((x) => x !== "me");
+  // 1) Chanson mystère : titre et artiste cachés jusqu'au démarrage de la vidéo
+  let cur = await drawRebond(page, 0);
+  check(cur.rebond && cur.rebond.type === "mystere", "rebondissement mystère attendu : " + JSON.stringify(cur.rebond));
+  check((await page.locator("#screen .rtitle").innerText()) === "???" && (await page.locator("#screen .rartist").innerText()) === "???", "titre et artiste cachés attendus");
+  check(/Rebondissement · Chanson mystère/.test(await page.locator("#screen .gcard-inline").innerText()), "carte « Rebondissement · Chanson mystère » attendue");
+  await page.click("#screen [data-gack]");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  p = await partyOf(page);
+  check(p.cur.rebond.revealed === true, "révélée au démarrage de la vidéo attendue");
+  check((await page.locator("#screen .rtitle").innerText()) === cur.title && (await page.locator("#screen .rartist").innerText()) === (cur.artist || "Artiste inconnu"), "titre et artiste révélés sur le résultat : " + (await page.locator("#screen .rtitle").innerText()));
+  await page.waitForTimeout(250);
+  await closePlayerSafe(page);
+  await page.waitForTimeout(250);
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  // 2) Le cadeau : la personne tirée offre sa chanson à quelqu'un d'autre, qui chante et gagne 10 de bonus
+  cur = await drawRebond(page, 1);
+  check(cur.rebond && cur.rebond.type === "cadeau" && cur.rebond.to === null, "rebondissement cadeau attendu : " + JSON.stringify(cur.rebond));
+  await page.click("#screen [data-gack]");
+  const giver = cur.p;
+  const offer = await page.locator("#screen [data-gcadeau]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.gcadeau, txt: e.innerText })));
+  const otherNames = (await partyOf(page)).people.filter((x) => x.id !== giver).map((x) => x.name === "Toi" || x.kind === "me" ? "Toi" : x.name);
+  check(offer.length === 2 && otherNames.every((n) => offer.some((o) => o.txt === n)), "liste des autres participants à qui offrir attendue : " + JSON.stringify(offer));
+  const to = offer[0].id;
+  await page.click('#screen [data-gcadeau="' + to + '"]');
+  await until(async () => (await partyOf(page)).cur.p === to, 3000, "bénéficiaire choisi");
+  p = await partyOf(page);
+  check(p.cur.p === to && p.cur.rebond.to === to && to !== giver, "la chanson passe au bénéficiaire choisi : " + JSON.stringify([to, p.cur.p]));
+  const toName = p.people.find((x) => x.id === to).name === "Toi" ? "Toi" : p.people.find((x) => x.id === to).name;
+  check((await page.locator("#screen .tagpill").innerText()).includes(toName === "Toi" ? "toi" : toName), "pastille du chanteur mise à jour attendue : " + (await page.locator("#screen .tagpill").innerText()));
+  await singNow(page);
+  p = await partyOf(page);
+  const expectTo = cur.title === "Ne me quitte pas" ? 20 : 30; // 10 chant + 10 bonus (+ 10 découverte si jamais chantée)
+  check(p.game.scores[to] === expectTo && p.people.filter((x) => x.id !== to).every((x) => p.game.scores[x.id] === 0), "bénéficiaire : " + expectTo + " points, les autres 0 : " + JSON.stringify(p.game.scores));
+  // 3) Relais : une 2e personne alterne, les deux gagnent les points
+  const allIds = p.people.map((x) => x.id);
+  const before3 = p.game.scores;
+  cur = await drawRebond(page, 2);
+  check(cur.rebond && cur.rebond.type === "relais" && cur.rebond.other && cur.rebond.other !== cur.p, "rebondissement relais avec un 2e chanteur attendu : " + JSON.stringify(cur.rebond));
+  await page.click("#screen [data-gack]");
+  check(/Relais/.test(await page.locator("#screen .gcard-inline").innerText()), "carte Relais attendue");
+  await singNow(page);
+  p = await partyOf(page);
+  check(p.game.scores[cur.p] > before3[cur.p] && p.game.scores[cur.rebond.other] > before3[cur.rebond.other], "relais : les deux gagnent des points : " + JSON.stringify([before3, p.game.scores]));
+  const third = allIds.find((x) => x !== cur.p && x !== cur.rebond.other);
+  check(p.game.scores[third] === before3[third], "relais : la 3e personne ne gagne rien");
+  // 4) Tous en chœur : tout le monde chante, chacun gagne les points de chant
+  const before4 = p.game.scores;
+  cur = await drawRebond(page, 3);
+  check(cur.rebond && cur.rebond.type === "choeur", "rebondissement chœur attendu : " + JSON.stringify(cur.rebond));
+  await page.click("#screen [data-gack]");
+  check(/Tous en chœur/.test(await page.locator("#screen .gcard-inline").innerText()), "carte Tous en chœur attendue");
+  await singNow(page);
+  p = await partyOf(page);
+  check(p.people.every((x) => p.game.scores[x.id] > before4[x.id]), "chœur : chaque participant gagne des points : " + JSON.stringify([before4, p.game.scores]));
+  await ctx.close();
+});
+
+test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  await setMode(page, "delire");
+  let p = await partyOf(page);
+  const gId = p.people.find((x) => x.kind === "guest").id;
+  // 5) Blind test : extrait, « Qui a le titre ? », gagnant +10, puis la personne tirée chante
+  let cur = await drawRebond(page, 4);
+  check(cur.rebond && cur.rebond.type === "blindtest" && cur.rebond.winner === null, "rebondissement blind test attendu : " + JSON.stringify(cur.rebond));
+  await page.click("#screen [data-gack]");
+  let box = await page.locator("#screen .gcard-inline").innerText();
+  check(/Blind test/.test(box) && /Écouter l'extrait \(10 s\)/.test(box) && /Qui a le titre/.test(box), "écran blind test incomplet : " + box.replace(/\n/g, " / "));
+  const winners = await page.locator("#screen [data-gbwinner]").allInnerTexts();
+  check(winners.length === 3 && winners.includes("Personne"), "un bouton par participant + « Personne » attendus : " + JSON.stringify(winners));
+  check((await page.locator("#screen [data-gblisten]").count()) === 1, "bouton d'extrait 10 s attendu");
+  await page.click('#screen [data-gbwinner="' + gId + '"]');
+  await until(async () => (await partyOf(page)).cur.rebond.winner === gId, 3000, "gagnant du blind test enregistré");
+  p = await partyOf(page);
+  check(p.game.scores[gId] === 10 && p.game.scores.me === 0, "gagnant du blind test : +10 attendu : " + JSON.stringify(p.game.scores));
+  box = await page.locator("#screen .gcard-inline").innerText();
+  check(/Léa a trouvé le titre : \+10/.test(box), "résultat du blind test affiché attendu : " + box);
+  await singNow(page);
+  p = await partyOf(page);
+  check(p.game.scores.me >= 10 && p.game.scores[gId] === 10, "puis la personne tirée chante normalement (elle gagne ses points) : " + JSON.stringify(p.game.scores));
+  // 6) Roue de la fortune : +5 (secteur 0), puis un joker (secteur 3)
+  await setRand(page, [0, 0, 0, 0, (5 + 0.5) / 7]);
+  cur = await drawResult(page);
+  check(cur.rebond && cur.rebond.type === "roue" && cur.rebond.result === null, "rebondissement roue attendu : " + JSON.stringify(cur.rebond));
+  await page.click("#screen [data-gack]");
+  check((await page.locator("#screen [data-groue]").count()) === 1, "bouton « Lancer la roue » attendu");
+  const singerR = cur.p;
+  const beforeRoue = (await partyOf(page)).game.scores;
+  await setRand(page, [0]);
+  await page.click("#screen [data-groue]");
+  await until(async () => { const x = await partyOf(page); return x.cur && x.cur.rebond && x.cur.rebond.result; }, 4000, "roue résolue (+5)");
+  p = await partyOf(page);
+  check(p.cur.rebond.result.kind === "pts" && p.cur.rebond.result.pts === 5 && p.game.scores[singerR] === beforeRoue[singerR] + 5, "roue +5 points attendue pour le chanteur : " + JSON.stringify([p.cur.rebond.result, singerR, beforeRoue, p.game.scores]));
+  check(/\+5 points/.test(await page.locator("#screen .gcard-inline").innerText()), "résultat +5 points affiché attendu");
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  // 2e roue : un joker (secteur 3)
+  await setRand(page, [0, 0, 0, 0, (5 + 0.5) / 7]);
+  cur = await drawResult(page);
+  check(cur.rebond && cur.rebond.type === "roue", "2e roue attendue");
+  await page.click("#screen [data-gack]");
+  const singer2 = cur.p;
+  const jkBefore = (await partyOf(page)).game.jokers[singer2].length;
+  await setRand(page, [0.7]);
+  await page.click("#screen [data-groue]");
+  await until(async () => { const x = await partyOf(page); return x.cur && x.cur.rebond && x.cur.rebond.result; }, 4000, "roue résolue (joker)");
+  p = await partyOf(page);
+  check(p.cur.rebond.result.kind === "joker" && JOKERS_ALL.includes(p.cur.rebond.result.joker) && p.game.jokers[singer2].length === jkBefore + 1, "roue : un joker gagné attendu : " + JSON.stringify([p.cur.rebond.result, singer2, jkBefore, p.game.jokers]));
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  // 7) Vol de joker : le chanteur tiré prend 1 joker au hasard à Léa (qui en a)
+  const beforeVol = await partyOf(page);
+  const gJk = beforeVol.game.jokers[gId].slice();
+  check(gJk.length > 0, "Léa devrait avoir au moins un joker avant le vol");
+  cur = await drawRebond(page, 6);
+  check(cur.rebond && cur.rebond.type === "vol" && cur.rebond.from === gId && gJk.includes(cur.rebond.joker), "rebondissement vol de joker attendu : " + JSON.stringify(cur.rebond));
+  p = await partyOf(page);
+  const thief = cur.p;
+  const afterG = p.game.jokers[gId], jt = cur.rebond.joker;
+  check(thief !== gId && afterG.length === gJk.length - 1 && gJk.filter((t) => t === jt).length === afterG.filter((t) => t === jt).length + 1, "le joker est retiré à Léa : " + JSON.stringify(p.game.jokers));
+  check(p.game.jokers[thief].length <= 3 && p.game.jokers[thief].filter((t) => t === jt).length === beforeVol.game.jokers[thief].filter((t) => t === jt).length + 1, "le joker volé va dans la main du chanteur (plafond 3 respecté) : " + JSON.stringify([beforeVol.game.jokers[thief], p.game.jokers[thief]]));
+  await page.click("#screen [data-gack]");
+  const volTxt = await page.locator("#screen .gcard-inline").innerText();
+  check(/Vol de joker/.test(volTxt) && /Léa/.test(volTxt) && /pris à Léa/.test(volTxt), "carte du vol de joker avec le nom de Léa attendue : " + volTxt);
+  await page.click("#screen [data-pskip]");
+  await ctx.close();
+});
+
+test("Jeu : règle « pas deux spéciales d'affilée » en Show, désactivable ; Options développeur « Réglages du jeu »", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  // Show, règle active : un défi, puis la suivante est forcément normale
+  await setRand(page, [0, 0, 0, 0.99, 0, 0.5]);
+  let cur = await drawResult(page);
+  check(cur.defi && !cur.rebond, "1re chanson : défi attendu");
+  check((await partyOf(page)).game.last === "defi", "game.last = defi attendu");
+  await page.click("#screen [data-pskip]");
+  await page.waitForSelector("#spot");
+  await setRand(page, [0, 0, 0, 0, 0.5, 0, 0, 0, 0]); // même si le hasard veut un spécial, la règle impose normal
+  cur = await drawResult(page);
+  check(!cur.defi && !cur.rebond, "Show : jamais deux chansons spéciales d'affilée : " + JSON.stringify(cur));
+  check((await partyOf(page)).game.last === "normal", "game.last = normal attendu");
+  await ctx.close();
+  // Options développeur : valeurs par défaut, modification, persistance, retour aux valeurs par défaut
+  {
+    const { ctx: c2, page: pg } = await newPhone(base, SEED);
+    await tab(pg, "reglages");
+    await pg.click('#prof-side [data-psec="apropos"]');
+    await pg.waitForSelector("#prof-sec-apropos:not([hidden])");
+    for (let i = 0; i < 7; i++) await pg.click("#ver-line");
+    await until(() => pg.evaluate(() => localStorage.getItem("karaoke-dev") === "1"), 3000, "options développeur activées");
+    await pg.click("#prof-sec-apropos [data-pback]");
+    await pg.waitForSelector('#prof-side [data-psec="dev"]');
+    await pg.click('#prof-side [data-psec="dev"]');
+    await pg.waitForSelector("#prof-sec-dev:not([hidden])");
+    const vals = async () => pg.evaluate(() => ["gc-defshow", "gc-rebshow", "gc-defdelire", "gc-rebdelire"].map((id) => document.querySelector("#" + id).value).concat([String(document.querySelector("#gc-suite").checked)]));
+    check(JSON.stringify(await vals()) === '["4","5","1","6","true"]', "valeurs par défaut des fréquences attendues : " + JSON.stringify(await vals()));
+    await pg.fill("#gc-defshow", "2");
+    await pg.locator("#gc-defshow").dispatchEvent("change");
+    await pg.locator("#gc-rebshow").fill("3");
+    await pg.locator("#gc-rebshow").dispatchEvent("change");
+    await pg.locator("#gc-suite").click();
+    const saved = await pg.evaluate(() => JSON.parse(localStorage.getItem("karaoke-jeu")));
+    check(saved.defisShow === 2 && saved.rebShow === 3 && saved.suite === false && saved.defisDelire === 1 && saved.rebDelire === 6, "réglages du jeu enregistrés sur l'appareil attendus : " + JSON.stringify(saved));
+    check(/Réglage enregistré sur cet appareil/.test(await pg.locator("#gc-msg").innerText()), "message d'enregistrement attendu");
+    await pg.reload();
+    await pg.waitForSelector("#screen");
+    await tab(pg, "reglages");
+    await pg.click('#prof-side [data-psec="dev"]');
+    await pg.waitForSelector("#prof-sec-dev:not([hidden])");
+    check(JSON.stringify(await vals()) === '["2","3","1","6","false"]', "réglages conservés après réouverture : " + JSON.stringify(await vals()));
+    await pg.click("#gc-reset");
+    check(JSON.stringify(await vals()) === '["4","5","1","6","true"]', "retour aux valeurs par défaut attendu : " + JSON.stringify(await vals()));
+    const reset = await pg.evaluate(() => JSON.parse(localStorage.getItem("karaoke-jeu")));
+    check(reset.defisShow === 4 && reset.rebShow === 5 && reset.defisDelire === 1 && reset.rebDelire === 6 && reset.suite === true, "valeurs par défaut enregistrées attendues : " + JSON.stringify(reset));
+    check(/Valeurs par défaut revenues/.test(await pg.locator("#gc-msg").innerText()), "message « Valeurs par défaut revenues » attendu");
+    await c2.close();
+  }
+  // règle désactivée : deux spéciales d'affilée possibles (défis Show à chaque chanson : 1 sur 1)
+  {
+    const { ctx: c3, page: pg } = await newPhone(base, SEED);
+    await addGuests(pg, ["Léa"]);
+    await pg.evaluate(() => { localStorage.setItem("karaoke-jeu", JSON.stringify({ defisShow: 1, rebShow: 0, defisDelire: 1, rebDelire: 6, suite: false })); });
+    await pg.reload();
+    await pg.waitForSelector("#spot");
+    await setRand(pg, []);
+    const a = await drawResult(pg);
+    check(a.defi && !a.rebond, "réglage « Défis Show 1 sur 1 » : défi attendu");
+    await pg.click("#screen [data-pskip]");
+    await pg.waitForSelector("#spot");
+    const b = await drawResult(pg);
+    check(b.defi && !b.rebond, "règle désactivée : deuxième défi d'affilée possible : " + JSON.stringify(b));
+    await c3.close();
+  }
+});
+
+test("Jeu : Terminer la soirée — podium avec bonus courage, puis tout repart à zéro", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa", "Tom"]);
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem("karaoke-party"));
+    const [g1, g2] = p.people.filter((x) => x.kind === "guest");
+    p.game.mode = "show";
+    p.game.scores = { me: 20, [g1.id]: 35, [g2.id]: 10 };
+    p.game.jokers = { me: ["autre", "choix"], [g1.id]: ["autre"], [g2.id]: ["autre"] };
+    localStorage.setItem("karaoke-party", JSON.stringify(p));
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check((await page.locator("#rank-wrap .rank").count()) === 1 && /35/.test((await page.locator("#rank-wrap .rk-row").first().innerText())), "classement avant la fin attendu avec Léa 35");
+  await openSettings(page);
+  await page.click("#sheet-box [data-pend]");
+  await page.waitForSelector(".ask");
+  check(/Terminer la soirée \?/.test(await page.locator(".ask").innerText()), "confirmation « Terminer la soirée ? » attendue");
+  await page.click('.ask [data-ask="1"]');
+  await page.waitForSelector(".gcard .podium");
+  check((await page.locator(".gcard .win-h").innerText()) === "Podium", "fenêtre Podium attendue");
+  const rows = await page.locator(".gcard .podium li").allInnerTexts();
+  // courage : +5 par joker non utilisé -> Léa 35+5=40, moi 20+10=30, Tom 10+5=15
+  check(rows.length === 3 && /1er/.test(rows[0]) && /Léa/.test(rows[0]) && /40 pts/.test(rows[0]) && /2e/.test(rows[1]) && /Toi/.test(rows[1]) && /30 pts/.test(rows[1]) && /3e/.test(rows[2]) && /Tom/.test(rows[2]) && /15 pts/.test(rows[2]), "podium avec bonus courage attendu : " + rows.join(" | "));
+  const p = await partyOf(page);
+  check(p.game.scores.me === 30 && Object.values(p.game.scores).includes(40), "bonus courage ajouté aux scores attendu : " + JSON.stringify(p.game.scores));
+  await page.click('.gcard [data-gd="0"]');
+  await until(async () => { const x = await partyOf(page); return x && !x.game && x.people.length === 1; }, 4000, "remise à zéro après le podium");
+  await page.waitForSelector("#spot");
+  check((await page.locator("#rank-wrap .rank").count()) === 0, "plus de classement après la remise à zéro");
+  const reset = await partyOf(page);
+  check(reset && !reset.game && reset.people.length === 1 && (await page.locator("#set-sum .avstack .av").count()) === 1, "tout repart à zéro (invités et jeu retirés)");
   await ctx.close();
 });
 
@@ -3011,8 +3543,10 @@ test("Profil : Options développeur cachées (7 appuis sur Version), aperçu et 
   await page.waitForSelector("#prof-sec-dev:not([hidden])");
   const dev = await page.locator("#prof-sec-dev").innerText();
   check(/Tester une version/.test(dev) && /Reclasser avec la musique/.test(dev) && /Masquer les options développeur/.test(dev), "contenu Options développeur attendu");
-  check(!/Rebondissements|Jokers|Défis|Mode expert/.test(dev), "pas d'interrupteurs de jeu ni de « Mode expert » dans Options développeur");
+  check(/Réglages du jeu/.test(dev) && /Défis Show/.test(dev) && /Rebondissements Show/.test(dev) && /Défis Délire/.test(dev) && /Rebondissements Délire/.test(dev) && /Jamais deux chansons spéciales d'affilée/.test(dev) && /Revenir aux valeurs par défaut/.test(dev), "section « Réglages du jeu » attendue dans Options développeur : " + dev.replace(/\n/g, " / "));
+  check(!/Mode expert/.test(dev), "pas de « Mode expert » dans Options développeur");
   check((await page.locator("#prof-sec-dev #pv-num").count()) === 1 && (await page.locator("#prof-sec-dev #pv-open").count()) === 1 && (await page.locator("#prof-sec-dev #reclass").count()) === 1, "champs aperçu et reclasser attendus");
+  check((await page.locator("#prof-sec-dev #gc-defshow, #prof-sec-dev #gc-rebshow, #prof-sec-dev #gc-defdelire, #prof-sec-dev #gc-rebdelire, #prof-sec-dev #gc-suite, #prof-sec-dev #gc-reset").count()) === 6, "champs des réglages du jeu attendus");
   await page.click("#dev-hide");
   await until(() => page.evaluate(() => localStorage.getItem("karaoke-dev") === null), 3000, "options masquées");
   await page.waitForSelector("#prof-sec-apropos:not([hidden])");
