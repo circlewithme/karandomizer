@@ -212,7 +212,7 @@ async function newPhone(base, seed, testOptions, ctxOptions) {
 }
 
 const songsOf = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-songs") || "{}"));
-const tab = (page, v) => page.click(v === "ajouter" ? "#add-open" : v === "reglages" ? "#t-profil" : `#t-${v}`);
+const tab = (page, v) => page.click(v === "reglages" ? "#t-profil" : `#t-${v}`);
 async function openSettings(page) {
   await page.click("#set-open");
   await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
@@ -1053,11 +1053,119 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await page.locator("#list [data-lfav]").first().click();
   const favs = Object.values(await songsOf(page)).filter((s) => s.fav).length;
   check(favs === 2, "il devrait y avoir 2 favoris, il y en a " + favs);
-  // provisoire (lot 4) : « Ajouter une chanson » ouvre la vue Ajouter, le retour ramène à Mes chansons
-  await page.click("#add-open");
-  check(await page.locator("#v-ajouter").isVisible(), "« Ajouter une chanson » devrait ouvrir la vue Ajouter");
-  await page.click("#add-back");
-  check(await page.locator("#v-catalogue").isVisible(), "le retour devrait ramener à Mes chansons");
+  await ctx.close();
+});
+
+test("Mes chansons : recherche unifiée, « Déjà là », ajout depuis la recherche et ajout à la main", async ({ base }) => {
+  const seed = { ...SEED, s7: { title: "Africa", artist: "Toto", year: 1982, style: "Rock", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-07" } };
+  const { ctx, page } = await newPhone(base, seed);
+  await tab(page, "catalogue");
+  check((await page.locator("#v-ajouter").count()) === 0, "la vue Ajouter séparée ne doit plus exister");
+  check((await page.locator("#add-open, #add-back, #c-view, #cls-row").count()) === 0, "éléments provisoires (Ajouter, grille, classement rapide) encore présents");
+  check((await page.locator("#q").getAttribute("placeholder")) === "Titre ou artiste", "placeholder de recherche attendu : Titre ou artiste");
+  check((await page.locator("#list > li").count()) === 7, "les 7 chansons devraient être affichées");
+  check((await page.locator("#manual-open").innerText()) === "Ajouter à la main, sans recherche", "lien d'ajout à la main attendu");
+  // iTunes répond lentement pour rendre l'état « Recherche… » observable
+  await ctx.route("https://itunes.apple.com/**", async (route) => {
+    const u = new URL(route.request().url());
+    const term = (u.searchParams.get("term") || "").toLowerCase();
+    const key = Object.keys(ITUNES).find((k) => term.includes(k));
+    const results = key && u.searchParams.get("attribute") !== "artistTerm" ? ITUNES[key] : [];
+    if (key && u.searchParams.get("attribute") !== "artistTerm") await new Promise((r) => setTimeout(r, 600));
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+  });
+  await page.fill("#q", "Africa");
+  await until(async () => (await page.locator("#list > li").count()) === 1 && /Africa/.test(await page.locator("#list").innerText()), 3000, "liste de mes chansons filtrée");
+  check(!/Dancing Queen/.test(await page.locator("#list").innerText()), "la recherche doit filtrer mes chansons");
+  await until(async () => (await page.locator("#results li").count()) >= 1, 3000, "classique proposé pendant la frappe");
+  check((await page.locator("#add-label").innerText()) === "Pour ajouter", "titre « Pour ajouter » attendu");
+  check((await page.locator("#results").innerText()).includes("Déjà là"), "le classique déjà dans mes chansons doit afficher « Déjà là »");
+  check((await page.locator("#s-go").innerText()) === "Chercher sur iTunes", "bouton « Chercher sur iTunes » attendu");
+  await page.click("#s-go");
+  check((await page.locator("#s-status").innerText()) === "Recherche…", "état « Recherche… » attendu pendant la recherche : " + (await page.locator("#s-status").innerText()));
+  await until(async () => (await page.locator("#results li").count()) === 2, 15000, "résultat iTunes affiché dans la même zone");
+  check((await page.locator("#results li").nth(1).innerText()).includes("Déjà là"), "le résultat iTunes déjà présent doit afficher « Déjà là »");
+  // ajout depuis la recherche : un classique qui n'est pas encore dans mes chansons
+  await page.fill("#q", "Mamma Mia");
+  await until(async () => /Mamma Mia/.test(await page.locator("#results").innerText()), 3000, "classique Mamma Mia proposé");
+  const before = Object.keys(await songsOf(page)).length;
+  await page.click("#results [data-add]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "edit" && !document.querySelector("#sheet").hidden), 3000, "fiche d'édition ouverte après l'ajout");
+  check(Object.keys(await songsOf(page)).length === before + 1, "« + » dans la recherche doit ajouter la chanson");
+  await page.click("#sheet-box [data-esave]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée après Enregistrer");
+  check((await page.inputValue("#q")) === "", "la recherche est vidée après l'ajout");
+  check(/Mamma Mia/.test(await page.locator("#list").innerText()), "la nouvelle chanson apparaît dans Mes chansons");
+  // ajout à la main, sans recherche
+  await page.click("#manual-open");
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "edit" && !document.querySelector("#sheet").hidden), 3000, "fiche de nouvelle chanson ouverte à la main");
+  await page.fill("#e-title", "Chanson maison");
+  await page.fill("#e-artist", "Moi");
+  const before2 = Object.keys(await songsOf(page)).length;
+  await page.click("#sheet-box [data-esave]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée après ajout à la main");
+  const all = await songsOf(page);
+  check(Object.keys(all).length === before2 + 1 && Object.values(all).some((s) => s.title === "Chanson maison" && s.artist === "Moi"), "l'ajout à la main doit créer la chanson");
+  check(/Chanson maison/.test(await page.locator("#list").innerText()), "la chanson ajoutée à la main apparaît dans la liste");
+  await ctx.close();
+});
+
+test("Mes chansons : filtre « Sans ambiance »", async ({ base }) => {
+  const seed = { ...SEED, s7: { title: "Sans humeur", artist: "Test", year: 2000, style: "Pop", diff: 2, lang: "fr", added: "2026-01-07" } };
+  const { ctx, page } = await newPhone(base, seed);
+  await tab(page, "catalogue");
+  await page.click("#c-toggle");
+  await page.waitForSelector('#sheet-box[data-kind="filters"]');
+  check((await page.locator("#sheet-box #s-title").innerText()) === "Filtres", "titre du panneau « Filtres » attendu");
+  check((await page.locator('#sheet-box [data-fopen="mood"]').count()) === 1, "ligne Ambiance attendue dans les filtres");
+  await page.click('#sheet-box [data-fopen="mood"]');
+  const chip = page.locator('#sheet-box [data-fk="mood"][data-fv="none"]');
+  check((await chip.count()) === 1 && /Sans ambiance/.test(await chip.innerText()), "option « Sans ambiance » attendue dans Ambiance");
+  await chip.click();
+  await page.click("#sheet-box .ffoot [data-close]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "panneau des filtres fermé");
+  check((await page.locator("#list > li").count()) === 1 && /Sans humeur/.test(await page.locator("#list").innerText()), "seule la chanson sans ambiance doit rester");
+  check((await page.locator("#c-active").innerText()) === "1", "pastille du nombre de filtres actifs attendue");
+  await ctx.close();
+});
+
+test("Mes chansons : Idées pour vous en une seule liste, sans mode, idée masquée", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await tab(page, "catalogue");
+  check((await page.locator("#sugg h3").innerText()) === "Idées pour vous", "titre « Idées pour vous » attendu");
+  check((await page.locator("#sugg .seg3, #sugg [data-smode], #sg-lang, #sg-mood, #sg-find").count()) === 0, "plus de boutons de mode ni de filtres à part dans les idées");
+  await until(async () => (await page.locator("#sg-list > li").count()) === 6, 4000, "6 idées affichées");
+  const first = page.locator("#sg-list > li").first();
+  const rowText = (await first.innerText()).replace(/\s+/g, " ").trim();
+  check((await first.locator("[data-sno]").count()) === 1 && (await first.locator("[data-sadd]").count()) === 1, "chaque idée doit avoir + et ✕");
+  check((await page.locator("#sg-more").innerText()) === "Voir plus d'idées" && (await page.locator("#sg-more").isVisible()), "bouton « Voir plus d'idées » attendu");
+  await page.click("#sg-more");
+  await until(async () => (await page.locator("#sg-list > li").count()) === 12, 3000, "12 idées après « Voir plus d'idées »");
+  await page.click("#sg-list > li:first-child [data-sno]");
+  await until(async () => {
+    const rows = (await page.locator("#sg-list > li").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    return !rows.includes(rowText);
+  }, 3000, "idée masquée retirée de la liste");
+  const dis = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-dismissed") || "[]"));
+  check(dis.length === 1, "l'idée masquée doit être retenue dans karaoke-dismissed");
+  await ctx.close();
+});
+
+test("Mes chansons : état vide et « Voir les idées »", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, null);
+  await tab(page, "catalogue");
+  check(await page.locator("#empty-state").isVisible(), "l'état vide devrait être visible");
+  check(await page.locator("#ctools").isHidden() && await page.locator("#list").isHidden(), "la recherche et la liste devraient être cachées quand il n'y a aucune chanson");
+  const txt = await page.locator("#empty-state").innerText();
+  check(txt.includes("Tu n'as pas encore de chansons") && txt.includes("Ajoute-en depuis les idées."), "textes de l'état vide attendus : " + txt.replace(/\n/g, " / "));
+  check((await page.locator("#see-ideas").innerText()) === "Voir les idées", "bouton « Voir les idées » attendu");
+  check((await page.locator("#imp-from-cat").innerText()) === "Importer un fichier", "lien « Importer un fichier » attendu");
+  const top0 = await page.evaluate(() => document.querySelector("#sugg").getBoundingClientRect().top);
+  await page.click("#see-ideas");
+  await until(async () => {
+    const m = await page.evaluate(() => ({ top: document.querySelector("#sugg").getBoundingClientRect().top, y: window.scrollY, ih: window.innerHeight }));
+    return m.y > 0 && m.top < top0 - 40 && m.top < m.ih;
+  }, 3000, "défilement jusqu'à la zone Idées pour vous");
   await ctx.close();
 });
 
