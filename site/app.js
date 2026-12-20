@@ -2618,6 +2618,8 @@ function partyScreen(sc){
   partyEnsure();
   const c=party.cur,p=c&&party.people.find(x=>x.id===c.p),many=party.people.length>1,pl=plSource();
   if(!c||!p){
+    // relance après rechargement avec le podium ouvert : on rouvre le podium (les points ne sont pas modifiés)
+    if(gameOn()&&(party.game.mode||'show')!=='tranquille'&&party.game.podiumShown&&!$('#gpodium'))showPodium(gameScores()||[]);
     const n=poolFor(many?party.people[1]:party.people[0]).length,tv=document.documentElement.classList.contains('tv');
     if(party.source==='pl'&&!plIds().length){setScreen(sc,'screen idle','<p class="lab">Playlists</p><h2>Choisis tes playlists</h2><p class="empty'+(tv?' tv-line':'')+'">'+(tv?'Choisis une ou plusieurs playlists Deezer.':'Une ou plusieurs playlists Deezer : leurs chansons sont mises en commun.')+'</p><div class="actions"><button class="btn main" type="button" data-psheet="songs">Choisir des playlists</button></div>');return}
     if(!many&&!pl&&!all().length){setScreen(sc,'screen idle','<h2>'+(tv?'Rien à chanter pour l\'instant':'Rien à chanter… pour l\'instant')+'</h2><p class="empty'+(tv?' tv-line':'')+'">'+(tv?'Ajoute des chansons ou choisis une playlist Deezer.':'Ajoute quelques titres, importe ta sauvegarde, ou tire dans une playlist Deezer.')+'</p><div class="actions"><button class="btn main" type="button" data-go="catalogue">Ajouter des chansons</button><button class="btn" type="button" data-pplay>Une playlist Deezer</button></div>');return}
@@ -2631,6 +2633,8 @@ function partyScreen(sc){
     return;
   }
   const game=gameOn();
+  // vol de joker dont la cible tirée n'est plus une participante : on revient à une chanson normale (jamais d'annonce bloquée)
+  if(game&&c.rebond&&c.rebond.type==='vol'&&!party.people.some(x=>x.id===c.rebond.from)){delete c.rebond;c.special='normal';partySave()}
   const jk=jokersOf(p);
   // rebondissement pas encore réglé : annonce plein écran (#33) à la place du résultat
   if(game&&c.rebond&&rebondWaiting(c)){
@@ -2847,11 +2851,18 @@ async function gameBlindListen(){
   try{
     const url=await previewFor(c.title,c.artist||'');
     if(!party.cur||party.cur!==c)return;
-    if(!url){showToast('Pas d\'extrait trouvé pour cette chanson.');return}
+    if(!url){blindPill('idle');showToast('Pas d\'extrait trouvé pour cette chanson.');return}
     const t=document.createElement('button');
     playPreview(t,url);
-    clearTimeout(gBtTimer);gBtTimer=setTimeout(()=>{stopAudio();showToast('Extrait terminé : qui a le titre ?')},10000);
-  }catch(e){showToast('Extrait indisponible pour l\'instant.')}
+    clearTimeout(gBtTimer);gBtTimer=setTimeout(()=>{stopAudio();blindPill('done');showToast('Extrait terminé : qui a le titre ?')},10000);
+  }catch(e){showToast('Extrait indisponible pour l\'instant.');blindPill('idle')}
+}
+// état de la pastille d'extrait du blind test : neutre, en cours (ondes animées) ou terminé
+function blindPill(state){
+  const pl=document.querySelector('#screen .g-play');if(!pl)return;
+  const sp=pl.querySelector('.g-play-t');
+  pl.classList.toggle('wave',state==='playing');
+  if(sp)sp.textContent=state==='playing'?'Extrait de 10 s en cours':state==='done'?'Extrait terminé':'Écouter l\'extrait (10 s)';
 }
 function gameBlindWinner(id){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
@@ -2922,7 +2933,7 @@ function rebondAnnoHTML(c,p){
   }else if(type==='blindtest'){
     inner='<div class="g-ann-title">BLIND TEST</div><button class="g-pill g-play" type="button" data-gblisten>'+ic('waveform')+'<span class="g-play-t">Écouter l\'extrait (10 s)</span></button><div class="g-ask">Qui a trouvé le titre ?</div><div class="pickrow">'+party.people.map(o=>'<button class="pick" type="button" data-gbwinner="'+esc(o.id)+'">'+avatarHTML(personOf(o),'av64')+esc(whoName(o))+'</button>').join('')+'<button class="pick" type="button" data-gbwinner=""><span class="pico">'+ic('x-circle')+'</span>Personne</button></div>';
   }else if(type==='roue'){
-    inner='<div class="g-ann-title">ROUE DE LA FORTUNE</div>'+roueFortuneHTML()+'<span class="g-pill avpill">'+avatarHTML(personOf(p),'av32')+esc(whoName(p))+' tente sa chance</span><div class="g-hint">Touche l\'écran pour passer</div>';
+    inner='<div class="g-ann-title">ROUE DE LA FORTUNE</div>'+roueFortuneHTML()+'<span class="g-pill avpill">'+avatarHTML(personOf(p),'av32')+esc(whoName(p))+' tente sa chance</span>';
   }else if(type==='vol'){
     const others=party.people.filter(x=>x.id!==c.p&&(x.id===rb.from||jokersOf(x)>0));
     inner=pill+'<span class="g-ico" aria-hidden="true">'+ic('hand-grabbing')+'</span><div class="g-ann-title">VOL DE JOKER</div><p class="g-ann-text">'+esc(whoName(p))+' prend un joker à quelqu\'un.</p><div class="g-ask">À qui ?</div><div class="tgts">'+others.map(o=>{const n=jokersOf(o),sel=o.id===rb.from;return '<'+(sel?'button':'div')+' class="tgt'+(sel?' sel':'')+'"'+(sel?' type="button" data-gack':'')+'>'+avatarHTML(personOf(o),'av32')+'<span>'+esc(whoName(o))+'</span><span class="tjk">'+ic('cards')+n+' joker'+(n>1?'s':'')+'</span></'+(sel?'button':'div')+'>'}).join('')+'</div>';
@@ -2934,12 +2945,8 @@ function gameRebondHTML(c){
   const info=REBONDS[rb.type],name=info.name;
   if(!rb.ack)return '';
   if(rb.type==='cadeau'){
-    if(!rb.to){
-      const others=party.people.filter(x=>x.id!==c.p);
-      return '<div class="gcard-inline"><b>Le cadeau</b><p>À qui offres-tu la chanson ?</p><div class="gchoices">'+others.map(o=>'<button class="btn" type="button" data-gcadeau="'+esc(o.id)+'">'+esc(whoName(o))+'</button>').join('')+'</div></div>';
-    }
     const to=partyPerson(rb.to);
-    return '<div class="gcard-inline"><b>Le cadeau</b><p>'+esc(to?whoName(to):'')+' chante la chanson et gagne +10 points.</p></div>';
+    return '<div class="gcard-inline"><b>Le cadeau</b><p>'+esc(to?whoName(to):'')+' chante la chanson et gagne +'+GAME_PTS.bonus+' points.</p></div>';
   }
   if(rb.type==='relais')return '<div class="gcard-inline"><b>Relais</b><p>'+esc(info.text)+'</p></div>';
   if(rb.type==='choeur')return '<div class="gcard-inline"><b>Tous en chœur</b><p>'+esc(info.text)+'</p></div>';
@@ -2973,7 +2980,7 @@ async function startDrawVideo(){
     if(rb.type==='blindtest'&&rb.winner===null){showToast('Désigne d\'abord qui a trouvé le titre.');return}
   }
   const p=partyPerson(c.p);if(!p)return;
-  if(c.defi){
+  if(c.defi&&!c.committed){
     // carte défi (#33) : pastille du mode, texte en grand, points + joker, « C'est parti » et « Bouclier » (seulement s'il en a un)
     const del=c.defiList==='delire'||(!c.defiList&&party.game&&party.game.mode==='delire');
     const hasShield=gameHasJoker(p,'bouclier');
@@ -3018,6 +3025,7 @@ function placePodBulbs(root){
 function closePodium(){const g=$('#gpodium');if(g)g.remove();if(podiumAsk&&askNo===podiumAsk)askNo=null}
 function showPodium(rows){
   closePodium();
+  if(party&&party.game){party.game.podiumShown=true;partySave()}
   const d=document.createElement('div');d.id='gpodium';d.className='ask gpodium';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
   d.innerHTML='<div class="podium">'+podiumHTML(rows)+'</div>';
   document.body.appendChild(d);
@@ -3030,8 +3038,12 @@ function finishSoiree(){
   clearTimeout(gBtTimer);gBtTimer=null;
   if(!party){partyReset();return}
   if(gameOn()&&(party.game.mode||'show')!=='tranquille'){
-    for(const p of party.people)gameAward(p.id,jokersOf(p)*GAME_PTS.courage);
-    partySave();
+    // bonus courage : une seule fois par soirée (même si l'écran de fin est rouvert)
+    if(!party.game.courageDone){
+      party.game.courageDone=true;
+      for(const p of party.people)gameAward(p.id,jokersOf(p)*GAME_PTS.courage);
+      partySave();
+    }
     const rows=gameScores()||[];
     showPodium(rows);
   }else partyReset();
@@ -3659,7 +3671,7 @@ $('#screen').addEventListener('click',e=>{
   else if(t.hasAttribute('data-gack')){gameAckRebond();return}
   else if(t.dataset.gcadeau){gameCadeau(t.dataset.gcadeau);return}
   else if(t.hasAttribute('data-gbwinner')){gameBlindWinner(t.dataset.gbwinner);return}
-  else if(t.hasAttribute('data-gblisten')){gameBlindListen();const pl=t.closest('.g-play');if(pl){pl.classList.add('wave');const sp=pl.querySelector('.g-play-t');if(sp)sp.textContent='Extrait de 10 s en cours'}return}
+  else if(t.hasAttribute('data-gblisten')){blindPill('playing');gameBlindListen();return}
   else if(t.hasAttribute('data-groue')){gameSpinRoue();return}
 });
 /* « Pas de version karaoké » : chanson retirée du tirage pour cet appareil, sans coût */

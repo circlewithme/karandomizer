@@ -1451,7 +1451,6 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
 .wflab{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:var(--space-1);font-family:var(--font-heading);font-weight:400;font-size:var(--tf3);line-height:1;color:var(--text);white-space:nowrap;z-index:1;pointer-events:none}
 .wflab.on{color:var(--text-on-accent)}
 .wflab .ic{width:var(--tf3);height:var(--tf3);line-height:1}
-.g-hint{font-size:var(--tf1);color:var(--text-muted);text-align:center}
 
 /* jokers : feuille du bas (téléphone, PC centré) */
 .ask.gjokers{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;padding:0}

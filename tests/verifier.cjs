@@ -2181,6 +2181,7 @@ test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", a
   cur = await drawResult(page);
   check(cur.rebond && cur.rebond.type === "roue" && cur.rebond.result === null, "rebondissement roue attendu : " + JSON.stringify(cur.rebond));
   check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "ROUE DE LA FORTUNE" && (await page.locator("#screen .fwbtn .wflab").count()) === 5 && /tente sa chance/.test(await page.locator("#screen .anno-stage .g-pill.avpill").innerText()), "annonce « ROUE DE LA FORTUNE » (5 parts, pastille du chanteur) attendue");
+  check(!/Touche l'écran pour passer/.test(await page.locator("#screen .anno-stage").innerText()), "la phrase « Touche l'écran pour passer » ne doit plus être sur l'annonce de la roue");
   check((await page.locator("#screen [data-groue]").count()) === 1, "roue cliquable pour lancer attendue");
   const singerR = cur.p;
   const beforeRoue = (await partyOf(page)).game.scores;
@@ -2817,6 +2818,118 @@ test("Mode télé : jokers (#33) — focus sur la première carte, Retour ferme,
   await until(async () => { const x = await JSON.parse(await page.evaluate(() => localStorage.getItem("karaoke-party"))); return x.game.jokers.g1.length === 0 && x.cur && x.cur.key !== "dancing queen|abba"; }, 5000, "joker utilisé à la télécommande (OK)");
   check((await page.locator(".jokertv-wrap").count()) === 0, "l'écran des jokers se ferme après utilisation");
   check((await page.locator("#screen .anno-stage, #screen.result").count()) >= 1, "retour au tirage/écran du jeu après le joker");
+  await ctx.close();
+});
+
+test("Jeu : vol de joker dont la cible n'est plus une participante — chanson normale, annonce jamais bloquée", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem("karaoke-party"));
+    p.cur = { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "", from: "", special: "rebond", rebond: { type: "vol", from: "g-disparu", joker: "autre", ack: false } };
+    localStorage.setItem("karaoke-party", JSON.stringify(p));
+  });
+  await page.reload();
+  await page.waitForSelector("#screen.result [data-ytdraw]", { timeout: 4000 });
+  check((await page.locator("#screen .anno-stage").count()) === 0, "plus d'annonce vol bloquée sans bouton");
+  check((await page.locator("#screen .rtitle").innerText()) === "Dancing Queen", "la chanson normale doit s'afficher");
+  const p = await partyOf(page);
+  check(!p.cur.rebond && p.cur.special === "normal", "le rebond vol doit devenir une chanson normale : " + JSON.stringify(p.cur));
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await ctx.close();
+});
+
+test("Jeu : carte défi (#33) — plus de carte ni de Bouclier une fois la vidéo vraiment démarrée", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await setRand(page, [0, 0, 0, 0.3, 0.5]);
+  const cur = await drawResult(page);
+  check(cur.defi && cur.p === "me", "défi attendu pour moi : " + JSON.stringify(cur));
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.game.jokers.me = ["bouclier"]; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await page.reload();
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector(".gcard.defi-win");
+  check((await page.locator('.gcard [data-gv="shield"]').count()) === 1, "Bouclier proposé avant le démarrage de la vidéo");
+  await page.click('.gcard [data-gv="ok"]');
+  await page.waitForSelector("#player:not([hidden])");
+  await playerReady(page); // la vidéo démarre vraiment : la chanson est validée (committed)
+  let p = await partyOf(page);
+  check(p.cur.committed === true && p.cur.defi === cur.defi, "vidéo démarrée : défi validé : " + JSON.stringify(p.cur));
+  await closePlayerSafe(page);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  // relancer la vidéo de la même chanson : pas de carte défi, le Bouclier reste en main
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])", { timeout: 4000 });
+  await page.waitForTimeout(150);
+  check((await page.locator(".gcard").count()) === 0, "la carte défi ne doit pas remontrer après le démarrage réel de la vidéo");
+  p = await partyOf(page);
+  check(p.game.jokers.me.includes("bouclier"), "le Bouclier ne doit pas pouvoir être consommé à la relance : " + JSON.stringify(p.game.jokers));
+  await ctx.close();
+});
+
+test("Jeu : podium (#33) — bonus courage ajouté une seule fois, podium rouvert après rechargement", async ({ base }) => {
+  // (1) courageDone déjà posé : pas de deuxième bonus
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem("karaoke-party"));
+      const g = p.people.find((x) => x.kind === "guest");
+      p.game.scores = { me: 20, [g.id]: 35 };
+      p.game.jokers = { me: [], [g.id]: ["autre"] }; // +5 s'il n'était pas déjà donné : 35 -> 40 en cas de double ajout
+      p.game.courageDone = true;
+      localStorage.setItem("karaoke-party", JSON.stringify(p));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.waitForSelector(".ask.gwin");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium .pod-col");
+    const p = await partyOf(page);
+    check(p.game.scores.me === 20 && p.game.scores[p.people.find((x) => x.kind === "guest").id] === 35, "le bonus courage ne doit pas être ajouté deux fois : " + JSON.stringify(p.game.scores));
+    const pts = await page.locator("#gpodium .step-pts").allInnerTexts();
+    check(pts.includes("35") && !pts.includes("40") && pts.includes("20"), "podium avec les points déjà calculés attendu : " + pts.join(", "));
+    await ctx.close();
+  }
+  // (2) rechargement avec podium ouvert : le podium revient, points inchangés, « Nouvelle soirée » remet à zéro
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem("karaoke-party"));
+      const g = p.people.find((x) => x.kind === "guest");
+      p.game.scores = { me: 30, [g.id]: 40 };
+      p.game.jokers = { me: ["autre"], [g.id]: ["autre"] };
+      p.game.courageDone = true; p.game.podiumShown = true;
+      localStorage.setItem("karaoke-party", JSON.stringify(p));
+    });
+    await page.reload();
+    await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 4000 });
+    const p = await partyOf(page);
+    check(p.game.scores.me === 30 && p.game.scores[p.people.find((x) => x.kind === "guest").id] === 40, "rechargement avec podium ouvert : points inchangés : " + JSON.stringify(p.game.scores));
+    await page.click("#gpodium [data-gpnew]");
+    await until(async () => { const x = await partyOf(page); return x && !x.game && x.people.length === 1; }, 4000, "remise à zéro depuis le podium rouvert");
+    check((await page.locator("#gpodium").count()) === 0 && (await page.locator("#spot").isVisible()), "retour au Tirage après « Nouvelle soirée »");
+    await ctx.close();
+  }
+});
+
+test("Jeu : blind test (#33) — la pastille revient à un état neutre « Extrait terminé » à la fin des 10 s", async ({ base }) => {
+  const fast = () => { const o = window.setTimeout; window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms === 10000 ? 300 : ms, ...a); }; };
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await setMode(page, "delire");
+  await page.evaluate(fast);
+  await drawRebond(page, 4);
+  await page.click("#screen [data-gblisten]");
+  await page.waitForSelector("#screen .g-play.wave");
+  check(/Extrait de 10 s en cours/.test(await page.locator("#screen .g-play").innerText()), "pastille « Extrait de 10 s en cours » attendue");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#screen .g-play"); return b && !b.classList.contains("wave") && /Extrait terminé/.test(b.innerText); }), 4000, "pastille remise à « Extrait terminé » sans ondes");
+  check((await page.locator("#screen .g-play.wave").count()) === 0, "sans ondes animées après la fin");
   await ctx.close();
 });
 
