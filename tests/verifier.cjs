@@ -498,7 +498,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   const id = Object.keys(await songsOf(page)).find((k) => SEED[k] && SEED[k].title === t);
   await tab(page, "catalogue");
   await page.click(`#list button[data-id="${id}"]`);
-  await page.click(`#sheet [data-yt="${id}"]`);
+  await page.click(`#pane-fiche [data-yt="${id}"]`);
   await until(async () => /aaaaaaaaaa1/.test((await src()) || ""), 3000, "vidéo retenue relue");
   check(pcSearch.n === 1, "recherche YouTube relancée inutilement : " + pcSearch.n);
   await closePlayerByEscape(page);
@@ -845,7 +845,7 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
     const sid = Object.keys(SEED)[0];
     await tab(page, "catalogue");
     await page.click(`#list button[data-id="${sid}"]`);
-    await page.click(`#sheet [data-yt="${sid}"]`);
+    await page.click(`#pane-fiche [data-yt="${sid}"]`);
     await page.waitForSelector("#player:not([hidden])");
     await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 4000, "plein écran à la réouverture depuis la fiche");
     await page.click("#player [data-ytclose]");
@@ -950,7 +950,7 @@ test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton
     await ctx.route("https://www.googleapis.com/youtube/**", handler);
     await tab(page, "catalogue");
     await page.click('#list button[data-id="s1"]');
-    await page.click('#sheet [data-yt="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
     await page.waitForSelector("#player:not([hidden])");
     await until(() => page.evaluate(() => { const p = document.querySelector("#pl-msg"); return p.textContent.trim().length > 0; }), 8000, "message de recherche YouTube");
     return { ctx, page, msg: (await page.locator("#pl-msg").innerText()).trim() };
@@ -1377,9 +1377,9 @@ test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ ba
   check(await page.locator("#acc-google").isHidden(), "le bouton Google reste visible dans l'appli");
   await tab(page, "catalogue");
   await page.locator("#list [data-open], #list .row, #list li").first().click();
-  await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  await until(() => page.evaluate(() => !document.querySelector("#tvcat").hidden), 3000, "fiche ouverte");
   await page.evaluate(() => window.__back());
-  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "« retour » ne ferme pas la fiche");
+  check(await page.evaluate(() => document.querySelector("#tvcat").hidden && !document.querySelector("#v-catalogue").hidden), "« retour » devrait fermer la fiche et rester sur la liste");
   await page.evaluate(() => window.__back());
   check(await page.locator("#v-tirage").isVisible(), "« retour » ne ramène pas au tirage");
   await page.evaluate(() => window.__back());
@@ -1798,7 +1798,9 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
     const list = Object.entries(seed).filter(([t]) => t !== keep).map(([t, a]) => norm(t) + "|" + norm(a));
     localStorage.setItem("karaoke-novideo", JSON.stringify(list));
     localStorage.removeItem("karaoke-party");
-    const songs = JSON.parse(localStorage.getItem("karaoke-songs") || "{}"); for (const x of Object.values(songs)) delete x.nokar; localStorage.setItem("karaoke-songs", JSON.stringify(songs));
+    const songs = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+    for (const x of Object.values(songs)) { if (x.title === keep) delete x.nokar; else x.nokar = true; }
+    localStorage.setItem("karaoke-songs", JSON.stringify(songs));
     return keep;
   });
   await page.reload();
@@ -1814,7 +1816,7 @@ test("Vidéos karaoké : vidéos non intégrables ou bloquées écartées, mémo
     await ctx.route("https://www.googleapis.com/youtube/**", handler);
     await tab(page, "catalogue");
     await page.click('#list button[data-id="s1"]');
-    await page.click('#sheet [data-yt="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
     await page.waitForSelector("#player:not([hidden])");
     return { ctx, page };
   };
@@ -1891,7 +1893,7 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   });
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s1"]');
-  await page.click('#sheet [data-yt="s1"]');
+  await page.click('#pane-fiche [data-yt="s1"]');
   await page.waitForSelector("#player:not([hidden])");
   await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 8000, "message d'aucune vidéo lisible");
   const msg = await page.locator("#pl-msg").innerText();
@@ -1902,7 +1904,7 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   // même chanson rouverte : échec mémorisé, aucune nouvelle recherche, message toujours affiché
   await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 3000, "lecteur en plein écran");
   await closePlayerByEscape(page);
-  await page.click('#sheet [data-yt="s1"]');
+  await page.click('#pane-fiche [data-yt="s1"]');
   await page.waitForSelector("#player:not([hidden])");
   await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 4000, "message mémorisé affiché à la réouverture");
   await page.waitForTimeout(400);
@@ -2083,8 +2085,8 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.reload();
     await page.waitForSelector("#screen");
     await tab(page, "catalogue");
-    await page.waitForSelector("#q");
-    await page.click("#q");
+    await page.waitForSelector("#tv-search");
+    await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     check(await page.locator("#kb-view").isVisible() && await page.locator("#dict-view").isHidden(), "clavier de secours attendu sans reconnaissance vocale");
     check((await page.locator("#kb-rows .kbkey").count()) === 30 && (await page.locator("#kb-rows [data-kb='use']").innerText()).includes("Utiliser ce texte"), "touches AZERTY + Maj + 123 + Espace + Effacer + Utiliser ce texte attendues");
@@ -2099,16 +2101,16 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     check((await page.locator("#kb-text").innerText()) === "d n", "Effacer + Espace attendus : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-rows [data-kb="use"]');
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
-    check((await page.inputValue("#q")) === "d n" && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === "q", "le champ d'origine reçoit le texte et le focus");
+    check((await page.inputValue("#q")) === "d n" && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le champ d'origine reçoit le texte et le focus");
     // annuler avec Retour (Échap) : le champ garde son texte
-    await page.click("#q");
+    await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     await page.click('#kb-rows [data-kb="z"]');
     await page.keyboard.press("Escape");
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie annulée");
     check((await page.inputValue("#q")) === "d n", "annuler ne doit pas changer le champ");
     // Maj (majuscules) + rangée de chiffres (123)
-    await page.click("#q");
+    await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     await page.click('#kb-rows [data-kbact="shift"]');
     check((await page.locator("#kb-rows [data-kbact='shift']").getAttribute("aria-pressed")) === "true" && (await page.locator('#kb-rows [data-kb="A"]').innerText()) === "A", "Maj : lettres en majuscules attendues");
@@ -2166,7 +2168,7 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.reload();
     await page.waitForSelector("#screen");
     await tab(page, "catalogue");
-    await page.click("#q");
+    await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     check(await page.locator("#dict-view").isVisible() && (await page.locator("#saisie-h").innerText()) === "Parle, je t'écoute", "écran de dictée attendu");
     check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "dict-mic", "bouton micro sélectionné à l'ouverture");
@@ -2201,6 +2203,135 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   check((await page.locator("#screen .rtitle").count()) === 1 && (await page.locator("#screen .res-buttons").isVisible()), "résultat ou actions absents sur ordinateur");
   const doc = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.documentElement.scrollHeight, innerHeight]);
   check(doc[0] <= doc[1] && doc[2] <= doc[3], "débordement sur ordinateur : " + doc.join(","));
+  await ctx.close();
+});
+
+test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, ambiance enregistrée", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
+  await tab(page, "catalogue");
+  await until(async () => await page.locator("#pane-fiche #s-title").count() === 1 && await page.locator("#pane-fiche").isVisible(), 3000, "fiche dans le volet de droite");
+  const m = await page.evaluate(() => {
+    const l = document.querySelector(".catlist").getBoundingClientRect(), f = document.querySelector("#pane-fiche").getBoundingClientRect();
+    return { l: { l: l.left, r: l.right, w: l.width }, f: { l: f.left, r: f.right, w: f.width }, sheet: !document.querySelector("#sheet").hidden, cur: document.querySelector('#list [aria-current="true"]')?.dataset.id, title: document.querySelector("#pane-fiche #s-title").innerText, sw: document.documentElement.scrollWidth, iw: innerWidth };
+  });
+  check(!m.sheet, "sur PC, la fiche ne doit pas être une feuille par-dessus");
+  check(m.l.r <= m.f.l + 1 && m.f.l < m.f.r && m.f.r - m.l.l <= 1200.5, "deux volets côte à côte, largeur totale ≤ 1200 px attendus : " + JSON.stringify(m));
+  check(m.cur === "s1" && m.title === "Dancing Queen", "la première chanson devrait être sélectionnée : " + JSON.stringify([m.cur, m.title]));
+  check(m.sw <= m.iw, "pas de débordement horizontal sur PC");
+  // cliquer une autre ligne change la fiche de droite, sans ouvrir de feuille
+  await page.click('#list button[data-id="s2"]');
+  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Le Lion est mort ce soir", 3000, "fiche de la chanson cliquée");
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden && document.querySelector('#list [aria-current="true"]').dataset.id === "s2"), "ligne sélectionnée et feuille restée cachée attendues");
+  // ambiance enregistrée tout de suite + toast « Enregistré · Annuler »
+  await page.click('#pane-fiche [data-fmood="doux"]');
+  check((await songsOf(page)).s2.mood === "doux" && (await songsOf(page)).s2.moodMine === true, "l'ambiance choisie dans le volet doit être enregistrée");
+  await until(async () => !(await page.locator("#toast").isHidden()) && /Enregistré/.test(await page.locator("#toast").innerText()), 2000, "toast « Enregistré »");
+  check((await page.locator("#toast [data-toast-act]").innerText()) === "Annuler", "« Annuler » attendu dans le toast");
+  await page.click("#toast [data-toast-act]");
+  check((await songsOf(page)).s2.mood === "festif", "« Annuler » doit remettre l'ambiance d'avant");
+  check((await page.locator('#pane-fiche [data-fmood="festif"]').getAttribute("aria-pressed")) === "true", "la tuile restaurée doit être sélectionnée dans le volet");
+  // une chanson neuve (« Ajouter à la main ») s'affiche dans le volet
+  await page.click("#manual-open");
+  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Nouvelle chanson", 2000, "nouvelle chanson dans le volet");
+  check((await page.locator("#pane-fiche #e-title").isVisible()) && await page.evaluate(() => document.querySelector("#sheet").hidden), "le formulaire neuf doit s'ouvrir dans le volet, sans feuille");
+  await page.fill("#e-title", "Ma chanson PC");
+  await page.fill("#e-artist", "Moi");
+  await page.click("#pane-fiche [data-fcreate]");
+  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Ma chanson PC" && /Ma chanson PC/.test(await page.locator("#list").innerText()), 4000, "la nouvelle chanson s'affiche dans le volet et la liste");
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "pas de feuille après création dans le volet");
+  await ctx.close();
+});
+
+test("Ordinateur étroit (900 px) : la fiche reste une feuille", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 900, height: 800 } });
+  await tab(page, "catalogue");
+  check(await page.locator("#pane-fiche").isHidden(), "pas de volet à droite sous 1024 px");
+  await page.click('#list button[data-id="s2"]');
+  await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "song"), 3000, "feuille de l'étape B");
+  check((await page.locator("#sheet-box #s-title").innerText()) === "Le Lion est mort ce soir", "titre dans la feuille attendu");
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "feuille fermée");
+  await ctx.close();
+});
+
+test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et recherche", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } }; });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.waitForSelector("#tv-search");
+  const top = await page.evaluate(() => {
+    const card = document.querySelector('#list button[data-id="s1"]'), pic = card.querySelector(".pic");
+    return { qShown: document.querySelector("#q").offsetParent !== null, head: document.querySelector("#tvhead").innerText, rows: document.querySelectorAll("#list > li").length, ch: card.getBoundingClientRect().height, ph: pic.getBoundingClientRect().height, searchFocus: document.activeElement && document.activeElement.id };
+  });
+  check(!top.qShown, "le champ de recherche ne doit pas être affiché sur la télé");
+  check(/Mes chansons/.test(top.head) && /Chercher/.test(top.head), "titre « Mes chansons » et bouton « Chercher » attendus : " + top.head);
+  check(top.rows === 6 && Math.abs(top.ch - 56) <= 1 && Math.abs(top.ph - 56) <= 1, "lignes de 56 px avec pochette 56 px attendues : " + JSON.stringify(top));
+  // OK sur une chanson : fiche en liste + choix
+  await page.click('#list button[data-id="s1"]');
+  await page.waitForSelector("#tvcat:not([hidden])");
+  const fiche = await page.evaluate(() => ({
+    row: document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tvcatrow,
+    rows: document.querySelectorAll("#tvcat [data-tvcatrow]").length,
+    inputs: document.querySelectorAll("#tvcat input,#tvcat textarea,#tvcat select").length,
+    text: document.querySelector("#tvcat").innerText,
+    choices: document.querySelectorAll("#tvcat [data-tvcatchoice]").length,
+    foot: document.querySelector("#tvcat .tvs-foot").innerText,
+  }));
+  check(fiche.row === "mood" && fiche.rows === 5, "5 lignes de fiche, focus sur Ambiance attendus : " + JSON.stringify([fiche.row, fiche.rows]));
+  check(fiche.inputs === 0 && !/Modifier titre et artiste/.test(fiche.text), "aucune saisie de texte dans la fiche télé");
+  check(fiche.choices === 0 && /Lancer la vidéo/.test(fiche.foot) && /Supprimer cette chanson/.test(fiche.foot), "pied « Lancer la vidéo » + « Supprimer cette chanson » attendu");
+  check(/Favori/.test(fiche.text) && /Ambiance/.test(fiche.text) && /Difficulté/.test(fiche.text) && /Langue/.test(fiche.text) && /Sans karaoké/.test(fiche.text), "lignes de la fiche incomplètes : " + fiche.text);
+  // Favori bascule avec OK
+  await page.keyboard.press("ArrowUp");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatrow)) === "fav", "flèche haut : ligne Favori attendue");
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.fav === true, 2000, "favori enregistré par OK");
+  check(!(await page.locator("#toast").isHidden()) && /Enregistré/.test(await page.locator("#toast").innerText()), "toast « Enregistré » attendu sur la télé");
+  // OK sur Ambiance ouvre les choix à droite ; OK choisit et enregistre
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) === 4, 2000, "choix d'ambiance à droite");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "festif", "choix coché « Ça danse » sélectionné attendu");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.mood === "energie", 2000, "ambiance enregistrée par OK");
+  check(/Enregistré/.test(await page.locator("#toast").innerText()), "toast « Enregistré » après ambiance");
+  // Retour : ferme les choix, puis la fiche ; le focus revient sur la chanson d'origine
+  await page.evaluate(() => window.__back());
+  await page.waitForTimeout(120);
+  check(!(await page.locator("#tvcat").isHidden()) && (await page.locator("#tvcat [data-tvcatchoice]").count()) === 0, "Retour ferme d'abord les choix");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatrow)) === "mood", "focus rendu à la ligne Ambiance");
+  await page.evaluate(() => window.__back());
+  await until(async () => page.locator("#tvcat").isHidden(), 2000, "Retour ferme la fiche");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.id)) === "s1", "le focus revient sur la chanson d'origine");
+  // Filtres sur télé : liste + choix, Tout effacer
+  await page.click("#tv-filters");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  check((await page.locator("#tvcat [data-tvcatrow]").count()) === 8 && /Filtres/.test(await page.locator("#tvcat").innerText()), "panneau Filtres en liste + choix attendu");
+  await page.keyboard.press("ArrowRight");
+  await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 4, 2000, "choix d'ambiance des filtres");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator("#list > li").count()) === 1 && /Le Lion est mort ce soir/.test(await page.locator("#list").innerText()), 3000, "liste filtrée sur une ambiance");
+  check(!(await page.locator("#tvcat").isHidden()) && await page.evaluate(() => document.querySelector("#sheet").hidden), "le panneau reste ouvert, sans feuille");
+  await page.click('#tvcat [data-tvcatreset]');
+  await until(async () => (await page.locator("#list > li").count()) === 6, 3000, "Tout effacer remet les 6 chansons");
+  await page.click('#tvcat [data-tvcatclose]');
+  await until(async () => page.locator("#tvcat").isHidden(), 2000, "panneau de filtres fermé");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-filters", "focus rendu à Filtres");
+  // « Chercher » ouvre la saisie télé et filtre la liste
+  await page.click("#tv-search");
+  await page.waitForSelector("#saisie:not([hidden])");
+  if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
+  await page.waitForSelector("#kb-view:not([hidden])");
+  await page.click('#kb-rows [data-kb="z"]');
+  await page.click('#kb-rows [data-kb="use"]');
+  await until(async () => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
+  check((await page.inputValue("#q")) === "z", "le champ reçoit le texte cherché");
+  await until(async () => (await page.locator("#list > li").count()) === 1 && /Zombie/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par la recherche télé");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le focus revient sur « Chercher »");
   await ctx.close();
 });
 
@@ -2529,6 +2660,45 @@ test("Compte : personne ne peut lire le catalogue d'un autre", async ({ base }) 
   check(Object.keys((await onlineSongs(uidA)) || {}).length === 6, "le catalogue de A a été modifié par C");
   await A.ctx.close();
   await C.ctx.close();
+});
+
+test("Compte : chargement des chansons (ligne et lignes grises) avant la première réponse du compte", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, null, { noLive: true }, { reducedMotion: "no-preference" });
+  let release;
+  const gate = new Promise((r) => (release = r));
+  await ctx.route("http://127.0.0.1:8080/**", async (route) => { await gate; await route.continue(); });
+  await signUp(page, "chargement@exemple.fr", PASS, true);
+  await tab(page, "catalogue");
+  await until(() => page.locator("#load-state").isVisible(), 15000, "état de chargement affiché");
+  const ls = await page.evaluate(() => ({ txt: document.querySelector("#load-state .loadline").innerText.trim(), rows: document.querySelectorAll("#load-state .skelrow").length, list: document.querySelector("#list").hidden, empty: document.querySelector("#empty-state").hidden, spin: getComputedStyle(document.querySelector("#load-state .loadline .ic")).animationName }));
+  check(/Je charge tes chansons\./.test(ls.txt), "message « Je charge tes chansons. » attendu : " + ls.txt);
+  check(ls.rows === 6 && ls.list && ls.empty, "6 lignes squelette sans liste ni état vide attendues : " + JSON.stringify(ls));
+  check(ls.spin && ls.spin !== "none", "icône qui tourne attendue pendant le chargement");
+  release();
+  await until(async () => !(await page.locator("#load-state").isVisible()), 15000, "fin de l'état de chargement");
+  await until(() => page.locator("#empty-state").isVisible(), 8000, "état vide du compte sans chanson");
+  check((await page.locator("#load-state .skelrow").count()) === 6, "lignes squelette toujours présentes (masquées)");
+  await ctx.close();
+});
+
+test("Compte : bandeau hors ligne au-dessus de la liste, sans la bloquer", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { noLive: true });
+  await signUp(page, "horsligne@exemple.fr", PASS, true);
+  await until(() => page.locator("#acc-on").isVisible(), 15000, "compte créé");
+  await welcome(page);
+  await until(async () => /En ligne/.test(await statusOf(page)), 8000, "statut en ligne");
+  await ctx.setOffline(true);
+  await until(async () => /Hors ligne/.test(await statusOf(page)), 10000, "statut hors ligne");
+  await tab(page, "catalogue");
+  await until(() => page.locator("#offline-banner").isVisible(), 5000, "bandeau hors ligne visible");
+  check((await page.locator("#offline-banner").innerText()).trim() === "Hors ligne · tes changements partiront plus tard", "texte du bandeau hors ligne attendu : " + (await page.locator("#offline-banner").innerText()));
+  const b = await page.evaluate(() => {
+    const ban = document.querySelector("#offline-banner").getBoundingClientRect(), q = document.querySelector("#q").getBoundingClientRect();
+    return { banBottom: ban.bottom, qTop: q.top, rows: document.querySelectorAll("#list > li").length, vis: document.querySelector("#list").offsetParent !== null };
+  });
+  check(b.banBottom <= b.qTop + 1, "bandeau au-dessus du champ de recherche attendu");
+  check(b.rows === 6 && b.vis, "la liste doit rester affichée sous le bandeau");
+  await ctx.close();
 });
 
 // ---------- Lancement ----------

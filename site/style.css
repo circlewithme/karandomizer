@@ -979,3 +979,93 @@ body:has(#player:not([hidden])){overflow:hidden}
   html:not(.tv) .setbtn{height:40px;min-height:40px;max-height:40px;padding:0 var(--space-2)}
   html:not(.tv) .setbtn .sl{font-size:15px}
 }
+
+/* ======================================================================
+   #30 étape C : Mes chansons en deux volets sur PC, liste + choix sur télé,
+   états chargement / hors ligne (maquette lot4-chansons.html).
+   ====================================================================== */
+/* ---------- chargement et hors ligne ---------- */
+.banner{display:flex;align-items:center;gap:var(--space-2);padding:var(--space-3);margin-bottom:var(--space-3);border-radius:var(--radius-sm);background:color-mix(in srgb,var(--state-warning) 18%,var(--bg));border:var(--border-width) solid var(--state-warning);font-size:var(--text-size-1);font-weight:var(--weight-strong);line-height:var(--leading-normal);color:var(--text)}
+.banner .ic{flex:none;color:var(--state-warning)}
+.banner span{flex:1;min-width:0}
+.loadstate{display:grid;gap:var(--space-3);margin-top:var(--space-3)}
+.loadline{display:flex;align-items:center;gap:var(--space-2);margin:0;min-height:var(--space-7);font-size:var(--text-size-2);color:var(--text-muted)}
+.loadline .ic{flex:none;color:var(--accent);animation:catspin 1.1s linear infinite}
+@keyframes catspin{to{transform:rotate(360deg)}}
+.skelrow{display:flex;align-items:center;gap:var(--space-3);height:var(--list-row-height);flex:none}
+.skel{background:var(--neutral-700);border-radius:var(--radius-sm);animation:catpulse 1.2s ease-in-out infinite alternate}
+.skel.sk-cover{flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-sm)}
+.sk-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.skel.sk-bar{height:var(--space-3);border-radius:var(--radius-full)}
+.skel.sk-b1{width:62%}
+.skel.sk-b2{width:38%}
+@keyframes catpulse{from{opacity:.45}to{opacity:.85}}
+@media(prefers-reduced-motion:reduce){.loadline .ic,.skel{animation:none}}
+
+/* ---------- PC : deux volets (liste à gauche, fiche à droite) ---------- */
+html.pc2:not(.tv) .wrap{max-width:var(--layout-content-max)}
+html.pc2:not(.tv) #v-catalogue .catwrap{display:flex;align-items:flex-start;max-width:var(--layout-content-max);margin:0 auto}
+html.pc2:not(.tv) #v-catalogue .catlist{flex:none;width:440px;min-width:0;height:calc(100dvh - 150px);overflow-y:auto;padding:0 var(--space-4) var(--space-6) 0;border-right:var(--border-width) solid var(--border-subtle)}
+html.pc2:not(.tv) #v-catalogue .pane-fiche{flex:1;min-width:0;height:calc(100dvh - 150px);overflow-y:auto;padding:var(--space-2) var(--space-3) var(--space-6) var(--space-6);display:grid;align-content:start;gap:var(--space-4)}
+html.pc2:not(.tv) .pane-fiche[hidden]{display:none!important}
+.pane-fiche .pane-empty{margin:var(--space-7) 0;text-align:center;color:var(--text-muted);font-size:var(--text-size-2)}
+html.pc2:not(.tv) .pane-fiche .fhead{grid-template-columns:128px minmax(0,1fr);align-items:start;gap:var(--space-4)}
+html.pc2:not(.tv) .pane-fiche .fhead .pic{width:128px;height:128px}
+html.pc2:not(.tv) .pane-fiche .fhead .pic b{font-size:44px}
+html.pc2:not(.tv) .pane-fiche #s-title{margin:0;font:400 var(--text-size-4)/var(--leading-tight) var(--font-heading);color:var(--ink);overflow-wrap:anywhere}
+html.pc2:not(.tv) .pane-fiche .fartist{font-size:var(--text-size-3);font-weight:var(--weight-regular);color:var(--text-muted)}
+html.pc2:not(.tv) .pane-fiche .btn.big{font-size:var(--text-size-3)}
+html.pc2:not(.tv) #list.rows .card{grid-template-columns:var(--target-pc) minmax(0,1fr);gap:var(--space-3);min-height:var(--target-touch);padding:var(--space-1) var(--space-1) var(--space-1) var(--space-2)}
+html.pc2:not(.tv) #list.rows .pic{width:var(--target-pc);height:var(--target-pc)}
+html.pc2:not(.tv) #list .card .t{font-size:var(--text-size-2)}
+html.pc2:not(.tv) #list .card .a{font-size:var(--text-size-1)}
+html.pc2:not(.tv) #list .meta{display:none}
+html.pc2:not(.tv) #list .card[aria-current="true"]{background:var(--bg-selected);border-color:var(--accent)}
+
+/* ---------- télé : Mes chansons (liste, filtres, fiche en liste + choix) ---------- */
+.tvhead{display:none}
+html.tv #ctools{display:none!important}
+html.tv #manual-open{display:none!important}
+.tv .tvhead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-5);margin-bottom:var(--space-5)}
+.tvhead-t{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--tf3);line-height:var(--leading-tight);color:var(--text)}
+.tvhead-btns{display:flex;align-items:center;gap:var(--space-5)}
+.tv .tvhead .btn{min-height:var(--target-tv);font-size:var(--tf1);padding:0 var(--space-5);gap:var(--space-2)}
+.tv .tvhead .btn .ic{width:var(--icon-size-tv);height:var(--icon-size-tv)}
+.tv #list{width:min(100%,744px);margin:0 auto;gap:var(--space-5)}
+.tv #list .card{height:calc(var(--target-tv) + var(--space-2));min-height:calc(var(--target-tv) + var(--space-2));grid-template-columns:calc(var(--target-tv) + var(--space-2)) minmax(0,1fr);gap:var(--space-4);padding:0 var(--space-7) 0 0;border:0;background:transparent;border-radius:var(--radius-sm)}
+.tv #list .card:focus{background:var(--bg-elevated)}
+.tv #list .pic{width:calc(var(--target-tv) + var(--space-2));height:calc(var(--target-tv) + var(--space-2))}
+.tv #list .card .t{font-size:var(--tf2);line-height:var(--leading-tight)}
+.tv #list .card .a{font-size:var(--tf1);line-height:var(--leading-tight)}
+.tv #list .meta{display:none}
+.tv #list .favb{width:var(--target-tv);height:var(--target-tv);font-size:var(--tf3);right:var(--space-2)}
+.tv #list li.hint{font-size:var(--tf2)}
+.tv .results{gap:var(--space-5)}
+.tv .results li{min-height:var(--target-tv);border-radius:var(--radius-sm);gap:var(--space-4)}
+.tv .results .pic{width:var(--target-tv);height:var(--target-tv)}
+.tv .ideas,.tv .addzone{margin-top:var(--space-5)}
+.tv .emptystate{padding:var(--space-5) var(--layout-tv-safe) var(--layout-tv-safe-y);gap:var(--space-5)}
+.tv .emptystate .empty-ico{width:112px;height:112px}
+.tv .emptystate .empty-ico .ic{width:56px;height:56px}
+.tv .emptystate .empty-h{font-size:var(--tf4)}
+.tv .emptystate .empty-p{font-size:var(--tf2)}
+.tv .emptystate .btn.main{justify-self:center;min-height:var(--space-8);font-size:var(--tf3);padding:0 var(--space-6)}
+.tv .emptystate .linkbtn{min-height:var(--target-tv);font-size:var(--tf1)}
+.tv .toast{left:50%;right:auto;transform:translateX(-50%);bottom:var(--space-4);width:auto;max-width:calc(100% - var(--space-7));min-height:var(--target-tv);gap:var(--space-5);padding:var(--space-2) var(--space-4) var(--space-2) var(--space-5)}
+.tv .toast.low{bottom:var(--space-4)}
+.tv .toast .t-msg{flex:none;font-size:var(--tf1);overflow:visible}
+.tv .toast .btn-link{min-height:var(--target-tv);font-size:var(--tf1)}
+.tvcat{position:fixed;inset:0;z-index:12;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
+.tvcat[hidden]{display:none!important}
+.tvcat .tvs-body{align-items:flex-start;gap:var(--space-7);padding:var(--space-5) var(--layout-tv-safe) 0;overflow:hidden}
+.tvcat .tvs-left{flex:none;width:calc(var(--space-7) * 9);max-height:100%;overflow-y:auto}
+.tvcat .tvs-right{flex:1;min-width:0;max-height:100%;overflow-y:auto;padding-top:calc(var(--space-7) + var(--space-5) + var(--space-4))}
+.tvcat .tvs-list,.tvcat .tvs-choices{gap:var(--space-5)}
+.tvcat .lrow .lic{display:inline-block;flex:none;width:var(--icon-size-tv);height:var(--icon-size-tv)}
+.tvcat .tvs-head{display:flex;align-items:center;gap:var(--space-4);height:72px;flex:none;margin-bottom:var(--space-2)}
+.tvcat .cover72{width:calc(var(--space-7) + var(--space-5));height:calc(var(--space-7) + var(--space-5))}
+.tvcat .cover .pic{border-radius:var(--radius-sm)}
+.tvcat .tvs-id{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.tvcat .tvs-song{font-size:var(--tf3);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvcat .tvs-artist{font-size:var(--tf2);color:var(--text-muted);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvcat .tvs-foot .btn.main{width:auto}

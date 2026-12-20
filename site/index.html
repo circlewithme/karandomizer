@@ -101,6 +101,16 @@
 </section>
 
 <section class="view" id="v-catalogue" hidden>
+  <div class="catwrap">
+  <div class="catlist">
+  <div class="banner" id="offline-banner" role="status" hidden><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg><span>Hors ligne · tes changements partiront plus tard</span></div>
+  <div class="tvhead" id="tvhead" hidden>
+    <h2 class="tvhead-t">Mes chansons</h2>
+    <div class="tvhead-btns">
+      <button class="btn" type="button" id="tv-search"><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>Chercher</button>
+      <button class="btn" type="button" id="tv-filters"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Filtres <span class="badge" id="tv-fcount"></span></button>
+    </div>
+  </div>
   <div class="ctools" id="ctools">
     <label class="search"><span class="sr">Rechercher</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="q" placeholder="Titre ou artiste" autocomplete="off"></label>
     <div class="ctrow">
@@ -109,6 +119,15 @@
     </div>
   </div>
   <p class="count" id="count2" style="margin-top:10px"></p>
+  <div class="loadstate" id="load-state" hidden>
+    <p class="loadline"><svg class="ic spin" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>Je charge tes chansons.</p>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+  </div>
   <p class="hint tv-only" id="tv-hint">◀ ▶ : lettre précédente / suivante (tri par titre ou artiste)</p>
   <ul class="list rows" id="list"></ul>
   <div class="emptystate" id="empty-state" hidden>
@@ -129,6 +148,9 @@
     <p class="msg" id="sg-status" role="status"></p>
     <ul class="results" id="sg-list"></ul>
     <div class="actions"><button class="btn" type="button" id="sg-more" hidden>Voir plus d'idées</button><button class="btn" type="button" id="sg-retry" hidden>Réessayer</button></div>
+  </div>
+  </div>
+  <aside class="pane-fiche" id="pane-fiche" hidden></aside>
   </div>
 </section>
 
@@ -272,6 +294,8 @@
     <div class="kb-rows" id="kb-rows"></div>
   </div>
 </div>
+
+<div class="tvset tvcat" id="tvcat" hidden></div>
 
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="s-title" id="sheet-box"></div></div>
 
