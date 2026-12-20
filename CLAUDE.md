@@ -153,6 +153,7 @@ The owner is a knowledge manager, not a developer. Explain changes in plain Fren
 | `mood` / `moodAuto` / `moodMine` | `festif energie doux` or `''` / bool / bool | `moodAuto` = proposed (CLASSICS, ReccoBeats/Wikipédia); `moodMine` = chosen by hand, never reclassified |
 | `link` | string | chosen karaoke URL, must start with `https://` |
 | `fav` | bool | |
+| `nokar` | bool | « Sans karaoké » : chanson jamais tirée (l'interrupteur de la fiche) |
 | `sung` / `lastSung` | int / `YYYY-MM-DD` | |
 | `added` | `YYYY-MM-DD` | |
 | `art` | string | iTunes cover, 300×300 (`https://*.mzstatic.com/`), or a Deezer cover (`cdn-images.dzcdn.net`, `e-cdns-images.dzcdn.net`) for songs added from a Deezer playlist; nothing else accepted (`safeImg`) |
