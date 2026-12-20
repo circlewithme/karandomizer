@@ -2901,8 +2901,7 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await page.waitForSelector("#tvprof [data-tvprofrow]");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "Retour revient aux lignes");
   await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "importer", "focus sur Importer après deux flèches bas");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "importer", "focus sur Importer après une flèche bas (pas d'Amis sans compte)");
   await page.keyboard.press("Enter");
   await until(async () => /À faire depuis ton téléphone ou ton ordinateur/.test(await page.locator("#tvprof .tvs-right").innerText()), 2000, "explication Importer sur télé");
   await page.evaluate(() => window.__back());

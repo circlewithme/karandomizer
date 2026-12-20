@@ -1359,7 +1359,7 @@ async function onUser(user){
   accUid=user.uid;saveSync();showSync();try{render()}catch(e){}
   fbRef=fb.doc(fb.db,'catalogues',user.uid);liveOk=false;
   // mise à jour en direct si possible ; on lit aussi le catalogue une fois, pour ne pas dépendre du direct
-  if(!(TEST&&TEST.noLive))fbUnsub=fb.onSnapshot(fbRef,snap=>{if(!snap.metadata.fromCache)liveOk=true;onRemote(snap,user)},e=>{liveOk=false;syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}});
+  if(!(TEST&&TEST.noLive))fbUnsub=fb.onSnapshot(fbRef,snap=>{if(!snap.metadata.fromCache)liveOk=true;onRemote(snap,user)},e=>{liveOk=false;syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}});
   pullNow();
   startSocial(user);renderSocial();
 }
@@ -1368,7 +1368,7 @@ function pullNow(){
   if(!fbUser||!fbRef)return Promise.resolve();
   if(pulling)return pulling;
   const user=fbUser;
-  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au catalogue en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null}})();
+  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null}})();
   return pulling;
 }
 async function onRemote(snap,user){
@@ -1403,7 +1403,7 @@ async function syncNow(){
     syncBase=applyOps(syncBase,ops);saveSync();syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');syncNote='';
   }catch(e){
     syncErr=true;
-    showSync(e&&e.code==='permission-denied'?'Le catalogue en ligne a refusé ce changement (catalogue trop grand ?). Tes chansons restent sur cet appareil.':offMsg(e));
+    showSync(e&&e.code==='permission-denied'?'Le compte en ligne a refusé ce changement (trop de chansons ?). Tes chansons restent sur cet appareil.':offMsg(e));
     if(e&&e.code==='timeout')syncAgain=true;
   }finally{syncBusy=false;if(syncAgain&&fbUser){syncAgain=false;scheduleSync(syncErr?30000:300)}}
 }
@@ -1736,7 +1736,7 @@ function renderAmis(){
   if(reqOut.length)h+='<div class="panel"><h3>Demandes envoyées</h3><ul class="results">'+reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('')+'</ul></div>';
   box.innerHTML=h;renderAmSearch();
 }
-function amState(uid){return uid===fbUser.uid?'<span class="done">C\'est vous</span>':friendIds.includes(uid)?'<span class="done">✓ Ami</span>':reqOut.includes(uid)?'<span class="done">Demande envoyée</span>':reqIn.includes(uid)?'<button class="btn small main" type="button" data-amacc="'+esc(uid)+'">Accepter</button>':'<button class="btn small main" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>'}
+function amState(uid){return uid===fbUser.uid?'<span class="done">C\'est toi</span>':friendIds.includes(uid)?'<span class="done">✓ Ami</span>':reqOut.includes(uid)?'<span class="done">Demande envoyée</span>':reqIn.includes(uid)?'<button class="btn small main" type="button" data-amacc="'+esc(uid)+'">Accepter</button>':'<button class="btn small main" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>'}
 function renderAmSearch(){const ul=$('#am-res');ul.innerHTML=amSearch.map(u=>amRow(u,amState(u))).join('')}
 let amTimer=null;
 $('#am-q').addEventListener('input',()=>{clearTimeout(amTimer);amTimer=setTimeout(searchFriends,350)});
