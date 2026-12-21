@@ -66,6 +66,7 @@ Un mot = une chose, partout dans l'interface (télé, téléphone et PC ont les 
 | Ami | contact | participant avec compte |
 | Mode de soirée | niveau, difficulté du jeu | Tranquille, Show, Délire |
 | Défi | gage, épreuve | Scène (Show) ou Délire (Délire) |
+| Réussi / Raté | — | réponse des participants à la carte « Défi réussi ? » : « Réussi » donne +20 points et un joker, « Raté » rien de plus |
 | Joker | bonus, carte | Autre chanson, Au choix, Appel à un ami, Bouclier |
 | Rebondissement | événement, surprise, twist | 7 types |
 | Points | score | valables pour la soirée seulement |
