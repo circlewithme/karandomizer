@@ -5,6 +5,7 @@
 //              --shots      enregistre une capture de chaque écran dans le dossier temporaire (jamais dans le dépôt)
 // Variables d'environnement (pratique pour un contrôle ciblé) :
 //   AUDIT_ONLY=phone:accueil,tv:résultat   ne lance que les formats/écrans dont le nom contient un des bouts
+//   AUDIT_ONLY=tvreel                     un format entier : télé réelle 1812×895 (accueil, lecteur, résultat)
 //   AUDIT_SHOTS=<dossier>                  dossier des captures (par défaut : %TEMP%/opencode/audit-34)
 //
 // Il ouvre l'appli réelle (site/index.html servi en local, iTunes/Deezer/YouTube simulés, aucun accès réseau)
@@ -49,6 +50,8 @@ const ONLY = (process.env.AUDIT_ONLY || "").split(",").map((s) => s.trim()).filt
 // NOTE télé : la maquette prévoyait 56 px sur la télé, mais le mode télé livré et validé par la suite de tests
 // (tests/verifier.cjs : « Réglages du tirage » ≤ 48 px de haut, lignes de 48 px) utilise des cibles compactes de 48 px.
 // Pour ne pas changer le comportement, l'audit contrôle 48 px sur la télé (écart noté dans le compte rendu #34).
+// tvreel : taille réelle de la télé de l'aperçu (1812×895, comme npm run apercu), limitée à l'accueil, au lecteur
+// et au résultat pour rester rapide (#70).
 const FORMATS = [
   { key: "phone", kind: "phone", viewport: { width: 390, height: 844 }, touch: true, tv: false, minTarget: 48, minGap: 8 },
   // téléphone couché : le plan ne demande que le lecteur à ce format (les autres écrans sont audités en 390×844)
@@ -57,6 +60,7 @@ const FORMATS = [
   { key: "pc1440", kind: "pc", viewport: { width: 1440, height: 900 }, touch: false, tv: false, minTarget: 40, minGap: 8 },
   { key: "pc1920", kind: "pc", viewport: { width: 1920, height: 1080 }, touch: false, tv: false, minTarget: 40, minGap: 8 },
   { key: "tv", kind: "tv", viewport: { width: 960, height: 540 }, touch: false, tv: true, minTarget: 48, minGap: 24 },
+  { key: "tvreel", kind: "tv", viewport: { width: 1812, height: 895 }, touch: false, tv: true, minTarget: 48, minGap: 24, only: /^(Tirage · accueil|Tirage · résultat|Lecteur)/i },
 ];
 
 // ---------- données de test ----------
