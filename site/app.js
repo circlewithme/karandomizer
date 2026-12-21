@@ -169,7 +169,7 @@ const WHEEL_MOOD_ALT={festif:'#1f6f78',energie:'#2f7a4a',doux:'#2a5aa0'};
 // Palette « pierres précieuses » des quartiers : jamais deux voisins de même couleur, dernier et premier compris.
 function wheelFill(i,n){
   let c=WHEEL_FILL[i%WHEEL_FILL.length];
-  if(i===n-1&&(c===WHEEL_FILL[0]||(i>0&&c===WHEEL_FILL[(i-1)%WHEEL_FILL.length]))){
+  if(i===n-1&&c===WHEEL_FILL[0]){
     const prev=i>0?WHEEL_FILL[(i-1)%WHEEL_FILL.length]:WHEEL_FILL[0];
     c=WHEEL_FILL.find(x=>x!==prev&&x!==WHEEL_FILL[0])||c;
   }
@@ -189,7 +189,7 @@ function wheelSVG(sec,title){
     if(!x.fortune){
       // Participants et ambiances : icône seule, agrandie (~+35 %) et centrée dans son quartier.
       const base=x.person?Math.min(1,123*Math.sin(Math.PI/sec.length)/(sec.length>8?96:80)):1;
-      const scale=x.person?base*1.35:1.35;
+      const scale=x.person?Math.min(1.3,base*1.35):1.35;
       return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
         <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">${x.icon}</g></g></g></g>`;
     }
@@ -288,7 +288,7 @@ document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
-    const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc(sec.map(x=>x.label).filter(Boolean).join(', '))+'</p>':'';
+    const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
     const w=sc.querySelector('.disco-record'),box=sc.querySelector('.wheelbox');

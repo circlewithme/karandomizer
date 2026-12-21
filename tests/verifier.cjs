@@ -3311,7 +3311,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   check((await wheel.locator(".disco-bar").count()) > 0 && (await wheel.locator('.disco-pointer').count()) === 1, "couronne Disco et pointeur fixe attendus pendant l'animation");
   check((await wheel.locator(".disco-label").count()) === 0, "les quartiers des ambiances doivent être sans texte");
   const roueLabels = await page.locator("#screen .sr").innerText();
-  check(roueLabels === "Ça danse, Ça envoie, Émotion, Ça danse, Ça envoie, Émotion", "la roue des ambiances répète seulement les 3 ambiances : " + roueLabels);
+  check(roueLabels === "Ça danse, Ça envoie, Émotion", "la roue des ambiances liste seulement les 3 ambiances : " + roueLabels);
   check(/Touche l'écran pour passer/.test(await page.locator("#screen").innerText()), "indication pour passer l'animation absente");
   const t0 = Date.now();
   await page.click("#screen");
@@ -3407,7 +3407,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   await page.waitForSelector("#screen .wheel[aria-label*='ambiance']");
   check(await board.locator(".disco-label").count() === 0, "les quartiers des ambiances doivent être sans texte");
   const moods = await page.locator("#screen .sr").innerText();
-  check(moods === "Ça danse, Ça envoie, Ça danse, Ça envoie, Ça danse, Ça envoie", "seules les ambiances disponibles sont répétées : " + moods);
+  check(moods === "Ça danse, Ça envoie", "seules les ambiances disponibles sont listées : " + moods);
   await page.keyboard.press("Space");
   await page.waitForSelector("#screen.result");
   const p = await partyOf(page);
@@ -3520,7 +3520,7 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   check(!moods.missing && moods.issues.length === 0, "ambiances : " + (moods.issues || []).join(" ; "));
   check(moods.textCount === 0, "les quartiers des ambiances doivent être sans texte");
   check(!moods.same, "ambiances : deux quartiers voisins de même couleur : " + moods.fills.join(", "));
-  check(moods.sr === "Ça danse, Ça envoie, Émotion, Ça danse, Ça envoie, Émotion", "liste des ambiances pour les lecteurs d'écran attendue : " + moods.sr);
+  check(moods.sr === "Ça danse, Ça envoie, Émotion", "liste des ambiances pour les lecteurs d'écran attendue : " + moods.sr);
   check(moods.fills.join() === ["#9c2a6b", "#4c3a99", "#a02b3f", "#9c2a6b", "#4c3a99", "#a02b3f"].join(), "couleurs des ambiances attendues : " + moods.fills.join(", "));
   // Une seule ambiance disponible : le tableau est répété, les quartiers voisins doivent alterner deux tons (dernier/premier compris)
   await page.evaluate(() => {
@@ -3537,7 +3537,7 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   const soloMood = await inspect();
   check(!soloMood.missing && soloMood.issues.length === 0, "ambiance seule : " + (soloMood.issues || []).join(" ; "));
   check(soloMood.textCount === 0, "les quartiers de l'ambiance seule doivent être sans texte");
-  check(soloMood.sr === Array(6).fill("Ça danse").join(", "), "six quartiers de l'ambiance seule attendus : " + soloMood.sr);
+  check(soloMood.sr === "Ça danse", "six quartiers de l'ambiance seule attendus : " + soloMood.sr);
   check(!soloMood.same && new Set(soloMood.fills).size === 2 && soloMood.fills.includes("#9c2a6b") && soloMood.fills.includes("#1f6f78"), "une seule ambiance doit alterner deux tons voisins : " + soloMood.fills.join(", "));
   // Roue de la fortune : au repos puis à mi-parcours, le texte reste
   await page.evaluate(() => {
