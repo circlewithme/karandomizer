@@ -22,8 +22,11 @@ let chromium;
 try {
   ({ chromium } = require("playwright"));
 } catch {
-  console.error("Playwright n'est pas installé sur cette machine (npm install -g playwright, puis npx playwright install chromium).");
-  process.exit(2);
+  // KARA_LIST n'a besoin ni de navigateur ni de Playwright : il affiche seulement les noms.
+  if (!process.env.KARA_LIST) {
+    console.error("Playwright n'est pas installé sur cette machine (npm install -g playwright, puis npx playwright install chromium).");
+    process.exit(2);
+  }
 }
 
 const ROOT = path.join(__dirname, "..");
@@ -5044,14 +5047,42 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   await TV.ctx.close();
 });
 
+// ---------- Choix des vérifications (KARA_ONLY / KARA_LIST) ----------
+// KARA_ONLY="Disco,Soirée" : ne garde que les vérifications dont le nom contient un des morceaux
+// (sans tenir compte des majuscules ni des accents). Absent ou vide : toutes les vérifications.
+const sansAccent = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const morceaux = (process.env.KARA_ONLY || "").split(",").map((s) => sansAccent(s.trim())).filter(Boolean);
+let retenus = TESTS;
+if (morceaux.length) {
+  retenus = TESTS.filter((t) => {
+    const n = sansAccent(t.name);
+    return morceaux.some((m) => n.includes(m));
+  });
+  if (!retenus.length) {
+    const prefixes = [...new Set(TESTS.map((t) => t.name.split(" : ")[0]))];
+    console.error(`Aucune vérification ne correspond à KARA_ONLY="${process.env.KARA_ONLY}".\nPréfixes existants : ${prefixes.join(", ")}`);
+    process.exit(1);
+  }
+}
+if (process.env.KARA_LIST) {
+  retenus.forEach((t, i) => console.log(`${i + 1}. ${t.name}`));
+  process.exit(0);
+}
+// L'émulateur Firebase (port 8080/9099) n'est nécessaire qu'aux vérifications qui créent ou lisent un
+// compte en ligne : celles dont le nom commence par « Compte » et, par prudence, toute vérification dont
+// le code appelle un outil qui parle à l'émulateur. En cas de doute, elle compte comme en ayant besoin.
+const OUTILS_EMU = /\b(signUp|welcome|waitOn|uidOf|onlineSongs|rawDoc|resetEmulators)\s*\(/;
+const aBesoinEmu = (t) => t.name.startsWith("Compte") || OUTILS_EMU.test(Function.prototype.toString.call(t.fn));
+const avecEmulateur = retenus.some(aBesoinEmu);
+
 // ---------- Lancement ----------
 (async () => {
-  const stopEmu = await startEmulators();
+  const stopEmu = avecEmulateur ? await startEmulators() : async () => {};
   const srv = await startServer();
   browser = await chromium.launch();
   let failed = 0;
   console.log("Vérification de Kararoulette\n");
-  for (const t of TESTS) {
+  for (const t of retenus) {
     const before = problems.length;
     const t0 = Date.now();
     try {
@@ -5067,7 +5098,8 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   await browser.close();
   await srv.stop();
   stopEmu();
-  console.log(failed ? `\n${failed} vérification(s) en échec sur ${TESTS.length}.` : `\nTout est bon : ${TESTS.length} vérifications réussies.`);
+  console.log(failed ? `\n${failed} vérification(s) en échec sur ${retenus.length}.` : `\nTout est bon : ${retenus.length} vérifications réussies.`);
+  if (retenus.length !== TESTS.length) console.log(`Mode ciblé : ${retenus.length} vérifications sur ${TESTS.length}. Ce n'est pas la vérification complète.`);
   process.exit(failed ? 1 : 0);
 })();
 

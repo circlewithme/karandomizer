@@ -27,7 +27,29 @@ Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait fo
 
 - Pas d'étape de build : l'application est dans `site/`.
 - `npm test` → `node tests/verifier.cjs` (Playwright + émulateur Firebase ; nécessite
-  Java et `firebase-tools`).
+  Java 21 et `firebase-tools`).
+- `KARA_LIST=1 npm test` (PowerShell : `$env:KARA_LIST=1; npm test`) affiche les noms
+  numérotés des vérifications (94 aujourd'hui, 95 avec `KARA_SHOTS`) et sort sans rien lancer.
+- `KARA_ONLY=... npm test` (`$env:KARA_ONLY="Favori,Soirée"; npm test`) ne lance que les
+  vérifications dont le nom contient un des morceaux (sans majuscules ni accents).
+  L'émulateur Firebase ne démarre que si une vérification retenue en a besoin.
+- Pour que Java 21 et Playwright soient trouvés sous Windows PowerShell :
+  ```powershell
+  $env:JAVA_HOME = "C:\chemin\vers\jdk-21"
+  $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+  $env:NODE_PATH = (npm root -g)
+  ```
+- **Pendant le travail** : `npm test` filtré avec `KARA_ONLY` sur la partie modifiée, et
+  seulement les contrôles qualité concernés, limités aux écrans touchés :
+  - espacement : `AUDIT_ONLY=phone:accueil,tv:résultat node outils/audit-espacement.cjs` ;
+  - lexique (seulement si des textes changent) : `LEX_ONLY=phone,pc1280,tv node outils/audit-lexique.cjs` ;
+  - contraste (seulement si des couleurs ou des textes changent) : `CONTRASTE_ONLY=phone,pc1280,tv node outils/audit-contraste.cjs`.
+- **Une seule fois, à la fin de la tâche**, avant de rendre la main au propriétaire pour
+  validation : `npm run verif-complete` (tests + 3 contrôles qualité en même temps, bilan
+  court à la fin). C'est **obligatoire avant toute fusion**, et le résultat est à donner
+  dans la PR.
+- **Petite correction après relecture** : tests ciblés pendant la correction, puis
+  `npm run verif-complete` une fois à la fin.
 - Ouvrir `site/index.html` pour tester hors ligne (sans le catalogue en ligne).
 
 ## Organisation du travail : plan → code → vérification
