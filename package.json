@@ -5,7 +5,8 @@
   "scripts": {
     "build": "echo Rien a construire : l appli est deja prete dans site/",
     "test": "node tests/verifier.cjs",
-    "verif-complete": "node outils/verif-complete.cjs"
+    "verif-complete": "node outils/verif-complete.cjs",
+    "apercu": "node outils/apercu.cjs"
   },
   "devDependencies": {
     "firebase": "13.2.0"

@@ -44,12 +44,23 @@ Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait fo
   - espacement : `AUDIT_ONLY=phone:accueil,tv:résultat node outils/audit-espacement.cjs` ;
   - lexique (seulement si des textes changent) : `LEX_ONLY=phone,pc1280,tv node outils/audit-lexique.cjs` ;
   - contraste (seulement si des couleurs ou des textes changent) : `CONTRASTE_ONLY=phone,pc1280,tv node outils/audit-contraste.cjs`.
-- **Une seule fois, à la fin de la tâche**, avant de rendre la main au propriétaire pour
-  validation : `npm run verif-complete` (tests + 3 contrôles qualité en même temps, bilan
-  court à la fin). C'est **obligatoire avant toute fusion**, et le résultat est à donner
-  dans la PR.
+- **Une seule fois, juste avant la fusion** (quand le propriétaire dit que c'est bon), sur
+  la branche à jour : `npm run verif-complete` (tests + 3 contrôles qualité en même temps,
+  bilan court à la fin). C'est **obligatoire avant toute fusion** ; le bilan va dans la
+  description de la PR et le chef ne dit « prête à fusionner » qu'à 0 défaut. Un seul
+  défaut → correction puis nouvelle vérification complète. Jamais de fusion par un agent.
+- **Pendant le chantier, y compris à chaque retour d'essai du propriétaire sur l'aperçu
+  d'une PR ouverte** : seulement les tests ciblés (`KARA_ONLY`) et les audits filtrés sur
+  les écrans touchés, plus les captures.
 - **Petite correction après relecture** : tests ciblés pendant la correction, puis
-  `npm run verif-complete` une fois à la fin.
+  `npm run verif-complete` une seule fois, juste avant la fusion.
+- `npm run apercu -- <numéro de PR>` (ou `APERCU_PR=<numéro> npm run apercu`) : teste
+  l'aperçu Netlify réel de la PR en mode télé (tailles 1812×895, 1455×875, 960×540) avec
+  une vraie vidéo YouTube (erreurs de page, cadre du lecteur entier dans la fenêtre, barre
+  de commandes visible à chaque touche / mouvement de souris, tiroir Netlify masqué, temps
+  et durée affichés). Captures dans `os.tmpdir()/opencode/apercu/`, bilan ✓/✗ en français,
+  code de sortie 1 si échec. À lancer après chaque push d'une PR qui touche le lecteur ou
+  l'écran télé.
 - Ouvrir `site/index.html` pour tester hors ligne (sans le catalogue en ligne).
 
 ## Organisation du travail : plan → code → vérification
@@ -117,5 +128,10 @@ L'agent `chef` (Opus) enchaîne ces trois étapes tout seul (sous-agents `codeur
 - Étiquettes : `idée` (plan à valider), `prêt` (plan validé), `bug`, `interface`
   (ce qu'on voit à l'écran), `télé` (mode télé / appli Android TV).
 - Ouvrir la PR avec `gh pr create` ; ne pas merger.
+- **Permissions (règle voulue)** : les agents (`chef`, `codeur`, `reviewer`) peuvent faire
+  `git push` sur les branches `issue-*` (jamais sur `main`, jamais `--force`, déjà bloqués
+  par `opencode.jsonc`), et le `reviewer` peut lancer les tests ciblés (`KARA_ONLY`,
+  `KARA_LIST`, `npm run apercu`). Si une commande est refusée, ne pas contourner : le
+  signaler au propriétaire.
 - `opencode.jsonc` bloque pour tous les modèles : le merge de PR, l'envoi direct sur `main`,
   les `push --force` et la modification de `sauvegardes/`. Ne pas contourner ces blocages.
