@@ -71,6 +71,22 @@ corrections par DeepSeek, repasser la main à Opus (diagnostic et correction).
 L'agent `chef` (Opus) enchaîne ces trois étapes tout seul (sous-agents `codeur` et
 `reviewer`), après accord du propriétaire sur le plan.
 
+### Leçons du chantier #63 (à suivre pour gagner du temps)
+
+- **Maquettes** : le chef vérifie chaque version par une mesure ou une capture avant de la
+  montrer au propriétaire (pas de remplacement de texte « à l'aveugle » dans une maquette)
+  et regroupe les retouches par lots au lieu de les enchaîner une par une.
+- **Captures dès le plan** : quand une tâche touche l'écran, le plan donné au codeur lui
+  demande dès le premier tour des captures de chaque format concerné (téléphone,
+  ordinateur, plein écran, télé…) avec le composant dans son état utile (ex. barre du
+  lecteur ouverte, pas le rideau « Prêt ? »), pour voir les défauts tout de suite.
+- **Une seule vérification complète** : `npm run verif-complete` (environ 8 minutes) n'est
+  lancée qu'une fois, après avoir reçu toutes les corrections (relecture + contrôle
+  visuel). Entre-temps, seulement les tests ciblés (`KARA_ONLY`) et les audits filtrés.
+- **Relecture et contrôle visuel en même temps** : le `reviewer` est lancé en parallèle des
+  captures du chef, et doit pouvoir lancer les tests ciblés (si le shell lui est refusé, le
+  chef le signale et fait lui-même la vérification manquante).
+
 ## Interface et captures d'écran
 
 - Goûts et refus du propriétaire : voir `CLAUDE.md` (sections Features et Mode télé),
