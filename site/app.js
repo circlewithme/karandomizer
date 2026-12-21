@@ -3908,10 +3908,11 @@ const pcFsOn=()=>{const P=$('#player');return !!P&&!P.hidden&&playerLay()==='pc'
 function pcMenu(on){
   const P=$('#player');if(!pcFsOn()||!yt||!yt.vid){P.classList.remove('menu');clearTimeout(pcMenuT);return}
   clearTimeout(pcMenuT);
-  if(on&&!yt.more){P.classList.add('menu');if(!pcBarHover)pcMenuT=setTimeout(()=>{if(!pcBarHover&&yt&&!yt.more&&pcFsOn())pcMenu(false)},4000)}
+  if(on&&!yt.more){P.classList.add('menu');if(!pcBarHover&&!pvDrag)pcMenuT=setTimeout(()=>{if(!pcBarHover&&!pvDrag&&yt&&!yt.more&&pcFsOn())pcMenu(false)},4000)}
   else if(!on)P.classList.remove('menu');
 }
 // met la disposition à jour (téléphone couché / vertical, ordinateur, télé) et met la vidéo en pause tant que le téléphone est vertical
+function pvNarrow(){document.querySelectorAll('#player .pvbar,#player .pcp-band').forEach(x=>{const w=x.getBoundingClientRect().width;if(w>0){x.classList.toggle('pv-narrow',w<700);x.classList.toggle('pv-tiny',w<520)}})}
 function syncLay(){
   const P=$('#player');if(P.hidden||!yt)return;
   fitPlayer();
@@ -3927,6 +3928,7 @@ function syncLay(){
   if(!pcFs){clearTimeout(pcMenuT);pcBarHover=false}
   if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
   else if(!rot&&rotPaused){rotPaused=false;ytControl('play')}
+  pvNarrow();
 }
 function ytMine(s){if(s.id&&songs[s.id])return s.id;const k=songKey(s),m=all().find(x=>songKey(x)===k);return m?m.id:''}
 // l'écran (la télé) ne se met pas en veille pendant une chanson
@@ -3973,7 +3975,9 @@ function ytChoose(id,note){
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
 let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
+let pvDrag=null; // glissement en cours de la barre de défilement : {trk, id, t}
+function pvFmt(t){t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};pvDrag=null;document.querySelectorAll('#player .pvtrk.drag').forEach(x=>x.classList.remove('drag'));const b=$('#player #pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -3982,11 +3986,31 @@ function ytHello(){
   clearInterval(ytP.hello);ytP.hello=setInterval(()=>{if(ytP.ready||++n>60){clearInterval(ytP.hello);return}ytPost({event:'listening'});ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError'])},250);
 }
 function ytBar(){
-  const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;
+  const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;pvNarrow();
   const playing=ytP.state===1||ytP.state===3;
   document.querySelectorAll('#player [data-yc="play"]:not(.pl-cover)').forEach(pb=>{
     const u=pb.querySelector('use');if(u)u.setAttribute('href',playing?'#i-pause':'#i-play');
     pb.setAttribute('aria-label',playing?'Pause':'Lecture');
+  });
+  // barre de défilement (barre flottante, bande PC et barre plein écran) : temps écoulé, durée et remplissage
+  const dur=ytP.dur>0?ytP.dur:0;
+  const raw=pvDrag?pvDrag.t:ytP.cur, cur=dur>0?Math.max(0,Math.min(dur,raw)):Math.max(0,raw);
+  const frac=dur>0?cur/dur:0, off=dur<=0;
+  document.querySelectorAll('#player .pvsc').forEach(sc=>{
+    const trk=sc.querySelector('.pvtrk'), fill=sc.querySelector('.pvfill'), dot=sc.querySelector('.pvdot');
+    const tc=sc.querySelector('.pvt-c'), td=sc.querySelector('.pvt-d');
+    sc.classList.toggle('off',off);
+    if(tc)tc.textContent=pvFmt(cur);
+    if(td)td.textContent=pvFmt(dur);
+    if(fill)fill.style.width=(frac*100)+'%';
+    if(dot)dot.style.left=(frac*100)+'%';
+    if(trk){
+      trk.setAttribute('aria-valuemin','0');
+      trk.setAttribute('aria-valuemax',String(Math.round(dur)));
+      trk.setAttribute('aria-valuenow',String(Math.round(cur)));
+      trk.setAttribute('aria-valuetext',pvFmt(cur)+' sur '+pvFmt(dur));
+      trk.setAttribute('aria-disabled',off?'true':'false');
+    }
   });
   ytCover();
 }
@@ -4037,7 +4061,7 @@ window.addEventListener('message',e=>{
   const prev=ytP.real;
   if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
   else if(d.event==='onError'&&yt){const cn=ytChanOf(yt);if(cn)ytChanBump(cn,-1);yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisis-en une autre.';yt.more=true;renderPlayer()}
-  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
+  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number'&&!pvDrag)ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
   const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){
     ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true;
     if(yt&&yt.fromDraw)gameCommitDraw(yt);
@@ -4049,7 +4073,8 @@ window.addEventListener('message',e=>{
     // Après un saut ±10 s (seekPend) : on mémorise le temps visé (seekTo) et on ignore tout rapport tant que le temps
     // rapporté n'a pas rejoint la cible (tolérance 2 s) ou que 3 s ne se sont pas écoulées ; ensuite seulement, la lecture doit avancer.
     if(hasCur){
-      if(ytP.seekPend){
+      if(pvDrag){ytP.lastRep=ytP.cur}
+      else if(ytP.seekPend){
         const reached=Math.abs(ytP.cur-ytP.seekTo)<=2;
         if(reached||Date.now()>ytP.seekUntil)ytP.seekPend=false;
         ytP.lastRep=ytP.cur;
@@ -4095,8 +4120,6 @@ function renderPlayer(){
   const list=y.list||[],others=list.filter(v=>v.id!==y.vid),open=!y.vid||y.more;
   const clip=navigator.clipboard&&navigator.clipboard.readText;
   // titre et artiste (barre téléphone, bande ordinateur, aria)
-  box.querySelector('#pl-h').textContent=y.s.title;
-  box.querySelector('.pvsong-a').textContent=y.s.artist||'Artiste inconnu';
   box.querySelector('#pl-pc-h').textContent=y.s.title;
   box.querySelector('#pl-pc-a').textContent=y.s.artist||'Artiste inconnu';
   box.querySelector('#pl-bt').textContent=y.s.title;
@@ -4110,7 +4133,7 @@ function renderPlayer(){
   }
   // défi (masqué tant qu'aucun défi n'existe)
   const df=playerDefi();
-  box.querySelectorAll('.pvdefi').forEach(e=>{e.hidden=!df;const t=e.querySelector('.pvdefi-t');if(t)t.textContent=df?'Défi : '+df:''});
+  box.querySelectorAll('.pvdefi').forEach(e=>{e.hidden=!df;const t=e.querySelector('.pvdefi-t');if(t)t.textContent=df||''});
   const bar=box.querySelector('#pl-bar');bar.hidden=!(y.vid&&ytP.ready);
   // panneau « Autre vidéo » (autres vidéos, lien à coller, YouTube)
   const more=box.querySelector('#pl-more');more.hidden=!open;
@@ -4149,7 +4172,54 @@ function closePlayer(){
 }
 $('#player').addEventListener('mousemove',()=>{if(pcFsOn()&&yt&&yt.vid&&!yt.more)pcMenu(true)});
 $('#pl-bar').addEventListener('mouseenter',()=>{if(!pcFsOn())return;pcBarHover=true;clearTimeout(pcMenuT)});
-$('#pl-bar').addEventListener('mouseleave',()=>{if(!pcFsOn())return;pcBarHover=false;if($('#player').classList.contains('menu')&&yt&&!yt.more)pcMenu(true)});
+$('#pl-bar').addEventListener('mouseleave',()=>{if(!pcFsOn())return;pcBarHover=false;if(!pvDrag&&$('#player').classList.contains('menu')&&yt&&!yt.more)pcMenu(true)});
+// barre de défilement du lecteur (#63) : glissement au doigt / à la souris, clavier (◀ ▶ = ±10 s, Début/Fin) ; la télécommande télé garde ◀ ▶ = ±10 s
+function pvFrac(trk,e){const r=trk.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)))}
+function pvStart(trk,e){
+  if(!yt||!yt.vid||!(ytP.dur>0))return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  e.preventDefault();
+  try{trk.setPointerCapture(e.pointerId)}catch(x){}
+  pvDrag={trk,id:e.pointerId,t:pvFrac(trk,e)*ytP.dur};
+  trk.classList.add('drag');clearTimeout(pcMenuT);
+  if(playerLay()==='phone')pMenu(true);
+  ytBar();
+}
+function pvMove(e){
+  if(!pvDrag||e.pointerId!==pvDrag.id||!(ytP.dur>0))return;
+  pvDrag.t=pvFrac(pvDrag.trk,e)*ytP.dur;
+  if(playerLay()==='phone')pMenu(true);
+  if(pcFsOn())clearTimeout(pcMenuT);
+  ytBar();
+}
+function pvEnd(e){
+  if(!pvDrag||(e&&e.pointerId!==undefined&&e.pointerId!==pvDrag.id))return;
+  const trk=pvDrag.trk,id=pvDrag.id,dur=ytP.dur;
+  const t=Math.min(Math.max(0,dur-1),Math.max(0,pvDrag.t));
+  pvDrag=null;
+  trk.classList.remove('drag');
+  try{trk.releasePointerCapture(id)}catch(x){}
+  if(playerLay()==='phone')pMenu(true);
+  if(pcFsOn())pcMenu(true);
+  if(!(dur>0)||!yt||!yt.vid){ytBar();return}
+  ytP.cur=t;ytSeek(t);ytCmd('seekTo',[t,true]);ytBar();
+}
+document.querySelectorAll('#player .pvtrk').forEach(trk=>{
+  trk.addEventListener('pointerdown',e=>pvStart(trk,e));
+  trk.addEventListener('pointermove',pvMove);
+  trk.addEventListener('pointerup',pvEnd);
+  trk.addEventListener('pointercancel',pvEnd);
+  trk.addEventListener('lostpointercapture',()=>{if(pvDrag&&pvDrag.trk===trk)pvEnd()});
+  trk.addEventListener('keydown',e=>{
+    if(!yt||!yt.vid||!(ytP.dur>0))return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');return}
+    if(e.key==='Home'||e.key==='End'){
+      e.preventDefault();e.stopPropagation();
+      const t=e.key==='Home'?0:Math.max(0,ytP.dur-1);
+      ytP.cur=t;ytSeek(t);ytCmd('seekTo',[t,true]);ytBar();
+    }
+  });
+});
 $('#player').addEventListener('click',async e=>{
   if(pcFsOn()&&yt&&yt.vid&&!yt.more)pcMenu(true);
   const t=e.target.closest('button,a');if(!t||!yt)return;

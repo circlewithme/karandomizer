@@ -505,7 +505,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
     // sans défi : pastille masquée ; plus de bouton « J'ai chanté »
     check((await page.locator("#player .pvdefi:visible").count()) === 0, "la pastille « Défi » devrait être masquée sans défi");
     check(!(await page.locator("#player [data-ytdone]").count()) && !/J'ai chanté|Chanté !/.test(await page.locator("#player").innerText()), "le bouton « J'ai chanté » ne doit plus exister dans le lecteur");
-    check(!(await page.locator("#player .pl-seek, #player input[type=range]").count()), "pas de barre d'avancement attendue");
+    check((await page.locator("#player .pvtrk[role=slider]").count()) === 2 && !(await page.locator('#player [data-yc="back"], #player [data-yc="fwd"]').count()), "barre de défilement attendue, sans boutons −10 s / +10 s");
     // menu du téléphone paysage : fermé d'abord, un toucher sur la vidéo l'ouvre
     check(!(await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))), "menu fermé attendu à l'ouverture");
     check((await page.evaluate(() => getComputedStyle(document.querySelector("#pl-bar")).visibility)) === "hidden", "barre cachée quand le menu est fermé");
@@ -513,7 +513,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
     await page.click("#player .pl-cover");
     await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu ouvert au toucher");
     check(await page.locator("#pl-bar [data-ytmore]").isVisible() && (await page.locator("#pl-bar [data-ytmore]").innerText()).trim() === "Autre vidéo", "lien « Autre vidéo » absent du menu");
-    check((await page.locator("#pl-bar .pvctl [data-yc]").count()) === 3, "−10 s / lecture-pause / +10 s attendus dans la barre");
+    check((await page.locator("#pl-bar .pvctl [data-yc]").count()) === 1 && (await page.locator("#pl-bar .pl-play").count()) === 1, "seul le bouton lecture-pause est attendu dans la barre");
     // lecture / pause par le bouton principal
     await page.click('#pl-bar [data-yc="play"]');
     await until(async () => (await ytGet(page)).st === 2, 3000, "pause par le bouton principal");
@@ -523,12 +523,10 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
     await page.click("#player .pl-cover");
     await until(async () => (await page.locator(".pl-cover").getAttribute("data-mode")) === "play", 4000, "reprise après le rideau de pause");
     await until(async () => (await ytGet(page)).st === 1, 3000, "lecture reprise");
-    // ±10 s
-    await page.click("#pl-bar [data-yc='back']");
-    await page.click('#pl-bar [data-yc="fwd"]');
-    await until(async () => (await ytGet(page)).t === 10, 3000, "+10 s");
-    await page.click('#pl-bar [data-yc="back"]');
-    await until(async () => (await ytGet(page)).t === 0, 3000, "−10 s");
+    // barre de défilement : un clic au milieu vise la moitié de la durée
+    const trkPhone = await page.locator("#pl-bar .pvtrk").boundingBox();
+    await page.mouse.click(trkPhone.x + trkPhone.width / 2, trkPhone.y + trkPhone.height / 2);
+    await until(async () => Math.abs((await ytGet(page)).t - 90) <= 3, 3000, "clic au milieu de la barre = moitié de la durée");
     await ctx.close();
   }
   // ----- ordinateur : bande dessous, Autre vidéo, comptage une seule fois, saut +10 s, changement de vidéo, rideau Bravo -----
@@ -562,12 +560,13 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   check(whoBefore.length > 0 && await page.locator("#pl-who").isVisible(), "pastille du chanteur absente dans la bande");
   await ytSet(page, { t: 60, st: 1 });
   check((await songsOf(page))[seedKey].sung === seedSung, "la chanson ne doit pas être comptée avant les deux tiers");
-  // un saut de +10 s qui franchit les deux tiers ne compte pas : il faut que la lecture reprenne et avance
-  await ytSet(page, { t: 115, st: 1 });
-  await page.click('#pl-band [data-yc="fwd"]');
-  await until(async () => (await ytGet(page)).t === 125, 3000, "+10 s jusqu'à 0:125");
+  await ytSet(page, { t: 100, st: 1 });
+  // un saut de la barre de défilement au-delà des deux tiers ne compte pas : il faut que la lecture reprenne et avance
+  const trkB = await page.locator("#pl-band .pvtrk").boundingBox();
+  await page.mouse.click(trkB.x + trkB.width * 0.7, trkB.y + trkB.height / 2);
+  await until(async () => Math.abs((await ytGet(page)).t - 126) <= 3, 3000, "saut vers les 7/10 de la durée");
   await page.waitForTimeout(300);
-  check((await songsOf(page))[seedKey].sung === seedSung, "un saut de +10 s au-delà des deux tiers ne doit pas compter la chanson sans lecture");
+  check((await songsOf(page))[seedKey].sung === seedSung, "un saut de la barre de défilement au-delà des deux tiers ne doit pas compter la chanson sans lecture");
   await ytSet(page, { t: 130, st: 1 });
   await until(async () => (await songsOf(page))[seedKey].sung === seedSung + 1, 3000, "chanson comptée aux deux tiers");
   // la pastille du chanteur ne change pas après le comptage (party.cur est vidé)
@@ -619,7 +618,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   await B.ctx.close();
 });
 
-test("Lecteur : un rapport de temps antérieur au saut +10 s ne fait pas compter la chanson", async ({ base }) => {
+test("Lecteur : un rapport de temps antérieur à un saut de la barre ne fait pas compter la chanson", async ({ base }) => {
   // faux lecteur qui ne répond pas tout de suite au saut : on peut donc envoyer un rapport d'avant le saut, puis celui de la cible
   const { ctx, page } = await newPhone(base, SEED);
   const FAKE_SEEK = `<p>vidéo</p><script>
@@ -650,15 +649,62 @@ test("Lecteur : un rapport de temps antérieur au saut +10 s ne fait pas compter
   await exitPlayerFullscreen(page);
   const seedKey = Object.keys(SEED).find((k) => SEED[k].title === t);
   const seedSung = SEED[seedKey].sung || 0;
-  await ytSet(page, { t: 115, st: 1 });
-  await page.click('#pl-band [data-yc="fwd"]'); // saut vers 125 s, le lecteur n'a pas encore répondu
-  await ytSet(page, { t: 116, st: 1 }); // rapport antérieur au saut : ne doit pas lever le garde-fou
-  await ytSet(page, { t: 125, st: 1 }); // le temps rejoint la cible, sans lecture qui avance ensuite : ne compte pas
+  await ytSet(page, { t: 100, st: 1 });
+  const trkS = await page.locator("#pl-band .pvtrk").boundingBox();
+  await page.mouse.click(trkS.x + trkS.width * 0.7, trkS.y + trkS.height / 2); // saut vers ~126 s, le lecteur n'a pas encore répondu
+  await ytSet(page, { t: 101, st: 1 }); // rapport antérieur au saut : ne doit pas lever le garde-fou
+  await ytSet(page, { t: 126, st: 1 }); // le temps rejoint la cible, sans lecture qui avance ensuite : ne compte pas
   await page.waitForTimeout(300);
-  check((await songsOf(page))[seedKey].sung === seedSung, "un saut de +10 s au-delà des deux tiers ne doit pas compter la chanson sans lecture réelle après le saut");
+  check((await songsOf(page))[seedKey].sung === seedSung, "un saut dans la vidéo au-delà des deux tiers ne doit pas compter la chanson sans lecture réelle après le saut");
   await ctx.close();
 });
 
+test("Lecteur : barre de défilement (#63) — temps, clic au milieu, clavier, saut sans comptage", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+    const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
+  });
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  const t = await page.locator("#screen h2").innerText();
+  const seedKey = Object.keys(SEED).find((k) => SEED[k].title === t);
+  const seedSung = SEED[seedKey].sung || 0;
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "vidéo karaoké choisie");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
+  await exitPlayerFullscreen(page);
+  check((await page.locator('#player [data-yc="back"], #player [data-yc="fwd"]').count()) === 0, "les boutons −10 s / +10 s ne doivent plus exister dans le lecteur");
+  check((await page.locator("#pl-band .pcp-ctl [data-yc]").count()) === 1 && (await page.locator("#pl-band .pcp-play").count()) === 1, "seul le bouton lecture-pause reste dans la bande ordinateur");
+  check((await page.locator('#pl-band .pvtrk[role="slider"]').count()) === 1 && (await page.locator('#pl-bar .pvtrk[role="slider"]').count()) === 1, "la barre de défilement doit exister dans la bande et la barre plein écran");
+  const times = () => page.evaluate(() => {
+    const sc = document.querySelector("#pl-band .pvsc"), trk = sc.querySelector(".pvtrk");
+    return { c: sc.querySelector(".pvt-c").textContent, d: sc.querySelector(".pvt-d").textContent, fill: parseFloat(sc.querySelector(".pvfill").style.width), now: trk.getAttribute("aria-valuenow"), max: trk.getAttribute("aria-valuemax"), dis: trk.getAttribute("aria-disabled") };
+  });
+  let tm = await times();
+  check(tm.c === "0:00" && tm.d === "3:00" && tm.max === "180" && tm.dis === "false", "temps 0:00 / 3:00 attendus : " + JSON.stringify(tm));
+  await ytSet(page, { t: 83, st: 1 });
+  await until(async () => (await times()).c === "1:23", 3000, "temps écoulé 1:23");
+  tm = await times();
+  check(tm.d === "3:00" && Math.abs(tm.fill - (83 / 180) * 100) < 1.5 && tm.now === "83", "remplissage et aria mis à jour avec le temps simulé : " + JSON.stringify(tm));
+  // clic au milieu de la piste : seekTo vers la moitié de la durée, sans compter la chanson
+  const bx = await page.locator("#pl-band .pvtrk").boundingBox();
+  await page.mouse.click(bx.x + bx.width / 2, bx.y + bx.height / 2);
+  await until(async () => Math.abs((await ytGet(page)).t - 90) <= 3, 3000, "clic au milieu = moitié de la durée (90 s)");
+  await page.waitForTimeout(300);
+  check((await songsOf(page))[seedKey].sung === seedSung, "un clic dans la barre de défilement ne doit pas compter la chanson");
+  // clavier sur le curseur : flèche droite = +10 s, Début = 0
+  await page.locator("#pl-band .pvtrk").focus();
+  await page.keyboard.press("ArrowRight");
+  await until(async () => Math.abs((await ytGet(page)).t - 100) <= 3, 3000, "flèche droite sur le curseur = +10 s");
+  await page.keyboard.press("Home");
+  await until(async () => (await ytGet(page)).t === 0, 3000, "touche Début = début de la vidéo");
+  // lecture réelle qui avance au-delà des deux tiers : comptée une seule fois
+  await ytSet(page, { t: 130, st: 1 });
+  await until(async () => (await songsOf(page))[seedKey].sung === seedSung + 1, 3000, "chanson comptée aux deux tiers après une vraie lecture");
+  await ctx.close();
+});
 test("Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et mouvement réduit", async ({ base }) => {
   // ----- téléphone couché (écran tactile) 844×390 : la vidéo dans son cadre d'ampoules occupe tout l'écran, menu au toucher -----
   {
@@ -736,7 +782,7 @@ test("Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et
       check(m.video.w >= 1000 && m.video.w >= m.frame.w - 70, "vidéo pleine largeur attendue : " + m.video.w);
       check(m.band.t >= m.frame.b - 0.5 && Math.abs(m.band.w - m.frame.w) <= 1 && m.band.b <= m.ih + 1, "bande de commandes sous la vidéo attendue : " + JSON.stringify([m.frame, m.band]));
       check(m.title && m.artist && m.more.length === 1 && m.more[0] === "Autre vidéo", "titre, artiste et « Autre vidéo » attendus dans la bande : " + JSON.stringify(m));
-      check(m.play && Math.abs(m.play.w - 72) <= 1 && Math.abs(m.play.h - 72) <= 1, "bouton lecture-pause de 72 px attendu : " + JSON.stringify(m.play));
+      check(m.play && Math.abs(m.play.w - 66) <= 1 && Math.abs(m.play.h - 66) <= 1, "bouton lecture-pause rond de 66 px attendu : " + JSON.stringify(m.play));
       check(m.bulbs > 20 && m.dims > 0 && m.anim === "bulbBlink" && m.dur === "1.2s", "ampoules du cadre vidéo absentes : " + JSON.stringify([m.bulbs, m.dims, m.anim, m.dur]));
     }
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -770,6 +816,7 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
       who: w.innerText.trim(), whoVis: !w.hidden && w.getBoundingClientRect().width > 0, av: av ? r(av) : null, avFont: av ? parseFloat(getComputedStyle(av).fontSize) : 0,
       band: r(document.querySelector("#pl-band")), sh: document.querySelector("#player").scrollHeight, ih: innerHeight,
       playMid: (r(play).l + r(play).r) / 2, iw: innerWidth,
+      slider: !!document.querySelector('#pl-band .pvtrk[role="slider"]'), playAfterTitle: r(play).l > r(left).r + 20,
     };
   });
   check(m.title === "Le Lion est mort ce soir" && m.artist === "Pow Wow", "titre/artiste attendus dans la bande : " + m.title + " / " + m.artist);
@@ -777,7 +824,7 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
   check(m.stacked && m.leftAlign && m.tf >= 22 && m.af >= 16, "titre et artiste empilés, alignés à gauche, tailles lisibles (≥ 22 px / ≥ 16 px) attendus : " + JSON.stringify(m));
   check(m.gap >= 24, "au moins 24 px entre le bloc titre/artiste et les commandes attendus : " + m.gap);
   check(m.whoVis && m.who.length > 0 && m.av && Math.abs(m.av.w - 32) <= 1 && Math.abs(m.av.h - 32) <= 1 && m.avFont >= 14, "avatar de la pastille (32 px, initiale lisible) attendu : " + JSON.stringify(m));
-  check(Math.abs(m.playMid - m.iw / 2) <= 1, "commandes centrées attendues : " + m.playMid);
+  check(m.slider && m.playAfterTitle, "barre de défilement et bouton lecture après le titre attendus dans la bande : " + JSON.stringify([m.slider, m.playAfterTitle]));
   check(m.sh <= m.ih + 1 && m.band.b <= m.ih + 1, "cadre + bande doivent tenir sans défilement à 1280×800");
   await ctx.close();
   // fenêtre étroite de PC (sans écran tactile) : mise en page ordinateur, pas d'écran « Tourne ton téléphone »
@@ -878,7 +925,8 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
         title: t.innerText, artist: a.innerText, tf: parseFloat(getComputedStyle(t).fontSize), af: parseFloat(getComputedStyle(a).fontSize),
         stacked: R(a).t >= R(t).b - 1, leftAlign: Math.abs(R(t).l - R(a).l) <= 1,
         gap: R(ctl).l - R(tit).r,
-        ctlOk: ctl.querySelectorAll("[data-yc]").length === 3,
+        ctlOk: ctl.querySelectorAll("[data-yc]").length === 1 && !!document.querySelector('#pl-bar .pl-play'),
+        slider: !!document.querySelector('#pl-bar .pvtrk[role="slider"]') && !!document.querySelector('#pl-bar .pvsc'),
         whoVis: !who.hidden && who.getBoundingClientRect().width > 0 && who.innerText.trim().length > 0,
         moreTxt: more.innerText.trim(), moreVis: more.getBoundingClientRect().width > 0,
         titleIn: R(t).l >= R(bar).l && R(t).r <= R(bar).r,
@@ -886,7 +934,7 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
     });
     check(pcBar.title.length > 0 && pcBar.artist.length > 0 && pcBar.stacked && pcBar.leftAlign && pcBar.tf >= 22 && pcBar.af >= 16, "barre PC : titre et artiste empilés, alignés à gauche, lisibles (≥ 22 / ≥ 16 px) attendus : " + JSON.stringify(pcBar));
     check(pcBar.gap >= 24 && pcBar.titleIn, "barre PC : au moins 24 px entre titre/artiste et les commandes attendus : " + JSON.stringify(pcBar));
-    check(pcBar.ctlOk && pcBar.whoVis && pcBar.moreVis && pcBar.moreTxt === "Autre vidéo", "barre PC : commandes, pastille du chanteur et « Autre vidéo » attendus : " + JSON.stringify(pcBar));
+    check(pcBar.ctlOk && pcBar.slider && pcBar.whoVis && pcBar.moreVis && pcBar.moreTxt === "Autre vidéo", "barre PC : bouton lecture, barre de défilement, pastille du chanteur et « Autre vidéo » attendus : " + JSON.stringify(pcBar));
     // la fenêtre « Autre vidéo » reste visible et utilisable en plein écran
     await page.click("#pl-bar [data-ytmore]");
     await page.waitForSelector("#pl-more:not([hidden])");
@@ -972,8 +1020,8 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
     check((await page.locator("[data-ytfs]").count()) === 0, "aucun bouton ⛶ ne doit rester en mode télé");
     await page.keyboard.press("ArrowDown"); // ouvre le menu du bas
     await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu télé ouvert");
-    const tvm = await page.evaluate(() => ({ tit: getComputedStyle(document.querySelector("#pl-bar .pvtit")).display, song: getComputedStyle(document.querySelector("#pl-bar .pvsong")).display }));
-    check(tvm.tit === "none" && tvm.song !== "none", "barre télé : « Titre · Artiste » sur une ligne, pas de bloc empilé : " + JSON.stringify(tvm));
+    const tvm = await page.evaluate(() => ({ tit: getComputedStyle(document.querySelector("#pl-bar .pvtit")).display, title: document.querySelector("#pl-bt").textContent, artist: document.querySelector("#pl-ba").textContent }));
+    check(tvm.tit !== "none" && tvm.title.length > 0 && tvm.artist.length > 0, "barre télé : titre et artiste attendus dans le bloc titre : " + JSON.stringify(tvm));
     for (const vp of [{ width: 960, height: 540 }, { width: 1280, height: 720 }]) {
       await page.setViewportSize(vp);
       await page.waitForTimeout(250);
@@ -1821,8 +1869,8 @@ test("Jeu : points (chanter, découverte), carte avant la vidéo, carte « Défi
   check(await page.locator("#player").isHidden(), "la vidéo ne doit pas encore démarrer avant « C'est parti »");
   await page.click('.gcard [data-gv="ok"]');
   await page.waitForSelector("#player:not([hidden])");
-  const defPill = await page.evaluate(() => { const e = document.querySelector("#pl-frame .pvdefi"); return { hidden: e.hidden, txt: e.querySelector(".pvdefi-t").textContent }; });
-  check(!defPill.hidden && defPill.txt === "Défi : " + cur.defi, "rappel du défi attendu dans le lecteur : " + JSON.stringify(defPill));
+  const defPill = await page.evaluate(() => { const e = document.querySelector("#pl-frame .pvdefi"); return { hidden: e.hidden, lab: e.querySelector(".pvdefi-lab").textContent, txt: e.querySelector(".pvdefi-t").textContent }; });
+  check(!defPill.hidden && defPill.lab === "★ Défi" && defPill.txt === cur.defi, "rappel du défi (étiquette « ★ Défi » puis texte) attendu dans le lecteur : " + JSON.stringify(defPill));
   await playerReady(page);
   p = await partyOf(page);
   check(p.cur.committed === true && p.game.last === "defi" && p.game.seenDefis.scene.length === 1 && p.game.nb === 1, "défi et last validés au démarrage réel de la vidéo : " + JSON.stringify(p.game));
@@ -3023,9 +3071,10 @@ test("Jeu : roue et annonces — aucun confetti dans le lecteur, rappel du défi
     confetti: document.querySelectorAll("#player .confetti").length,
     screens: document.querySelectorAll("#player #ggain, #player .gpodium, #player .anno-stage, #player .podium").length,
     defi: document.querySelector("#player .pvdefi:not([hidden]) .pvdefi-t").textContent,
+    lab: document.querySelector("#player .pvdefi:not([hidden]) .pvdefi-lab").textContent,
   }));
   check(inside.confetti === 0 && inside.screens === 0, "aucun confetti ni écran du jeu dans #player : " + JSON.stringify(inside));
-  check(inside.defi === "Défi : " + cur.defi, "rappel du défi attendu dans le lecteur : " + JSON.stringify(inside));
+  check(inside.lab === "★ Défi" && inside.defi === cur.defi, "rappel du défi attendu dans le lecteur : " + JSON.stringify(inside));
   await closePlayerSafe(page);
   await ctx.close();
 });
@@ -3645,25 +3694,26 @@ test("Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécom
   const opened = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, vis: getComputedStyle(e).visibility }; };
     return {
-      bar: r("#pl-bar"), frame: r("#pl-frame"), video: r("#player .pl-video"), song: document.querySelector(".pvsong").innerText.trim(),
+      bar: r("#pl-bar"), frame: r("#pl-frame"), video: r("#player .pl-video"), title: document.querySelector("#pl-bt").textContent, artist: document.querySelector("#pl-ba").textContent,
       active: (document.activeElement && (document.activeElement.getAttribute("aria-label") || document.activeElement.textContent) || "").trim(),
       links: [...document.querySelectorAll("#pl-bar [data-ytmore]")].map((e) => e.innerText.trim()),
       seek: document.querySelectorAll("#player .pl-seek, #player input[type=range]").length,
+      slider: document.querySelectorAll('#pl-bar .pvtrk[role="slider"]').length,
       btns: [...document.querySelectorAll("#pl-bar .pvctl [data-yc]")].map((e) => e.getAttribute("aria-label")),
       defi: document.querySelector("#pl-frame .pvdefi").hidden,
     };
   });
   check(opened.bar.vis === "visible" && opened.bar.t >= opened.frame.t && opened.bar.b <= opened.frame.b, "barre du menu dans le cadre attendue : " + JSON.stringify([opened.bar, opened.frame]));
   check(opened.bar.l >= opened.video.l + 15.5 && opened.bar.r <= opened.video.r - 15.5 && opened.bar.b <= opened.video.b - 15.5 && opened.bar.l >= opened.frame.l + 47, "barre posée DANS la vidéo avec 16 px de marge, sans toucher les ampoules : " + JSON.stringify([opened.bar, opened.video, opened.frame]));
-  check(opened.song === titre + " · " + artiste, "« Titre · Artiste » attendu au centre : " + opened.song);
+  check(opened.title === titre && opened.artist === artiste, "titre et artiste attendus dans la barre : " + JSON.stringify([opened.title, opened.artist]));
   check(opened.links.length === 1 && opened.links[0] === "Autre vidéo", "lien « Autre vidéo » attendu : " + JSON.stringify(opened.links));
-  check(opened.seek === 0, "pas de barre d'avancement attendue sur la télé");
+  check(opened.seek === 0 && opened.slider === 1, "barre de défilement attendue sur la télé (sans l'ancien curseur) : " + JSON.stringify([opened.seek, opened.slider]));
   check(opened.defi === true, "pastille « Défi » masquée sans défi attendue");
-  check(opened.btns.length === 3 && opened.btns.includes("Pause") && opened.btns.includes("Reculer de 10 secondes") && opened.btns.includes("Avancer de 10 secondes"), "−10 s / lecture-pause / +10 s attendus : " + JSON.stringify(opened.btns));
+  check(opened.btns.length === 1 && opened.btns.includes("Pause"), "seul le bouton lecture-pause attendu (plus de −10 s / +10 s) : " + JSON.stringify(opened.btns));
   check(opened.active === "Pause", "bouton lecture-pause sélectionné à l'ouverture du menu : " + opened.active);
-  // flèche bas : la sélection passe au bouton suivant
+  // flèche bas : la sélection passe au bouton suivant (« Autre vidéo »)
   await page.keyboard.press("ArrowDown");
-  check(/Avancer de 10 secondes/.test(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute("aria-label") || "")), "flèche bas : bouton suivant attendu");
+  check(/Autre vidéo/.test(await page.evaluate(() => document.activeElement && (document.activeElement.getAttribute("aria-label") || document.activeElement.textContent) || "")), "flèche bas : bouton suivant attendu");
   // Retour : ferme le menu puis, une deuxième fois, le lecteur
   await page.evaluate(() => window.__back());
   await page.waitForTimeout(80);
