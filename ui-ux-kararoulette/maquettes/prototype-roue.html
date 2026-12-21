@@ -304,6 +304,7 @@
   const showWheel = wheel.querySelector('.show-wheel');
   const labels = ['A · Showtime', 'B · Disco', 'C · Karaoké Live'];
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const fragmentVariant = /^#variant=([ABC])$/;
   let current = 0;
   let stopTimer;
 
@@ -361,7 +362,14 @@
     document.querySelector('#variant-label span').textContent = labels[current];
     const url = new URL(location.href);
     url.searchParams.set('variant', variant);
-    try { history.replaceState(null, '', url); } catch { /* En file://, la sélection reste sur la page. */ }
+    if (fragmentVariant.test(url.hash)) url.hash = '';
+    try {
+      history.replaceState(null, '', url);
+    } catch {
+      // En file://, changer seulement le fragment sans recharger la page.
+      const hash = `#variant=${variant}`;
+      if (location.hash !== hash) location.replace(hash);
+    }
   }
 
   document.querySelector('#variant-prev').addEventListener('click', () => show(current - 1));
@@ -384,7 +392,7 @@
     stopTimer = setTimeout(stop, 3060);
   });
   motion.addEventListener('change', stop);
-  const initial = new URL(location.href).searchParams.get('variant');
+  const initial = fragmentVariant.exec(location.hash)?.[1] ?? new URL(location.href).searchParams.get('variant');
   show(Math.max(0, plates.findIndex(plate => plate.dataset.plate === initial)));
 </script>
 </body>
