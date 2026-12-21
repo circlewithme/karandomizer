@@ -3873,10 +3873,10 @@ function onFsChange(){
   fitPlayer();if(P.hidden||!yt)return;
   if(left&&playerLay()==='phone'){
     fsExitUntil=Date.now()+2000;
-    lockLand(true).then(()=>{if(!P.hidden&&yt){syncLay();placeVideoBulbs()}});
+    lockLand(true).then(()=>{if(!P.hidden&&yt){syncLay();placeVideoBulbs();pvNarrow()}});
     return;
   }
-  syncLay();placeVideoBulbs();
+  syncLay();placeVideoBulbs();pvNarrow();
 }
 document.addEventListener('fullscreenchange',onFsChange);
 document.addEventListener('webkitfullscreenchange',onFsChange);
@@ -3900,7 +3900,7 @@ function playerWhoHTML(cls){if(yt&&yt.whoPerson)return '<span class="tagpill has
 function playerDefi(){return yt&&yt.fromDraw&&yt.defi?yt.defi:''}
 const CONFETTI='<span class="confetti c-a" style="left:4%;top:10%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:30%;width:12px;height:12px"></span><span class="confetti c-c" style="left:14%;top:54%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:6%;top:72%;width:12px;height:12px"></span><span class="confetti c-a round" style="left:12%;top:88%;width:12px;height:12px"></span><span class="confetti c-a" style="left:82%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:90%;top:24%;width:12px;height:12px"></span><span class="confetti c-c round" style="left:94%;top:46%;width:10px;height:10px"></span><span class="confetti c-d" style="left:84%;top:62%;width:16px;height:8px;transform:rotate(-16deg)"></span><span class="confetti c-a round" style="left:91%;top:80%;width:12px;height:12px"></span>';
 // menu bas du téléphone couché (s'ouvre et se ferme au toucher, se referme seul)
-function pMenu(on){const P=$('#player');if(playerLay()!=='phone'||!yt||!yt.vid){P.classList.remove('menu');return}P.classList.toggle('menu',!!on);clearTimeout(pMenuT);if(on)pMenuT=setTimeout(()=>{if(yt&&yt.vid&&!yt.more&&playerLay()==='phone')pMenu(false)},7000)}
+function pMenu(on){const P=$('#player');if(playerLay()!=='phone'||!yt||!yt.vid){P.classList.remove('menu');return}P.classList.toggle('menu',!!on);clearTimeout(pMenuT);if(on)pMenuT=setTimeout(()=>{if(yt&&yt.vid&&!yt.more&&!pvDrag&&playerLay()==='phone')pMenu(false)},7000)}
 // barre de l'ordinateur en plein écran : s'ouvre au mouvement de la souris ou au clic, se referme seule après ~4 s
 // sans mouvement (jamais pendant qu'on la survole)
 let pcMenuT=null,pcBarHover=false;
@@ -3928,7 +3928,6 @@ function syncLay(){
   if(!pcFs){clearTimeout(pcMenuT);pcBarHover=false}
   if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
   else if(!rot&&rotPaused){rotPaused=false;ytControl('play')}
-  pvNarrow();
 }
 function ytMine(s){if(s.id&&songs[s.id])return s.id;const k=songKey(s),m=all().find(x=>songKey(x)===k);return m?m.id:''}
 // l'écran (la télé) ne se met pas en veille pendant une chanson
@@ -3946,6 +3945,7 @@ function openPlayer(s,fromDraw){
   fitPlayer();enterFull(pb);
   if(yt.vid&&playerLay()==='phone')lockLand(true);
   renderPlayer();
+  pvNarrow();
   if(isTvUi()){try{pb.focus({preventScroll:true})}catch(e){}}
   else{const x=pb.querySelector('.pl-x');if(x)try{x.focus({preventScroll:true})}catch(e){}}
   if(!yt.list&&ytKey())ytFind();
@@ -3986,7 +3986,7 @@ function ytHello(){
   clearInterval(ytP.hello);ytP.hello=setInterval(()=>{if(ytP.ready||++n>60){clearInterval(ytP.hello);return}ytPost({event:'listening'});ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError'])},250);
 }
 function ytBar(){
-  const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;pvNarrow();
+  const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;const wasHidden=b.hidden;b.hidden=!ytP.ready;if(wasHidden&&!b.hidden)pvNarrow();
   const playing=ytP.state===1||ytP.state===3;
   document.querySelectorAll('#player [data-yc="play"]:not(.pl-cover)').forEach(pb=>{
     const u=pb.querySelector('use');if(u)u.setAttribute('href',playing?'#i-pause':'#i-play');
@@ -4152,8 +4152,8 @@ function renderPlayer(){
   placeVideoBulbs();
   ytBar();
 }
-window.addEventListener('resize',()=>{if($('#player').hidden)return;fitPlayer();syncLay();placeVideoBulbs()});
-window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTimeout(()=>{syncLay();placeVideoBulbs()},60)});
+window.addEventListener('resize',()=>{if($('#player').hidden)return;fitPlayer();syncLay();pvNarrow();placeVideoBulbs()});
+window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTimeout(()=>{syncLay();pvNarrow();placeVideoBulbs()},60)});
 function closePlayer(){
   const b=$('#player');if(b.hidden||b.classList.contains('closing'))return;
   exitFull();
@@ -4204,12 +4204,22 @@ function pvEnd(e){
   if(!(dur>0)||!yt||!yt.vid){ytBar();return}
   ytP.cur=t;ytSeek(t);ytCmd('seekTo',[t,true]);ytBar();
 }
+function pvCancel(e){
+  if(!pvDrag||(e&&e.pointerId!==undefined&&e.pointerId!==pvDrag.id))return;
+  const trk=pvDrag.trk,id=pvDrag.id;
+  pvDrag=null;
+  trk.classList.remove('drag');
+  try{trk.releasePointerCapture(id)}catch(x){}
+  if(playerLay()==='phone')pMenu(true);
+  if(pcFsOn())pcMenu(true);
+  ytBar();
+}
 document.querySelectorAll('#player .pvtrk').forEach(trk=>{
   trk.addEventListener('pointerdown',e=>pvStart(trk,e));
   trk.addEventListener('pointermove',pvMove);
   trk.addEventListener('pointerup',pvEnd);
-  trk.addEventListener('pointercancel',pvEnd);
-  trk.addEventListener('lostpointercapture',()=>{if(pvDrag&&pvDrag.trk===trk)pvEnd()});
+  trk.addEventListener('pointercancel',pvCancel);
+  trk.addEventListener('lostpointercapture',()=>{if(pvDrag&&pvDrag.trk===trk)pvCancel()});
   trk.addEventListener('keydown',e=>{
     if(!yt||!yt.vid||!(ytP.dur>0))return;
     if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');return}
