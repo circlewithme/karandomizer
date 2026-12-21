@@ -849,13 +849,17 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pl-more .row2{display:flex;gap:var(--space-2);flex-wrap:wrap}
 .pl-msg{position:absolute;left:50%;top:var(--space-4);transform:translateX(-50%);z-index:9;max-width:min(90vw,640px);padding:var(--space-2) var(--space-4);border-radius:var(--radius-full);background:color-mix(in srgb,var(--neutral-950) 85%,transparent);color:var(--accent);text-align:center;font-weight:600;pointer-events:none}
 .pl-msg:empty{display:none}
-/* télé : la vidéo la plus grande possible dans son cadre d'ampoules ; barre en bas du cadre au menu */
+/* télé : cadre d'ampoules collé aux quatre bords de l'écran, vidéo 16:9 la plus grande possible centrée ;
+   barre et pastille du défi alignées sur la vidéo, dans les marges de sécurité (48 px / 28 px) */
 .player[data-lay=tv]{align-items:center;justify-content:center}
 .player[data-lay=tv] .pl-stage{flex:1;justify-content:center}
-.player[data-lay=tv] .pl-frame{width:min(calc(100vw - var(--layout-tv-safe) * 2),calc((var(--pl-vh,100dvh) - var(--layout-tv-safe-y) * 2 - var(--space-8)) * 16 / 9 + var(--space-8)))}
-/* télé : la barre est posée DANS la vidéo (cadre 32 px + 16 px de marge), sans toucher les ampoules ;
-   deux lignes (#63) : titre/artiste, lecture, pastille et « Autre vidéo » au-dessus, temps + barre de défilement + durée en dessous */
-.player[data-lay=tv] .pvbar{left:calc(var(--space-6) + var(--space-4));right:calc(var(--space-6) + var(--space-4));bottom:calc(var(--space-6) + var(--space-4));display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"title ctl right" "sc sc sc";column-gap:var(--space-5);row-gap:var(--space-3);height:auto;align-items:center;padding:var(--space-3) var(--space-4)}
+.player[data-lay=tv] .pl-frame{--pl-vw:min(calc(100vw - var(--space-4)),calc((var(--pl-vh,100dvh) - var(--space-4)) * 16 / 9));--pv-inset:max(var(--layout-tv-safe),calc((100vw - var(--pl-vw)) / 2 + var(--space-4)));display:flex;align-items:center;justify-content:center;padding:var(--space-2);width:100vw;height:var(--pl-vh,100dvh);border-radius:0;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--brand) 30%,var(--neutral-900)) 0%,transparent 62%),repeating-linear-gradient(90deg,var(--neutral-900) 0 56px,color-mix(in srgb,var(--neutral-800) 85%,var(--neutral-900)) 56px 112px)}
+.player[data-lay=tv] .pl-frame:not(.on){display:none}
+.player[data-lay=tv] .pl-video{width:var(--pl-vw);height:auto;max-width:100%;aspect-ratio:16/9;flex:none}
+.player[data-lay=tv] .bulbs .bulb{width:var(--space-2);height:var(--space-2)}
+/* télé : barre posée DANS la vidéo, à 16 px de ses bords ; deux lignes (#63) : titre/artiste, lecture,
+   pastille et « Autre vidéo » au-dessus, temps + barre de défilement + durée en dessous */
+.player[data-lay=tv] .pvbar{left:var(--pv-inset);right:var(--pv-inset);bottom:max(var(--layout-tv-safe-y),calc(var(--space-2) + (var(--pl-vh,100dvh) - var(--space-4) - var(--pl-vw) * 9 / 16) / 2 + var(--space-4)));display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"title ctl right" "sc sc sc";column-gap:var(--space-5);row-gap:var(--space-3);height:auto;align-items:center;padding:var(--space-3) var(--space-4)}
 .player[data-lay=tv] .pvbar>.pvtit{grid-area:title;max-width:none}
 .player[data-lay=tv] .pvbar>.pvctl{grid-area:ctl;justify-self:end}
 .player[data-lay=tv] .pvbar>.pvright{grid-area:right;justify-self:end}
@@ -868,7 +872,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=tv] .pvsc{gap:var(--space-3)}
 .player[data-lay=tv] .pvt{min-width:44px;font-size:15px;padding:0 var(--space-2)}
 .player[data-lay=tv] .pvtrk{height:var(--target-tv)}
-.player[data-lay=tv] .pvdefi{top:calc(var(--space-6) + 72px);left:calc(var(--space-6) + var(--space-4))}
+.player[data-lay=tv] .pvdefi{top:calc(var(--space-2) + 72px + (var(--pl-vh,100dvh) - var(--space-4) - var(--pl-vw) * 9 / 16) / 2);left:var(--pv-inset)}
 .player[data-lay=tv] .pvmore{min-height:var(--target-tv);font-size:15px;padding:0 var(--space-4)}
 .player[data-lay=tv] .pvright .tagpill{font-size:15px;min-height:40px;max-width:200px}
 .player[data-lay=tv] .pvright .tagpill .av{width:30px;height:30px}

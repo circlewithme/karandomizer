@@ -665,8 +665,8 @@ function placeVideoBulbs(){
   watchPlayerFrame();
   [...f.children].forEach(c=>{if(c.classList&&c.classList.contains('bulb'))c.remove()});
   const pad=parseFloat(getComputedStyle(f).paddingLeft)||0,W=f.offsetWidth-pad,H=f.offsetHeight-pad;if(W<2||H<2)return;
-  const phone=typeof playerLay==='function'&&playerLay()==='phone';
-  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,phone?8:16,pad/2));
+  const tight=typeof playerLay==='function'&&(playerLay()==='phone'||playerLay()==='tv');
+  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,tight?8:16,pad/2));
 }
 /* l'extrait de 30 s se lance tout seul après le tirage (sans bouton visible sur le résultat) */
 function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';playExtract(t)}
@@ -4625,23 +4625,35 @@ if(app){
       if(!S.hidden)return;                                   // saisie télé ouverte : elle a la main
       if(P.hidden||!yt||!yt.vid)return;
       if(e.key==='Escape')return;
-      // touches multimédia de la télécommande (si elle en a) : lecture/pause et ±10 s sans ouvrir le menu
+      // en disposition télé, la barre s'affiche à CHAQUE touche (sans voler le focus tant qu'on ne navigue pas avec ▲▼)
       const mk={MediaPlayPause:'play',MediaPlay:'play',MediaPause:'play',MediaFastForward:'fwd',MediaTrackNext:'fwd',MediaRewind:'back',MediaTrackPrevious:'back'}[e.key];
-      if(mk){e.preventDefault();ytControl(mk);if(menuOn()&&!yt.more)menu(true,false);return}
+      if(mk){e.preventDefault();ytControl(mk);if(!yt.more)menu(true,false);return}
       const ok=e.key==='Enter'||e.keyCode===13||e.keyCode===23;
-      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');if(menuOn()&&!yt.more)menu(true,false);return}
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');if(!yt.more)menu(true,false);return}
       if(!menuOn()){
-        if(ok&&(e.key==='Enter'||e.keyCode===13)){e.preventDefault();e.stopPropagation();ytControl('play');return}  // menu fermé : OK = pause/lecture
-        if(ok){e.preventDefault();e.stopPropagation();ytControl('play');return}
-        e.preventDefault();e.stopPropagation();menu(true,true);return          // menu caché : n'importe quelle touche l'ouvre
+        if(ok){e.preventDefault();e.stopPropagation();ytControl('play');if(!yt.more)menu(true,false);return}
+        e.preventDefault();e.stopPropagation();menu(true,true);return          // menu caché : n'importe quelle autre touche l'ouvre
       }
       if(menuOn()&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
         const bs=tvBtns();if(bs.length>1){e.preventDefault();e.stopPropagation();const a=document.activeElement,i=bs.indexOf(a),j=i<0?0:(i+(e.key==='ArrowDown'?1:bs.length-1))%bs.length;try{bs[j].focus({preventScroll:true})}catch(x){}return}
       }
-      if(e.key==='Enter'||e.keyCode===13)return;             // menu ouvert : OK active le bouton sélectionné
+      if(e.key==='Enter'||e.keyCode===13){
+        const a=document.activeElement, onBtn=a&&a.closest&&a.closest('#pl-bar button,#pl-bar a,#pl-more button,#pl-more a,#pl-more input');
+        if(onBtn)return;                                     // bouton du menu sélectionné : OK l'active (comportement par défaut)
+        e.preventDefault();e.stopPropagation();ytControl('play');if(!yt.more)menu(true,false);return; // menu ouvert sans bouton sélectionné : OK = lecture/pause
+      }
       if(e.keyCode===23){e.preventDefault();e.stopPropagation();const a=document.activeElement;if(a&&a.click)a.click();return}
       if(!yt.more)menu(true,false);                                             // menu ouvert : on repousse la fermeture automatique
     },true);
+    // télé dans un navigateur : un mouvement de souris (au-delà d'un petit seuil) ou un clic dans le lecteur montre la barre
+    let tvMx=null,tvMy=null;
+    P.addEventListener('mousemove',e=>{
+      if(P.hidden||!yt||!yt.vid||yt.more)return;
+      if(tvMx===null){tvMx=e.clientX;tvMy=e.clientY;return}
+      if(Math.hypot(e.clientX-tvMx,e.clientY-tvMy)<6)return;
+      tvMx=e.clientX;tvMy=e.clientY;menu(true,false);
+    });
+    P.addEventListener('pointerdown',()=>{if(!P.hidden&&yt&&yt.vid&&!yt.more)menu(true,false)});
     // bouton « retour » : d'abord la liste des vidéos, puis le menu, puis le lecteur
     tvBack=()=>{
       if(!yt)return false;

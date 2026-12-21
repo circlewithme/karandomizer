@@ -3680,8 +3680,8 @@ test("Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécom
   await page.keyboard.press("Enter");
   await until(async () => (await ytGet(page)).st === 1, 3000, "OK lance la vidéo");
   await until(async () => (await page.locator(".pl-cover").getAttribute("data-mode")) === "play", 9000, "vitre de lecture");
-  check(!(await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))), "menu fermé attendu après le lancement");
-  // OK (menu fermé) = pause, rideau « En pause » avec « Reprendre »
+  check(await page.evaluate(() => { const P = document.querySelector("#player"), b = document.querySelector("#pl-bar"), cs = getComputedStyle(b); return P.classList.contains("menu") && cs.visibility === "visible" && parseFloat(cs.opacity) > 0.9; }), "OK lance la vidéo et affiche la barre");
+  // OK avec la barre ouverte mais aucun bouton sélectionné = pause, rideau « En pause » avec « Reprendre »
   await page.keyboard.press("Enter");
   await until(async () => (await page.locator(".pl-cover").getAttribute("data-mode")) === "pause", 3000, "rideau « En pause »");
   const pz = (await page.locator(".pl-cover").innerText()).trim();
@@ -3689,13 +3689,13 @@ test("Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécom
   await page.keyboard.press("Enter");
   await until(async () => (await ytGet(page)).st === 1, 3000, "reprise en lecture");
   await until(async () => (await page.locator(".pl-cover").getAttribute("data-mode")) === "play", 3000, "vitre de lecture après reprise");
-  // flèches gauche / droite = ±10 s sans ouvrir le menu
+  // flèches gauche / droite = ±10 s ET la barre reste ouverte
   await page.keyboard.press("ArrowRight");
   await until(async () => (await ytGet(page)).t === 10, 3000, "flèche droite = +10 s");
   await page.keyboard.press("ArrowLeft");
   await until(async () => (await ytGet(page)).t === 0, 3000, "flèche gauche = −10 s");
-  check(!(await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))), "±10 s ne doivent pas ouvrir le menu");
-  // une touche ouvre le menu bas (dans le cadre) : −10 s / lecture-pause / +10 s, titre · artiste, Autre vidéo ; pas de barre d'avancement
+  check(await page.evaluate(() => document.querySelector("#player").classList.contains("menu")), "±10 s laissent la barre affichée");
+  // une touche ouvre le menu bas (dans la vidéo) : lecture-pause, titre · artiste, Autre vidéo ; barre de défilement
   await page.keyboard.press("ArrowDown");
   await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu ouvert par la télécommande");
   const opened = await page.evaluate(() => {
@@ -3747,6 +3747,9 @@ test("Mode télé : lecteur à 1812×895 — cadre entier, barre à chaque touch
     const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
     route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
   });
+  await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } }; });
+  await page.reload();
+  await page.waitForSelector("#screen");
   // bandeau d'aperçu Netlify visible (comme sur une adresse *.netlify.app) et faux tiroir Netlify injecté sur les aperçus
   await page.evaluate(() => {
     const b = document.querySelector("#preview-bar");
@@ -3769,29 +3772,44 @@ test("Mode télé : lecteur à 1812×895 — cadre entier, barre à chaque touch
   await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "start", 4000, "rideau « Prêt ? »");
   const geo = await page.evaluate(() => {
     const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-    const f = r("#pl-frame"), pv = r("#preview-bar");
-    return { iw: innerWidth, ih: innerHeight, lay: document.querySelector("#player").dataset.lay, frame: f, video: r("#player .pl-video"), pv };
+    const f = r("#pl-frame"), pv = r("#preview-bar"), v = r("#player .pl-video");
+    const bulbs = [...document.querySelectorAll("#pl-frame > .bulb")].map((e) => e.getBoundingClientRect());
+    return { iw: innerWidth, ih: innerHeight, lay: document.querySelector("#player").dataset.lay, frame: f, video: v, pv, bulbs: bulbs.length, bx: Math.min(...bulbs.map((b) => b.left)), bxr: Math.max(...bulbs.map((b) => b.right)), by: Math.min(...bulbs.map((b) => b.top)), byr: Math.max(...bulbs.map((b) => b.bottom)) };
   });
-  check(geo.lay === "tv" && geo.frame.l >= 0 && geo.frame.r <= geo.iw + 0.5 && geo.frame.b <= geo.ih + 0.5 && geo.frame.t >= geo.pv.b - 0.5, "cadre à ampoules entier dans la fenêtre sous le bandeau d'aperçu à 1812×895 : " + JSON.stringify(geo));
-  // OK lance la lecture : la barre doit apparaître à CHAQUE appui (5 essais) et rester ouverte quand le lecteur envoie ses messages
+  check(geo.lay === "tv" && Math.abs(geo.frame.l) <= 0.5 && Math.abs(geo.frame.r - geo.iw) <= 0.5 && Math.abs(geo.frame.t - geo.pv.b) <= 0.5 && Math.abs(geo.frame.b - geo.ih) <= 0.5, "cadre à ampoules collé aux quatre bords (toute la fenêtre sous le bandeau d'aperçu) à 1812×895 : " + JSON.stringify(geo));
+  check(geo.bulbs > 20 && geo.bx <= 1 && geo.bxr >= geo.iw - 1 && geo.by <= geo.pv.b + 1 && geo.byr >= geo.ih - 1, "ampoules le long des quatre bords de l'écran à 1812×895 : " + JSON.stringify([geo.bulbs, geo.bx, geo.bxr, geo.by, geo.byr]));
+  check(Math.abs(geo.video.w / geo.video.h - 16 / 9) < 0.02 && geo.video.l >= geo.frame.l + 4 && geo.video.r <= geo.frame.r - 4 && geo.video.t >= geo.frame.t + 4 && geo.video.b <= geo.frame.b - 4, "vidéo 16:9 entière dans le cadre plein écran : " + JSON.stringify([geo.video, geo.frame]));
+  // OK sur le rideau lance la lecture ET ouvre la barre ; ensuite chaque essai repart de la barre fermée (Retour)
   await page.keyboard.press("Enter");
   await until(async () => { const c = await page.locator("#player .pl-cover").getAttribute("data-mode"); return c === "play" || c === "go"; }, 6000, "lecture lancée au OK");
   await page.waitForTimeout(300);
-  let opened = 0, stayed = 0;
-  for (let i = 0; i < 5; i++) {
-    await page.evaluate(() => document.querySelector("#player").classList.remove("menu"));
-    await page.waitForTimeout(80);
-    await page.keyboard.press("ArrowDown");
-    await page.waitForTimeout(120);
-    const vis = await page.evaluate(() => { const b = document.querySelector("#pl-bar"), cs = getComputedStyle(b); return document.querySelector("#player").classList.contains("menu") && cs.visibility === "visible" && parseFloat(cs.opacity) > 0.9 && b.getBoundingClientRect().width > 100; });
-    if (vis) opened++;
-    await ytSet(page, { t: 25, st: 1 }); // messages du lecteur, comme la vraie vidéo YouTube
-    await page.waitForTimeout(160);
-    const still = await page.evaluate(() => { const b = document.querySelector("#pl-bar"), cs = getComputedStyle(b); return document.querySelector("#player").classList.contains("menu") && cs.visibility === "visible" && parseFloat(cs.opacity) > 0.9; });
-    if (still) stayed++;
-  }
-  check(opened === 5, "la barre télé doit apparaître à chaque appui de touche (5 essais) : " + opened + "/5");
-  check(stayed === 5, "la barre télé doit rester ouverte quand le lecteur envoie ses messages (5 essais) : " + stayed + "/5");
+  const barShown = () => page.evaluate(() => { const P = document.querySelector("#player"), b = document.querySelector("#pl-bar"), cs = getComputedStyle(b), r = b.getBoundingClientRect(); return P.classList.contains("menu") && cs.visibility === "visible" && parseFloat(cs.opacity) > 0.9 && r.width > 100 && r.height > 40; });
+  check(await barShown(), "OK avec la barre fermée lance la vidéo et affiche la barre");
+  const closeMenu = async () => {
+    if (await page.evaluate(() => document.querySelector("#player").classList.contains("menu"))) { await page.evaluate(() => window.__back && window.__back()); await page.waitForTimeout(100); }
+    return page.evaluate(() => !document.querySelector("#player").classList.contains("menu"));
+  };
+  const tries = [];
+  const tryOpen = async (label, act) => {
+    const closed = await closeMenu();
+    await page.waitForTimeout(60);
+    await act();
+    await page.waitForTimeout(180);
+    tries.push({ label, closed, shown: await barShown() });
+  };
+  await tryOpen("ArrowLeft", () => page.keyboard.press("ArrowLeft"));
+  await tryOpen("ArrowRight", () => page.keyboard.press("ArrowRight"));
+  await tryOpen("Enter", () => page.keyboard.press("Enter"));
+  await tryOpen("ArrowDown", () => page.keyboard.press("ArrowDown"));
+  await tryOpen("ArrowUp", () => page.keyboard.press("ArrowUp"));
+  await tryOpen("MediaPlayPause", () => page.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { key: "MediaPlayPause", bubbles: true, cancelable: true }))));
+  await tryOpen("souris", async () => { await page.mouse.move(60, 200); await page.mouse.move(220, 260); });
+  await tryOpen("clic", async () => { await page.mouse.click(400, 250); });
+  check(tries.every((t) => t.closed && t.shown), "la barre télé doit s'afficher à CHAQUE essai depuis la barre fermée (◀ ▶, OK, ▲▼, touche média, souris, clic) : " + JSON.stringify(tries));
+  // messages du lecteur : la barre ouverte reste ouverte
+  const kept = [];
+  for (let i = 0; i < 5; i++) { await ytSet(page, { t: 25, st: 1 }); await page.waitForTimeout(120); kept.push(await barShown()); }
+  check(kept.every(Boolean), "la barre télé ouverte doit rester affichée quand le lecteur envoie ses messages : " + kept.join(","));
   const tvNow = await page.evaluate(() => {
     const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     const p = document.querySelector("#pl-bar .pl-play"), i = p.querySelector("svg").getBoundingClientRect(), pb = p.getBoundingClientRect();
