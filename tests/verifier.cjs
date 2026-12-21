@@ -3389,7 +3389,7 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
   check(await page.locator("#pl-more").isVisible(), "panneau « Autre vidéo » attendu après « Autre vidéo »");
   await closePlayerByEscape(page);
   // « Autre chanson » : la chanson est retirée du tirage et une autre est tirée pour la même personne
-  await page.evaluate(() => { localStorage.removeItem("karaoke-novideo"); localStorage.removeItem("karaoke-party"); localStorage.removeItem("karaoke-yt"); const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}"); for (const x of Object.values(s)) delete x.nokar; localStorage.setItem("karaoke-songs", JSON.stringify(s)); });
+  await page.evaluate(() => { localStorage.removeItem("karaoke-novideo"); localStorage.removeItem("karaoke-party"); localStorage.removeItem("karaoke-yt2"); const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}"); for (const x of Object.values(s)) delete x.nokar; localStorage.setItem("karaoke-songs", JSON.stringify(s)); });
   await page.reload();
   await page.waitForSelector("#spot");
   await page.click("#spot");
@@ -3459,8 +3459,8 @@ test("Vidéos karaoké : vidéos non intégrables ou bloquées écartées, mémo
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [
         v("aaaaaaaaaa1", "Titre (Karaoke Version)", "Sing King"),
         v("bbbbbbbbbb2", "Titre karaoké privé", "Autre"),
-        v("cccccccccc3", "Titre bloqué en France", "Autre"),
-        v("dddddddddd4", "Titre limité ailleurs", "Autre"),
+        v("cccccccccc3", "Titre bloqué en France (Karaoke Version)", "Autre"),
+        v("dddddddddd4", "Titre limité ailleurs (Karaoke Version)", "Autre"),
         v("eeeeeeeeee5", "Titre (Karaoke Version)", "Bonne Chaîne"),
       ] }) });
     });
@@ -3573,6 +3573,11 @@ test("Vidéo karaoké obligatoire : clips et lives refusés, 2e recherche pour u
     await until(async () => (await page.locator("#player iframe").count()) > 0 && /kkkkkkkkkk7/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "vidéo karaoké de la 2e recherche choisie");
     check(searches.length === 2 && /karaoke version/i.test(searches[1]), "2e recherche « karaoke version » attendue : " + JSON.stringify(searches));
     check(!/aaaaaaaaaa1|bbbbbbbbbb2/.test((await page.locator("#player iframe").getAttribute("src")) || ""), "un clip ou un live ne doit jamais être choisi");
+    // la liste mise en cache (karaoke-yt2) ne contient aucune vidéo non karaoké
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const entries = Object.values(cache);
+    check(entries.length === 1 && /kkkkkkkkkk7/.test(entries[0].pick || "") && Array.isArray(entries[0].list) && entries[0].list.length === 1, "cache karaoke-yt2 inattendu : " + JSON.stringify(cache));
+    check(entries.every((e) => (e.list || []).every((v) => /karaok/i.test(v.t || "") || /sing king/i.test(v.c || "")) && !/aaaaaaaaaa1|bbbbbbbbbb2/.test((e.list || []).map((v) => v.id).join(",") + "," + e.pick)), "le cache karaoke-yt2 ne doit contenir aucune vidéo non karaoké : " + JSON.stringify(cache));
     await ctx.close();
   }
 });

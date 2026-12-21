@@ -3773,12 +3773,13 @@ function ytId(u){if(typeof u!=='string')return'';const m=u.trim().match(/^(?:htt
 const ytWatch=id=>'https://www.youtube.com/watch?v='+id;
 const ytThumb=id=>'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg';
 const ytDec=s=>String(s||'').replace(/&(amp|quot|#39|lt|gt);/g,(m,k)=>({amp:'&',quot:'"','#39':"'",lt:'<',gt:'>'}[k]));
-let ytCache={};try{const o=JSON.parse(localStorage.getItem('karaoke-yt')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))ytCache=o}catch(e){}
-function ytSave(){try{const ks=Object.keys(ytCache);if(ks.length>400)ks.sort((a,b)=>(ytCache[a].at||0)-(ytCache[b].at||0)).slice(0,ks.length-400).forEach(k=>delete ytCache[k]);localStorage.setItem('karaoke-yt',JSON.stringify(ytCache))}catch(e){}}
+let ytCache={};try{localStorage.removeItem('karaoke-yt');const o=JSON.parse(localStorage.getItem('karaoke-yt2')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))ytCache=o}catch(e){}
+function ytSave(){try{const ks=Object.keys(ytCache);if(ks.length>400)ks.sort((a,b)=>(ytCache[a].at||0)-(ytCache[b].at||0)).slice(0,ks.length-400).forEach(k=>delete ytCache[k]);localStorage.setItem('karaoke-yt2',JSON.stringify(ytCache))}catch(e){}}
 // chaînes karaoké connues : leurs vidéos passent devant
 const YT_GOOD=/sing king|karafun|karaoké playback|karaoke playback|univers karaok|zoom karaoke|party tyme|karaoke version|stingray|lugn|sing2piano|karaoké studio|ameritz/i;
 // vraie vidéo karaoké : « karaok » dans le titre ou chaîne karaoké connue, sauf live, réaction, cover ou tuto
-const isKaraoke=v=>!!v&&!/\blive\b|reaction|cover|tuto/i.test(v.t||'')&&(/karaok/i.test(v.t||'')||YT_GOOD.test(v.c||''));
+const YT_BAD=/(?:[\(\[\-–]\s*live\b|\blive\b\s*(?:version|at|from|performance)|\breaction\b|\bcover\b|\btuto\b)/i;
+const isKaraoke=v=>!!v&&!YT_BAD.test(v.t||'')&&(/karaok/i.test(v.t||'')||YT_GOOD.test(v.c||''));
 // mémoire des chaînes (cet appareil) : +1 quand une vidéo de la chaîne est lue ou choisie, −1 quand le lecteur la refuse
 const YT_NOMSG='Aucune vidéo lisible ici : les grandes chaînes comme KaraFun interdisent l\'intégration. Cherche-la sur YouTube et colle son lien.';
 let ytChan={};try{const o=JSON.parse(localStorage.getItem('karaoke-ytchan')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))for(const k of Object.keys(o))if(k&&typeof o[k]==='number'&&o[k])ytChan[k]=o[k]}catch(e){}
@@ -3832,7 +3833,7 @@ async function ytSearch(s){
   const q=s.title+' '+(s.artist||'');
   let list=(await ytFilter(await ytQuery(q+' karaoke'))).filter(isKaraoke);
   if(!list.length)list=(await ytFilter(await ytQuery(q+' karaoke version'))).filter(isKaraoke); // une seule 2e recherche si aucun karaoké lisible
-  const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(/\blive\b|reaction|cover|tuto/i.test(v.t)?3:0)+(ytChanScore(v.c)>0?-1:ytChanScore(v.c)<0?2:0);
+  const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(ytChanScore(v.c)>0?-1:ytChanScore(v.c)<0?2:0);
   return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
 }
 let yt=null,ytShown=null,rotPaused=false,pMenuT=null;
