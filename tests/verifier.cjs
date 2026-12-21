@@ -514,6 +514,9 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
     await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu ouvert au toucher");
     check(await page.locator("#pl-bar [data-ytmore]").isVisible() && (await page.locator("#pl-bar [data-ytmore]").innerText()).trim() === "Autre vidéo", "lien « Autre vidéo » absent du menu");
     check((await page.locator("#pl-bar .pvctl [data-yc]").count()) === 1 && (await page.locator("#pl-bar .pl-play").count()) === 1, "seul le bouton lecture-pause est attendu dans la barre");
+    const pvIcon = (sel) => page.evaluate((s) => { const b = document.querySelector(s), i = b.querySelector("svg"), rb = b.getBoundingClientRect(), ri = i.getBoundingClientRect(); return { dx: +(((ri.left + ri.right) - (rb.left + rb.right)) / 2).toFixed(2), dy: +(((ri.top + ri.bottom) - (rb.top + rb.bottom)) / 2).toFixed(2) }; }, sel);
+    const iphone = await pvIcon("#pl-bar .pl-play");
+    check(Math.abs(iphone.dx) <= 1 && Math.abs(iphone.dy) <= 1, "icône du bouton lecture centrée dans le disque (téléphone) : " + JSON.stringify(iphone));
     // lecture / pause par le bouton principal
     await page.click('#pl-bar [data-yc="play"]');
     await until(async () => (await ytGet(page)).st === 2, 3000, "pause par le bouton principal");
@@ -817,6 +820,7 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
       band: r(document.querySelector("#pl-band")), sh: document.querySelector("#player").scrollHeight, ih: innerHeight,
       playMid: (r(play).l + r(play).r) / 2, iw: innerWidth,
       slider: !!document.querySelector('#pl-band .pvtrk[role="slider"]'), playAfterTitle: r(play).l > r(left).r + 20,
+      playIcon: (() => { const i = play.querySelector("svg").getBoundingClientRect(), b = r(play); return { dx: +(((i.left + i.right) - (b.l + b.r)) / 2).toFixed(2), dy: +(((i.top + i.bottom) - (b.t + b.b)) / 2).toFixed(2) }; })(),
     };
   });
   check(m.title === "Le Lion est mort ce soir" && m.artist === "Pow Wow", "titre/artiste attendus dans la bande : " + m.title + " / " + m.artist);
@@ -825,6 +829,7 @@ test("Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille
   check(m.gap >= 24, "au moins 24 px entre le bloc titre/artiste et les commandes attendus : " + m.gap);
   check(m.whoVis && m.who.length > 0 && m.av && Math.abs(m.av.w - 32) <= 1 && Math.abs(m.av.h - 32) <= 1 && m.avFont >= 14, "avatar de la pastille (32 px, initiale lisible) attendu : " + JSON.stringify(m));
   check(m.slider && m.playAfterTitle, "barre de défilement et bouton lecture après le titre attendus dans la bande : " + JSON.stringify([m.slider, m.playAfterTitle]));
+  check(Math.abs(m.playIcon.dx) <= 1 && Math.abs(m.playIcon.dy) <= 1, "icône du bouton lecture centrée dans le disque (ordinateur) : " + JSON.stringify(m.playIcon));
   check(m.sh <= m.ih + 1 && m.band.b <= m.ih + 1, "cadre + bande doivent tenir sans défilement à 1280×800");
   await ctx.close();
   // fenêtre étroite de PC (sans écran tactile) : mise en page ordinateur, pas d'écran « Tourne ton téléphone »
@@ -930,11 +935,13 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
         whoVis: !who.hidden && who.getBoundingClientRect().width > 0 && who.innerText.trim().length > 0,
         moreTxt: more.innerText.trim(), moreVis: more.getBoundingClientRect().width > 0,
         titleIn: R(t).l >= R(bar).l && R(t).r <= R(bar).r,
+        playIcon: (() => { const p = document.querySelector("#pl-bar .pl-play"), i = p.querySelector("svg").getBoundingClientRect(), b = p.getBoundingClientRect(); return { dx: +(((i.left + i.right) - (b.left + b.right)) / 2).toFixed(2), dy: +(((i.top + i.bottom) - (b.top + b.bottom)) / 2).toFixed(2) }; })(),
       };
     });
     check(pcBar.title.length > 0 && pcBar.artist.length > 0 && pcBar.stacked && pcBar.leftAlign && pcBar.tf >= 22 && pcBar.af >= 16, "barre PC : titre et artiste empilés, alignés à gauche, lisibles (≥ 22 / ≥ 16 px) attendus : " + JSON.stringify(pcBar));
     check(pcBar.gap >= 24 && pcBar.titleIn, "barre PC : au moins 24 px entre titre/artiste et les commandes attendus : " + JSON.stringify(pcBar));
     check(pcBar.ctlOk && pcBar.slider && pcBar.whoVis && pcBar.moreVis && pcBar.moreTxt === "Autre vidéo", "barre PC : bouton lecture, barre de défilement, pastille du chanteur et « Autre vidéo » attendus : " + JSON.stringify(pcBar));
+    check(Math.abs(pcBar.playIcon.dx) <= 1 && Math.abs(pcBar.playIcon.dy) <= 1, "icône du bouton lecture centrée dans le disque (PC plein écran) : " + JSON.stringify(pcBar.playIcon));
     // la fenêtre « Autre vidéo » reste visible et utilisable en plein écran
     await page.click("#pl-bar [data-ytmore]");
     await page.waitForSelector("#pl-more:not([hidden])");
@@ -3734,6 +3741,77 @@ test("Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécom
   await ctx.close();
 });
 
+test("Mode télé : lecteur à 1812×895 — cadre entier, barre à chaque touche, aucun élément parasite", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytKey: "cle-test" }, { viewport: { width: 1812, height: 895 }, reducedMotion: "no-preference" });
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+    const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
+  });
+  // bandeau d'aperçu Netlify visible (comme sur une adresse *.netlify.app) et faux tiroir Netlify injecté sur les aperçus
+  await page.evaluate(() => {
+    const b = document.querySelector("#preview-bar");
+    if (b) b.hidden = false;
+    window.dispatchEvent(new Event("resize"));
+    const d = document.createElement("div");
+    d.setAttribute("data-netlify-deploy-id", "test");
+    d.innerHTML = '<iframe title="Netlify Drawer" style="width:780px;height:48px;display:block!important"></iframe>';
+    document.body.appendChild(d);
+  });
+  await page.waitForTimeout(180);
+  check(await page.evaluate(() => getComputedStyle(document.querySelector("div[data-netlify-deploy-id]")).display === "none"), "le tiroir Netlify des aperçus (iframe app.netlify.com) doit être masqué : sinon encadré gris d'erreur en bas");
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  const titre = await page.locator("#screen h2").innerText();
+  const artiste = Object.values(SEED).find((x) => x.title === titre).artist;
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "lecteur prêt");
+  await until(async () => (await page.locator("#player .pl-cover").getAttribute("data-mode")) === "start", 4000, "rideau « Prêt ? »");
+  const geo = await page.evaluate(() => {
+    const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+    const f = r("#pl-frame"), pv = r("#preview-bar");
+    return { iw: innerWidth, ih: innerHeight, lay: document.querySelector("#player").dataset.lay, frame: f, video: r("#player .pl-video"), pv };
+  });
+  check(geo.lay === "tv" && geo.frame.l >= 0 && geo.frame.r <= geo.iw + 0.5 && geo.frame.b <= geo.ih + 0.5 && geo.frame.t >= geo.pv.b - 0.5, "cadre à ampoules entier dans la fenêtre sous le bandeau d'aperçu à 1812×895 : " + JSON.stringify(geo));
+  // OK lance la lecture : la barre doit apparaître à CHAQUE appui (5 essais) et rester ouverte quand le lecteur envoie ses messages
+  await page.keyboard.press("Enter");
+  await until(async () => { const c = await page.locator("#player .pl-cover").getAttribute("data-mode"); return c === "play" || c === "go"; }, 6000, "lecture lancée au OK");
+  await page.waitForTimeout(300);
+  let opened = 0, stayed = 0;
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => document.querySelector("#player").classList.remove("menu"));
+    await page.waitForTimeout(80);
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(120);
+    const vis = await page.evaluate(() => { const b = document.querySelector("#pl-bar"), cs = getComputedStyle(b); return document.querySelector("#player").classList.contains("menu") && cs.visibility === "visible" && parseFloat(cs.opacity) > 0.9 && b.getBoundingClientRect().width > 100; });
+    if (vis) opened++;
+    await ytSet(page, { t: 25, st: 1 }); // messages du lecteur, comme la vraie vidéo YouTube
+    await page.waitForTimeout(160);
+    const still = await page.evaluate(() => { const b = document.querySelector("#pl-bar"), cs = getComputedStyle(b); return document.querySelector("#player").classList.contains("menu") && cs.visibility === "visible" && parseFloat(cs.opacity) > 0.9; });
+    if (still) stayed++;
+  }
+  check(opened === 5, "la barre télé doit apparaître à chaque appui de touche (5 essais) : " + opened + "/5");
+  check(stayed === 5, "la barre télé doit rester ouverte quand le lecteur envoie ses messages (5 essais) : " + stayed + "/5");
+  const tvNow = await page.evaluate(() => {
+    const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
+    const p = document.querySelector("#pl-bar .pl-play"), i = p.querySelector("svg").getBoundingClientRect(), pb = p.getBoundingClientRect();
+    return {
+      menu: document.querySelector("#player").classList.contains("menu"), bar: r("#pl-bar"), video: r("#player .pl-video"),
+      title: document.querySelector("#pl-bt").textContent, artist: document.querySelector("#pl-ba").textContent,
+      time: document.querySelector("#pl-bar .pvt-c").textContent, dur: document.querySelector("#pl-bar .pvt-d").textContent,
+      track: Math.round(r("#pl-bar .pvtrk").r - r("#pl-bar .pvtrk").l),
+      playIcon: { dx: +(((i.left + i.right) - (pb.left + pb.right)) / 2).toFixed(2), dy: +(((i.top + i.bottom) - (pb.top + pb.bottom)) / 2).toFixed(2) },
+    };
+  });
+  check(tvNow.menu && tvNow.title === titre && tvNow.artist === artiste && tvNow.time === "0:25" && tvNow.dur === "3:00" && tvNow.track >= 200, "barre télé complète avec temps et barre de défilement large : " + JSON.stringify(tvNow));
+  check(tvNow.bar.l >= tvNow.video.l + 15.5 && tvNow.bar.r <= tvNow.video.r - 15.5 && tvNow.bar.b <= tvNow.video.b - 15.5, "barre télé entière dans la vidéo : " + JSON.stringify([tvNow.bar, tvNow.video]));
+  check(Math.abs(tvNow.playIcon.dx) <= 1 && Math.abs(tvNow.playIcon.dy) <= 1, "icône du bouton lecture centrée dans le disque (télé) : " + JSON.stringify(tvNow.playIcon));
+  const stray = await page.evaluate(() => [...document.querySelectorAll("body iframe, body img")].filter((e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2) return false; for (let p = e; p && p !== document.body; p = p.parentElement) { const cs = getComputedStyle(p); if (cs.display === "none" || cs.visibility === "hidden") return false; } return !e.closest("#player"); }).map((e) => e.tagName + ":" + (e.src || e.alt || "").slice(0, 40)));
+  check(stray.length === 0, "aucun élément parasite (iframe ou image) visible hors du lecteur : " + JSON.stringify(stray));
+  const bottomTop = await page.evaluate(() => { const e = document.elementsFromPoint(innerWidth / 2, innerHeight - 4)[0]; return e ? (e.closest("#player") ? "player" : e.closest("#preview-bar") ? "preview" : e.tagName + "." + String(e.className).slice(0, 30)) : ""; });
+  check(bottomTop === "player" || bottomTop === "preview", "rien ne doit flotter en bas au centre hors du lecteur : " + bottomTop);
+  await ctx.close();
+});
 test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de secours)", async ({ base }) => {
   // écran de démarrage : logo, nom, slogan, barre de progression ; éteint en mouvement réduit
   {

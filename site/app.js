@@ -3924,7 +3924,7 @@ function syncLay(){
   const o=P.querySelector('.pl-outer');if(o)o.hidden=rot;
   const band=P.querySelector('#pl-band');if(band)band.hidden=lay!=='pc';
   const pcFs=lay==='pc'&&P.classList.contains('pl-full');
-  if(lay!=='phone'&&!pcFs){clearTimeout(pMenuT);P.classList.remove('menu')}
+  if(lay!=='phone'&&!pcFs&&lay!=='tv'){clearTimeout(pMenuT);P.classList.remove('menu')}
   if(!pcFs){clearTimeout(pcMenuT);pcBarHover=false}
   if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
   else if(!rot&&rotPaused){rotPaused=false;ytControl('play')}

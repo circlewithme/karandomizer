@@ -354,6 +354,8 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 #preview-bar .ic{flex:none}
 #preview-bar a{display:inline-flex;align-items:center;min-height:var(--space-7);color:inherit;text-underline-offset:4px}
 body:has(#preview-bar:not([hidden])) header.top{top:var(--space-7)}
+/* Netlify injecte sur les adresses d'aperçu un tiroir (iframe app.netlify.com) que la CSP bloque : encadré gris d'erreur en bas ; on le masque. */
+body > div[data-netlify-deploy-id]{display:none}
 /* télé : une seule ligne compacte (≈ 28 px de haut, texte 20 px), sans faire déborder la page */
 .tv #preview-bar{min-height:var(--layout-tv-safe-y);height:var(--layout-tv-safe-y);padding:0 var(--space-4);gap:var(--space-2);font-size:var(--text-size-tv-1);line-height:var(--layout-tv-safe-y)}
 .tv #preview-bar .ic{width:var(--space-5);height:var(--space-5)}
@@ -754,8 +756,8 @@ body:has(#player:not([hidden])){overflow:hidden}
 .pvtit .pvbar-a,.pcp-artist{max-width:100%;font-size:16px;color:var(--text-muted);line-height:var(--leading-tight);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pvsep{flex:none;width:2px;align-self:stretch;margin:var(--space-5) 0;background:var(--pv-sep)}
 .pvctl,.pcp-ctl{display:flex;align-items:center;flex:none}
-.pl-play,.pcp-play{width:66px;height:66px;min-height:66px;padding:0;flex:none;border:0;border-bottom:5px solid var(--pv-play-edge);border-radius:50%;background:var(--pv-play-bg);color:var(--text-on-accent);box-shadow:var(--pv-play-halo);cursor:pointer}
-.pl-play .ic,.pcp-play .ic{width:28px;height:28px;margin-left:4px}
+.btn.pl-play,.btn.pcp-play{width:66px;height:66px;min-height:66px;padding:0;flex:none;border:0;border-radius:50%;background:var(--pv-play-bg);color:var(--text-on-accent);box-shadow:inset 0 -5px 0 var(--pv-play-edge),var(--pv-play-halo);cursor:pointer}
+.btn.pl-play .ic,.btn.pcp-play .ic{width:28px;height:28px;margin-left:0}
 .pl-c-btn .ic{width:var(--tic);height:var(--tic)}
 .pvsc{display:flex;align-items:center;gap:var(--space-3);flex:1 1 0;min-width:0}
 .pvt{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:28px;padding:0 var(--space-2);border-radius:10px;background:var(--pv-time-bg);border:1px solid var(--pv-time-edge);font-size:15px;font-weight:var(--weight-strong);line-height:1;color:var(--text);white-space:nowrap}
@@ -784,7 +786,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=phone] .pvtit{max-width:130px}
 .player[data-lay=phone] .pvtit b{font-size:18px}
 .player[data-lay=phone] .pvtit .pvbar-a{font-size:13px}
-.player[data-lay=phone] .pl-play{width:48px;height:48px;min-height:48px;border-bottom-width:4px}
+.player[data-lay=phone] .pl-play{width:48px;height:48px;min-height:48px;box-shadow:inset 0 -4px 0 var(--pv-play-edge),var(--pv-play-halo)}
 .player[data-lay=phone] .pl-play .ic{width:22px;height:22px}
 .player[data-lay=phone] .pvsc{gap:var(--space-2)}
 .player[data-lay=phone] .pvt{min-width:40px;font-size:13px;padding:0 var(--space-1)}
@@ -861,7 +863,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=tv] .pvbar>.pvsep{display:none}
 .player[data-lay=tv] .pvtit b{font-size:20px}
 .player[data-lay=tv] .pvtit .pvbar-a{font-size:15px}
-.player[data-lay=tv] .pl-play{width:48px;height:48px;min-height:48px;border-bottom-width:4px}
+.player[data-lay=tv] .pl-play{width:48px;height:48px;min-height:48px;box-shadow:inset 0 -4px 0 var(--pv-play-edge),var(--pv-play-halo)}
 .player[data-lay=tv] .pl-play .ic{width:22px;height:22px}
 .player[data-lay=tv] .pvsc{gap:var(--space-3)}
 .player[data-lay=tv] .pvt{min-width:44px;font-size:15px;padding:0 var(--space-2)}
@@ -897,7 +899,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player .pvbar.pv-narrow>.pvright,.player .pcp-band.pv-narrow>.pcp-right{grid-area:right;justify-self:end}
 .player .pvbar.pv-narrow>.pvsc,.player .pcp-band.pv-narrow>.pvsc{grid-area:sc}
 .player .pvbar.pv-narrow>.pvsep,.player .pcp-band.pv-narrow>.pvsep{display:none}
-.player .pvbar.pv-narrow .pl-play,.player .pcp-band.pv-narrow .pcp-play,.player[data-lay=phone] .pvbar.pv-narrow .pl-play{width:48px;height:48px;min-height:48px;border-bottom-width:4px}
+.player .pvbar.pv-narrow .pl-play,.player .pcp-band.pv-narrow .pcp-play,.player[data-lay=phone] .pvbar.pv-narrow .pl-play{width:48px;height:48px;min-height:48px;box-shadow:inset 0 -4px 0 var(--pv-play-edge),var(--pv-play-halo)}
 .player .pvbar.pv-narrow .pl-play .ic,.player .pcp-band.pv-narrow .pcp-play .ic{width:22px;height:22px}
 .player .pvbar.pv-narrow .pvright .tagpill,.player .pcp-band.pv-narrow .pcp-right .tagpill{font-size:14px;max-width:160px}
 .player .pvbar.pv-narrow.pv-tiny,.player .pcp-band.pv-narrow.pv-tiny{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"title title" "ctl right" "sc sc"}
