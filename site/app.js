@@ -2804,7 +2804,14 @@ function addGuest(){
   if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='party-people'){renderPartySheet('people');const n=$('#p-guest');if(n)n.focus()}
 }
 /* --- écrans du jeu de soirée (#32) : jokers, choix de chanson, appel à un ami, rebondissements, podium --- */
-const ROUE_SECTORS=[{label:'+5',pts:5},{label:'+10',pts:10},{label:'+20',pts:20},{label:'Joker'},{label:'Perdu'}];
+const ROUE_SECTORS=[{label:'+5',pts:5,w:30},{label:'+10',pts:10,w:25},{label:'+20',pts:20,w:5},{label:'Joker',w:10},{label:'Perdu',w:30}];
+// tirage pondéré de la roue de la fortune (#59) : r entre 0 et 1 → index de la part, les parts restent de taille égale à l'écran
+function roueIndex(r){
+  const total=ROUE_SECTORS.reduce((a,s)=>a+s.w,0);
+  let x=Math.max(0,Math.min(1,r))*total;
+  for(let i=0;i<ROUE_SECTORS.length;i++){x-=ROUE_SECTORS[i].w;if(x<0)return i}
+  return ROUE_SECTORS.length-1;
+}
 function partyPerson(id){return party&&party.people?party.people.find(x=>x.id===id)||null:null}
 function wheelRoue(){
   return ROUE_SECTORS.map((s,i)=>({label:s.label,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'var(--accent-contrast)',icon:'<text y="-92" text-anchor="middle" font-size="'+(s.label.length>3?22:28)+'" font-family="Bungee,Impact,sans-serif">'+esc(s.label)+'</text>',win:'<b>'+(s.pts?s.label+' points':s.label==='Joker'?'Un joker !':'Perdu…')+'</b>'}));
@@ -2950,7 +2957,7 @@ function gameRoueSet(i){
 }
 async function gameSpinRoue(){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='roue'||c.rebond.result||partyBusy)return;
-  const i=Math.floor(rnd()*ROUE_SECTORS.length),sc=$('#screen');
+  const i=roueIndex(rnd()),sc=$('#screen');
   if(prefersReduced()){gameRoueSet(i);showScreen();renderParty();return}
   partyBusy=true;skipAnim=false;sc.setAttribute('aria-busy','true');updateChrome();
   try{await spinOn(sc,wheelRoue(),i,'La roue de la fortune')}
