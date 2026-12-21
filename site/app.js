@@ -163,14 +163,15 @@ function render(){
 }
 
 const disco=window.KARA_DISCO;
-const WHEEL_FILL=['#34112c','#8e0e44','#34112c','#d4145a'];
-const WHEEL_MOODS={festif:['danse','#d4145a'],energie:['rock','#34112c'],doux:['emotion','#8e0e44']};
-// Palette des quartiers (prune, magenta foncé, prune, magenta franc) : jamais deux voisins de même couleur, dernier et premier compris.
+const WHEEL_FILL=['#9c2a6b','#1f6f78','#b5542a','#4c3a99','#2f7a4a','#a02b3f','#2a5aa0','#8a3fa8','#1d7a63','#8a4a2a'];
+const WHEEL_MOODS={festif:['danse','#9c2a6b'],energie:['rock','#4c3a99'],doux:['emotion','#a02b3f']};
+const WHEEL_MOOD_ALT={festif:'#1f6f78',energie:'#2f7a4a',doux:'#2a5aa0'};
+// Palette « pierres précieuses » des quartiers : jamais deux voisins de même couleur, dernier et premier compris.
 function wheelFill(i,n){
   let c=WHEEL_FILL[i%WHEEL_FILL.length];
-  if(i===n-1&&c===WHEEL_FILL[0]){
-    const prev=WHEEL_FILL[(i-1+WHEEL_FILL.length)%WHEEL_FILL.length];
-    c=['#34112c','#8e0e44','#d4145a'].find(x=>x!==prev&&x!==WHEEL_FILL[0]);
+  if(i===n-1&&(c===WHEEL_FILL[0]||(i>0&&c===WHEEL_FILL[(i-1)%WHEEL_FILL.length]))){
+    const prev=i>0?WHEEL_FILL[(i-1)%WHEEL_FILL.length]:WHEEL_FILL[0];
+    c=WHEEL_FILL.find(x=>x!==prev&&x!==WHEEL_FILL[0])||c;
   }
   return c;
 }
@@ -183,21 +184,25 @@ function wheelSVG(sec,title){
   const slices=sec.map((x,i)=>`<g transform="${disco.rotate(step*i)}"><path class="disco-slice" d="M256 256 L${wheelArc(step/2)}Z" fill="${x.fill}"/></g>`).join('');
   const faces=sec.map((x,i)=>{
     const angle=step*i;
-    // Rétrécit tout le motif si le quartier approche de ses voisins.
-    const scale=x.person?Math.min(1,123*Math.sin(Math.PI/sec.length)/(sec.length>8?96:80)):1;
-    const fs=x.person?(sec.length>8?14:17):20;
-    const iconBottom=x.person?27.5*scale:23;
+    const anchorY=x.mood?130:133;
+    const anchorR=256-anchorY;
+    if(!x.fortune){
+      // Participants et ambiances : icône seule, agrandie (~+35 %) et centrée dans son quartier.
+      const base=x.person?Math.min(1,123*Math.sin(Math.PI/sec.length)/(sec.length>8?96:80)):1;
+      const scale=x.person?base*1.35:1.35;
+      return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
+        <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">${x.icon}</g></g></g></g>`;
+    }
+    // Roue de la fortune : le texte reste, avec compression seulement si sa largeur dépasse le quartier.
+    const fs=20,iconBottom=23;
     const ty=Math.round((iconBottom+4+0.78*fs)*10)/10;
-    const anchorR=256-(x.mood?130:133);
     // Le libellé descend vers le centre du disque : distance réelle de la ligne du texte au centre.
     const rLine=Math.max(1,anchorR-ty);
-    // Largeur utile du quartier à hauteur du libellé (corde du secteur), avec une petite marge.
     const maxw=Math.round(2*rLine*Math.tan(Math.PI/sec.length)*0.92*10)/10;
-    const cls='disco-label'+(x.mood?' disco-mood-label':'')+(x.fortune?' disco-fortune-label':'');
-    return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${x.mood?130:133})">
-      <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">${x.icon}</g><text class="${cls}" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
+    return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
+      <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(1)">${x.icon}</g><text class="disco-label disco-fortune-label" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
   }).join('');
-  return disco.svg('disco-plate wheel'+(sec.length>8?' many':''),title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"',
+  return disco.svg('disco-plate wheel',title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"',
     disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
     <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
     <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-dasharray="2 5"/>
@@ -214,20 +219,40 @@ function fitWheelLabels(root){
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitWheelLabels(document));
 // icône d'un participant dans un secteur : son avatar (personnage, photo ou initiale), en rond
 let wIc=0;
-function wheelPersonIcon(p){
-  const q=personOf(p),id='wpc'+(++wIc),box='x="-38.5" y="-50.5" width="77" height="77"';
-  const ring='<circle cy="-12" r="39.5" fill="#2a0d26" stroke="#ffcbba" stroke-width="2"/>';
-  if(goodPhoto(q.photo))return ring+'<clipPath id="'+id+'"><circle cy="-12" r="38.5"/></clipPath><image href="'+esc(q.photo)+'" '+box+' clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
-  if(AV[q.avatar])return ring+AVS.svg(q.avatar,q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
-  return ring+'<text y="1" text-anchor="middle" font-family="var(--font-heading)" font-size="34" fill="var(--accent)">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
+function wheelPersonIcon(p,fond,ring){
+  const q=personOf(p),id='wpc'+(++wIc),box='x="-38.5" y="-38.5" width="77" height="77"';
+  const ringSvg='<circle cy="0" r="39.5" fill="#2a0d26" stroke="'+(ring||'#ffcbba')+'" stroke-width="2"/>';
+  if(goodPhoto(q.photo))return ringSvg+'<clipPath id="'+id+'"><circle cy="0" r="38.5"/></clipPath><image href="'+esc(q.photo)+'" '+box+' clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
+  if(AV[q.avatar])return ringSvg+AVS.svg(q.avatar,fond!==undefined?fond:q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
+  return ringSvg+'<text y="13" text-anchor="middle" font-family="var(--font-heading)" font-size="34" fill="var(--accent)">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
 function wheelPeople(list){
-  return list.map((p,i)=>{
-    const name=whoName(p),letters=Array.from(name),limit=list.length>8?7:9;
-    return {person:true,label:letters.length>limit?letters.slice(0,limit-1).join('')+'…':name,
-      fill:wheelFill(i,list.length),icon:wheelPersonIcon(p),
-      win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(name)+'</b>'+(p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')};
+  const colorKeys=Object.keys(AVS.colors||{});
+  const ringDefault='#ffcbba',ringOpts=['#ffd23f','#f396bd'];
+  const items=list.map(p=>{
+    const q=personOf(p),name=whoName(p),photo=goodPhoto(q.photo);
+    const avatar=AV[q.avatar]?q.avatar:'';
+    const fondArg=AVS.colors[q.fond]?q.fond:'';
+    return {p,q,name,photo,avatar,fondArg,fond:undefined,ring:''};
   });
+  const effFond=it=>it.photo?'':(it.fond||it.fondArg||(it.avatar&&AVS.list[it.avatar]?AVS.list[it.avatar].color:''));
+  const sig=it=>it.photo?('p:'+it.q.photo+'|'+(it.ring||ringDefault)):(it.avatar?('a:'+it.avatar+'|'+effFond(it)):('i:'+(it.q.pseudo||'')+'|'+(it.ring||ringDefault)));
+  const vary=(it,avoid1,avoid2)=>{
+    if(it.photo||!it.avatar){
+      const used=[avoid1,avoid2].filter(Boolean).map(x=>x.ring||ringDefault);
+      const pick=ringOpts.find(c=>!used.includes(c))||ringOpts[0];
+      return {...it,ring:pick};
+    }
+    const used=[effFond(it),avoid1&&effFond(avoid1),avoid2&&effFond(avoid2)].filter(Boolean);
+    const pick=colorKeys.find(k=>!used.includes(k))||colorKeys.find(k=>k!==effFond(it))||effFond(it);
+    return {...it,fond:pick};
+  };
+  // Deux voisins avec le même avatar (même personnage et même fond) : on change seulement l'affichage de l'un.
+  for(let i=1;i<items.length;i++)if(sig(items[i])===sig(items[i-1]))items[i]=vary(items[i],items[i-1],null);
+  if(items.length>1&&sig(items[items.length-1])===sig(items[0]))items[items.length-1]=vary(items[items.length-1],items[items.length-2]||items[0],items[0]);
+  return items.map((it,i)=>({person:true,label:it.name,fill:wheelFill(i,list.length),
+    icon:wheelPersonIcon(it.p,it.fond,it.ring||undefined),
+    win:avatarHTML(personOf(it.p),'av-party')+'<b>'+esc(it.name)+'</b>'+(it.p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')}));
 }
 function wheelMoods(list){
   let first='',prev='';
@@ -235,13 +260,14 @@ function wheelMoods(list){
     const [art,base]=WHEEL_MOODS[m];
     let fill=base;
     const last=i===list.length-1;
+    const alt=WHEEL_MOOD_ALT[m]||base;
     if(fill===prev||(last&&fill===first)){
-      fill=['#34112c','#8e0e44','#d4145a'].find(c=>c!==prev&&!(last&&c===first))
-        ||['#34112c','#8e0e44','#d4145a'].find(c=>c!==prev);
+      fill=alt;
+      if(fill===prev||(last&&fill===first))fill=WHEEL_FILL.find(c=>c!==prev&&!(last&&c===first))||fill;
     }
     if(!i)first=fill;
     prev=fill;
-    return {mood:true,label:MOODL[m],fill,icon:disco.use(art,'x="-35" y="-47" width="70" height="70"'),
+    return {mood:true,label:MOODL[m],fill,icon:disco.use(art,'x="-35" y="-35" width="70" height="70"'),
       win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'};
   });
 }
@@ -262,7 +288,8 @@ document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
-    phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div><p class="anim-hint">'+animHint()+'</p></div>');
+    const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc(sec.map(x=>x.label).filter(Boolean).join(', '))+'</p>':'';
+    phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
     const w=sc.querySelector('.disco-record'),box=sc.querySelector('.wheelbox');
     const faces=[...w.querySelectorAll('.disco-face')];
@@ -2896,7 +2923,7 @@ function addGuest(){
 const ROUE_SECTORS=[{label:'+5',pts:5},{label:'+10',pts:10},{label:'+20',pts:20},{label:'Joker'},{label:'Perdu'}];
 function partyPerson(id){return party&&party.people?party.people.find(x=>x.id===id)||null:null}
 function wheelRoue(){
-  const art=['five','ten','twenty','joker','perdu'],colors=['#8e0e44','#34112c','#d4145a','#8e0e44','#34112c'];
+  const art=['five','ten','twenty','joker','perdu'],colors=['#9c2a6b','#1f6f78','#b5542a','#4c3a99','#8a4a2a'];
   return ROUE_SECTORS.map((s,i)=>({fortune:true,label:s.label,fill:colors[i],
     icon:disco.use(art[i],'x="-35" y="-47" width="70" height="70"'),
     win:'<b>'+(s.pts?s.label+' points':s.label==='Joker'?'Un joker !':'Perdu…')+'</b>'}));

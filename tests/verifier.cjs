@@ -3309,8 +3309,9 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.waitForSelector("#screen .anim-hint");
   const wheel = page.locator("#screen .wheelbox .wheel");
   check((await wheel.locator(".disco-bar").count()) > 0 && (await wheel.locator('.disco-pointer').count()) === 1, "couronne Disco et pointeur fixe attendus pendant l'animation");
-  const roueLabels = await wheel.locator(".disco-label").allTextContents();
-  check(roueLabels.join("/") === "Ça danse/Ça envoie/Émotion/Ça danse/Ça envoie/Émotion", "la roue des ambiances répète seulement les 3 ambiances : " + roueLabels.join(", "));
+  check((await wheel.locator(".disco-label").count()) === 0, "les quartiers des ambiances doivent être sans texte");
+  const roueLabels = await page.locator("#screen .sr").innerText();
+  check(roueLabels === "Ça danse, Ça envoie, Émotion, Ça danse, Ça envoie, Émotion", "la roue des ambiances répète seulement les 3 ambiances : " + roueLabels);
   check(/Touche l'écran pour passer/.test(await page.locator("#screen").innerText()), "indication pour passer l'animation absente");
   const t0 = Date.now();
   await page.click("#screen");
@@ -3383,7 +3384,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   const board = page.locator("#screen .wheelbox");
   await board.waitFor();
   check(await board.locator(".disco-slice").count() === 12, "chaque participant doit garder son quartier");
-  check(await board.locator(".disco-label").last().textContent() === "Alexan…", "le quartier doit abréger le prénom long");
+  check(await board.locator(".disco-label").count() === 0, "les quartiers des participants doivent être sans texte");
   check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
   await board.locator(".wwin").waitFor({ timeout: 9000 });
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
@@ -3404,8 +3405,9 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   });
   check(!overlap, "avatars et noms ne doivent pas se recouvrir, même avec douze participants");
   await page.waitForSelector("#screen .wheel[aria-label*='ambiance']");
-  const moods = await board.locator(".disco-label").allTextContents();
-  check(moods.join("/") === "Ça danse/Ça envoie/Ça danse/Ça envoie/Ça danse/Ça envoie", "seules les ambiances disponibles sont répétées : " + moods.join(", "));
+  check(await board.locator(".disco-label").count() === 0, "les quartiers des ambiances doivent être sans texte");
+  const moods = await page.locator("#screen .sr").innerText();
+  check(moods === "Ça danse, Ça envoie, Ça danse, Ça envoie, Ça danse, Ça envoie", "seules les ambiances disponibles sont répétées : " + moods);
   await page.keyboard.press("Space");
   await page.waitForSelector("#screen.result");
   const p = await partyOf(page);
@@ -3413,39 +3415,59 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   await ctx.close();
 });
 
-test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartier, couleurs alternées", async ({ base }) => {
+test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alternées", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
-  const names = ["Moi", "Alexandrine", "Marie", "Jean-Baptiste", "Léa", "Christophe", "Zoé", "Max", "Sophie-Anne", "Tom", "Inès", "Bob"];
+  const names = ["Moi", "Alexandrine", "Marie", "Jean-Baptiste", "Léa", "Christophe", "Zoé", "Max", "Sophie-Anne", "Tom", "Inès", "Bob", "Chloé"];
   const inspect = () => page.evaluate(() => {
     const wheel = document.querySelector("#screen .wheel, .fwbtn .wheel");
     if (!wheel) return { missing: true };
     const inv = wheel.getScreenCTM().inverse(), faces = [...wheel.querySelectorAll(".disco-face")];
     const n = faces.length, half = Math.PI / n, issues = [];
+    const labels = faces.map((f) => { const l = f.querySelector(".disco-label"); return l ? l.textContent : null; });
+    const textCount = labels.filter((l) => l !== null).length;
     faces.forEach((f, j) => {
       const b = f.getCTM().b;
       if (Math.abs(b) > 0.05) issues.push("face " + j + " tournée (b=" + b.toFixed(3) + ")");
-      const lab = f.querySelector(".disco-label"), lb = lab.getBBox();
-      // Point du cadre du libellé le plus proche du centre du disque : c'est là que le quartier est le plus étroit.
-      const m = lab.getCTM();
-      const pts = [[lb.x, lb.y], [lb.x + lb.width, lb.y], [lb.x, lb.y + lb.height], [lb.x + lb.width, lb.y + lb.height]]
-        .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m).matrixTransform(inv));
-      const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
-      const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
-      const nx = Math.max(minX, Math.min(256, maxX)), ny = Math.max(minY, Math.min(256, maxY));
-      const r = Math.hypot(nx - 256, ny - 256), chord = 2 * r * Math.tan(half);
-      if (lb.width > chord * 0.98) issues.push("libellé " + j + " « " + lab.textContent + " » trop large : " + lb.width.toFixed(1) + " > " + chord.toFixed(1));
+      const lab = f.querySelector(".disco-label");
+      if (lab) {
+        const lb = lab.getBBox();
+        // Point du cadre du libellé le plus proche du centre du disque : c'est là que le quartier est le plus étroit.
+        const m = lab.getCTM();
+        const pts = [[lb.x, lb.y], [lb.x + lb.width, lb.y], [lb.x, lb.y + lb.height], [lb.x + lb.width, lb.y + lb.height]]
+          .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m).matrixTransform(inv));
+        const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
+        const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
+        const nx = Math.max(minX, Math.min(256, maxX)), ny = Math.max(minY, Math.min(256, maxY));
+        const r = Math.hypot(nx - 256, ny - 256), chord = 2 * r * Math.tan(half);
+        if (lb.width > chord * 0.98) issues.push("libellé " + j + " « " + lab.textContent + " » trop large : " + lb.width.toFixed(1) + " > " + chord.toFixed(1));
+      }
       const ic = f.querySelector("g"), ib = ic.getBBox();
       const ci = new DOMPoint(ib.x + ib.width / 2, ib.y + ib.height / 2).matrixTransform(ic.getCTM()).matrixTransform(inv);
       const ri = Math.hypot(ci.x - 256, ci.y - 256), ichord = 2 * ri * Math.tan(half);
-      if (ib.width > ichord * 0.98) issues.push("icône " + j + " trop large : " + ib.width.toFixed(1) + " > " + ichord.toFixed(1));
+      if (Math.max(ib.width, ib.height) > ichord * 0.98) issues.push("icône " + j + " trop large : " + Math.max(ib.width, ib.height).toFixed(1) + " > " + ichord.toFixed(1));
     });
+    // À 12 participants : chaque avatar (cadre compris) reste entièrement dans son quartier et dans le disque.
+    if (n === 12 && textCount === 0) {
+      const wr = wheel.getBoundingClientRect(), cx = wr.left + wr.width / 2, cy = wr.top + wr.height / 2, Rpx = wr.width * 187 / 512;
+      faces.forEach((f, j) => {
+        const ic = f.querySelector("g"), anchor = new DOMPoint(0, 0).matrixTransform(ic.getScreenCTM());
+        const dir = { x: anchor.x - cx, y: anchor.y - cy };
+        const br = ic.getBoundingClientRect();
+        [[br.left, br.top], [br.right, br.top], [br.left, br.bottom], [br.right, br.bottom]].forEach(([x, y]) => {
+          const rel = { x: x - cx, y: y - cy };
+          const dot = dir.x * rel.x + dir.y * rel.y, cross = dir.x * rel.y - dir.y * rel.x;
+          if (Math.abs(Math.atan2(cross, dot)) > half + 0.004) issues.push("avatar " + j + " sort de son quartier");
+          if (Math.hypot(rel.x, rel.y) > Rpx + 1) issues.push("avatar " + j + " hors du disque");
+        });
+      });
+    }
     const fills = [...wheel.querySelectorAll(".disco-slice")].map((s) => s.getAttribute("fill"));
     const same = fills.some((c, i) => c === fills[(i + 1) % fills.length]);
-    const labels = faces.map((f) => f.querySelector(".disco-label").textContent);
-    return { issues, same, fills, labels };
+    const sr = document.querySelector("#screen .sr");
+    return { issues, same, fills, labels, textCount, sr: sr ? sr.textContent : "", aria: wheel.getAttribute("aria-label") };
   });
-  // Roue des participants : 2 à 12 participants, à mi-parcours (~2 s) du tour
-  for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+  // Roue des participants : 2 à 13 participants, à mi-parcours (~2 s) du tour
+  for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
     await page.evaluate(({ n, names }) => {
       const people = names.slice(0, n).map((name, i) => i === 0 ? { id: "me", kind: "me", name } : { id: "g" + i, kind: "guest", name, avatar: "etoile" });
       localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
@@ -3459,9 +3481,33 @@ test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartie
     const r = await inspect();
     check(!r.missing && r.issues.length === 0, n + " participants : " + (r.issues || []).join(" ; "));
     check(!r.same, "deux quartiers voisins ont la même couleur (" + n + " participants) : " + r.fills.join(", "));
-    if (n === 5) check(r.labels.includes("Alexandr…") && r.labels.includes("Jean-Bap…"), "troncature à 9 caractères attendue jusqu'à 8 participants : " + r.labels.join(", "));
-    if (n === 12) check(r.labels.includes("Alexan…") && r.labels.includes("Jean-B…"), "troncature à 7 caractères attendue au-delà de 8 participants : " + r.labels.join(", "));
+    check(r.textCount === 0, "les quartiers des participants doivent être sans texte (" + n + ")");
+    check(/^Qui chante/.test(r.aria || ""), "l'image de la roue garde son titre accessible : " + r.aria);
+    if (n === 5) check(r.sr === ["Toi", ...names.slice(1, 5)].join(", "), "liste des prénoms pour les lecteurs d'écran attendue : " + r.sr);
+    if (n === 12) check(r.sr.includes("Sophie-Anne") && r.sr.includes("Bob"), "liste complète des prénoms attendue à 12 participants : " + r.sr);
   }
+  // Avatars identiques voisins : le fond affiché change pour l'un, sans rien enregistrer
+  await page.evaluate(() => {
+    localStorage.setItem("karaoke-profile", JSON.stringify({ pseudo: "Moi", avatar: "etoile", fond: "" }));
+    const people = [{ id: "me", kind: "me", name: "Moi" }, ...["Léa", "Tom", "Zoé"].map((name, i) => ({ id: "g" + (i + 1), kind: "guest", name, avatar: "etoile" }))];
+    localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
+  });
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; });
+  await page.click("#spot");
+  await page.waitForSelector("#screen .wheelbox");
+  const dup = await page.evaluate(() => {
+    const faces = [...document.querySelectorAll("#screen .wheel .disco-face")];
+    const cols = faces.map((f) => {
+      const stop = f.querySelector("svg radialGradient stop");
+      return stop ? stop.getAttribute("stop-color") : f.querySelector("circle").getAttribute("stroke");
+    });
+    const saved = JSON.parse(localStorage.getItem("karaoke-party")).people.map((p) => p.fond ?? null);
+    return { cols, adjacentSame: cols.some((c, i) => c === cols[(i + 1) % cols.length]), saved };
+  });
+  check(!dup.adjacentSame, "avatars identiques voisins : fonds d'affichage différents attendus : " + dup.cols.join(", "));
+  check(dup.saved.every((f) => f === null), "le fond choisi pour l'affichage ne doit pas être enregistré : " + JSON.stringify(dup.saved));
   // Roue des ambiances
   await page.evaluate(() => localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Moi" }], round: [], done: [], seen: [], source: "cats", pls: [] })));
   await page.reload();
@@ -3472,9 +3518,10 @@ test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartie
   await page.waitForTimeout(2000);
   const moods = await inspect();
   check(!moods.missing && moods.issues.length === 0, "ambiances : " + (moods.issues || []).join(" ; "));
+  check(moods.textCount === 0, "les quartiers des ambiances doivent être sans texte");
   check(!moods.same, "ambiances : deux quartiers voisins de même couleur : " + moods.fills.join(", "));
-  const moodFill = { "Ça danse": "#d4145a", "Ça envoie": "#34112c", "Émotion": "#8e0e44" };
-  check(moods.labels.every((l, i) => moodFill[l] === moods.fills[i]), "couleurs des ambiances attendues : " + moods.labels.map((l, i) => l + "=" + moods.fills[i]).join(", "));
+  check(moods.sr === "Ça danse, Ça envoie, Émotion, Ça danse, Ça envoie, Émotion", "liste des ambiances pour les lecteurs d'écran attendue : " + moods.sr);
+  check(moods.fills.join() === ["#9c2a6b", "#4c3a99", "#a02b3f", "#9c2a6b", "#4c3a99", "#a02b3f"].join(), "couleurs des ambiances attendues : " + moods.fills.join(", "));
   // Une seule ambiance disponible : le tableau est répété, les quartiers voisins doivent alterner deux tons (dernier/premier compris)
   await page.evaluate(() => {
     const s = JSON.parse(localStorage.getItem("karaoke-songs"));
@@ -3489,9 +3536,10 @@ test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartie
   await page.waitForTimeout(2000);
   const soloMood = await inspect();
   check(!soloMood.missing && soloMood.issues.length === 0, "ambiance seule : " + (soloMood.issues || []).join(" ; "));
-  check(soloMood.labels.every((l) => l === "Ça danse") && soloMood.labels.length === 6, "six quartiers de l'ambiance seule attendus : " + soloMood.labels.join(", "));
-  check(!soloMood.same && new Set(soloMood.fills).size === 2, "une seule ambiance doit alterner deux tons voisins : " + soloMood.fills.join(", "));
-  // Roue de la fortune : au repos puis à mi-parcours
+  check(soloMood.textCount === 0, "les quartiers de l'ambiance seule doivent être sans texte");
+  check(soloMood.sr === Array(6).fill("Ça danse").join(", "), "six quartiers de l'ambiance seule attendus : " + soloMood.sr);
+  check(!soloMood.same && new Set(soloMood.fills).size === 2 && soloMood.fills.includes("#9c2a6b") && soloMood.fills.includes("#1f6f78"), "une seule ambiance doit alterner deux tons voisins : " + soloMood.fills.join(", "));
+  // Roue de la fortune : au repos puis à mi-parcours, le texte reste
   await page.evaluate(() => {
     localStorage.setItem("karaoke-party", JSON.stringify({
       people: [{ id: "me", kind: "me", name: "Moi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "etoile" }],
@@ -3505,13 +3553,15 @@ test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartie
   const idleFortune = await inspect();
   check(!idleFortune.missing && idleFortune.issues.length === 0, "fortune au repos : " + (idleFortune.issues || []).join(" ; "));
   check(!idleFortune.same, "fortune : deux quartiers voisins de même couleur : " + idleFortune.fills.join(", "));
-  check(idleFortune.labels.at(-1) === "Perdu" && idleFortune.fills.at(-1) === "#34112c", "Perdu doit être en prune : " + idleFortune.fills.at(-1));
+  check(idleFortune.labels.join("/") === "+5/+10/+20/Joker/Perdu", "la fortune garde ses textes : " + idleFortune.labels.join(", "));
+  check(idleFortune.labels.at(-1) === "Perdu" && idleFortune.fills.at(-1) === "#8a4a2a", "Perdu doit être en brun cuivré : " + idleFortune.fills.at(-1));
   await page.locator(".fwbtn").focus();
   await page.keyboard.press("Enter");
   await page.waitForSelector("#screen .wheelbox");
   await page.waitForTimeout(2000);
   const fortune = await inspect();
   check(!fortune.missing && fortune.issues.length === 0, "fortune pendant le tour : " + (fortune.issues || []).join(" ; "));
+  check(fortune.labels.join("/") === "+5/+10/+20/Joker/Perdu" && fortune.textCount === 5, "la fortune garde ses textes pendant le tour");
   await ctx.close();
 });
 
