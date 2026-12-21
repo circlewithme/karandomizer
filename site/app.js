@@ -1973,7 +1973,8 @@ function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{
   document.body.appendChild(d);d.querySelector('[data-ask="0"]').focus();
 })}
 /* fenêtres et écrans du jeu de soirée (#33) : un calque au-dessus de l'appli, piloté au clic ou à la télécommande.
-   Échap / Retour = valeur de o.esc (null par défaut). Les boutons portent data-gv="valeur". */
+   Échap / Retour = valeur de o.esc (null par défaut) ; avec o.noEsc, ni Échap ni Retour ne ferment la fenêtre
+   (seul closeGameOverlays() peut la fermer). Les boutons portent data-gv="valeur". */
 let gOv=null;
 function gameOverlay(o){
   o=o||{};
@@ -1983,9 +1984,9 @@ function gameOverlay(o){
     d.innerHTML=o.html||'';
     const prev=document.activeElement,escV=o.esc!==undefined?o.esc:null;
     const end=v=>{if(!gOv||gOv.d!==d)return;d.remove();document.removeEventListener('keydown',key,true);askNo=null;gOv=null;try{prev&&prev.focus&&prev.focus({preventScroll:true})}catch(e){}res(v)};
-    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(escV)}};
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();if(!o.noEsc)end(escV)}};
     gOv={d,end};
-    askNo=()=>end(escV);
+    askNo=o.noEsc?()=>{}:()=>end(escV);
     d.addEventListener('click',e=>{
       const b=e.target.closest('[data-gv]');
       if(b&&d.contains(b)){e.stopPropagation();end(b.dataset.gv);return}
@@ -2396,7 +2397,8 @@ function gameDiscovery(p,c){
   if(p.kind==='friend'){const m=(partyCats[p.uid]||[]).find(x=>songKey(x)===k);return !m||!(m.sung>0)}
   return !party.done.some(d=>d.key===k);
 }
-// points d'une chanson comptée (aux deux tiers) : chanter, découverte, défi réussi, bonus éventuel ; joker gagné par défi réussi
+// points d'une chanson comptée (aux deux tiers) : chanter, découverte, bonus éventuel ;
+// le défi (s'il y en a un) attend la réponse des participants à la fermeture du lecteur (gameDefiResolve)
 function gameRewardSong(){
   if(!gameOn()||!party.cur)return[];
   const c=party.cur,g=party.game,p=party.people.find(x=>x.id===c.p);
@@ -2413,18 +2415,97 @@ function gameRewardSong(){
     const lines=[];
     let pts=GAME_PTS.chanter;lines.push({ic:'microphone-stage',label:'Chantée',pts:GAME_PTS.chanter});
     if(gameDiscovery(q,c)){pts+=GAME_PTS.decouverte;lines.push({ic:'compass',label:'Découverte',pts:GAME_PTS.decouverte})}
-    if(c.defi){pts+=GAME_PTS.defi;lines.push({ic:'star',label:'Défi réussi',pts:GAME_PTS.defi})}
     if(bonus[id]){pts+=bonus[id];lines.push({ic:'gift',label:'Cadeau',pts:bonus[id]})}
     if(!pts)continue;
     gameAward(id,pts);
     const row={p:q,pts,lines};
     if(c.defi){
-      if(jokersOf(q)<3){const t=gameGiveJoker(id);if(t)row.joker=t}
-      else row.jokerFull=true;
+      row.defiPending=true;
+      row.defiText=c.defi;
+      row.defiKind=(c.defiList==='delire'||(!c.defiList&&g&&g.mode==='delire'))?'delire':'scene';
     }
     gain.push(row);
   }
   return gain;
+}
+// réponse des participants au défi d'une chanson comptée : « Réussi » = +20 points et un joker par personne créditée
+// (plafond 3 en main), « Raté » = rien de plus (chant et découverte gardés)
+function gameDefiResolve(rows,ok){
+  for(const row of rows||[]){
+    if(!row||!row.defiPending)continue;
+    delete row.defiPending;
+    const id=row.p&&row.p.id;
+    if(ok){
+      gameAward(id,GAME_PTS.defi);
+      row.pts+=GAME_PTS.defi;
+      row.lines.push({ic:'star',label:'Défi réussi',pts:GAME_PTS.defi});
+      if(jokersOf(row.p)<3){const t=gameGiveJoker(id);if(t)row.joker=t}
+      else row.jokerFull=true;
+    }else{
+      row.lines.push({ic:'x',label:'Défi raté',pts:0});
+    }
+  }
+  if(party)partySave();
+  return rows;
+}
+// carte « Défi réussi ? » montrée à la fermeture du lecteur, avant l'écran des points ; Échap/Retour ne répondent pas
+async function askDefiResult(rows){
+  const r=(rows||[]).find(x=>x&&x.defiPending)||{};
+  const del=r.defiKind==='delire';
+  const html='<div class="ask-box">'
+    +'<span class="g-pill soft defi-kind">'+ic(del?'smiley-wink':'star')+(del?'Défi Délire':'Défi Scène')+'</span>'
+    +'<div class="defi-text">'+esc(r.defiText||'')+'</div>'
+    +'<div class="win-h">Défi réussi ?</div>'
+    +'<div class="ask-row"><button class="btn main" type="button" data-gv="ok">'+ic('check')+'Réussi</button>'
+    +'<button class="btn" type="button" data-gv="ko">'+ic('x')+'Raté</button>'
+    +'</div></div>';
+  return gameOverlay({cls:'gcard defi-win defi-result',html,noEsc:true,focusSel:'[data-gv="ok"]'});
+}
+// la question en attente est aussi gardée dans party.defiPending (sérialisable) : un rechargement pendant la carte la rouvre
+function defiSaveRows(rows){
+  return (rows||[]).filter(r=>r&&r.defiPending).map(r=>({
+    p:{id:r.p.id,kind:r.p.kind,name:r.p.name,uid:r.p.uid,avatar:r.p.avatar,fond:r.p.fond},
+    pts:r.pts,
+    lines:(r.lines||[]).map(l=>({ic:l.ic,label:l.label,pts:l.pts})),
+    defiPending:true,defiText:r.defiText,defiKind:r.defiKind
+  }));
+}
+function defiLoadRows(){
+  const list=party&&party.defiPending&&Array.isArray(party.defiPending.rows)?party.defiPending.rows:[];
+  return list.map(r=>({
+    p:{...(r.p||{})},pts:+r.pts||0,
+    lines:(r.lines||[]).map(l=>({ic:l.ic,label:l.label,pts:l.pts})),
+    defiPending:true,defiText:r.defiText,defiKind:r.defiKind
+  }));
+}
+let defiPendingBusy=false;
+async function runDefiPending(){
+  if(defiPendingBusy||!party||!party.defiPending||!Array.isArray(party.defiPending.rows)||!party.defiPending.rows.length)return;
+  defiPendingBusy=true;
+  try{
+    for(;;){
+      if(!party||!party.defiPending)return;
+      if(!$('#player').hidden){await pauseMs(200);continue} // jamais pendant que le lecteur est ouvert
+      if(askNo){await pauseMs(150);continue}                // une autre fenêtre est ouverte : on réessaie dès qu'elle se ferme
+      const rows=defiLoadRows();
+      const v=await askDefiResult(rows);
+      if(v==='ok'||v==='ko'){
+        if(!party||!party.defiPending)return;
+        delete party.defiPending;
+        gameDefiResolve(rows,v==='ok');
+        showGain(rows);
+        return;
+      }
+      if(!party||!party.defiPending)return; // remise à zéro de la soirée : sans effet
+      // la carte n'a pas pu s'ouvrir (autre fenêtre ouverte au même moment) : on réessaiera
+      await pauseMs(200);
+    }
+  }finally{defiPendingBusy=false}
+}
+function finishGain(rows){
+  if(!rows||!rows.length)return;
+  if(rows.some(r=>r&&r.defiPending)){runDefiPending();return}
+  showGain(rows);
 }
 // noms affichés (tutoiement) : « Toi » pour moi, le prénom sinon, le pseudo s'il existe
 function whoName(p){if(!p)return'';if(p.kind==='me')return profile&&profile.pseudo?profile.pseudo:'Toi';return p.name||''}
@@ -2550,6 +2631,7 @@ function partyDone(){
   const gain=gameOn()?gameRewardSong():[];
   party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
   if(c.id&&songs[c.id])sung(c.id);
+  if(gain&&gain.some(r=>r&&r.defiPending))party.defiPending={rows:defiSaveRows(gain)};
   party.cur=null;partySave();showScreen();renderParty();
   if(gain&&gain.length)pendingGain=gain;
 }
@@ -2599,6 +2681,7 @@ function closeGain(){
 }
 function partyScreen(sc){
   partyEnsure();
+  if(party&&party.defiPending&&$('#player').hidden&&!defiPendingBusy)runDefiPending();
   const c=party.cur,p=c&&party.people.find(x=>x.id===c.p),many=party.people.length>1,pl=plSource();
   if(!c||!p){
     // relance après rechargement avec le podium ouvert : on rouvre le podium (les points ne sont pas modifiés)
@@ -4057,8 +4140,9 @@ function closePlayer(){
     b.classList.remove('closing');b.classList.remove('rot-on');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';const mm=b.querySelector('#pl-more');if(mm){mm.hidden=true;mm.innerHTML=''}ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden){const fr=fiche?fiche.friend:'';openSheet(y.mid,{friend:fr})}
     if(typeof tvCat!=='undefined'&&tvCat.open)setTimeout(()=>{try{tvCatFocus()}catch(e){}},0);
     if(pcTwo()&&!tvUi()&&$('#v-catalogue')&&!$('#v-catalogue').hidden)try{paneSync()}catch(e){}
-    // points gagnés (#33) : seulement quand le lecteur s'est fermé, jamais pendant la vidéo
-    if(pendingGain){const q=pendingGain;pendingGain=null;showGain(q)}
+    // points gagnés (#33) : seulement quand le lecteur s'est fermé, jamais pendant la vidéo ;
+    // s'il y a un défi, la carte « Défi réussi ? » vient d'abord (finishGain)
+    if(pendingGain){const q=pendingGain;pendingGain=null;finishGain(q)}
   };
   if(prefersReduced()){finish();return}
   b.classList.add('closing');playerCloseT=setTimeout(finish,180);

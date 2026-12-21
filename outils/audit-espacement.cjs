@@ -215,6 +215,27 @@ async function openPlayerDraw(page, fmt, { defi = false, link = "https://www.you
   await page.waitForSelector("#player:not([hidden])", { timeout: 4000 });
   await wait(page, 200);
 }
+// joue un défi jusqu'à la fermeture du lecteur : la carte « Défi réussi ? » est alors ouverte
+async function reachDefiResult(page) {
+  const cur = curOf({ p: "g1", title: "Dancing Queen", artist: "ABBA", id: "s1", key: "dancing queen|abba", special: "defi", defi: DEFI_SCENE, defiList: "scene", defiIdx: 4, link: "https://www.youtube.com/watch?v=aaaaaaaaaa1" });
+  await reset(page, { party: makeParty({ cur, jokers: { ...JOKERS, g1: ["bouclier", "autre"] } }) });
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector(".gcard .defi-text", { timeout: 3000 });
+  await page.click('.gcard [data-gv="ok"]');
+  await page.waitForSelector("#player:not([hidden])", { timeout: 4000 });
+  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1").catch(() => {});
+  if (await page.locator("#pl-url").isVisible()) await page.click("#player [data-ytlink]");
+  await page.waitForFunction(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }, null, { timeout: 6000 }).catch(() => {});
+  await wait(page, 200);
+  const frame = page.frames().find((f) => /youtube-nocookie\.com/.test(f.url()));
+  if (frame) await frame.evaluate(() => window.__ytSet({ t: 125, st: 1 }));
+  await page.waitForFunction(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return !p || !p.cur; }, null, { timeout: 5000 });
+  for (let i = 0; i < 4; i++) if (await page.evaluate(() => document.fullscreenElement === document.querySelector("#player"))) { await page.keyboard.press("Escape"); await page.waitForTimeout(120); }
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".gcard.defi-result", { timeout: 4000 });
+  await wait(page, 150);
+}
 
 const SCREENS = [
   { name: "Tirage · accueil", fn: async (page) => { await reset(page); await page.waitForSelector("#spot"); await hideToast(page); } },
@@ -304,23 +325,14 @@ const SCREENS = [
     },
   },
   {
-    name: "Jeu · points gagnés", fn: async (page, fmt) => {
-      const cur = curOf({ p: "g1", title: "Dancing Queen", artist: "ABBA", id: "s1", key: "dancing queen|abba", special: "defi", defi: DEFI_SCENE, defiList: "scene", defiIdx: 4, link: "https://www.youtube.com/watch?v=aaaaaaaaaa1" });
-      await reset(page, { party: makeParty({ cur, jokers: { ...JOKERS, g1: ["bouclier", "autre"] } }) });
-      await page.waitForSelector("#screen.result [data-ytdraw]");
-      await page.click("#screen [data-ytdraw]");
-      await page.waitForSelector(".gcard .defi-text", { timeout: 3000 });
-      await page.click('.gcard [data-gv="ok"]');
-      await page.waitForSelector("#player:not([hidden])", { timeout: 4000 });
-      await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1").catch(() => {});
-      if (await page.locator("#pl-url").isVisible()) await page.click("#player [data-ytlink]");
-      await page.waitForFunction(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }, null, { timeout: 6000 }).catch(() => {});
-      await wait(page, 200);
-      const frame = page.frames().find((f) => /youtube-nocookie\.com/.test(f.url()));
-      if (frame) await frame.evaluate(() => window.__ytSet({ t: 125, st: 1 }));
-      await page.waitForFunction(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return !p || !p.cur; }, null, { timeout: 5000 });
-      for (let i = 0; i < 4; i++) if (await page.evaluate(() => document.fullscreenElement === document.querySelector("#player"))) { await page.keyboard.press("Escape"); await page.waitForTimeout(120); }
-      await page.keyboard.press("Escape");
+    name: "Jeu · défi réussi ?", fn: async (page) => {
+      await reachDefiResult(page);
+    },
+  },
+  {
+    name: "Jeu · points gagnés", fn: async (page) => {
+      await reachDefiResult(page);
+      await page.click('.gcard.defi-result [data-gv="ok"]');
       await page.waitForSelector("#ggain .pts-big", { timeout: 4000 });
       await wait(page, 150);
     },
