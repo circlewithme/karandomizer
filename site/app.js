@@ -82,7 +82,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.12.21';
+const APP_VERSION='2026.12.21-3';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -162,29 +162,115 @@ function render(){
   showScreen();
 }
 
-const WCOL={festif:['var(--festif)','var(--accent-contrast)'],energie:['var(--energie)','var(--accent-contrast)'],doux:['var(--doux)','var(--text)']};
-/* roue générique (participants ou ambiances) : secteurs colorés, ampoules, dé au centre ; tourne puis s'arrête sur un secteur */
-const WHEEL_FILL=['var(--accent)','#ff5ea8','#3ad6c5','#ff9f43','#8b5cf6','#5bb8ff','#4ade80','#ff3d86'];
-const WHEEL_HUB='<span class="whub" aria-hidden="true"><svg viewBox="146 94 220 220"><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="var(--accent-contrast)"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></svg></span>';
-function wheelSVG(sec){
-  const N=sec.length,STEP=360/N,R=178,pt=(a,r)=>{const t=(a-90)*Math.PI/180;return [r*Math.cos(t),r*Math.sin(t)]},P=(a,r)=>pt(a,r).map(v=>v.toFixed(2)).join(' ');
-  let h='<circle r="196" fill="var(--accent-soft)"/><circle r="196" fill="none" stroke="var(--accent)" stroke-width="3"/>';
-  sec.forEach((x,i)=>{const a0=i*STEP,mid=a0+STEP/2;
-    h+=N===1?'<circle r="'+R+'" fill="'+x.fill+'" stroke="var(--accent-contrast)" stroke-width="3"/>':'<path d="M0 0L'+P(a0,R)+'A'+R+' '+R+' 0 0 1 '+P(a0+STEP,R)+'Z" fill="'+x.fill+'" stroke="var(--accent-contrast)" stroke-width="3"/>';
-    h+='<g transform="rotate('+mid+')"><text y="-150" text-anchor="middle" font-family="Manrope,system-ui,sans-serif" font-weight="600" font-size="'+(N>6?12:14)+'" fill="'+x.ink+'">'+esc(x.label)+'</text>'+x.icon+'</g>'});
-  for(let i=0;i<24;i++){const [x,y]=pt(i*15,188);h+='<circle class="bulb'+(i%2?' b':'')+'" cx="'+x.toFixed(2)+'" cy="'+y.toFixed(2)+'" r="4.5"/>'}
-  return h;
+const disco=window.KARA_DISCO;
+const WHEEL_FILL=['#9c2a6b','#1f6f78','#b5542a','#4c3a99','#2f7a4a','#a02b3f','#2a5aa0','#8a3fa8','#1d7a63','#8a4a2a'];
+const WHEEL_MOODS={festif:['danse','#9c2a6b'],energie:['rock','#4c3a99'],doux:['emotion','#a02b3f']};
+const WHEEL_MOOD_ALT={festif:'#1f6f78',energie:'#2f7a4a',doux:'#2a5aa0'};
+// Palette « pierres précieuses » des quartiers : jamais deux voisins de même couleur, dernier et premier compris.
+function wheelFill(i,n){
+  let c=WHEEL_FILL[i%WHEEL_FILL.length];
+  if(i===n-1&&c===WHEEL_FILL[0]){
+    const prev=i>0?WHEEL_FILL[(i-1)%WHEEL_FILL.length]:WHEEL_FILL[0];
+    c=WHEEL_FILL.find(x=>x!==prev&&x!==WHEEL_FILL[0])||c;
+  }
+  return c;
 }
+function wheelArc(half){
+  const t=half*Math.PI/180,r=187,x=r*Math.sin(t),y=256-r*Math.cos(t);
+  return `${256-x} ${y} A${r} ${r} 0 0 1 ${256+x} ${y}`;
+}
+function wheelSVG(sec,title){
+  const step=360/sec.length;
+  const slices=sec.map((x,i)=>`<g transform="${disco.rotate(step*i)}"><path class="disco-slice" d="M256 256 L${wheelArc(step/2)}Z" fill="${x.fill}"/></g>`).join('');
+  const faces=sec.map((x,i)=>{
+    const angle=step*i;
+    const anchorY=x.mood?130:133;
+    const anchorR=256-anchorY;
+    if(!x.fortune){
+      // Participants et ambiances : icône seule, agrandie (~+35 %) et centrée dans son quartier.
+      const base=x.person?Math.min(1,123*Math.sin(Math.PI/sec.length)/(sec.length>8?96:80)):1;
+      const scale=x.person?Math.min(1.3,base*1.35):1.35;
+      return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
+        <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">${x.icon}</g></g></g></g>`;
+    }
+    // Roue de la fortune : le texte reste, avec compression seulement si sa largeur dépasse le quartier.
+    const fs=20,iconBottom=23;
+    const ty=Math.round((iconBottom+4+0.78*fs)*10)/10;
+    // Le libellé descend vers le centre du disque : distance réelle de la ligne du texte au centre.
+    const rLine=Math.max(1,anchorR-ty);
+    const maxw=Math.round(2*rLine*Math.tan(Math.PI/sec.length)*0.92*10)/10;
+    return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
+      <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(1)">${x.icon}</g><text class="disco-label disco-fortune-label" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
+  }).join('');
+  return disco.svg('disco-plate wheel',title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"',
+    disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
+    <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
+    <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-dasharray="2 5"/>
+    <path class="disco-trim" visibility="hidden"/>${faces}</g>`+disco.wheelFront);
+}
+// Compresse un libellé (jamais ne l'étire) seulement si sa largeur réelle dépasse la place du quartier.
+function fitWheelLabels(root){
+  (root||document).querySelectorAll('.disco-label[data-maxw]').forEach(l=>{
+    const max=+l.getAttribute('data-maxw');
+    l.removeAttribute('textLength');l.removeAttribute('lengthAdjust');
+    if(l.getComputedTextLength()>max){l.setAttribute('textLength',max);l.setAttribute('lengthAdjust','spacingAndGlyphs')}
+  });
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitWheelLabels(document));
 // icône d'un participant dans un secteur : son avatar (personnage, photo ou initiale), en rond
 let wIc=0;
-function wheelPersonIcon(p){
-  const q=personOf(p),id='wpc'+(++wIc),box='x="-26" y="-126" width="52" height="52"';
-  if(goodPhoto(q.photo))return '<clipPath id="'+id+'"><circle cx="0" cy="-100" r="26"/></clipPath><image href="'+esc(q.photo)+'" '+box+' clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
-  if(AV[q.avatar])return AVS.svg(q.avatar,q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
-  return '<circle cx="0" cy="-100" r="26" fill="var(--accent-contrast)"/><text y="-91" text-anchor="middle" font-family="Bungee,Impact,sans-serif" font-size="26" fill="var(--accent)">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
+function wheelPersonIcon(p,fond,ring){
+  const q=personOf(p),id='wpc'+(++wIc),box='x="-38.5" y="-38.5" width="77" height="77"';
+  const ringSvg='<circle cy="0" r="39.5" fill="#2a0d26" stroke="'+(ring||'#ffcbba')+'" stroke-width="2"/>';
+  if(goodPhoto(q.photo))return ringSvg+'<clipPath id="'+id+'"><circle cy="0" r="38.5"/></clipPath><image href="'+esc(q.photo)+'" '+box+' clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
+  if(AV[q.avatar])return ringSvg+AVS.svg(q.avatar,fond!==undefined?fond:q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
+  return ringSvg+'<text y="13" text-anchor="middle" font-family="var(--font-heading)" font-size="34" fill="var(--accent)">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
-function wheelPeople(list){return list.map((p,i)=>({label:whoName(p).length>11?whoName(p).slice(0,10)+'…':whoName(p),fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'var(--accent-contrast)',icon:wheelPersonIcon(p),win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(whoName(p))+'</b>'+(p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')}))}
-function wheelMoods(list){return list.map(m=>({label:MOODL[m],fill:WCOL[m][0],ink:WCOL[m][1],icon:'<text y="-98" text-anchor="middle" font-size="34">'+MOODE[m]+'</text>',win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'}))}
+function wheelPeople(list){
+  const colorKeys=Object.keys(AVS.colors||{});
+  const ringDefault='#ffcbba',ringOpts=['#ffd23f','#f396bd'];
+  const items=list.map(p=>{
+    const q=personOf(p),name=whoName(p),photo=goodPhoto(q.photo);
+    const avatar=AV[q.avatar]?q.avatar:'';
+    const fondArg=AVS.colors[q.fond]?q.fond:'';
+    return {p,q,name,photo,avatar,fondArg,fond:undefined,ring:''};
+  });
+  const effFond=it=>it.photo?'':(it.fond||it.fondArg||(it.avatar&&AVS.list[it.avatar]?AVS.list[it.avatar].color:''));
+  const sig=it=>it.photo?('p:'+it.q.photo+'|'+(it.ring||ringDefault)):(it.avatar?('a:'+it.avatar+'|'+effFond(it)):('i:'+(it.q.pseudo||'')+'|'+(it.ring||ringDefault)));
+  const vary=(it,avoid1,avoid2)=>{
+    if(it.photo||!it.avatar){
+      const used=[avoid1,avoid2].filter(Boolean).map(x=>x.ring||ringDefault);
+      const pick=ringOpts.find(c=>!used.includes(c))||ringOpts[0];
+      return {...it,ring:pick};
+    }
+    const used=[effFond(it),avoid1&&effFond(avoid1),avoid2&&effFond(avoid2)].filter(Boolean);
+    const pick=colorKeys.find(k=>!used.includes(k))||colorKeys.find(k=>k!==effFond(it))||effFond(it);
+    return {...it,fond:pick};
+  };
+  // Deux voisins avec le même avatar (même personnage et même fond) : on change seulement l'affichage de l'un.
+  for(let i=1;i<items.length;i++)if(sig(items[i])===sig(items[i-1]))items[i]=vary(items[i],items[i-1],null);
+  if(items.length>1&&sig(items[items.length-1])===sig(items[0]))items[items.length-1]=vary(items[items.length-1],items[items.length-2]||items[0],items[0]);
+  return items.map((it,i)=>({person:true,label:it.name,fill:wheelFill(i,list.length),
+    icon:wheelPersonIcon(it.p,it.fond,it.ring||undefined),
+    win:avatarHTML(personOf(it.p),'av-party')+'<b>'+esc(it.name)+'</b>'+(it.p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')}));
+}
+function wheelMoods(list){
+  let first='',prev='';
+  return list.map((m,i)=>{
+    const [art,base]=WHEEL_MOODS[m];
+    let fill=base;
+    const last=i===list.length-1;
+    const alt=WHEEL_MOOD_ALT[m]||base;
+    if(fill===prev||(last&&fill===first)){
+      fill=alt;
+      if(fill===prev||(last&&fill===first))fill=WHEEL_FILL.find(c=>c!==prev&&!(last&&c===first))||fill;
+    }
+    if(!i)first=fill;
+    prev=fill;
+    return {mood:true,label:MOODL[m],fill,icon:disco.use(art,'x="-35" y="-35" width="70" height="70"'),
+      win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'};
+  });
+}
 let skipAnim=false;
 function animHint(){return document.documentElement.classList.contains('tv')?'Appuie sur OK pour passer':'Touche l\'écran pour passer'}
 function animWait(ms){
@@ -201,14 +287,25 @@ document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (4,5 s, comme avant la refonte)
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
-    const N=sec.length,STEP=360/N;
-    phaseSwap(sc,'screen anim','<div class="anim-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning"><svg class="wpointer" viewBox="0 0 44 54" aria-hidden="true"><path d="M22 52 3 8a20 20 0 0 1 38 0z" fill="var(--accent)" stroke="var(--accent-contrast)" stroke-width="3"/><circle cx="22" cy="16" r="6" fill="var(--accent-contrast)"/></svg><svg class="wheel" viewBox="-200 -200 400 400" role="img" aria-label="'+esc(title)+'">'+wheelSVG(sec)+'</svg>'+WHEEL_HUB+'</div><p class="anim-hint">'+animHint()+'</p></div>');
-    const w=sc.querySelector('.wheel'),box=sc.querySelector('.wheelbox'),target=360*6+(360-(i*STEP+STEP/2))+(Math.random()-.5)*STEP*.6;
-    let done=false,raf=null,anim=null,safety=null;
+    const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
+    const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
+    phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
+    fitWheelLabels(sc);
+    const w=sc.querySelector('.disco-record'),box=sc.querySelector('.wheelbox');
+    const faces=[...w.querySelectorAll('.disco-face')];
+    let done=false,raf=null,anim=null,fAnims=[],safety=null;
     const finish=skipped=>{
       if(done)return;done=true;if(raf)cancelAnimationFrame(raf);clearTimeout(safety);
       if(anim){try{anim.cancel()}catch(e){}}
-      w.style.transition='none';w.style.transform='rotate('+target+'deg)';
+      fAnims.forEach(a=>{try{a.cancel()}catch(e){}});
+      w.style.transition='none';w.style.transform='rotate('+(target%360)+'deg)';
+      faces.forEach((face,j)=>{face.style.transition='none';face.style.transform='';face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')')});
+      faces[i].classList.add('is-winner');
+      w.querySelectorAll('.disco-slice')[i].classList.add('is-winner');
+      const trim=w.querySelector('.disco-trim');
+      trim.setAttribute('d','M'+wheelArc(STEP/2*.98));
+      trim.setAttribute('transform',disco.rotate(i*STEP));
+      trim.removeAttribute('visibility');
       box.classList.remove('spinning');box.classList.add('won');
       if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin">'+sec[i].win+'</div>');
       try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
@@ -220,13 +317,29 @@ function spinOn(sc,sec,i,title){
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
-      if(!w.animate){w.style.transition='transform 4.5s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)';w.addEventListener('transitionend',()=>finish(false),{once:true});return}
+      if(!w.animate){
+        // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
+        const ease='cubic-bezier(.12,.62,.1,1)';
+        w.style.transition='transform 4.5s '+ease;
+        faces.forEach(face=>{face.style.transition='transform 4.5s '+ease});
+        w.getBoundingClientRect();
+        w.style.transform='rotate('+target+'deg)';
+        faces.forEach((face,j)=>{face.style.transform='rotate('+(-(j*STEP+target))+'deg)'});
+        const onEnd=e=>{if(e.target===w){w.removeEventListener('transitionend',onEnd);finish(false)}};
+        w.addEventListener('transitionend',onEnd);
+        return;
+      }
       anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
+      // Les libellés restent toujours à l'endroit : contre-rotation exacte, même durée et même courbe que la roue.
+      faces.forEach((face,j)=>{
+        const a=j*STEP;
+        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'}));
+      });
       anim.finished.then(()=>finish(false),()=>{});
     });
   });
 }
-function showScreen(){const sc=$('#screen');if(!partyBusy)partyScreen(sc);updateChrome()}
+function showScreen(){const sc=$('#screen');if(!partyBusy)partyScreen(sc);updateChrome();if(sc.querySelector('svg.wheel'))fitWheelLabels(sc)}
 function sung(id){const s=songs[id];if(!s)return;put(id,{...s,sung:(s.sung||0)+1,lastSung:new Date().toISOString().slice(0,10)})}
 
 /* ===== Fiche chanson unique : enregistrement automatique + « Annuler » ===== */
@@ -2689,7 +2802,10 @@ function partyScreen(sc){
     const n=poolFor(many?party.people[1]:party.people[0]).length,tv=document.documentElement.classList.contains('tv');
     if(party.source==='pl'&&!plIds().length){setScreen(sc,'screen idle','<p class="lab">Playlists</p><h2>Choisis tes playlists</h2><p class="empty'+(tv?' tv-line':'')+'">'+(tv?'Choisis une ou plusieurs playlists Deezer.':'Une ou plusieurs playlists Deezer : leurs chansons sont mises en commun.')+'</p><div class="actions"><button class="btn main" type="button" data-psheet="songs">Choisir des playlists</button></div>');return}
     if(!many&&!pl&&!all().length){setScreen(sc,'screen idle','<h2>'+(tv?'Rien à chanter pour l\'instant':'Rien à chanter… pour l\'instant')+'</h2><p class="empty'+(tv?' tv-line':'')+'">'+(tv?'Ajoute des chansons ou choisis une playlist Deezer.':'Ajoute quelques titres, importe ta sauvegarde, ou tire dans une playlist Deezer.')+'</p><div class="actions"><button class="btn main" type="button" data-go="catalogue">Ajouter des chansons</button><button class="btn" type="button" data-pplay>Une playlist Deezer</button></div>');return}
-    setScreen(sc,'screen idle home','<button class="roulette" id="spot" type="button" data-pnext'+(n||many?'':' disabled')+' aria-label="Tirer au sort"><span>TIRER<br>AU SORT</span></button>');
+    // Garder le bouton (et le focus télé) si seul le catalogue a été rafraîchi.
+    const spot=sc.querySelector('#spot');
+    if(spot)spot.disabled=!(n||many);
+    else phaseSwap(sc,'screen idle home','<div class="disco-home">'+disco.home+'<button class="roulette" id="spot" type="button" data-pnext'+(n||many?'':' disabled')+' aria-label="Tirer au sort">'+disco.mic+'<span>TIRER<br>AU SORT</span></button></div>');
     return;
   }
   if(c.none){
@@ -2814,7 +2930,10 @@ function roueIndex(r){
 }
 function partyPerson(id){return party&&party.people?party.people.find(x=>x.id===id)||null:null}
 function wheelRoue(){
-  return ROUE_SECTORS.map((s,i)=>({label:s.label,fill:WHEEL_FILL[i%WHEEL_FILL.length],ink:'var(--accent-contrast)',icon:'<text y="-92" text-anchor="middle" font-size="'+(s.label.length>3?22:28)+'" font-family="Bungee,Impact,sans-serif">'+esc(s.label)+'</text>',win:'<b>'+(s.pts?s.label+' points':s.label==='Joker'?'Un joker !':'Perdu…')+'</b>'}));
+  const art=['five','ten','twenty','joker','perdu'],colors=['#9c2a6b','#1f6f78','#b5542a','#4c3a99','#8a4a2a'];
+  return ROUE_SECTORS.map((s,i)=>({fortune:true,label:s.label,fill:colors[i],
+    icon:disco.use(art[i],'x="-35" y="-47" width="70" height="70"'),
+    win:'<b>'+(s.pts?s.label+' points':s.label==='Joker'?'Un joker !':'Perdu…')+'</b>'}));
 }
 function makePick(p,s){
   const mine=all().find(x=>songKey(x)===songKey(s)),pl=plSource();
@@ -2977,18 +3096,8 @@ function rebondWaiting(c){
   if(rb.type==='roue'&&!rb.result)return true;
   return false;
 }
-function brandLogoSVG(){const l=document.querySelector('header.top .brand h1 svg.logo');return l?l.outerHTML.replace(/<defs>[\s\S]*?<\/defs>/,''):''}
-// roue de la fortune de l'annonce : 5 parts (+5 / +10 / +20 / Joker / Perdu), pointeur et étiquettes (maquette lot2)
 function roueFortuneHTML(){
-  const C=150,R=138,RIM=140,ROT=18,rad=d=>d*Math.PI/180,pt=(r,a)=>[C+r*Math.cos(rad(a)),C+r*Math.sin(rad(a))];
-  const parts=[{l:'+5',c:'s0'},{l:'+10',c:'s1'},{l:'+20',c:'s2',on:true},{l:ic('cards')+'Joker',c:'s3'},{l:'Perdu',c:'s4'}];
-  let s='<svg viewBox="0 0 300 300" width="300" height="300" aria-hidden="true">';
-  parts.forEach((p,i)=>{const mid=-90+i*72+ROT,a0=mid-36,a1=mid+36,p0=pt(R,a0),p1=pt(R,a1);
-    s+='<path class="'+p.c+'" d="M'+C+' '+C+'L'+p0[0].toFixed(1)+' '+p0[1].toFixed(1)+'A'+R+' '+R+' 0 0 1 '+p1[0].toFixed(1)+' '+p1[1].toFixed(1)+'Z"/>'});
-  parts.forEach((p,i)=>{const q=pt(R,-90+i*72+ROT-36);s+='<line class="fwline" x1="'+C+'" y1="'+C+'" x2="'+q[0].toFixed(1)+'" y2="'+q[1].toFixed(1)+'"/>'});
-  s+='<circle class="fwrim" cx="'+C+'" cy="'+C+'" r="'+RIM+'"/><circle class="fwhub" cx="'+C+'" cy="'+C+'" r="26"/></svg>';
-  parts.forEach((p,i)=>{const q=pt(84,-90+i*72+ROT);s+='<span class="wflab'+(p.on?' on':'')+'" style="left:'+q[0].toFixed(1)+'px;top:'+q[1].toFixed(1)+'px">'+p.l+'</span>'});
-  return '<button class="fwbtn" type="button" data-groue aria-label="Lancer la roue"><span class="fw-ptr" aria-hidden="true"></span>'+s+'<span class="fw-hub" aria-hidden="true">'+brandLogoSVG()+'</span></button>';
+  return '<button class="fwbtn" type="button" data-groue aria-label="Lancer la roue">'+wheelSVG(wheelRoue())+'</button>';
 }
 function rebondAnnoHTML(c,p){
   const rb=c.rebond,type=rb.type,info=REBONDS[type];
