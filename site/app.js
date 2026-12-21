@@ -3901,7 +3901,7 @@ function playerDefi(){return yt&&yt.fromDraw&&yt.defi?yt.defi:''}
 const CONFETTI='<span class="confetti c-a" style="left:4%;top:10%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:30%;width:12px;height:12px"></span><span class="confetti c-c" style="left:14%;top:54%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:6%;top:72%;width:12px;height:12px"></span><span class="confetti c-a round" style="left:12%;top:88%;width:12px;height:12px"></span><span class="confetti c-a" style="left:82%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:90%;top:24%;width:12px;height:12px"></span><span class="confetti c-c round" style="left:94%;top:46%;width:10px;height:10px"></span><span class="confetti c-d" style="left:84%;top:62%;width:16px;height:8px;transform:rotate(-16deg)"></span><span class="confetti c-a round" style="left:91%;top:80%;width:12px;height:12px"></span>';
 // barre et pastille du défi (#63) : une seule classe .menu sur #player, même minuteur de 4 s pour toutes les dispositions
 const PL_MENU_MS=4000;
-let plMenuT=null,pcBarHover=false;
+let plMenuT=null,pcBarHover=false,plManualGuard=null;
 const pcFsOn=()=>{const P=$('#player');return !!P&&!P.hidden&&playerLay()==='pc'&&fsEl()===P};
 function plBlocked(){return !!pvDrag||!!(yt&&yt.more)||ytP.state===2||(pcFsOn()&&pcBarHover)}
 function plExpire(){
@@ -3916,12 +3916,27 @@ function plSchedule(delay){
 }
 function plShow(){
   const P=$('#player');if(!P||P.hidden||!yt||!yt.vid)return;
+  plManualGuard=null;
   P.classList.add('menu');
   plSchedule();
 }
 function plHide(){
   clearTimeout(plMenuT);
   const P=$('#player');if(P)P.classList.remove('menu');
+}
+// clic sur le fond de la barre ou la pastille du défi : masquage immédiat ; les mouvements de souris ne rouvrent
+// qu'après ~600 ms ET plus de 6 px de déplacement (sinon la souris sous le curseur la rouvrirait aussitôt)
+function plHideManual(e){
+  const x=e&&typeof e.clientX==='number'?e.clientX:null,y=e&&typeof e.clientY==='number'?e.clientY:null;
+  plManualGuard={x,y,until:Date.now()+600};
+  pcBarHover=false;
+  plHide();
+}
+function plGuardBlocks(x,y){
+  const g=plManualGuard;if(!g)return false;
+  if(Date.now()<g.until)return true;
+  if(g.x===null||g.y===null||Math.hypot(x-g.x,y-g.y)<=6)return true;
+  plManualGuard=null;return false;
 }
 function plPause(){
   clearTimeout(plMenuT);
@@ -3960,7 +3975,7 @@ function openPlayer(s,fromDraw){
   const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
   if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)yt.msg=YT_NOMSG; // échec mémorisé (< 30 jours) : même message, sans nouvelle recherche
-  ytShown=null;rotPaused=false;clearTimeout(plMenuT);const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');pcBarHover=false;keepAwake(true);
+  ytShown=null;rotPaused=false;clearTimeout(plMenuT);plManualGuard=null;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');pcBarHover=false;keepAwake(true);
   fitPlayer();enterFull(pb);
   if(yt.vid&&playerLay()==='phone')lockLand(true);
   renderPlayer();
@@ -3996,7 +4011,7 @@ const YT_HOST='https://www.youtube-nocookie.com';
 let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};
 let pvDrag=null; // glissement en cours de la barre de défilement : {trk, id, t}
 function pvFmt(t){t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};pvDrag=null;document.querySelectorAll('#player .pvtrk.drag').forEach(x=>x.classList.remove('drag'));clearTimeout(plMenuT);const P0=$('#player');if(P0)P0.classList.remove('menu');const b=$('#player #pl-bar');if(b)b.hidden=true}
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};pvDrag=null;plManualGuard=null;document.querySelectorAll('#player .pvtrk.drag').forEach(x=>x.classList.remove('drag'));clearTimeout(plMenuT);const P0=$('#player');if(P0)P0.classList.remove('menu');const b=$('#player #pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -4179,7 +4194,7 @@ window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTime
 function closePlayer(){
   const b=$('#player');if(b.hidden||b.classList.contains('closing'))return;
   exitFull();
-  lockLand(false);rotPaused=false;clearTimeout(plMenuT);pcBarHover=false;b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
+  lockLand(false);rotPaused=false;clearTimeout(plMenuT);plManualGuard=null;pcBarHover=false;b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
   const finish=()=>{
     if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}
     b.classList.remove('closing');b.classList.remove('rot-on');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';const mm=b.querySelector('#pl-more');if(mm){mm.hidden=true;mm.innerHTML=''}ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden){const fr=fiche?fiche.friend:'';openSheet(y.mid,{friend:fr})}
@@ -4195,9 +4210,10 @@ function closePlayer(){
 let pcWinMx=null,pcWinMy=null;
 $('#player').addEventListener('mousemove',e=>{
   if(!yt||!yt.vid||yt.more)return;
-  if(pcFsOn()){plShow();return}
+  if(pcFsOn()){if(plGuardBlocks(e.clientX,e.clientY))return;plShow();return}
   const P=$('#player');
   if(!P.hidden&&playerLay()==='pc'&&!P.classList.contains('pl-full')){
+    if(plGuardBlocks(e.clientX,e.clientY))return;
     if(pcWinMx===null){pcWinMx=e.clientX;pcWinMy=e.clientY;return}
     if(Math.hypot(e.clientX-pcWinMx,e.clientY-pcWinMy)<6)return;
     pcWinMx=e.clientX;pcWinMy=e.clientY;plShow();
@@ -4259,7 +4275,16 @@ document.querySelectorAll('#player .pvtrk').forEach(trk=>{
   });
 });
 $('#player').addEventListener('click',async e=>{
-  if(pcFsOn()&&yt&&yt.vid&&!yt.more)plShow();
+  // barre ou pastille du défi : le fond et la pastille masquent tout de suite barre + défi ; les boutons,
+  // la barre de défilement (étiquettes de temps comprises) et la pastille du chanteur gardent leur action et prolongent le minuteur
+  const overlay=e.target.closest('.pvbar,.pvdefi');
+  if(overlay){
+    const P=$('#player'),pcWin=playerLay()==='pc'&&!P.classList.contains('pl-full'),defi=!!e.target.closest('.pvdefi');
+    const keep=e.target.closest('button,a,input,select,textarea,[role="slider"],.pvsc,.tagpill');
+    if(!keep&&(!pcWin||defi)){plHideManual(e);return}
+    if(keep&&!e.target.closest('button,a')){plShow();return}
+    if(pcWin&&!defi&&!keep)return; // fond de la bande PC fenêtre : la bande reste toujours visible
+  }else if(pcFsOn()&&yt&&yt.vid&&!yt.more)plShow();
   const t=e.target.closest('button,a');if(!t||!yt)return;
   if(t.classList.contains('pl-cover')){
     // téléphone couché : toucher la vidéo réaffiche la barre (et le défi) 4 s ; sinon : lancer / mettre en pause / rejouer
@@ -4680,11 +4705,15 @@ if(app){
     let tvMx=null,tvMy=null;
     P.addEventListener('mousemove',e=>{
       if(P.hidden||!yt||!yt.vid||yt.more)return;
+      if(plGuardBlocks(e.clientX,e.clientY))return;
       if(tvMx===null){tvMx=e.clientX;tvMy=e.clientY;return}
       if(Math.hypot(e.clientX-tvMx,e.clientY-tvMy)<6)return;
       tvMx=e.clientX;tvMy=e.clientY;menu(true,false);
     });
-    P.addEventListener('pointerdown',()=>{if(!P.hidden&&yt&&yt.vid&&!yt.more)menu(true,false)});
+    P.addEventListener('pointerdown',e=>{
+      if(e.target&&e.target.closest&&e.target.closest('.pvbar,.pvdefi'))return; // clic dans la barre/le défi : ne rouvre pas
+      if(!P.hidden&&yt&&yt.vid&&!yt.more)menu(true,false);
+    });
     // bouton « retour » : d'abord la liste des vidéos, puis le menu, puis le lecteur
     tvBack=()=>{
       if(!yt)return false;

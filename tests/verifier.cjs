@@ -478,6 +478,81 @@ async function testMenu4s(page, kind) {
     s = await state();
     check(!s.menu && !s.defi, "disparition ~4 s après avoir quitté la barre : " + JSON.stringify(s));
   }
+  // clic sur le fond de la barre (titre) ou sur la pastille du défi : masquage immédiat, sans attendre 4 s
+  const center = async (sel) => { const b = await page.locator(sel).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  let hidePt = null;
+  if (kind !== "pcwin") {
+    await interact();
+    s = await state();
+    check(s.menu && s.bar && s.defi, "avant le clic de masquage, barre et défi visibles (" + kind + ") : " + JSON.stringify(s));
+    hidePt = await center(barSel + " .pvtit");
+    await page.mouse.click(hidePt.x, hidePt.y);
+    await page.waitForTimeout(60);
+    s = await state();
+    check(!s.menu && !s.bar && !s.defi, "clic sur le fond de la barre masque tout de suite barre et défi (" + kind + ") : " + JSON.stringify(s));
+    await page.clock.runFor(500); await page.waitForTimeout(50);
+    s = await state();
+    check(!s.menu && !s.bar && !s.defi, "masquage immédiat maintenu, pas de réapparition spontanée (" + kind + ") : " + JSON.stringify(s));
+  } else {
+    await interact();
+    s = await state();
+    check(s.menu && s.bar && s.defi, "PC fenêtre : défi visible avant clic : " + JSON.stringify(s));
+    hidePt = await center(".pvdefi:visible");
+    await page.mouse.click(hidePt.x, hidePt.y);
+    await page.waitForTimeout(60);
+    s = await state();
+    check(!s.menu && !s.defi && s.bar, "PC fenêtre : clic sur le défi le masque tout de suite, la bande reste : " + JSON.stringify(s));
+    await page.clock.runFor(500); await page.waitForTimeout(50);
+    s = await state();
+    check(!s.menu && !s.defi && s.bar, "PC fenêtre : pas de réapparition spontanée du défi : " + JSON.stringify(s));
+  }
+  if (kind === "pcfull" || kind === "tv" || kind === "pcwin") {
+    // protection anti-réapparition immédiate : après 700 ms, un petit mouvement (< 6 px) ne rouvre pas, un vrai (> 6 px) rouvre
+    await page.clock.runFor(700);
+    await page.mouse.move(hidePt.x + 2, hidePt.y + 1);
+    await page.waitForTimeout(60);
+    s = await state();
+    check(!s.menu && !s.defi && (kind === "pcwin" ? s.bar : !s.bar), "un micro-mouvement de souris après le clic ne rouvre pas (" + kind + ") : " + JSON.stringify(s));
+    await page.mouse.move(hidePt.x + 40, hidePt.y + 30);
+    await page.waitForTimeout(90);
+    s = await state();
+    check(s.menu && s.bar && s.defi, "un vrai mouvement de souris rouvre barre et défi pour 4 s (" + kind + ") : " + JSON.stringify(s));
+  } else {
+    await interact();
+    s = await state();
+    check(s.menu && s.bar && s.defi, "toucher la vidéo réaffiche barre et défi (" + kind + ") : " + JSON.stringify(s));
+  }
+  // un bouton de la barre ne masque pas (lecture/pause) et la barre de défilement (piste, étiquettes de temps) non plus
+  await page.click(playSel);
+  await until(async () => (await ytGet(page)).st === 2, 3000, "pause par bouton (" + kind + ")");
+  await page.waitForTimeout(70);
+  s = await state();
+  check(s.menu && s.bar && s.defi, "clic sur un bouton ne masque pas (" + kind + ") : " + JSON.stringify(s));
+  await page.click(playSel);
+  await until(async () => (await ytGet(page)).st === 1, 3000, "reprise par bouton (" + kind + ")");
+  await page.waitForTimeout(70);
+  s = await state();
+  check(s.menu && s.bar && s.defi, "bouton lecture : barre et défi toujours visibles (" + kind + ") : " + JSON.stringify(s));
+  const trk2 = await page.locator(barSel + " .pvtrk").boundingBox();
+  await page.mouse.click(trk2.x + trk2.width / 2, trk2.y + trk2.height / 2);
+  await page.waitForTimeout(70);
+  s = await state();
+  check(s.menu && s.bar && s.defi, "clic sur la barre de défilement ne masque pas (" + kind + ") : " + JSON.stringify(s));
+  const tLabel = await page.locator(barSel + " .pvt-c").boundingBox();
+  await page.mouse.click(tLabel.x + tLabel.width / 2, tLabel.y + tLabel.height / 2);
+  await page.waitForTimeout(70);
+  s = await state();
+  check(s.menu && s.bar && s.defi, "clic sur l'étiquette de temps ne masque pas (" + kind + ") : " + JSON.stringify(s));
+  // clic sur la pastille du défi : masque tout de suite (barre et défi ; sur PC fenêtre le défi seul, la bande reste)
+  const defiPt = await center(".pvdefi:visible");
+  await page.mouse.click(defiPt.x, defiPt.y);
+  await page.waitForTimeout(70);
+  s = await state();
+  check(!s.menu && !s.defi && (kind === "pcwin" ? s.bar : !s.bar), "clic sur la pastille du défi masque tout de suite (" + kind + ") : " + JSON.stringify(s));
+  if (kind === "pcfull" || kind === "pcwin") await page.clock.runFor(700); // laisse passer la protection anti-réapparition
+  await interact();
+  s = await state();
+  check(s.menu && s.bar && s.defi, "après le clic sur le défi, une nouvelle interaction les réaffiche (" + kind + ") : " + JSON.stringify(s));
 }
 // lance la vidéo (valide la carte défi puis démarre la lecture factice) et revient au résultat sans compter
 async function commitDraw(page) {
