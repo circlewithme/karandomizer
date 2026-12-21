@@ -2430,14 +2430,22 @@ test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", a
   await setRand(page, [0, 0, 0, 0, (5 + 0.5) / 7]);
   cur = await drawResult(page);
   check(cur.rebond && cur.rebond.type === "roue" && cur.rebond.result === null, "rebondissement roue attendu : " + JSON.stringify(cur.rebond));
-  check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "ROUE DE LA FORTUNE" && (await page.locator("#screen .fwbtn .wflab").count()) === 5 && /tente sa chance/.test(await page.locator("#screen .anno-stage .g-pill.avpill").innerText()), "annonce « ROUE DE LA FORTUNE » (5 parts, pastille du chanteur) attendue");
+  check((await page.locator("#screen .anno-stage .g-ann-title").innerText()) === "ROUE DE LA FORTUNE" && /tente sa chance/.test(await page.locator("#screen .anno-stage .g-pill.avpill").innerText()), "annonce « ROUE DE LA FORTUNE » et pastille du chanteur attendues");
+  const idleFortune = page.locator("#screen .fwbtn");
+  check((await idleFortune.locator(".disco-label").allTextContents()).join("/") === "+5/+10/+20/Joker/Perdu" && (await idleFortune.locator(".disco-pointer").count()) === 1, "les cinq parts de la fortune et le pointeur sont visibles avant le lancement");
   check(!/Touche l'écran pour passer/.test(await page.locator("#screen .anno-stage").innerText()), "la phrase « Touche l'écran pour passer » ne doit plus être sur l'annonce de la roue");
   check((await page.locator("#screen [data-groue]").count()) === 1, "roue cliquable pour lancer attendue");
   const singerR = cur.p;
   const beforeRoue = (await partyOf(page)).game.scores;
   await setRand(page, [0]);
-  await page.click("#screen [data-groue]");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await idleFortune.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#screen .wheelbox.spinning");
+  check((await page.locator("#screen .wheelbox .disco-label").allTextContents()).join("/") === "+5/+10/+20/Joker/Perdu", "la fortune garde les mêmes quartiers pendant la rotation");
+  await page.keyboard.press("Space");
   await until(async () => { const x = await partyOf(page); return x.cur && x.cur.rebond && x.cur.rebond.result; }, 4000, "roue résolue (+5)");
+  await page.emulateMedia({ reducedMotion: "reduce" });
   p = await partyOf(page);
   check(p.cur.rebond.result.kind === "pts" && p.cur.rebond.result.pts === 5 && p.game.scores[singerR] === beforeRoue[singerR] + 5, "roue +5 points attendue pour le chanteur : " + JSON.stringify([p.cur.rebond.result, singerR, beforeRoue, p.game.scores]));
   check(/\+5 points/.test(await page.locator("#screen .gcard-inline").innerText()), "résultat +5 points affiché attendu");
@@ -3291,10 +3299,10 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
   await page.click("#spot");
   await page.waitForSelector("#screen .anim-hint");
-  check((await page.locator("#screen .wheelbox .wheel").count()) === 1 && (await page.locator("#screen .wheelbox .wheel .bulb").count()) === 24, "roue d'origine (ampoules et secteurs) attendue pendant l'animation");
-  check((await page.locator("#screen .wheelbox .wheel .bulb").first().evaluate((e) => getComputedStyle(e).position)) === "static", "les ampoules de la roue ne doivent pas recevoir le style du cadre de la pochette (points dans les secteurs)");
-  const roueLabels = await page.locator("#screen .wheelbox .wheel text").allInnerTexts();
-  check(roueLabels.length === 12 && !roueLabels.some((t) => /Au hasard|🎲/.test(t)), "la roue des ambiances ne doit avoir que les 3 ambiances répétées (pas de secteur dé) : " + roueLabels.join(", "));
+  const wheel = page.locator("#screen .wheelbox .wheel");
+  check((await wheel.locator(".disco-bar").count()) > 0 && (await wheel.locator('.disco-pointer').count()) === 1, "couronne Disco et pointeur fixe attendus pendant l'animation");
+  const roueLabels = await wheel.locator(".disco-label").allTextContents();
+  check(roueLabels.join("/") === "Ça danse/Ça envoie/Émotion/Ça danse/Ça envoie/Émotion", "la roue des ambiances répète seulement les 3 ambiances : " + roueLabels.join(", "));
   check(/Touche l'écran pour passer/.test(await page.locator("#screen").innerText()), "indication pour passer l'animation absente");
   const t0 = Date.now();
   await page.click("#screen");
@@ -3347,6 +3355,53 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   check(duree >= 8000 && duree < 20000, "durées d'origine de l'animation attendues (" + duree + " ms)");
   const amp = await page.locator("#screen .bulbs .bulb").first().evaluate((e) => ({ nom: getComputedStyle(e).animationName, duree: getComputedStyle(e).animationDuration }));
   check(amp.nom === "bulbBlink" && amp.duree === "1.2s", "les ampoules de la pochette devraient clignoter en 1,2 s : " + JSON.stringify(amp));
+  await ctx.close();
+});
+
+test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", async ({ base }) => {
+  const seed = { s1: SEED.s1, s3: SEED.s3 };
+  const { ctx, page } = await newPhone(base, seed, null, { reducedMotion: "no-preference" });
+  const name = "Alexandrine <Lumière> & compagnie";
+  await page.evaluate((name) => {
+    const p = JSON.parse(localStorage.getItem("karaoke-party"));
+    p.people.push(...Array.from({ length: 11 }, (_, i) => ({
+      id: "g" + i, kind: "guest", name: i === 10 ? name : "Participant " + i, avatar: "etoile"
+    })));
+    localStorage.setItem("karaoke-party", JSON.stringify(p));
+  }, name);
+  await page.reload();
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; });
+  await page.click("#spot");
+  const board = page.locator("#screen .wheelbox");
+  await board.waitFor();
+  check(await board.locator(".disco-slice").count() === 12, "chaque participant doit garder son quartier");
+  check(await board.locator(".disco-label").last().textContent() === "Alexan…", "le quartier doit abréger le prénom long");
+  check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
+  await board.locator(".wwin").waitFor({ timeout: 9000 });
+  check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
+  const aligned = await board.locator(".disco-face.is-winner").evaluate((face) => {
+    const m = face.getCTM();
+    const svg = face.ownerSVGElement;
+    const pointer = svg.querySelector(".disco-pointer").getBoundingClientRect();
+    const f = face.getBoundingClientRect();
+    const center = (r) => (r.left + r.right) / 2;
+    return Math.abs(m.b) < .001 && Math.abs(center(f) - center(pointer)) < 2 && f.top > pointer.top;
+  });
+  check(aligned, "quartier gagnant bien droit, juste sous le pointeur fixe");
+  const overlap = await board.locator(".disco-face").evaluateAll((faces) => {
+    const boxes = faces.map((face) => face.getBoundingClientRect());
+    return boxes.some((a, i) => boxes.slice(i + 1).some((b) =>
+      Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+      Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1));
+  });
+  check(!overlap, "avatars et noms ne doivent pas se recouvrir, même avec douze participants");
+  await page.waitForSelector("#screen .wheel[aria-label*='ambiance']");
+  const moods = await board.locator(".disco-label").allTextContents();
+  check(moods.join("/") === "Ça danse/Ça envoie/Ça danse/Ça envoie/Ça danse/Ça envoie", "seules les ambiances disponibles sont répétées : " + moods.join(", "));
+  await page.keyboard.press("Space");
+  await page.waitForSelector("#screen.result");
+  const p = await partyOf(page);
+  check(p.cur.p === "g10" && p.cur.wheel === "energie", "le choix du chanteur et de l'ambiance doit rester celui du tirage");
   await ctx.close();
 });
 
@@ -3530,14 +3585,15 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
   check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode télé (?tv=1) devrait s'activer");
   const spot = await page.locator("#spot").boundingBox();
-  check(spot && spot.y + spot.height <= 540 && spot.width >= 200, "« Tirer au sort » devrait être grand et visible sur la télé");
+  const disc = await page.locator(".disco-home").boundingBox();
+  check(spot && disc && disc.y + disc.height <= 540 && spot.width >= 165, "le vinyle et son bouton central doivent tenir sur la télé");
   const tvHome = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
     return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize), cx: (r("#spot").left + r("#spot").right) / 2 };
   });
   check(tvHome.set && Math.abs(tvHome.set.left - 48) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.height <= 48 && tvHome.set.width <= 300, "« Réglages du tirage » discret en bas à gauche attendu : " + JSON.stringify(tvHome.set));
   check(tvHome.sum === "none" && tvHome.setFont <= 20, "sans résumé et en 20 px sur la télé : " + JSON.stringify(tvHome));
-  check(tvHome.font >= 28 && tvHome.font <= 32, "texte « TIRER AU SORT » attendu vers 28-32 px : " + tvHome.font);
+  check(tvHome.font >= 20 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
   check(Math.abs(tvHome.cx - 480) <= 1, "la roulette devrait rester centrée sur la télé : " + tvHome.cx);
   await page.focus("#spot");
   await page.keyboard.press("ArrowDown");
@@ -3805,7 +3861,8 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
 test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
   const spot = await page.locator("#spot").boundingBox();
-  check(spot && spot.width >= 240 && spot.y + spot.height <= 800, "gros bouton rond visible sur ordinateur");
+  const disc = await page.locator(".disco-home").boundingBox();
+  check(spot && disc && disc.width >= 480 && disc.y + disc.height <= 800 && Math.abs(spot.width / disc.width - .465) < .02, "grand vinyle Disco avec son bouton central visible sur ordinateur");
   const home = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, w: b.width, h: b.height, b: b.bottom }; };
     const sb = document.querySelector("#set-open");
@@ -3813,7 +3870,7 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   });
   check(home.sh <= 800, "l'accueil ne devrait pas défiler sur ordinateur : " + home.sh);
   check(home.set.h <= 40 && home.set.w <= 280 && home.setFont >= 14 && home.setFont <= 15 && Math.abs((home.set.l + home.set.r) / 2 - home.cx) <= 1, "« Réglages du tirage » compact et centré attendu sur ordinateur : " + JSON.stringify(home.set) + " " + home.setFont + "px");
-  check(home.rouletteFont >= 21 && home.rouletteFont <= 24, "texte « TIRER AU SORT » réduit attendu sur ordinateur : " + home.rouletteFont);
+  check(home.rouletteFont >= 27 && home.rouletteFont <= 30, "texte « TIRER AU SORT » adapté au vinyle sur ordinateur : " + home.rouletteFont);
   check((!home.av || (home.av.w <= 24 && home.av.h <= 24)) && (!home.pip || (home.pip.w <= 24 && home.pip.h <= 24)), "résumé compact (24 px) attendu sur ordinateur");
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
