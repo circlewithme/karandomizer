@@ -20,8 +20,9 @@
           ordinateur 1280×800 (affiché à 75 % pour tenir à l'écran), télé 960×540
           (mode ?tv=1). Un 4e cadre « télé réelle » 1812×895 est fourni en commentaire
           plus bas (accueil, lecteur, résultat seulement).
-       5. Toute valeur vient de tokens.css (variables --…). Aucune couleur, taille ni
-          espacement écrit en dur, sauf les tailles des cadres d'écran.
+       5. Toute valeur vient de tokens.css (variables --…). Seules les tailles des cadres
+          d'écran, le trait des guides (2 px), le décalage des soulignés (4 px, --space-1)
+          et la mise à l'échelle de l'aperçu ordinateur (0,75) sont écrits en dur.
        6. Vérifie à l'écran : cibles minimales 48 px (téléphone), 40 px (PC), 48 px
           (télé compacte de l'appli), 8 px minimum entre deux cibles, 16 px de marge
           intérieure dans boutons/tuiles/cartes, texte 17 px sur téléphone,
@@ -67,7 +68,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 
 /* ---------- bandeau du haut et onglets (déjà dans le gabarit) ---------- */
 .topbar{display:flex;align-items:center;gap:var(--space-3);background:var(--brand);color:var(--brand-contrast);flex:none}
-.phone .topbar{height:56px;padding:0 var(--space-4)}
+.phone .topbar{height:56px;padding:0 var(--space-4)} /* 56 px : hauteur du bandeau sur téléphone (pas de token dédié) */
 .tv .topbar{padding:var(--space-2) var(--space-4)}
 .pc .topbar{padding:var(--space-2) var(--space-4)}
 .brandname{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f3);color:var(--brand-contrast)}
@@ -80,7 +81,7 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 
 /* ---------- contenu d'exemple à remplacer ---------- */
 .contenu{flex:1;min-height:0;padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-4);overflow:hidden}
-.tv .contenu{padding:var(--space-5) var(--layout-tv-safe) var(--layout-tv-safe-y);padding-bottom:var(--layout-tv-safe-y);padding-top:var(--space-5)}
+.tv .contenu{padding:var(--space-5) var(--layout-tv-safe) var(--layout-tv-safe-y)}
 .titre{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f4);margin:0}
 .texte{font-size:var(--f2);color:var(--text-muted);margin:0}
 .carte{background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-sm);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
@@ -93,19 +94,18 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);line-height:var(--leading-normal);text-align:center;color:var(--text);background:transparent;text-decoration:none;white-space:nowrap}
 .btn-main{background:var(--bg-accent);color:var(--text-on-accent);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
 .btn-sec{background:transparent;border:var(--border-width) solid var(--border-strong);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950))}
-.btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:4px;padding:var(--space-2) var(--space-4);min-height:var(--btn-h)}
+.btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:var(--space-1);padding:var(--space-2) var(--space-4);min-height:var(--btn-h)}
 
 /* ---------- cibles minimales (48 téléphone / 40 PC / 48 télé) ---------- */
 .cibles{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
 .cible{display:inline-flex;align-items:center;justify-content:center;height:var(--btn-h);min-width:var(--btn-h);padding:0 var(--space-3);border-radius:var(--radius-sm);background:var(--bg-elevated);border:1px dashed var(--border);font-size:var(--f1);color:var(--text-muted)}
 
 /* ---------- guides des marges de sécurité télé (48 px côtés, 28 px haut/bas) ---------- */
+/* Les guides sont un simple cadre en pointillés (trait de 2 px, sans token) ; l'étiquette est sous le cadre,
+   pour ne jamais recouvrir le contenu de l'écran. */
 .guides{position:absolute;inset:0;pointer-events:none}
 .guides::before{content:"";position:absolute;left:var(--layout-tv-safe);right:var(--layout-tv-safe);top:var(--layout-tv-safe-y);bottom:var(--layout-tv-safe-y);border:2px dashed var(--state-info);border-radius:var(--radius-sm)}
-.guides .lab{position:absolute;left:calc(var(--layout-tv-safe) + var(--space-2));bottom:calc(var(--layout-tv-safe-y) + var(--space-1));font-size:var(--text-size-tv-1);color:var(--state-info);font-weight:var(--weight-strong)}
-.guides .lab-h{position:absolute;left:50%;top:var(--space-1);transform:translateX(-50%);font-size:var(--text-size-tv-1);color:var(--state-info);font-weight:var(--weight-strong)}
-/* le contenu d'exemple reste dans les marges : la ligne ci-dessous les montre */
-.guides-off{position:absolute;inset:var(--layout-tv-safe-y) var(--layout-tv-safe);pointer-events:none}
+.guide-lab{margin:var(--space-2) 0 0;font-size:var(--text-size-1);color:var(--state-info);font-weight:var(--weight-strong)}
 </style>
 </head>
 <body>
@@ -245,8 +245,9 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
         </div>
         <!-- ↑↑↑ FIN DU CONTENU À REMPLACER ↑↑↑ -->
         <!-- Guides des marges de sécurité (48 px côtés, 28 px haut/bas) : à retirer sur une maquette finie -->
-        <div class="guides"><span class="lab">marges 48 px / 28 px</span></div>
+        <div class="guides"></div>
       </div>
+      <p class="guide-lab">Pointillés bleus = marges de sécurité télé : 48 px à gauche et à droite, 28 px en haut et en bas (guides à retirer sur une maquette finie).</p>
       <figcaption>Télé · 960×540 · cibles 48 px (compactes) · texte 24 px minimum · marges 48/28 px</figcaption>
     </figure>
 
@@ -272,8 +273,9 @@ figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--te
                <button type="button" class="btn btn-main">Action principale</button>
              </div>
            </div>
-           <div class="guides"><span class="lab">marges 48 px / 28 px</span></div>
+           <div class="guides"></div>
          </div>
+         <p class="guide-lab">Pointillés bleus = marges de sécurité télé : 48 px / 28 px.</p>
          <figcaption>Télé réelle · 1812×895 · cibles 48 px · marges 48/28 px</figcaption>
        </figure>
      </section>
