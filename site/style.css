@@ -22,6 +22,10 @@
   --festif:var(--accent);
   --energie:var(--state-warning);
   --doux:var(--state-error);
+  /* Cartes « Mode de soirée » (#54) : tailles propres à l'appli, absentes de tokens.css */
+  --mode-badge:var(--space-8);       /* médaillon rond : 64 px (téléphone), 56 px sur PC */
+  --mode-ic:var(--space-7);          /* icône du médaillon : 48 px (téléphone), 46 px sur PC */
+  --mode-name-phone:11px;            /* nom du mode sur téléphone (3 cartes en ligne) */
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -1564,25 +1568,26 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
 }
 /* grandes cartes du mode de soirée */
 .modes{gap:var(--space-2)}
-.modes .mode-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--space-2);min-height:var(--target-touch);padding:var(--space-4);border-radius:var(--radius-md);background:var(--bg);border:calc(var(--border-width) * 2) solid var(--border-subtle);color:var(--text);font-family:var(--font-body);font-weight:400;line-height:var(--leading-tight);text-align:center;cursor:pointer}
-.mode-badge{display:flex;align-items:center;justify-content:center;flex:none;width:64px;height:64px;border-radius:var(--radius-full);background:var(--neutral-700)}
-.mode-ic{display:block;width:50px;height:50px}
-.mode-name{font-family:var(--font-heading);font-weight:400;font-size:11px;line-height:var(--leading-tight);color:inherit}
+.modes .mode-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--space-2);min-height:var(--target-touch);min-width:0;overflow-wrap:anywhere;padding:var(--space-4);border-radius:var(--radius-md);background:var(--bg);border:calc(var(--border-width) * 2) solid var(--border-subtle);color:var(--text);font-family:var(--font-body);font-weight:400;line-height:var(--leading-tight);text-align:center;cursor:pointer}
+.mode-badge{display:flex;align-items:center;justify-content:center;flex:none;width:var(--mode-badge);height:var(--mode-badge);border-radius:var(--radius-full);background:var(--neutral-700)}
+.mode-ic{display:block;width:var(--mode-ic);height:var(--mode-ic)}
+.mode-name{min-width:0;overflow-wrap:anywhere;font-family:var(--font-heading);font-weight:400;font-size:var(--mode-name-phone);line-height:var(--leading-tight);color:inherit}
 .mode-desc{font-size:var(--text-size-1);font-weight:var(--weight-regular);line-height:var(--leading-tight);color:var(--text-muted)}
 .modes .mode-card[aria-pressed="true"]{background:var(--bg-accent);border-color:var(--bg-accent);color:var(--text-on-accent);box-shadow:var(--btn-relief-principal)}
 .mode-card[aria-pressed="true"] .mode-badge{background:var(--bg)}
 .mode-card[aria-pressed="true"] .mode-desc{color:color-mix(in srgb,var(--text-on-accent) 78%,transparent)}
+@media(max-width:389px){.modes .mode-card{padding:var(--space-4) var(--space-2)}}
 @media(min-width:761px){
+  :root{--mode-badge:56px;--mode-ic:46px}
   .modes{gap:var(--space-3)}
-  .mode-badge{width:76px;height:76px}
-  .mode-ic{width:60px;height:60px}
+  .modes .mode-card{padding:var(--space-3)}
   .mode-name{font-size:var(--tf2)}
   .mode-desc{font-size:var(--text-pc-1)}
 }
 /* télé : choix « Mode de soirée » avec médaillon et description */
 .tv .crow.crow-mode{height:auto;min-height:var(--target-tv);padding:var(--space-2) var(--space-4);gap:var(--space-3);white-space:normal;min-width:0}
 .crow-mic{display:flex;align-items:center;justify-content:center;flex:none;width:var(--target-tv);height:var(--target-tv);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden}
-.crow-mic svg{display:block;width:36px;height:36px}
+.crow-mic svg{display:block;width:calc(var(--target-tv) - var(--space-3));height:calc(var(--target-tv) - var(--space-3))}
 .crow-txt{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
 .crow-name{font-size:var(--tf2);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text)}
 .crow-desc{font-size:var(--tf1);font-weight:var(--weight-regular);line-height:var(--leading-tight);color:var(--text-muted)}

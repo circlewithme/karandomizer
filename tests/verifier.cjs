@@ -3825,6 +3825,47 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   await ctx.close();
 });
 
+test("Réglages du tirage : cartes de mode sans débordement (390 et 360) et fenêtre PC à la taille du contenu", async ({ base }) => {
+  const withParty = { people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0 } };
+  for (const [w, h] of [[390, 844], [360, 740]]) {
+    const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: w, height: h } });
+    await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), withParty);
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await openSettings(page);
+    const m = await page.evaluate(() => {
+      const box = document.querySelector("#sheet-box");
+      const br = box.getBoundingClientRect();
+      return {
+        boxH: br.height,
+        cards: [...box.querySelectorAll(".mode-card")].map((c) => { const n = c.querySelector(".mode-name"); const cr = c.getBoundingClientRect(), nr = n.getBoundingClientRect(); return { name: n.textContent, sw: n.scrollWidth, cw: cr.width, nl: nr.left, nr: nr.right, cl: cr.left, cr: cr.right, lines: Math.round(nr.height / parseFloat(getComputedStyle(n).lineHeight)) }; }),
+      };
+    });
+    check(m.cards.length === 3, "3 cartes de mode attendues à " + w + "×" + h);
+    for (const c of m.cards) {
+      check(c.sw <= c.cw + 0.5, "le nom du mode déborde de sa carte à " + w + "×" + h + " : " + JSON.stringify(c));
+      check(c.nl >= c.cl - 0.5 && c.nr <= c.cr + 0.5 && c.lines === 1, "le nom du mode n'est pas sur une ligne dans sa carte à " + w + "×" + h + " : " + JSON.stringify(c));
+    }
+    check(Math.abs(m.boxH - (h - 64)) <= 1, "hauteur de la fenêtre des réglages changée sur téléphone " + w + "×" + h + " : " + m.boxH);
+    await ctx.close();
+  }
+  const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
+  await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), withParty);
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await openSettings(page);
+  const pc = await page.evaluate(() => {
+    const box = document.querySelector('#sheet-box[data-kind="party-settings"]');
+    const br = box.getBoundingClientRect(), body = box.querySelector(".sbody"), foot = box.querySelector(".sheet-foot");
+    const pend = box.querySelector("[data-pend]"), fr = foot.getBoundingClientRect(), pr = pend.getBoundingClientRect();
+    return { h: br.height, ih: innerHeight, scroll: body.scrollHeight <= body.clientHeight + 1, gap: fr.top - pr.bottom, pendTop: pr.top, boxTop: br.top, pendVisible: pr.top >= br.top && pr.bottom <= fr.top };
+  });
+  check(pc.h < pc.ih - 24, "fenêtre des réglages trop haute sur PC : " + pc.h + " pour " + pc.ih);
+  check(pc.scroll, "la fenêtre des réglages défile encore sur PC 1280×800");
+  check(pc.gap >= 8 && pc.pendVisible, "« Terminer la soirée » doit être entièrement visible avec ≥ 8 px au-dessus du pied : " + JSON.stringify(pc));
+  await ctx.close();
+});
+
 test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, ambiance enregistrée", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
   await tab(page, "catalogue");
