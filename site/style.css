@@ -851,21 +851,25 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=tv]{align-items:center;justify-content:center}
 .player[data-lay=tv] .pl-stage{flex:1;justify-content:center}
 .player[data-lay=tv] .pl-frame{width:min(calc(100vw - var(--layout-tv-safe) * 2),calc((var(--pl-vh,100dvh) - var(--layout-tv-safe-y) * 2 - var(--space-8)) * 16 / 9 + var(--space-8)))}
-/* télé : la barre est posée DANS la vidéo (cadre 32 px + 16 px de marge), sans toucher les ampoules */
-.player[data-lay=tv] .pvbar{left:calc(var(--space-6) + var(--space-4));right:calc(var(--space-6) + var(--space-4));bottom:calc(var(--space-6) + var(--space-4));padding:0 var(--space-4);gap:var(--space-2)}
-.player[data-lay=tv] .pvtit{max-width:140px}
-.player[data-lay=tv] .pvtit b{font-size:19px}
-.player[data-lay=tv] .pvtit .pvbar-a{font-size:14px}
+/* télé : la barre est posée DANS la vidéo (cadre 32 px + 16 px de marge), sans toucher les ampoules ;
+   deux lignes (#63) : titre/artiste, lecture, pastille et « Autre vidéo » au-dessus, temps + barre de défilement + durée en dessous */
+.player[data-lay=tv] .pvbar{left:calc(var(--space-6) + var(--space-4));right:calc(var(--space-6) + var(--space-4));bottom:calc(var(--space-6) + var(--space-4));display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:"title ctl right" "sc sc sc";column-gap:var(--space-5);row-gap:var(--space-3);height:auto;align-items:center;padding:var(--space-3) var(--space-4)}
+.player[data-lay=tv] .pvbar>.pvtit{grid-area:title;max-width:none}
+.player[data-lay=tv] .pvbar>.pvctl{grid-area:ctl;justify-self:end}
+.player[data-lay=tv] .pvbar>.pvright{grid-area:right;justify-self:end}
+.player[data-lay=tv] .pvbar>.pvsc{grid-area:sc}
+.player[data-lay=tv] .pvbar>.pvsep{display:none}
+.player[data-lay=tv] .pvtit b{font-size:20px}
+.player[data-lay=tv] .pvtit .pvbar-a{font-size:15px}
 .player[data-lay=tv] .pl-play{width:48px;height:48px;min-height:48px;border-bottom-width:4px}
 .player[data-lay=tv] .pl-play .ic{width:22px;height:22px}
-.player[data-lay=tv] .pvsc{gap:var(--space-2)}
-.player[data-lay=tv] .pvt{min-width:38px;font-size:14px;padding:0 var(--space-1)}
+.player[data-lay=tv] .pvsc{gap:var(--space-3)}
+.player[data-lay=tv] .pvt{min-width:44px;font-size:15px;padding:0 var(--space-2)}
 .player[data-lay=tv] .pvtrk{height:var(--target-tv)}
-.player[data-lay=tv] .pvsep{margin:var(--space-4) 0}
 .player[data-lay=tv] .pvdefi{top:calc(var(--space-6) + 72px);left:calc(var(--space-6) + var(--space-4))}
-.player[data-lay=tv] .pvmore{min-height:var(--target-tv);font-size:14px;padding:0 var(--space-3)}
-.player[data-lay=tv] .pvright .tagpill{font-size:13px;min-height:36px;max-width:165px}
-.player[data-lay=tv] .pvright .tagpill .av{width:28px;height:28px}
+.player[data-lay=tv] .pvmore{min-height:var(--target-tv);font-size:15px;padding:0 var(--space-4)}
+.player[data-lay=tv] .pvright .tagpill{font-size:15px;min-height:40px;max-width:200px}
+.player[data-lay=tv] .pvright .tagpill .av{width:30px;height:30px}
 .player[data-lay=tv]:not(.menu) .pvbar{opacity:0;visibility:hidden}
 .player[data-lay=tv] .pl-more-box{width:min(100%,720px);font-size:var(--tf2);gap:var(--space-4);padding:var(--space-6)}
 .player[data-lay=tv] .pl-more-box .btn{min-height:var(--target-tv);font-size:var(--tf2);padding:0 var(--space-5)}
