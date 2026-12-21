@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- ==========================================================================
+     GABARIT DE MAQUETTE · Kararoulette (#70)
+     --------------------------------------------------------------------------
+     Fichier modèle à copier pour chaque nouvelle maquette.
+     Mode d'emploi :
+       1. Copie ce fichier dans ui-ux-kararoulette/maquettes/ (ex. lot7-xxx.html)
+          puis, dans le <head>, remplace href="tokens.css" par href="../tokens.css"
+          (ce fichier-ci est à la racine de ui-ux-kararoulette/, donc href="tokens.css").
+       2. Remplace les textes d'exemple par ceux de l'écran à dessiner : garde les
+          intitulés du lexique de DESIGN.md, tutoie partout, 1–3 mots par bouton.
+       3. Dans chaque cadre (.ecran.phone / .pc / .tv), remplace le contenu de
+          <div class="contenu">…</div> par ton écran ; le bandeau du haut, les
+          onglets, les guides et les cadres restent.
+       4. Les 3 formats sont toujours montrés ensemble : téléphone 390×844 (principal),
+          ordinateur 1280×800 (affiché à 75 % pour tenir à l'écran), télé 960×540
+          (mode ?tv=1). Un 4e cadre « télé réelle » 1812×895 est fourni en commentaire
+          plus bas (accueil, lecteur, résultat seulement).
+       5. Toute valeur vient de tokens.css (variables --…). Seules les tailles des cadres
+          d'écran, le trait des guides (2 px), le décalage des soulignés (4 px, --space-1)
+          et la mise à l'échelle de l'aperçu ordinateur (0,75) sont écrits en dur.
+       6. Vérifie à l'écran : cibles minimales 48 px (téléphone), 40 px (PC), 48 px
+          (télé compacte de l'appli), 8 px minimum entre deux cibles, 16 px de marge
+          intérieure dans boutons/tuiles/cartes, texte 17 px sur téléphone,
+          pas de défilement horizontal.
+     ========================================================================== -->
+<title>Gabarit de maquette · Kararoulette</title>
+<link rel="stylesheet" href="tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- page du gabarit ---------- */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--neutral-950);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal);padding:var(--space-6) var(--space-6) var(--space-8)}
+.page-head{margin:0 0 var(--space-6)}
+.page-head h1{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--text-pc-5);color:var(--text);margin:0 0 var(--space-2)}
+.page-head p{margin:0 0 var(--space-2);font-size:var(--text-pc-2);color:var(--text-muted);max-width:var(--measure)}
+.bloc{margin:0 0 var(--space-7)}
+.bloc > h2{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--text-pc-4);margin:0 0 var(--space-3);color:var(--text)}
+.note{font-size:var(--text-pc-1);color:var(--text-muted);max-width:var(--measure);margin:0 0 var(--space-4)}
+
+/* ---------- vignettes de couleurs de la charte ---------- */
+.swatches{display:flex;flex-wrap:wrap;gap:var(--space-4)}
+.swatch{width:var(--layout-token);display:flex;flex-direction:column;gap:var(--space-2);font-size:var(--text-pc-1);color:var(--text-muted)}
+.swatch .pastille{display:block;height:var(--space-7);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-subtle);background:var(--sw)}
+.swatch b{color:var(--text);font-weight:var(--weight-strong)}
+
+/* ---------- rangée de cadres ---------- */
+.row{display:flex;flex-wrap:wrap;gap:var(--space-7);align-items:flex-start}
+figure{margin:0}
+figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--text-muted)}
+
+/* ---------- cadres d'écran : tailles fixes, comme les maquettes existantes ---------- */
+.ecran{position:relative;overflow:hidden;background:var(--bg);color:var(--text);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-md);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal);display:flex;flex-direction:column}
+.phone{width:390px;height:844px;--f1:var(--text-size-1);--f2:var(--text-size-2);--f3:var(--text-size-3);--f4:var(--text-size-4);--f5:var(--text-size-5);--ic:var(--icon-size);--btn-h:var(--target-touch)}
+.tv{width:960px;height:540px;--f1:var(--text-size-tv-1);--f2:var(--text-size-tv-2);--f3:var(--text-size-tv-3);--f4:var(--text-size-tv-4);--f5:var(--text-size-tv-5);--ic:var(--icon-size-tv);--btn-h:var(--target-touch)}
+/* télé réelle (1812×895) : fournie en commentaire dans le HTML plus bas */
+.tv.reel{width:1812px;height:895px;--f1:var(--text-size-tv-1);--f2:var(--text-size-tv-2);--f3:var(--text-size-tv-3);--f4:var(--text-size-tv-4);--f5:var(--text-size-tv-5);--ic:var(--icon-size-tv);--btn-h:var(--target-touch)}
+/* PC 1280×800 affiché à 75 % (960×600) pour tenir sur la page */
+.pc-wrap{width:960px;height:600px;overflow:hidden}
+.pc{width:1280px;height:800px;transform:scale(0.75);transform-origin:top left;--f1:var(--text-pc-1);--f2:var(--text-pc-2);--f3:var(--text-pc-3);--f4:var(--text-pc-4);--f5:var(--text-pc-5);--ic:var(--icon-size);--btn-h:var(--target-pc)}
+
+/* ---------- bandeau du haut et onglets (déjà dans le gabarit) ---------- */
+.topbar{display:flex;align-items:center;gap:var(--space-3);background:var(--brand);color:var(--brand-contrast);flex:none}
+.phone .topbar{height:56px;padding:0 var(--space-4)} /* 56 px : hauteur du bandeau sur téléphone (pas de token dédié) */
+.tv .topbar{padding:var(--space-2) var(--space-4)}
+.pc .topbar{padding:var(--space-2) var(--space-4)}
+.brandname{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f3);color:var(--brand-contrast)}
+.tabs-top{display:flex;align-items:center;gap:var(--space-2);margin-left:auto}
+.tabs-top .tab{display:inline-flex;align-items:center;height:var(--btn-h);padding:0 var(--space-4);border-radius:var(--radius-full);font-size:var(--f2);font-weight:var(--weight-strong);color:var(--brand-contrast);white-space:nowrap}
+.tabs-top .tab.on{background:var(--accent);color:var(--text-on-accent)}
+.tabbar{display:flex;gap:var(--space-2);background:var(--bg-subtle);border-top:var(--border-width) solid var(--border-subtle);padding:var(--space-2);flex:none}
+.tabbar .tab{flex:1;display:flex;align-items:center;justify-content:center;min-height:var(--btn-h);color:var(--text-muted);font-size:var(--f1);font-weight:var(--weight-strong)}
+.tabbar .tab.on{color:var(--text)}
+
+/* ---------- contenu d'exemple à remplacer ---------- */
+.contenu{flex:1;min-height:0;padding:var(--space-5);display:flex;flex-direction:column;gap:var(--space-4);overflow:hidden}
+.tv .contenu{padding:var(--space-5) var(--layout-tv-safe) var(--layout-tv-safe-y)}
+.titre{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f4);margin:0}
+.texte{font-size:var(--f2);color:var(--text-muted);margin:0}
+.carte{background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-sm);padding:var(--space-4);display:flex;flex-direction:column;gap:var(--space-2)}
+.carte .t{font-size:var(--f3);font-weight:var(--weight-strong);color:var(--text)}
+.carte .a{font-size:var(--f1);color:var(--text-muted)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-top:auto}
+.brins{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center}
+
+/* ---------- boutons : 3 styles seulement ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);line-height:var(--leading-normal);text-align:center;color:var(--text);background:transparent;text-decoration:none;white-space:nowrap}
+.btn-main{background:var(--bg-accent);color:var(--text-on-accent);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
+.btn-sec{background:transparent;border:var(--border-width) solid var(--border-strong);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950))}
+.btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:var(--space-1);padding:var(--space-2) var(--space-4);min-height:var(--btn-h)}
+
+/* ---------- cibles minimales (48 téléphone / 40 PC / 48 télé) ---------- */
+.cibles{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+.cible{display:inline-flex;align-items:center;justify-content:center;height:var(--btn-h);min-width:var(--btn-h);padding:0 var(--space-3);border-radius:var(--radius-sm);background:var(--bg-elevated);border:1px dashed var(--border);font-size:var(--f1);color:var(--text-muted)}
+
+/* ---------- guides des marges de sécurité télé (48 px côtés, 28 px haut/bas) ---------- */
+/* Les guides sont un simple cadre en pointillés (trait de 2 px, sans token) ; l'étiquette est sous le cadre,
+   pour ne jamais recouvrir le contenu de l'écran. */
+.guides{position:absolute;inset:0;pointer-events:none}
+.guides::before{content:"";position:absolute;left:var(--layout-tv-safe);right:var(--layout-tv-safe);top:var(--layout-tv-safe-y);bottom:var(--layout-tv-safe-y);border:2px dashed var(--state-info);border-radius:var(--radius-sm)}
+.guide-lab{margin:var(--space-2) 0 0;font-size:var(--text-size-1);color:var(--state-info);font-weight:var(--weight-strong)}
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>Gabarit de maquette</h1>
+  <p>Modèle à copier pour chaque nouvelle maquette de Kararoulette (voir l'en-tête du fichier pour le mode d'emploi). Couleurs, polices et tailles viennent toutes de <code>tokens.css</code>.</p>
+</header>
+
+<!-- 1. VIGNETTE DES COULEURS DE LA CHARTE : supprimer ou garder, elle sert de repère -->
+<section class="bloc">
+  <h2>Couleurs de la charte</h2>
+  <p class="note">Une couleur = un sens. Jaune = agir (bouton principal, sélection, onglet actif, focus télé) ; magenta = marque seulement (bandeau du haut, logo) ; prune = fonds.</p>
+  <div class="swatches">
+    <span class="swatch"><span class="pastille" style="--sw:var(--accent)"></span><b>Accent</b>--accent<br>#ffd23f · agir</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--brand)"></span><b>Marque</b>--brand<br>#d4145a · bandeau/logo</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--bg)"></span><b>Fond</b>--bg<br>#23081d</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--bg-subtle)"></span><b>Fond secondaire</b>--bg-subtle<br>#1a0616</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--bg-elevated)"></span><b>Surface</b>--bg-elevated<br>#34112c</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--text)"></span><b>Texte</b>--text<br>#f6ebf2</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--text-muted)"></span><b>Texte atténué</b>--text-muted<br>#d8b9cc</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--border-strong)"></span><b>Bordure</b>--border-strong<br>#a9889b</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--state-success)"></span><b>Succès</b>--state-success<br>#5ee6a0</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--state-warning)"></span><b>Avertissement</b>--state-warning<br>#ff9f43</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--state-error)"></span><b>Erreur</b>--state-error<br>#ff6b5b</span>
+    <span class="swatch"><span class="pastille" style="--sw:var(--state-info)"></span><b>Info</b>--state-info<br>#7cc4ff</span>
+  </div>
+</section>
+
+<!-- 2. BOUTONS ET CIBLES : référence rapide (hors cadres) -->
+<section class="bloc">
+  <h2>Boutons et cibles minimales</h2>
+  <p class="note">3 styles de boutons seulement : principal jaune en relief, secondaire contour clair, petit lien souligné (actions discrètes). Le rouge n'apparaît que dans la fenêtre de confirmation. Cibles : 48 px téléphone, 40 px ordinateur, 48 px télé (mode télé compacte de l'appli ; tokens.css prévoit 56 px pour la télé).</p>
+  <div class="brins">
+    <button type="button" class="btn btn-main">Lancer la vidéo</button>
+    <button type="button" class="btn btn-sec">Autre chanson</button>
+    <a class="btn btn-link" href="#">Supprimer cette chanson</a>
+  </div>
+</section>
+
+<!-- 3. LES TROIS CADRES : remplacer le contenu de .contenu dans chacun -->
+<section class="bloc">
+  <h2>Les trois formats</h2>
+  <p class="note">Toujours les trois : téléphone (principal), ordinateur, télé. Sur la télé, le contenu reste dans les marges de sécurité : 48 px à gauche et à droite, 28 px en haut et en bas (cadre en pointillés bleus ci-dessous, à retirer sur une maquette finie).</p>
+  <div class="row">
+
+    <!-- ===== TÉLÉPHONE 390×844 ===== -->
+    <figure>
+      <div class="ecran phone">
+        <div class="topbar">
+          <span class="brandname">Kararoulette</span>
+        </div>
+        <!-- ↓↓↓ REMPLACER CE CONTENU PAR L'ÉCRAN À DESSINER (téléphone) ↓↓↓ -->
+        <div class="contenu">
+          <h3 class="titre">Titre de l'écran</h3>
+          <p class="texte">Texte d'exemple : une ou deux phrases courtes, tutoiement, pas de jargon.</p>
+          <div class="carte">
+            <span class="t">Titre de carte</span>
+            <span class="a">Artiste · détail</span>
+          </div>
+          <div class="brins">
+            <span class="cible">48 px</span>
+            <button type="button" class="btn btn-sec">Action</button>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-main">Action principale</button>
+            <a class="btn btn-link" href="#">Action discrète</a>
+          </div>
+        </div>
+        <!-- ↑↑↑ FIN DU CONTENU À REMPLACER ↑↑↑ -->
+        <div class="tabbar">
+          <span class="tab on">Tirage</span>
+          <span class="tab">Mes chansons</span>
+          <span class="tab">Profil</span>
+        </div>
+      </div>
+      <figcaption>Téléphone · 390×844 · cibles 48 px · texte 17 px</figcaption>
+    </figure>
+
+    <!-- ===== ORDINATEUR 1280×800 (affiché à 75 %) ===== -->
+    <figure>
+      <div class="pc-wrap">
+        <div class="ecran pc">
+          <div class="topbar">
+            <span class="brandname">Kararoulette</span>
+            <span class="tabs-top">
+              <span class="tab on">Tirage</span>
+              <span class="tab">Mes chansons</span>
+              <span class="tab">Profil</span>
+            </span>
+          </div>
+          <!-- ↓↓↓ REMPLACER CE CONTENU PAR L'ÉCRAN À DESSINER (ordinateur) ↓↓↓ -->
+          <div class="contenu">
+            <h3 class="titre">Titre de l'écran</h3>
+            <p class="texte">Texte d'exemple sur ordinateur : même contenu que sur téléphone, sans étirer la mise en page (largeur maximale 1120 px).</p>
+            <div class="carte">
+              <span class="t">Titre de carte</span>
+              <span class="a">Artiste · détail</span>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-main">Action principale</button>
+              <button type="button" class="btn btn-sec">Action secondaire</button>
+              <a class="btn btn-link" href="#">Action discrète</a>
+              <span class="cible">40 px</span>
+            </div>
+          </div>
+          <!-- ↑↑↑ FIN DU CONTENU À REMPLACER ↑↑↑ -->
+        </div>
+      </div>
+      <figcaption>Ordinateur · 1280×800 (affiché à 75 %) · cibles 40 px · texte 16 px</figcaption>
+    </figure>
+
+    <!-- ===== TÉLÉ 960×540 ===== -->
+    <figure>
+      <div class="ecran tv">
+        <div class="topbar">
+          <span class="brandname">Kararoulette</span>
+          <span class="tabs-top">
+            <span class="tab on">Tirage</span>
+            <span class="tab">Mes chansons</span>
+            <span class="tab">Profil</span>
+          </span>
+        </div>
+        <!-- ↓↓↓ REMPLACER CE CONTENU PAR L'ÉCRAN À DESSINER (télé) ↓↓↓ -->
+        <div class="contenu">
+          <h3 class="titre">Titre de l'écran</h3>
+          <p class="texte">Texte d'exemple sur télé : lisible à 3 m, au moins 24 px.</p>
+          <div class="carte">
+            <span class="t">Titre de carte</span>
+            <span class="a">Artiste · détail</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-main">Action principale</button>
+            <button type="button" class="btn btn-sec">Action secondaire</button>
+            <span class="cible">48 px</span>
+          </div>
+        </div>
+        <!-- ↑↑↑ FIN DU CONTENU À REMPLACER ↑↑↑ -->
+        <!-- Guides des marges de sécurité (48 px côtés, 28 px haut/bas) : à retirer sur une maquette finie -->
+        <div class="guides"></div>
+      </div>
+      <p class="guide-lab">Pointillés bleus = marges de sécurité télé : 48 px à gauche et à droite, 28 px en haut et en bas (guides à retirer sur une maquette finie).</p>
+      <figcaption>Télé · 960×540 · cibles 48 px (compactes) · texte 24 px minimum · marges 48/28 px</figcaption>
+    </figure>
+
+  </div>
+</section>
+
+<!-- ==========================================================================
+     OPTION · TÉLÉ RÉELLE 1812×895 (comme l'aperçu Netlify / npm run apercu)
+     Décommenter ce bloc pour vérifier un écran d'accueil, de lecteur ou de résultat
+     à la taille réelle de la télé. À utiliser avec parcimonie : il est très large.
+     --------------------------------------------------------------------------
+     <section class="bloc">
+       <h2>Télé réelle 1812×895</h2>
+       <figure>
+         <div class="ecran tv reel">
+           <div class="topbar">
+             <span class="brandname">Kararoulette</span>
+           </div>
+           <div class="contenu">
+             <h3 class="titre">Titre de l'écran</h3>
+             <p class="texte">Contenu à remplacer (accueil, lecteur ou résultat).</p>
+             <div class="actions">
+               <button type="button" class="btn btn-main">Action principale</button>
+             </div>
+           </div>
+           <div class="guides"></div>
+         </div>
+         <p class="guide-lab">Pointillés bleus = marges de sécurité télé : 48 px / 28 px.</p>
+         <figcaption>Télé réelle · 1812×895 · cibles 48 px · marges 48/28 px</figcaption>
+       </figure>
+     </section>
+     ========================================================================== -->
+
+</body>
+</html>

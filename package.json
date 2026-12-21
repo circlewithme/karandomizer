@@ -6,6 +6,7 @@
     "build": "echo Rien a construire : l appli est deja prete dans site/",
     "test": "node tests/verifier.cjs",
     "verif-complete": "node outils/verif-complete.cjs",
+    "audit": "node outils/audit-parallele.cjs",
     "apercu": "node outils/apercu.cjs"
   },
   "devDependencies": {

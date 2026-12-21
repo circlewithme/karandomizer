@@ -276,6 +276,10 @@ Rien n'est retiré sans accord.
 
 ---
 
+## Gabarit de maquette
+
+Nouvelle maquette : copier `ui-ux-kararoulette/gabarit-maquette.html` (couleurs, polices, boutons, cibles 48/40/48 px, cadres téléphone 390×844, ordinateur 1280×800 et télé 960×540 avec guides des marges 48/28 px, option télé réelle 1812×895 en commentaire). Dans `maquettes/`, remplacer `href="tokens.css"` par `href="../tokens.css"`.
+
 ## Réglages
 
 (étape 3)
