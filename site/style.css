@@ -528,11 +528,14 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 /* Les repères et le micro restent fixes : seul le disque tourne. */
 .disco-record{transform-origin:50% 50%;transform-box:view-box}
 .disco-slice{stroke:#f396bd;stroke-opacity:.55;stroke-width:1.6;fill-opacity:.72}
-.disco-slice.is-winner{stroke:#ffdd73;stroke-opacity:1;stroke-width:3;fill-opacity:.96}
+.disco-slice.is-winner{stroke:var(--accent);stroke-opacity:1;stroke-width:3;fill-opacity:.96}
 .disco-trim{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round}
-.disco-label{fill:var(--text);text-anchor:middle;font:800 24px var(--font-body);paint-order:stroke;stroke:var(--bg);stroke-width:3;stroke-linejoin:round}
-.disco-fortune-label{font:400 24px var(--font-heading)}
-.disco-face.is-winner .disco-label{fill:#ffe48c}
+.disco-face{transform-box:view-box;transform-origin:0 0}
+.disco-label{fill:var(--text);text-anchor:middle;font:800 17px var(--font-body);paint-order:stroke;stroke:var(--bg);stroke-width:3;stroke-linejoin:round}
+.wheel.many .disco-label{font-size:14px}
+.disco-mood-label{font-size:20px}
+.disco-fortune-label{font:400 20px var(--font-heading)}
+.disco-face.is-winner .disco-label{fill:var(--accent)}
 .disco-bar{transform-box:fill-box;transform-origin:center bottom}
 .disco-note{transform-box:fill-box;transform-origin:center}
 .disco-home:not(:has(#spot:disabled)) .disco-bar,.spinning .disco-bar{animation:disco-beat .58s var(--lag) ease-in-out infinite}

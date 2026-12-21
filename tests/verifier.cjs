@@ -1465,6 +1465,7 @@ test("Appli Android : mode TV, pas de bouton Google, bouton retour", async ({ ba
   // on fait croire à la page qu'elle tourne dans l'enveloppe Android (fausse extension « App » de Capacitor)
   await ctx.addInitScript(() => {
     Object.defineProperty(navigator, "userAgent", { get: () => "Mozilla/5.0 (Linux; Android 12) KararouletteApp" });
+    Object.defineProperty(navigator, "maxTouchPoints", { get: () => 0 });
     // écran de télé (le mode télé exige un plus petit côté d'au moins 500 px)
     Object.defineProperty(screen, "width", { get: () => 960 });
     Object.defineProperty(screen, "height", { get: () => 540 });
@@ -3409,6 +3410,86 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   await page.waitForSelector("#screen.result");
   const p = await partyOf(page);
   check(p.cur.p === "g10" && p.cur.wheel === "energie", "le choix du chanteur et de l'ambiance doit rester celui du tirage");
+  await ctx.close();
+});
+
+test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartier, couleurs alternées", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  const names = ["Moi", "Alexandrine", "Marie", "Jean-Baptiste", "Léa", "Christophe", "Zoé", "Max", "Sophie-Anne", "Tom", "Inès", "Bob"];
+  const inspect = () => page.evaluate(() => {
+    const wheel = document.querySelector("#screen .wheel, .fwbtn .wheel");
+    if (!wheel) return { missing: true };
+    const inv = wheel.getScreenCTM().inverse(), faces = [...wheel.querySelectorAll(".disco-face")];
+    const n = faces.length, half = Math.PI / n, issues = [];
+    faces.forEach((f, j) => {
+      const b = f.getCTM().b;
+      if (Math.abs(b) > 0.05) issues.push("face " + j + " tournée (b=" + b.toFixed(3) + ")");
+      const lab = f.querySelector(".disco-label"), lb = lab.getBBox();
+      const c = new DOMPoint(lb.x + lb.width / 2, lb.y + lb.height / 2).matrixTransform(lab.getCTM()).matrixTransform(inv);
+      const r = Math.hypot(c.x - 256, c.y - 256), chord = 2 * r * Math.tan(half);
+      if (lb.width > chord * 0.98) issues.push("libellé " + j + " « " + lab.textContent + " » trop large : " + lb.width.toFixed(1) + " > " + chord.toFixed(1));
+      const ic = f.querySelector("g"), ib = ic.getBBox();
+      const ci = new DOMPoint(ib.x + ib.width / 2, ib.y + ib.height / 2).matrixTransform(ic.getCTM()).matrixTransform(inv);
+      const ri = Math.hypot(ci.x - 256, ci.y - 256), ichord = 2 * ri * Math.tan(half);
+      if (ib.width > ichord * 0.98) issues.push("icône " + j + " trop large : " + ib.width.toFixed(1) + " > " + ichord.toFixed(1));
+    });
+    const fills = [...wheel.querySelectorAll(".disco-slice")].map((s) => s.getAttribute("fill"));
+    const same = fills.some((c, i) => c === fills[(i + 1) % fills.length]);
+    const labels = faces.map((f) => f.querySelector(".disco-label").textContent);
+    return { issues, same, fills, labels };
+  });
+  // Roue des participants : 2 à 12 participants, à mi-parcours (~2 s) du tour
+  for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    await page.evaluate(({ n, names }) => {
+      const people = names.slice(0, n).map((name, i) => i === 0 ? { id: "me", kind: "me", name } : { id: "g" + i, kind: "guest", name, avatar: "etoile" });
+      localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
+    }, { n, names });
+    await page.reload();
+    await page.waitForSelector("#spot");
+    await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; });
+    await page.click("#spot");
+    await page.waitForSelector("#screen .wheelbox");
+    await page.waitForTimeout(2000);
+    const r = await inspect();
+    check(!r.missing && r.issues.length === 0, n + " participants : " + (r.issues || []).join(" ; "));
+    check(!r.same, "deux quartiers voisins ont la même couleur (" + n + " participants) : " + r.fills.join(", "));
+    if (n === 5) check(r.labels.includes("Alexandr…") && r.labels.includes("Jean-Bap…"), "troncature à 9 caractères attendue jusqu'à 8 participants : " + r.labels.join(", "));
+    if (n === 12) check(r.labels.includes("Alexan…") && r.labels.includes("Jean-B…"), "troncature à 7 caractères attendue au-delà de 8 participants : " + r.labels.join(", "));
+  }
+  // Roue des ambiances
+  await page.evaluate(() => localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Moi" }], round: [], done: [], seen: [], source: "cats", pls: [] })));
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; });
+  await page.click("#spot");
+  await page.waitForSelector("#screen .wheelbox");
+  await page.waitForTimeout(2000);
+  const moods = await inspect();
+  check(!moods.missing && moods.issues.length === 0, "ambiances : " + (moods.issues || []).join(" ; "));
+  check(!moods.same, "ambiances : deux quartiers voisins de même couleur : " + moods.fills.join(", "));
+  const moodFill = { "Ça danse": "#d4145a", "Ça envoie": "#34112c", "Émotion": "#8e0e44" };
+  check(moods.labels.every((l, i) => moodFill[l] === moods.fills[i]), "couleurs des ambiances attendues : " + moods.labels.map((l, i) => l + "=" + moods.fills[i]).join(", "));
+  // Roue de la fortune : au repos puis à mi-parcours
+  await page.evaluate(() => {
+    localStorage.setItem("karaoke-party", JSON.stringify({
+      people: [{ id: "me", kind: "me", name: "Moi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "etoile" }],
+      round: [], done: [], seen: [], source: "cats", pls: [], started: 1,
+      game: { mode: "delire", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: null, seenDefis: { scene: [], delire: [] }, nb: 0 },
+      cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", mood: "festif", diff: 2, lang: "en", art: "", link: "", from: "Toi", special: "rebond", rebond: { type: "roue", ack: true, result: null } },
+    }));
+  });
+  await page.reload();
+  await page.waitForSelector(".fwbtn");
+  const idleFortune = await inspect();
+  check(!idleFortune.missing && idleFortune.issues.length === 0, "fortune au repos : " + (idleFortune.issues || []).join(" ; "));
+  check(!idleFortune.same, "fortune : deux quartiers voisins de même couleur : " + idleFortune.fills.join(", "));
+  check(idleFortune.labels.at(-1) === "Perdu" && idleFortune.fills.at(-1) === "#34112c", "Perdu doit être en prune : " + idleFortune.fills.at(-1));
+  await page.locator(".fwbtn").focus();
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#screen .wheelbox");
+  await page.waitForTimeout(2000);
+  const fortune = await inspect();
+  check(!fortune.missing && fortune.issues.length === 0, "fortune pendant le tour : " + (fortune.issues || []).join(" ; "));
   await ctx.close();
 });
 

@@ -163,8 +163,17 @@ function render(){
 }
 
 const disco=window.KARA_DISCO;
-const WHEEL_FILL=['#782053','#25475d','#733944','#4b326c'];
-const WHEEL_MOODS={festif:['danse','#8e2567'],energie:['rock','#522e6e'],doux:['emotion','#762740']};
+const WHEEL_FILL=['#34112c','#8e0e44','#34112c','#d4145a'];
+const WHEEL_MOODS={festif:['danse','#d4145a'],energie:['rock','#34112c'],doux:['emotion','#8e0e44']};
+// Palette des quartiers (prune, magenta foncé, prune, magenta franc) : jamais deux voisins de même couleur, dernier et premier compris.
+function wheelFill(i,n){
+  let c=WHEEL_FILL[i%WHEEL_FILL.length];
+  if(i===n-1&&c===WHEEL_FILL[0]){
+    const prev=WHEEL_FILL[(i-1+WHEEL_FILL.length)%WHEEL_FILL.length];
+    c=['#34112c','#8e0e44','#d4145a'].find(x=>x!==prev&&x!==WHEEL_FILL[0]);
+  }
+  return c;
+}
 function wheelArc(half){
   const t=half*Math.PI/180,r=187,x=r*Math.sin(t),y=256-r*Math.cos(t);
   return `${256-x} ${y} A${r} ${r} 0 0 1 ${256+x} ${y}`;
@@ -175,18 +184,32 @@ function wheelSVG(sec,title){
   const faces=sec.map((x,i)=>{
     const angle=step*i;
     // Rétrécit tout le motif si le quartier approche de ses voisins.
-    const scale=x.person?Math.min(1,123*Math.sin(Math.PI/sec.length)/80):1;
+    const scale=x.person?Math.min(1,123*Math.sin(Math.PI/sec.length)/(sec.length>8?96:80)):1;
+    const fs=x.person?(sec.length>8?14:17):20;
+    const iconBottom=x.person?27.5*scale:23;
+    const ty=Math.round((iconBottom+4+0.78*fs)*10)/10;
+    const anchorR=256-(x.mood?130:133);
+    // Largeur utile du quartier à hauteur du libellé (cordes du secteur), avec une petite marge.
+    const maxw=Math.round(2*(anchorR+iconBottom+4)*Math.tan(Math.PI/sec.length)*0.92*10)/10;
+    const cls='disco-label'+(x.mood?' disco-mood-label':'')+(x.fortune?' disco-fortune-label':'');
     return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${x.mood?130:133})">
-      <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">
-        ${x.icon}<text class="disco-label${x.fortune?' disco-fortune-label':''}" y="45"${x.fit?' textLength="108" lengthAdjust="spacingAndGlyphs"':''}>${esc(x.label)}</text>
-      </g></g></g></g>`;
+      <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">${x.icon}</g><text class="${cls}" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
   }).join('');
-  return disco.svg('disco-plate wheel',title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"',
+  return disco.svg('disco-plate wheel'+(sec.length>8?' many':''),title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"',
     disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
     <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
     <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-dasharray="2 5"/>
     <path class="disco-trim" visibility="hidden"/>${faces}</g>`+disco.wheelFront);
 }
+// Compresse un libellé (jamais ne l'étire) seulement si sa largeur réelle dépasse la place du quartier.
+function fitWheelLabels(root){
+  (root||document).querySelectorAll('.disco-label[data-maxw]').forEach(l=>{
+    const max=+l.getAttribute('data-maxw');
+    l.removeAttribute('textLength');l.removeAttribute('lengthAdjust');
+    if(l.getComputedTextLength()>max){l.setAttribute('textLength',max);l.setAttribute('lengthAdjust','spacingAndGlyphs')}
+  });
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>fitWheelLabels(document));
 // icône d'un participant dans un secteur : son avatar (personnage, photo ou initiale), en rond
 let wIc=0;
 function wheelPersonIcon(p){
@@ -198,9 +221,9 @@ function wheelPersonIcon(p){
 }
 function wheelPeople(list){
   return list.map((p,i)=>{
-    const name=whoName(p),letters=Array.from(name),limit=list.length>8?7:10;
-    return {person:true,label:letters.length>limit?letters.slice(0,limit-1).join('')+'…':name,fit:letters.length>8,
-      fill:WHEEL_FILL[i%WHEEL_FILL.length],icon:wheelPersonIcon(p),
+    const name=whoName(p),letters=Array.from(name),limit=list.length>8?7:9;
+    return {person:true,label:letters.length>limit?letters.slice(0,limit-1).join('')+'…':name,
+      fill:wheelFill(i,list.length),icon:wheelPersonIcon(p),
       win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(name)+'</b>'+(p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')};
   });
 }
@@ -229,13 +252,15 @@ function spinOn(sc,sec,i,title){
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div><p class="anim-hint">'+animHint()+'</p></div>');
+    fitWheelLabels(sc);
     const w=sc.querySelector('.disco-record'),box=sc.querySelector('.wheelbox');
-    let done=false,raf=null,anim=null,safety=null;
+    const faces=[...w.querySelectorAll('.disco-face')];
+    let done=false,raf=null,anim=null,fAnims=[],safety=null;
     const finish=skipped=>{
       if(done)return;done=true;if(raf)cancelAnimationFrame(raf);clearTimeout(safety);
       if(anim){try{anim.cancel()}catch(e){}}
+      fAnims.forEach(a=>{try{a.cancel()}catch(e){}});
       w.style.transition='none';w.style.transform='rotate('+(target%360)+'deg)';
-      const faces=w.querySelectorAll('.disco-face');
       faces.forEach((face,j)=>face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')'));
       faces[i].classList.add('is-winner');
       w.querySelectorAll('.disco-slice')[i].classList.add('is-winner');
@@ -256,11 +281,16 @@ function spinOn(sc,sec,i,title){
       if(done)return;
       if(!w.animate){w.style.transition='transform 4.5s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)';w.addEventListener('transitionend',()=>finish(false),{once:true});return}
       anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
+      // Les libellés restent toujours à l'endroit : contre-rotation exacte, même durée et même courbe que la roue.
+      faces.forEach((face,j)=>{
+        const a=j*STEP;
+        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'}));
+      });
       anim.finished.then(()=>finish(false),()=>{});
     });
   });
 }
-function showScreen(){const sc=$('#screen');if(!partyBusy)partyScreen(sc);updateChrome()}
+function showScreen(){const sc=$('#screen');if(!partyBusy)partyScreen(sc);updateChrome();if(sc.querySelector('svg.wheel'))fitWheelLabels(sc)}
 function sung(id){const s=songs[id];if(!s)return;put(id,{...s,sung:(s.sung||0)+1,lastSung:new Date().toISOString().slice(0,10)})}
 
 /* ===== Fiche chanson unique : enregistrement automatique + « Annuler » ===== */
@@ -2844,7 +2874,7 @@ function addGuest(){
 const ROUE_SECTORS=[{label:'+5',pts:5},{label:'+10',pts:10},{label:'+20',pts:20},{label:'Joker'},{label:'Perdu'}];
 function partyPerson(id){return party&&party.people?party.people.find(x=>x.id===id)||null:null}
 function wheelRoue(){
-  const art=['five','ten','twenty','joker','perdu'],colors=['#6b4256','#502e68','#82305d','#294659','#633043'];
+  const art=['five','ten','twenty','joker','perdu'],colors=['#8e0e44','#34112c','#d4145a','#8e0e44','#34112c'];
   return ROUE_SECTORS.map((s,i)=>({fortune:true,label:s.label,fill:colors[i],
     icon:disco.use(art[i],'x="-35" y="-47" width="70" height="70"'),
     win:'<b>'+(s.pts?s.label+' points':s.label==='Joker'?'Un joker !':'Perdu…')+'</b>'}));
