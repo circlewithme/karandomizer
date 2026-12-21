@@ -304,32 +304,41 @@
     <div class="pl-outer">
       <div class="pl-frame bulbs" id="pl-frame">
         <div class="pl-video"></div>
-        <span class="pill soft pvdefi" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span class="pvdefi-t"></span></span>
+        <span class="pvdefi" hidden><span class="pvdefi-lab">★ Défi</span><span class="pvdefi-t"></span></span>
         <div class="pvbar" id="pl-bar" hidden>
           <div class="pvtit"><b id="pl-bt"></b><span class="pvbar-a" id="pl-ba"></span></div>
+          <span class="pvsep" aria-hidden="true"></span>
           <div class="pvctl">
-            <button class="btn" type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10 s</button>
-            <button class="btn main btn-ic pl-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
-            <button class="btn" type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10 s</button>
+            <button class="btn main pl-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
           </div>
-          <div class="pvsong"><b id="pl-h"></b> · <span class="pvsong-a"></span></div>
+          <div class="pvsc">
+            <span class="pvt pvt-c">0:00</span>
+            <div class="pvtrk" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true"><span class="pvfill"></span><span class="pvdot"></span></div>
+            <span class="pvt pvt-d">0:00</span>
+          </div>
+          <span class="pvsep" aria-hidden="true"></span>
           <div class="pvright">
             <span class="tagpill has-av" id="pl-who-bar" hidden></span>
-            <button class="btn-link" type="button" data-ytmore>Autre vidéo</button>
+            <button class="pvmore" type="button" data-ytmore><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>Autre vidéo</button>
           </div>
         </div>
       </div>
       <div class="pcp-band" id="pl-band" hidden>
         <div class="pcp-left"><span class="pcp-title" id="pl-pc-h"></span><span class="pcp-artist" id="pl-pc-a"></span></div>
+        <span class="pvsep" aria-hidden="true"></span>
         <div class="pcp-ctl">
-          <button class="btn" type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10 s</button>
           <button class="btn main pcp-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
-          <button class="btn" type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10 s</button>
         </div>
+        <div class="pvsc">
+          <span class="pvt pvt-c">0:00</span>
+          <div class="pvtrk" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Position dans la vidéo" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-disabled="true"><span class="pvfill"></span><span class="pvdot"></span></div>
+          <span class="pvt pvt-d">0:00</span>
+        </div>
+        <span class="pvsep" aria-hidden="true"></span>
         <div class="pcp-right">
           <span class="tagpill has-av" id="pl-who" hidden></span>
-          <span class="pill soft pvdefi" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span class="pvdefi-t"></span></span>
-          <button class="btn-link" type="button" data-ytmore>Autre vidéo</button>
+          <span class="pvdefi" hidden><span class="pvdefi-lab">★ Défi</span><span class="pvdefi-t"></span></span>
+          <button class="pvmore" type="button" data-ytmore><svg class="ic" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>Autre vidéo</button>
         </div>
       </div>
     </div>

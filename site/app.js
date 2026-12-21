@@ -778,8 +778,8 @@ function placeVideoBulbs(){
   watchPlayerFrame();
   [...f.children].forEach(c=>{if(c.classList&&c.classList.contains('bulb'))c.remove()});
   const pad=parseFloat(getComputedStyle(f).paddingLeft)||0,W=f.offsetWidth-pad,H=f.offsetHeight-pad;if(W<2||H<2)return;
-  const phone=typeof playerLay==='function'&&playerLay()==='phone';
-  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,phone?8:16,pad/2));
+  const tight=typeof playerLay==='function'&&(playerLay()==='phone'||playerLay()==='tv');
+  f.insertAdjacentHTML('beforeend',bulbsRing(W,H,tight?8:16,pad/2));
 }
 /* l'extrait de 30 s se lance tout seul après le tirage (sans bouton visible sur le résultat) */
 function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';playExtract(t)}
@@ -3954,7 +3954,7 @@ async function ytSearch(s){
   const rank=v=>(/karaok/i.test(v.t)?0:2)+(YT_GOOD.test(v.c)?0:1)+(ytChanScore(v.c)>0?-1:ytChanScore(v.c)<0?2:0);
   return list.map((v,i)=>[v,i]).sort((a,b)=>rank(a[0])-rank(b[0])||a[1]-b[1]).map(x=>x[0]);
 }
-let yt=null,ytShown=null,rotPaused=false,pMenuT=null;
+let yt=null,ytShown=null,rotPaused=false;
 // plein écran du lecteur (téléphone et ordinateur, jamais en mode télé) : tout #player passe en plein écran,
 // pour garder le cadre d'ampoules, les rideaux et la barre ; l'appel doit être fait pendant le clic de l'utilisateur.
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
@@ -3994,10 +3994,10 @@ function onFsChange(){
   fitPlayer();if(P.hidden||!yt)return;
   if(left&&playerLay()==='phone'){
     fsExitUntil=Date.now()+2000;
-    lockLand(true).then(()=>{if(!P.hidden&&yt){syncLay();placeVideoBulbs()}});
+    lockLand(true).then(()=>{if(!P.hidden&&yt){syncLay();placeVideoBulbs();pvNarrow()}});
     return;
   }
-  syncLay();placeVideoBulbs();
+  syncLay();placeVideoBulbs();pvNarrow();
 }
 document.addEventListener('fullscreenchange',onFsChange);
 document.addEventListener('webkitfullscreenchange',onFsChange);
@@ -4020,19 +4020,55 @@ function playerWhoHTML(cls){if(yt&&yt.whoPerson)return '<span class="tagpill has
 // défi de la soirée (moteur de jeu à venir) : pastille masquée tant qu'aucun défi n'existe
 function playerDefi(){return yt&&yt.fromDraw&&yt.defi?yt.defi:''}
 const CONFETTI='<span class="confetti c-a" style="left:4%;top:10%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:30%;width:12px;height:12px"></span><span class="confetti c-c" style="left:14%;top:54%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:6%;top:72%;width:12px;height:12px"></span><span class="confetti c-a round" style="left:12%;top:88%;width:12px;height:12px"></span><span class="confetti c-a" style="left:82%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:90%;top:24%;width:12px;height:12px"></span><span class="confetti c-c round" style="left:94%;top:46%;width:10px;height:10px"></span><span class="confetti c-d" style="left:84%;top:62%;width:16px;height:8px;transform:rotate(-16deg)"></span><span class="confetti c-a round" style="left:91%;top:80%;width:12px;height:12px"></span>';
-// menu bas du téléphone couché (s'ouvre et se ferme au toucher, se referme seul)
-function pMenu(on){const P=$('#player');if(playerLay()!=='phone'||!yt||!yt.vid){P.classList.remove('menu');return}P.classList.toggle('menu',!!on);clearTimeout(pMenuT);if(on)pMenuT=setTimeout(()=>{if(yt&&yt.vid&&!yt.more&&playerLay()==='phone')pMenu(false)},7000)}
-// barre de l'ordinateur en plein écran : s'ouvre au mouvement de la souris ou au clic, se referme seule après ~4 s
-// sans mouvement (jamais pendant qu'on la survole)
-let pcMenuT=null,pcBarHover=false;
+// barre et pastille du défi (#63) : une seule classe .menu sur #player, même minuteur de 4 s pour toutes les dispositions
+const PL_MENU_MS=4000;
+let plMenuT=null,pcBarHover=false,plManualGuard=null;
 const pcFsOn=()=>{const P=$('#player');return !!P&&!P.hidden&&playerLay()==='pc'&&fsEl()===P};
-function pcMenu(on){
-  const P=$('#player');if(!pcFsOn()||!yt||!yt.vid){P.classList.remove('menu');clearTimeout(pcMenuT);return}
-  clearTimeout(pcMenuT);
-  if(on&&!yt.more){P.classList.add('menu');if(!pcBarHover)pcMenuT=setTimeout(()=>{if(!pcBarHover&&yt&&!yt.more&&pcFsOn())pcMenu(false)},4000)}
-  else if(!on)P.classList.remove('menu');
+function plBlocked(){return !!pvDrag||!!(yt&&yt.more)||ytP.state===2||(pcFsOn()&&pcBarHover)}
+function plExpire(){
+  if(!yt||!yt.vid)return;
+  if(plBlocked()){plMenuT=setTimeout(plExpire,1000);return}
+  const P=$('#player');if(P)P.classList.remove('menu');
+}
+function plSchedule(delay){
+  clearTimeout(plMenuT);
+  if(!yt||!yt.vid||ytP.state===2)return; // en pause : la barre reste visible, sans minuteur
+  plMenuT=setTimeout(plExpire,delay||PL_MENU_MS);
+}
+function plShow(){
+  const P=$('#player');if(!P||P.hidden||!yt||!yt.vid)return;
+  plManualGuard=null;
+  P.classList.add('menu');
+  plSchedule();
+}
+function plHide(){
+  clearTimeout(plMenuT);
+  const P=$('#player');if(P)P.classList.remove('menu');
+}
+// clic sur le fond de la barre ou la pastille du défi : masquage immédiat ; les mouvements de souris ne rouvrent
+// qu'après ~600 ms ET plus de 6 px de déplacement (sinon la souris sous le curseur la rouvrirait aussitôt)
+function plHideManual(e){
+  const x=e&&typeof e.clientX==='number'?e.clientX:null,y=e&&typeof e.clientY==='number'?e.clientY:null;
+  plManualGuard={x,y,until:Date.now()+600};
+  pcBarHover=false;
+  plHide();
+}
+function plGuardBlocks(x,y){
+  const g=plManualGuard;if(!g)return false;
+  if(Date.now()<g.until)return true;
+  if(g.x===null||g.y===null||Math.hypot(x-g.x,y-g.y)<=6)return true;
+  plManualGuard=null;return false;
+}
+function plPause(){
+  clearTimeout(plMenuT);
+  const P=$('#player');if(P&&!P.hidden&&yt&&yt.vid)P.classList.add('menu');
+}
+function plOnPlayStart(first){
+  if(first)plShow();
+  else if($('#player').classList.contains('menu'))plSchedule();
 }
 // met la disposition à jour (téléphone couché / vertical, ordinateur, télé) et met la vidéo en pause tant que le téléphone est vertical
+function pvNarrow(){document.querySelectorAll('#player .pvbar,#player .pcp-band').forEach(x=>{const w=x.getBoundingClientRect().width;if(w>0){x.classList.toggle('pv-narrow',w<700);x.classList.toggle('pv-tiny',w<520)}})}
 function syncLay(){
   const P=$('#player');if(P.hidden||!yt)return;
   fitPlayer();
@@ -4044,9 +4080,8 @@ function syncLay(){
   const o=P.querySelector('.pl-outer');if(o)o.hidden=rot;
   const band=P.querySelector('#pl-band');if(band)band.hidden=lay!=='pc';
   const pcFs=lay==='pc'&&P.classList.contains('pl-full');
-  if(lay!=='phone'&&!pcFs){clearTimeout(pMenuT);P.classList.remove('menu')}
-  if(!pcFs){clearTimeout(pcMenuT);pcBarHover=false}
-  if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;ytBar()}
+  if(!pcFs)pcBarHover=false;
+  if(rot&&!rotPaused&&(ytP.state===1||ytP.state===3)&&Date.now()>fsExitUntil){ytCmd('pauseVideo');ytP.state=2;rotPaused=true;plPause();ytBar()}
   else if(!rot&&rotPaused){rotPaused=false;ytControl('play')}
 }
 function ytMine(s){if(s.id&&songs[s.id])return s.id;const k=songKey(s),m=all().find(x=>songKey(x)===k);return m?m.id:''}
@@ -4061,10 +4096,11 @@ function openPlayer(s,fromDraw){
   const defi=fromDraw&&party&&party.cur&&typeof party.cur.defi==='string'?party.cur.defi:'';
   yt={s:{title:s.title,artist:s.artist||'',art:s.art||''},key,mid,vid:own||(YT_ID.test(c.pick||'')?c.pick:''),list:Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5?c.list:null,own:!!own,fromDraw:!!fromDraw,busy:false,msg:'',more:false,counted:false,whoPerson:who?personOf(who):null,whoLabel:who?singerPillLabel(who):'',defi};
   if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)yt.msg=YT_NOMSG; // échec mémorisé (< 30 jours) : même message, sans nouvelle recherche
-  ytShown=null;rotPaused=false;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');keepAwake(true);
+  ytShown=null;rotPaused=false;clearTimeout(plMenuT);plManualGuard=null;const pb=$('#player');if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}pb.classList.remove('closing');pb.hidden=false;pb.classList.remove('menu');pcBarHover=false;keepAwake(true);
   fitPlayer();enterFull(pb);
   if(yt.vid&&playerLay()==='phone')lockLand(true);
   renderPlayer();
+  pvNarrow();
   if(isTvUi()){try{pb.focus({preventScroll:true})}catch(e){}}
   else{const x=pb.querySelector('.pl-x');if(x)try{x.focus({preventScroll:true})}catch(e){}}
   if(!yt.list&&ytKey())ytFind();
@@ -4094,7 +4130,9 @@ function ytChoose(id,note){
    YouTube garde son logo et le titre de la vidéo (au début et en pause) : ses règles interdisent de les cacher. */
 const YT_HOST='https://www.youtube-nocookie.com';
 let ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};
-function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};const b=$('#player #pl-bar');if(b)b.hidden=true}
+let pvDrag=null; // glissement en cours de la barre de défilement : {trk, id, t}
+function pvFmt(t){t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}
+function ytBarReset(){clearInterval(ytP.hello);clearTimeout(ytP.check);clearTimeout(ytP.coverT);clearTimeout(ytP.endT);ytP={win:null,ready:false,state:-1,real:-1,cur:0,lastRep:0,seekPend:false,seekTo:0,seekUntil:0,dur:0,muted:false,hello:null,noCover:false,check:null,since:0,played:false,first:false,chanDone:false,coverT:null,endT:null,endDone:false};pvDrag=null;plManualGuard=null;document.querySelectorAll('#player .pvtrk.drag').forEach(x=>x.classList.remove('drag'));clearTimeout(plMenuT);const P0=$('#player');if(P0)P0.classList.remove('menu');const b=$('#player #pl-bar');if(b)b.hidden=true}
 function ytPost(o){try{if(ytP.win)ytP.win.postMessage(JSON.stringify({...o,id:1,channel:'widget'}),YT_HOST)}catch(e){}}
 function ytCmd(func,args){ytPost({event:'command',func,args:args||[]})}
 // on « frappe à la porte » du lecteur jusqu'à ce qu'il réponde (comme le kit officiel)
@@ -4103,11 +4141,31 @@ function ytHello(){
   clearInterval(ytP.hello);ytP.hello=setInterval(()=>{if(ytP.ready||++n>60){clearInterval(ytP.hello);return}ytPost({event:'listening'});ytCmd('addEventListener',['onStateChange']);ytCmd('addEventListener',['onError'])},250);
 }
 function ytBar(){
-  const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;b.hidden=!ytP.ready;
+  const b=$('#player #pl-bar');if(!b||!yt||!yt.vid)return;const wasHidden=b.hidden;b.hidden=!ytP.ready;if(wasHidden&&!b.hidden)pvNarrow();
   const playing=ytP.state===1||ytP.state===3;
   document.querySelectorAll('#player [data-yc="play"]:not(.pl-cover)').forEach(pb=>{
     const u=pb.querySelector('use');if(u)u.setAttribute('href',playing?'#i-pause':'#i-play');
     pb.setAttribute('aria-label',playing?'Pause':'Lecture');
+  });
+  // barre de défilement (barre flottante, bande PC et barre plein écran) : temps écoulé, durée et remplissage
+  const dur=ytP.dur>0?ytP.dur:0;
+  const raw=pvDrag?pvDrag.t:ytP.cur, cur=dur>0?Math.max(0,Math.min(dur,raw)):Math.max(0,raw);
+  const frac=dur>0?cur/dur:0, off=dur<=0;
+  document.querySelectorAll('#player .pvsc').forEach(sc=>{
+    const trk=sc.querySelector('.pvtrk'), fill=sc.querySelector('.pvfill'), dot=sc.querySelector('.pvdot');
+    const tc=sc.querySelector('.pvt-c'), td=sc.querySelector('.pvt-d');
+    sc.classList.toggle('off',off);
+    if(tc)tc.textContent=pvFmt(cur);
+    if(td)td.textContent=pvFmt(dur);
+    if(fill)fill.style.width=(frac*100)+'%';
+    if(dot)dot.style.left=(frac*100)+'%';
+    if(trk){
+      trk.setAttribute('aria-valuemin','0');
+      trk.setAttribute('aria-valuemax',String(Math.round(dur)));
+      trk.setAttribute('aria-valuenow',String(Math.round(cur)));
+      trk.setAttribute('aria-valuetext',pvFmt(cur)+' sur '+pvFmt(dur));
+      trk.setAttribute('aria-disabled',off?'true':'false');
+    }
   });
   ytCover();
 }
@@ -4158,19 +4216,22 @@ window.addEventListener('message',e=>{
   const prev=ytP.real;
   if(d.event==='onStateChange'&&typeof i==='number')ytP.state=ytP.real=i;
   else if(d.event==='onError'&&yt){const cn=ytChanOf(yt);if(cn)ytChanBump(cn,-1);yt.msg='Cette vidéo ne peut pas être lue dans l\'appli (choix de la chaîne). Choisis-en une autre.';yt.more=true;renderPlayer()}
-  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number')ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
+  else if(i&&typeof i==='object'){if(typeof i.playerState==='number')ytP.state=ytP.real=i.playerState;if(typeof i.currentTime==='number'&&!pvDrag)ytP.cur=i.currentTime;if(typeof i.duration==='number'&&i.duration>0)ytP.dur=i.duration;if(typeof i.muted==='boolean')ytP.muted=i.muted}
   const on=x=>x===1||x===3;if(on(ytP.real)&&!on(prev)){
     ytP.since=Date.now();ytP.first=!ytP.played&&ytP.cur<8;ytP.played=true;
+    if(yt)plOnPlayStart(ytP.first); // début de lecture : barre + défi visibles 4 s (ou minuteur relancé à la reprise)
     if(yt&&yt.fromDraw)gameCommitDraw(yt);
     if(yt&&!ytP.chanDone){const cn=ytChanOf(yt);if(cn){ytChanBump(cn,1);ytP.chanDone=true}}
   }
+  if(yt&&ytP.real===2&&prev!==2)plPause(); // pause : la barre (et le défi) restent visibles, sans minuteur
   const hasCur=!!(i&&typeof i==='object'&&typeof i.currentTime==='number');
   if(yt){
     // comptage aux deux tiers : seulement sur un temps de lecture réellement rapporté par le lecteur, qui avance en lecture.
     // Après un saut ±10 s (seekPend) : on mémorise le temps visé (seekTo) et on ignore tout rapport tant que le temps
     // rapporté n'a pas rejoint la cible (tolérance 2 s) ou que 3 s ne se sont pas écoulées ; ensuite seulement, la lecture doit avancer.
     if(hasCur){
-      if(ytP.seekPend){
+      if(pvDrag){ytP.lastRep=ytP.cur}
+      else if(ytP.seekPend){
         const reached=Math.abs(ytP.cur-ytP.seekTo)<=2;
         if(reached||Date.now()>ytP.seekUntil)ytP.seekPend=false;
         ytP.lastRep=ytP.cur;
@@ -4196,6 +4257,7 @@ function ytControl(c){
   else if(c==='back'){ytP.cur=Math.max(0,ytP.cur-10);ytSeek(ytP.cur);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='fwd'){ytP.cur=Math.min(Math.max(0,ytP.dur-1),ytP.cur+10);ytSeek(ytP.cur);ytCmd('seekTo',[ytP.cur,true])}
   else if(c==='mute'){ytCmd(ytP.muted?'unMute':'mute');ytP.muted=!ytP.muted}
+  if(ytP.state===2)plPause();
   ytBar();
 }
 function renderPlayer(){
@@ -4216,8 +4278,6 @@ function renderPlayer(){
   const list=y.list||[],others=list.filter(v=>v.id!==y.vid),open=!y.vid||y.more;
   const clip=navigator.clipboard&&navigator.clipboard.readText;
   // titre et artiste (barre téléphone, bande ordinateur, aria)
-  box.querySelector('#pl-h').textContent=y.s.title;
-  box.querySelector('.pvsong-a').textContent=y.s.artist||'Artiste inconnu';
   box.querySelector('#pl-pc-h').textContent=y.s.title;
   box.querySelector('#pl-pc-a').textContent=y.s.artist||'Artiste inconnu';
   box.querySelector('#pl-bt').textContent=y.s.title;
@@ -4231,7 +4291,7 @@ function renderPlayer(){
   }
   // défi (masqué tant qu'aucun défi n'existe)
   const df=playerDefi();
-  box.querySelectorAll('.pvdefi').forEach(e=>{e.hidden=!df;const t=e.querySelector('.pvdefi-t');if(t)t.textContent=df?'Défi : '+df:''});
+  box.querySelectorAll('.pvdefi').forEach(e=>{e.hidden=!df;const t=e.querySelector('.pvdefi-t');if(t)t.textContent=df||''});
   const bar=box.querySelector('#pl-bar');bar.hidden=!(y.vid&&ytP.ready);
   // panneau « Autre vidéo » (autres vidéos, lien à coller, YouTube)
   const more=box.querySelector('#pl-more');more.hidden=!open;
@@ -4250,12 +4310,12 @@ function renderPlayer(){
   placeVideoBulbs();
   ytBar();
 }
-window.addEventListener('resize',()=>{if($('#player').hidden)return;fitPlayer();syncLay();placeVideoBulbs()});
-window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTimeout(()=>{syncLay();placeVideoBulbs()},60)});
+window.addEventListener('resize',()=>{if($('#player').hidden)return;fitPlayer();syncLay();pvNarrow();placeVideoBulbs()});
+window.addEventListener('orientationchange',()=>{if(!$('#player').hidden)setTimeout(()=>{syncLay();pvNarrow();placeVideoBulbs()},60)});
 function closePlayer(){
   const b=$('#player');if(b.hidden||b.classList.contains('closing'))return;
   exitFull();
-  lockLand(false);rotPaused=false;clearTimeout(pMenuT);clearTimeout(pcMenuT);pcBarHover=false;b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
+  lockLand(false);rotPaused=false;clearTimeout(plMenuT);plManualGuard=null;pcBarHover=false;b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
   const finish=()=>{
     if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}
     b.classList.remove('closing');b.classList.remove('rot-on');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';const mm=b.querySelector('#pl-more');if(mm){mm.hidden=true;mm.innerHTML=''}ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden){const fr=fiche?fiche.friend:'';openSheet(y.mid,{friend:fr})}
@@ -4268,25 +4328,98 @@ function closePlayer(){
   if(prefersReduced()){finish();return}
   b.classList.add('closing');playerCloseT=setTimeout(finish,180);
 }
-$('#player').addEventListener('mousemove',()=>{if(pcFsOn()&&yt&&yt.vid&&!yt.more)pcMenu(true)});
-$('#pl-bar').addEventListener('mouseenter',()=>{if(!pcFsOn())return;pcBarHover=true;clearTimeout(pcMenuT)});
-$('#pl-bar').addEventListener('mouseleave',()=>{if(!pcFsOn())return;pcBarHover=false;if($('#player').classList.contains('menu')&&yt&&!yt.more)pcMenu(true)});
+let pcWinMx=null,pcWinMy=null;
+$('#player').addEventListener('mousemove',e=>{
+  if(!yt||!yt.vid||yt.more)return;
+  if(pcFsOn()){if(plGuardBlocks(e.clientX,e.clientY))return;plShow();return}
+  const P=$('#player');
+  if(!P.hidden&&playerLay()==='pc'&&!P.classList.contains('pl-full')){
+    if(plGuardBlocks(e.clientX,e.clientY))return;
+    if(pcWinMx===null){pcWinMx=e.clientX;pcWinMy=e.clientY;return}
+    if(Math.hypot(e.clientX-pcWinMx,e.clientY-pcWinMy)<6)return;
+    pcWinMx=e.clientX;pcWinMy=e.clientY;plShow();
+  }
+});
+$('#pl-bar').addEventListener('mouseenter',()=>{if(!pcFsOn())return;pcBarHover=true;clearTimeout(plMenuT)});
+$('#pl-bar').addEventListener('mouseleave',()=>{if(!pcFsOn())return;pcBarHover=false;if(yt&&yt.vid&&!yt.more&&$('#player').classList.contains('menu'))plSchedule()});
+// barre de défilement du lecteur (#63) : glissement au doigt / à la souris, clavier (◀ ▶ = ±10 s, Début/Fin) ; la télécommande télé garde ◀ ▶ = ±10 s
+function pvFrac(trk,e){const r=trk.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)))}
+function pvStart(trk,e){
+  if(!yt||!yt.vid||!(ytP.dur>0))return;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  e.preventDefault();
+  try{trk.setPointerCapture(e.pointerId)}catch(x){}
+  pvDrag={trk,id:e.pointerId,t:pvFrac(trk,e)*ytP.dur};
+  trk.classList.add('drag');
+  plShow();
+  ytBar();
+}
+function pvMove(e){
+  if(!pvDrag||e.pointerId!==pvDrag.id||!(ytP.dur>0))return;
+  pvDrag.t=pvFrac(pvDrag.trk,e)*ytP.dur;
+  ytBar();
+}
+function pvEnd(e){
+  if(!pvDrag||(e&&e.pointerId!==undefined&&e.pointerId!==pvDrag.id))return;
+  const trk=pvDrag.trk,id=pvDrag.id,dur=ytP.dur;
+  const t=Math.min(Math.max(0,dur-1),Math.max(0,pvDrag.t));
+  pvDrag=null;
+  trk.classList.remove('drag');
+  try{trk.releasePointerCapture(id)}catch(x){}
+  plShow();
+  if(!(dur>0)||!yt||!yt.vid){ytBar();return}
+  ytP.cur=t;ytSeek(t);ytCmd('seekTo',[t,true]);ytBar();
+}
+function pvCancel(e){
+  if(!pvDrag||(e&&e.pointerId!==undefined&&e.pointerId!==pvDrag.id))return;
+  const trk=pvDrag.trk,id=pvDrag.id;
+  pvDrag=null;
+  trk.classList.remove('drag');
+  try{trk.releasePointerCapture(id)}catch(x){}
+  plShow();
+  ytBar();
+}
+document.querySelectorAll('#player .pvtrk').forEach(trk=>{
+  trk.addEventListener('pointerdown',e=>pvStart(trk,e));
+  trk.addEventListener('pointermove',pvMove);
+  trk.addEventListener('pointerup',pvEnd);
+  trk.addEventListener('pointercancel',pvCancel);
+  trk.addEventListener('lostpointercapture',()=>{if(pvDrag&&pvDrag.trk===trk)pvCancel()});
+  trk.addEventListener('keydown',e=>{
+    if(!yt||!yt.vid||!(ytP.dur>0))return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');return}
+    if(e.key==='Home'||e.key==='End'){
+      e.preventDefault();e.stopPropagation();
+      const t=e.key==='Home'?0:Math.max(0,ytP.dur-1);
+      ytP.cur=t;ytSeek(t);ytCmd('seekTo',[t,true]);ytBar();
+    }
+  });
+});
 $('#player').addEventListener('click',async e=>{
-  if(pcFsOn()&&yt&&yt.vid&&!yt.more)pcMenu(true);
+  // barre ou pastille du défi : le fond et la pastille masquent tout de suite barre + défi ; les boutons,
+  // la barre de défilement (étiquettes de temps comprises) et la pastille du chanteur gardent leur action et prolongent le minuteur
+  const overlay=e.target.closest('.pvbar,.pvdefi');
+  if(overlay){
+    const P=$('#player'),pcWin=playerLay()==='pc'&&!P.classList.contains('pl-full'),defi=!!e.target.closest('.pvdefi');
+    const keep=e.target.closest('button,a,input,select,textarea,[role="slider"],.pvsc,.tagpill');
+    if(!keep&&(!pcWin||defi)){plHideManual(e);return}
+    if(keep&&!e.target.closest('button,a')){plShow();return}
+    if(pcWin&&!defi&&!keep)return; // fond de la bande PC fenêtre : la bande reste toujours visible
+  }else if(pcFsOn()&&yt&&yt.vid&&!yt.more)plShow();
   const t=e.target.closest('button,a');if(!t||!yt)return;
   if(t.classList.contains('pl-cover')){
-    // téléphone couché : toucher la vidéo ouvre ou ferme le menu ; sinon : lancer / mettre en pause / rejouer
-    if(playerLay()==='phone'&&(t.dataset.mode==='play'||t.dataset.mode==='go')){pMenu(!$('#player').classList.contains('menu'));return}
+    // téléphone couché : toucher la vidéo réaffiche la barre (et le défi) 4 s ; sinon : lancer / mettre en pause / rejouer
+    if(playerLay()==='phone'&&(t.dataset.mode==='play'||t.dataset.mode==='go')){plShow();return}
     ytControl('play');return;
   }
   if(t.hasAttribute('data-ytclose'))closePlayer();
   else if(t.hasAttribute('data-ytmore')){yt.more=true;renderPlayer();if(isTvUi()){const b=$('#pl-more input')||$('#pl-more button');if(b)try{b.focus({preventScroll:true})}catch(x){}}}
-  else if(t.hasAttribute('data-ytmoreclose')){yt.more=false;renderPlayer()}
-  else if(t.dataset.yc){ytControl(t.dataset.yc);if(playerLay()==='phone'&&!yt.more)pMenu(true)}
-  else if(t.dataset.ytpick)ytChoose(t.dataset.ytpick);
+  else if(t.hasAttribute('data-ytmoreclose')){yt.more=false;renderPlayer();plShow()}
+  else if(t.dataset.yc){ytControl(t.dataset.yc);plShow()}
+  else if(t.dataset.ytpick){ytChoose(t.dataset.ytpick);plShow()}
   else if(t.hasAttribute('data-ytfind')){yt.list=null;ytFind()}
-  else if(t.hasAttribute('data-ytlink')){const v=$('#pl-url').value,id=ytId(v);if(id)ytChoose(id);else{yt.msg=v.trim()?'Ce lien n\'est pas une vidéo YouTube.':'Colle d\'abord le lien de la vidéo.';renderPlayer()}}
-  else if(t.hasAttribute('data-ytclip')){let v='';try{v=await navigator.clipboard.readText()}catch(x){}const id=ytId(v);if(id)ytChoose(id);else{yt.msg=v?'Le lien copié n\'est pas une vidéo YouTube.':'Rien à coller : copie d\'abord le lien de la vidéo dans YouTube.';renderPlayer()}}
+  else if(t.hasAttribute('data-ytlink')){const v=$('#pl-url').value,id=ytId(v);if(id){ytChoose(id);plShow()}else{yt.msg=v.trim()?'Ce lien n\'est pas une vidéo YouTube.':'Colle d\'abord le lien de la vidéo.';renderPlayer();plShow()}}
+  else if(t.hasAttribute('data-ytclip')){let v='';try{v=await navigator.clipboard.readText()}catch(x){}const id=ytId(v);if(id){ytChoose(id);plShow()}else{yt.msg=v?'Le lien copié n\'est pas une vidéo YouTube.':'Rien à coller : copie d\'abord le lien de la vidéo dans YouTube.';renderPlayer();plShow()}}
 });
 $('#player').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='pl-url'){e.preventDefault();const b=$('#player [data-ytlink]');if(b)b.click()}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden&&$('#saisie').hidden){e.stopImmediatePropagation();const P=$('#player');if(fsEl()===P){exitFull();return}const m=$('#novideo');if(m&&!m.hidden)closeNoVideo();closePlayer()}},true);
@@ -4646,43 +4779,62 @@ if(app){
     document.addEventListener('focusout',e=>{const t=e.target;if(t&&t.matches&&t.matches(TXT)&&t.dataset.tvl)t.readOnly=true},true);
     new MutationObserver(lock).observe(document.body,{childList:true,subtree:true});lock();
     // lecteur : la vidéo prend tout l'écran ; la barre (titre, −10 s / lecture-pause / +10 s, Autre vidéo) est un menu que la télécommande fait apparaître
-    const P=$('#player');P.tabIndex=-1;let mt=null,mvid=null;
+    const P=$('#player');P.tabIndex=-1;let mvid=null;
     const menuOn=()=>P.classList.contains('menu');
     const tvBtns=()=>{const root=(yt&&yt.more)?P.querySelector('#pl-more'):P.querySelector('#pl-bar');if(!root)return[];return [...root.querySelectorAll('button,a,input')].filter(x=>!x.hidden&&x.offsetParent!==null&&!x.disabled)};
     const menu=(on,focus)=>{
-      P.classList.toggle('menu',on);clearTimeout(mt);
       if(on){
+        if(!yt||!yt.vid)P.classList.add('menu'); // panneau sans vidéo : reste ouvert
+        else plShow();                           // barre + défi réaffichés, minuteur de 4 s relancé
         if(focus){const bs=tvBtns();const b=bs.find(x=>x.matches('.pl-play'))||bs[0];if(b)try{b.focus({preventScroll:true})}catch(e){}}
-        mt=setTimeout(()=>{if(yt&&yt.vid&&!yt.more)menu(false)},12000);
-      }else{const a=document.activeElement;if(a&&P.contains(a)&&a!==P)a.blur();try{P.focus({preventScroll:true})}catch(e){}}
+      }else{
+        plHide();
+        const a=document.activeElement;if(a&&P.contains(a)&&a!==P)a.blur();try{P.focus({preventScroll:true})}catch(e){}
+      }
     };
     new MutationObserver(()=>{
-      if(P.hidden){mvid=null;P.classList.remove('menu');clearTimeout(mt);return}
+      if(P.hidden){mvid=null;clearTimeout(plMenuT);P.classList.remove('menu');return}
       if(!yt)return;
       if(!yt.vid){if(!menuOn())menu(true,true);return}      // pas de vidéo : le panneau reste ouvert (coller un lien, choisir une vidéo)
-      if(mvid!==ytShown){mvid=ytShown;menu(false)}           // vidéo : plein écran, le menu s'ouvre à la première touche
+      if(mvid!==ytShown){mvid=ytShown;menu(false)}           // vidéo : plein écran, le menu s'ouvre à la première touche ou au début de lecture
     }).observe(P,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden']});
     document.addEventListener('keydown',e=>{
       if(!S.hidden)return;                                   // saisie télé ouverte : elle a la main
       if(P.hidden||!yt||!yt.vid)return;
       if(e.key==='Escape')return;
-      // touches multimédia de la télécommande (si elle en a) : lecture/pause et ±10 s sans ouvrir le menu
+      // en disposition télé, la barre s'affiche à CHAQUE touche (sans voler le focus tant qu'on ne navigue pas avec ▲▼)
       const mk={MediaPlayPause:'play',MediaPlay:'play',MediaPause:'play',MediaFastForward:'fwd',MediaTrackNext:'fwd',MediaRewind:'back',MediaTrackPrevious:'back'}[e.key];
-      if(mk){e.preventDefault();ytControl(mk);if(menuOn()&&!yt.more)menu(true,false);return}
+      if(mk){e.preventDefault();ytControl(mk);if(!yt.more)menu(true,false);return}
       const ok=e.key==='Enter'||e.keyCode===13||e.keyCode===23;
-      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');if(menuOn()&&!yt.more)menu(true,false);return}
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();e.stopPropagation();ytControl(e.key==='ArrowLeft'?'back':'fwd');if(!yt.more)menu(true,false);return}
       if(!menuOn()){
-        if(ok&&(e.key==='Enter'||e.keyCode===13)){e.preventDefault();e.stopPropagation();ytControl('play');return}  // menu fermé : OK = pause/lecture
-        if(ok){e.preventDefault();e.stopPropagation();ytControl('play');return}
-        e.preventDefault();e.stopPropagation();menu(true,true);return          // menu caché : n'importe quelle touche l'ouvre
+        if(ok){e.preventDefault();e.stopPropagation();ytControl('play');if(!yt.more)menu(true,false);return}
+        e.preventDefault();e.stopPropagation();menu(true,true);return          // menu caché : n'importe quelle autre touche l'ouvre
       }
       if(menuOn()&&(e.key==='ArrowUp'||e.key==='ArrowDown')){
         const bs=tvBtns();if(bs.length>1){e.preventDefault();e.stopPropagation();const a=document.activeElement,i=bs.indexOf(a),j=i<0?0:(i+(e.key==='ArrowDown'?1:bs.length-1))%bs.length;try{bs[j].focus({preventScroll:true})}catch(x){}return}
       }
-      if(e.key==='Enter'||e.keyCode===13)return;             // menu ouvert : OK active le bouton sélectionné
+      if(e.key==='Enter'||e.keyCode===13){
+        const a=document.activeElement, onBtn=a&&a.closest&&a.closest('#pl-bar button,#pl-bar a,#pl-more button,#pl-more a,#pl-more input');
+        if(onBtn)return;                                     // bouton du menu sélectionné : OK l'active (comportement par défaut)
+        e.preventDefault();e.stopPropagation();ytControl('play');if(!yt.more)menu(true,false);return; // menu ouvert sans bouton sélectionné : OK = lecture/pause
+      }
       if(e.keyCode===23){e.preventDefault();e.stopPropagation();const a=document.activeElement;if(a&&a.click)a.click();return}
       if(!yt.more)menu(true,false);                                             // menu ouvert : on repousse la fermeture automatique
     },true);
+    // télé dans un navigateur : un mouvement de souris (au-delà d'un petit seuil) ou un clic dans le lecteur montre la barre
+    let tvMx=null,tvMy=null;
+    P.addEventListener('mousemove',e=>{
+      if(P.hidden||!yt||!yt.vid||yt.more)return;
+      if(plGuardBlocks(e.clientX,e.clientY))return;
+      if(tvMx===null){tvMx=e.clientX;tvMy=e.clientY;return}
+      if(Math.hypot(e.clientX-tvMx,e.clientY-tvMy)<6)return;
+      tvMx=e.clientX;tvMy=e.clientY;menu(true,false);
+    });
+    P.addEventListener('pointerdown',e=>{
+      if(e.target&&e.target.closest&&e.target.closest('.pvbar,.pvdefi'))return; // clic dans la barre/le défi : ne rouvre pas
+      if(!P.hidden&&yt&&yt.vid&&!yt.more)menu(true,false);
+    });
     // bouton « retour » : d'abord la liste des vidéos, puis le menu, puis le lecteur
     tvBack=()=>{
       if(!yt)return false;
