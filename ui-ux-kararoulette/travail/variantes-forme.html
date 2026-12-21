@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · Formes, icônes et mouvement</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" rel="stylesheet">
+<link href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" rel="stylesheet">
+<link href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/duotone/style.css" rel="stylesheet">
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26, étape 3, série 4). -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Manrope",system-ui,sans-serif;font-size:16px;line-height:1.5;background:#1a0616;color:#f6ebf2}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 80px}
+h1{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:28px;line-height:1.2;color:#ffd23f;margin:0 0 28px}
+h2{font-size:22px;line-height:1.25;font-weight:600;margin:48px 0 18px;color:#fff}
+h2:first-of-type{margin-top:0}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}
+.cols.deux{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+@media(max-width:1000px){.cols,.cols.deux{grid-template-columns:1fr}}
+.col h3{font-size:17px;font-weight:600;color:#fff;margin:0 0 10px}
+.note{font-size:14px;color:#c9b2c0;margin:10px 0 0}
+
+/* planche icônes */
+.planche{background:#23081d;border-radius:16px;padding:16px;box-shadow:0 0 0 1px #3a1e33}
+.tabs{display:flex;gap:4px;background:#34112c;border-radius:12px;padding:6px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;font-size:13px;font-weight:600;color:#d8b9cc;line-height:1.2}
+.tab i{font-size:24px;line-height:1}
+.tab.act{color:#ffd23f}
+.grille-ic{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 6px;margin:16px 0}
+.ic{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}
+.ic i{font-size:32px;line-height:1;color:#f6ebf2}
+.ic span{font-size:11px;line-height:1.2;color:#d8b9cc}
+.btnp{height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;border:0;border-bottom:4px solid #c9a100;background:#ffd23f;color:#23081d;font-family:"Manrope",system-ui,sans-serif;font-weight:600;font-size:17px;line-height:1.1}
+.btnp i{font-size:22px;line-height:1}
+.btnp.reg i{font-family:"Phosphor" !important}
+.btnp.fill i{font-family:"Phosphor-Fill" !important}
+.btnp.duo i{font-family:"Phosphor-Duotone" !important}
+
+/* logos */
+.cols.marques{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media(max-width:1100px){.cols.marques{grid-template-columns:1fr}}
+.bloc-marque{background:#d4145a;border-radius:16px;padding:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.vignette{flex:none;width:160px;height:160px;border-radius:20px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.vignette svg{display:block;width:160px;height:160px}
+.vignette.attente{border:2px dashed #ffd9e6;border-radius:20px;padding:12px;text-align:center;font-size:13px;font-weight:600;color:#fff;line-height:1.35}
+.ligne-app{display:flex;align-items:center;gap:6px;min-width:0}
+.ligne-app svg,.ligne-app .logo-mini{width:40px;height:40px;flex:none;border-radius:10px;overflow:hidden}
+.ligne-app .nom{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:24px;line-height:1;color:#fff;white-space:nowrap}
+
+/* mouvement */
+.ecran-points{position:relative;width:320px;max-width:100%;height:220px;background:#23081d;border-radius:16px;padding:16px;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;box-shadow:0 0 0 1px #3a1e33}
+.ecran-points .plus{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:56px;line-height:1;color:#ffd23f}
+.liste{display:flex;flex-direction:column;gap:3px;font-size:15px;min-width:150px}
+.liste span{display:flex;justify-content:space-between;gap:16px}
+.liste b{font-weight:600}
+
+/* A · sobre */
+.sobre .plus{animation:sobre-plus 3s ease-out infinite}
+.sobre .liste{animation:sobre-liste 3s ease-out infinite}
+@keyframes sobre-plus{
+  0%{opacity:0;transform:translateY(8px)}
+  8.33%{opacity:1;transform:translateY(0)}
+  90%{opacity:1;transform:translateY(0)}
+  100%{opacity:0;transform:translateY(0)}
+}
+@keyframes sobre-liste{
+  0%,6%{opacity:0}
+  16%{opacity:1}
+  90%{opacity:1}
+  100%{opacity:0}
+}
+
+/* B · spectacle */
+.spectacle .plus{animation:rebond-plus 3s ease-out infinite}
+@keyframes rebond-plus{
+  0%{transform:scale(.6);opacity:0}
+  5%{transform:scale(1.2);opacity:1}
+  13.33%{transform:scale(1);opacity:1}
+  90%{transform:scale(1);opacity:1}
+  100%{opacity:0}
+}
+.ampoules{position:absolute;top:10px;left:16px;right:16px;display:flex;justify-content:space-between}
+.ampoule{width:10px;height:10px;border-radius:50%;background:#ffd23f;animation:clignote 0.6s steps(1) infinite}
+.ampoule:nth-child(odd){animation-delay:.3s}
+@keyframes clignote{0%,100%{opacity:1}50%{opacity:.25}}
+.confettis{position:absolute;inset:0;pointer-events:none}
+.confetti{position:absolute;top:-12px;width:8px;height:8px;opacity:0;animation:tombe 3s linear infinite}
+@keyframes tombe{
+  0%{transform:translateY(0) rotate(0deg);opacity:1}
+  60%{opacity:1}
+  75%{transform:translateY(215px) rotate(320deg);opacity:0}
+  100%{transform:translateY(215px) rotate(320deg);opacity:0}
+}
+.c1{left:8%;background:#ffd23f;animation-delay:.05s}
+.c2{left:17%;background:#d4145a;animation-delay:.25s}
+.c3{left:26%;background:#fff;animation-delay:.1s}
+.c4{left:35%;background:#ffd23f;animation-delay:.35s}
+.c5{left:44%;background:#d4145a;animation-delay:.2s}
+.c6{left:53%;background:#fff;animation-delay:.45s}
+.c7{left:62%;background:#ffd23f;animation-delay:.15s}
+.c8{left:71%;background:#d4145a;animation-delay:.4s}
+.c9{left:80%;background:#fff;animation-delay:.3s}
+.c10{left:88%;background:#ffd23f;animation-delay:.12s}
+.c11{left:12%;background:#fff;animation-delay:.5s}
+.c12{left:68%;background:#d4145a;animation-delay:.55s}
+
+@media (prefers-reduced-motion: reduce){
+  .sobre .plus,.sobre .liste,.spectacle .plus,.ampoule,.confetti{animation:none !important}
+  .sobre .plus,.sobre .liste,.spectacle .plus{opacity:1;transform:none}
+  .confetti{display:none}
+}
+</style></head>
+<body><main>
+
+<h1>Kararoulette · Formes, icônes et mouvement</h1>
+
+<h2>Quel style d'icônes ?</h2>
+<div class="cols">
+
+  <div class="col">
+    <h3>A · Trait fin</h3>
+    <div class="planche">
+      <div class="tabs">
+        <span class="tab act"><i class="ph ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph ph-music-notes"></i>Mes chansons</span>
+        <span class="tab"><i class="ph ph-user-circle"></i>Profil</span>
+      </div>
+      <div class="grille-ic">
+        <div class="ic"><i class="ph ph-sliders-horizontal"></i><span>Réglages du tirage</span></div>
+        <div class="ic"><i class="ph ph-cards"></i><span>Jokers</span></div>
+        <div class="ic"><i class="ph ph-play"></i><span>Lancer la vidéo</span></div>
+        <div class="ic"><i class="ph ph-pause"></i><span>Pause</span></div>
+        <div class="ic"><i class="ph ph-clock-counter-clockwise"></i><span>−10 s</span></div>
+        <div class="ic"><i class="ph ph-clock-clockwise"></i><span>+10 s</span></div>
+        <div class="ic"><i class="ph ph-plus-circle"></i><span>Ajouter</span></div>
+        <div class="ic"><i class="ph ph-heart"></i><span>Favori</span></div>
+        <div class="ic"><i class="ph ph-microphone"></i><span>Dicter</span></div>
+        <div class="ic"><i class="ph ph-trophy"></i><span>Classement</span></div>
+      </div>
+      <div class="btnp reg"><i class="ph ph-play"></i>Lancer la vidéo</div>
+    </div>
+    <p class="note">Légères et nettes, comme Spotify.</p>
+  </div>
+
+  <div class="col">
+    <h3>B · Pleines</h3>
+    <div class="planche">
+      <div class="tabs">
+        <span class="tab act"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </div>
+      <div class="grille-ic">
+        <div class="ic"><i class="ph-fill ph-sliders-horizontal"></i><span>Réglages du tirage</span></div>
+        <div class="ic"><i class="ph-fill ph-cards"></i><span>Jokers</span></div>
+        <div class="ic"><i class="ph-fill ph-play"></i><span>Lancer la vidéo</span></div>
+        <div class="ic"><i class="ph-fill ph-pause"></i><span>Pause</span></div>
+        <div class="ic"><i class="ph-fill ph-clock-counter-clockwise"></i><span>−10 s</span></div>
+        <div class="ic"><i class="ph-fill ph-clock-clockwise"></i><span>+10 s</span></div>
+        <div class="ic"><i class="ph-fill ph-plus-circle"></i><span>Ajouter</span></div>
+        <div class="ic"><i class="ph-fill ph-heart"></i><span>Favori</span></div>
+        <div class="ic"><i class="ph-fill ph-microphone"></i><span>Dicter</span></div>
+        <div class="ic"><i class="ph-fill ph-trophy"></i><span>Classement</span></div>
+      </div>
+      <div class="btnp fill"><i class="ph-fill ph-play"></i>Lancer la vidéo</div>
+    </div>
+    <p class="note">Plus franches et plus “jeu”, se voient mieux de loin.</p>
+  </div>
+
+  <div class="col">
+    <h3>C · Deux tons</h3>
+    <div class="planche">
+      <div class="tabs">
+        <span class="tab act"><i class="ph-duotone ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-duotone ph-music-notes"></i>Mes chansons</span>
+        <span class="tab"><i class="ph-duotone ph-user-circle"></i>Profil</span>
+      </div>
+      <div class="grille-ic">
+        <div class="ic"><i class="ph-duotone ph-sliders-horizontal"></i><span>Réglages du tirage</span></div>
+        <div class="ic"><i class="ph-duotone ph-cards"></i><span>Jokers</span></div>
+        <div class="ic"><i class="ph-duotone ph-play"></i><span>Lancer la vidéo</span></div>
+        <div class="ic"><i class="ph-duotone ph-pause"></i><span>Pause</span></div>
+        <div class="ic"><i class="ph-duotone ph-clock-counter-clockwise"></i><span>−10 s</span></div>
+        <div class="ic"><i class="ph-duotone ph-clock-clockwise"></i><span>+10 s</span></div>
+        <div class="ic"><i class="ph-duotone ph-plus-circle"></i><span>Ajouter</span></div>
+        <div class="ic"><i class="ph-duotone ph-heart"></i><span>Favori</span></div>
+        <div class="ic"><i class="ph-duotone ph-microphone"></i><span>Dicter</span></div>
+        <div class="ic"><i class="ph-duotone ph-trophy"></i><span>Classement</span></div>
+      </div>
+      <div class="btnp duo"><i class="ph-duotone ph-play"></i>Lancer la vidéo</div>
+    </div>
+    <p class="note">Plus décoratives, deux nuances.</p>
+  </div>
+</div>
+
+<h2>Le logo</h2>
+<div class="cols marques">
+
+  <div class="col">
+    <div class="bloc-marque">
+      <div class="vignette">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Logo actuel">
+          <defs>
+            <linearGradient id="v1-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e81c68"/><stop offset="1" stop-color="#7a0b3b"/></linearGradient>
+            <radialGradient id="v1-glow" cx="50%" cy="42%" r="50%"><stop offset="0" stop-color="#ffd23f" stop-opacity=".55"/><stop offset=".6" stop-color="#ffd23f" stop-opacity=".12"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+            <linearGradient id="v1-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient>
+            <linearGradient id="v1-handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient>
+          </defs>
+          <rect width="512" height="512" fill="url(#v1-bg)"/>
+          <circle cx="256" cy="226" r="250" fill="url(#v1-glow)"/>
+          <g transform="rotate(-14 256 270)">
+            <path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#v1-handle)"/>
+            <rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/>
+            <rect x="146" y="94" width="220" height="220" rx="52" fill="#23081d" opacity=".35" transform="translate(8 10)"/>
+            <rect x="146" y="94" width="220" height="220" rx="52" fill="url(#v1-gold)"/>
+            <rect x="160" y="106" width="192" height="40" rx="20" fill="#fff" opacity=".28"/>
+            <g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g>
+          </g>
+          <g fill="#fff6c9"><path d="M398 92l9 23 23 9-23 9-9 23-9-23-23-9 23-9z"/><path d="M110 150l6 15 15 6-15 6-6 15-6-15-15-6 15-6z" opacity=".85"/></g>
+        </svg>
+      </div>
+      <div class="ligne-app">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+          <defs>
+            <linearGradient id="v1m-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e81c68"/><stop offset="1" stop-color="#7a0b3b"/></linearGradient>
+            <radialGradient id="v1m-glow" cx="50%" cy="42%" r="50%"><stop offset="0" stop-color="#ffd23f" stop-opacity=".55"/><stop offset=".6" stop-color="#ffd23f" stop-opacity=".12"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+            <linearGradient id="v1m-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient>
+            <linearGradient id="v1m-handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient>
+          </defs>
+          <rect width="512" height="512" fill="url(#v1m-bg)"/>
+          <circle cx="256" cy="226" r="250" fill="url(#v1m-glow)"/>
+          <g transform="rotate(-14 256 270)">
+            <path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#v1m-handle)"/>
+            <rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/>
+            <rect x="146" y="94" width="220" height="220" rx="52" fill="url(#v1m-gold)"/>
+            <g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g>
+          </g>
+        </svg>
+        <span class="nom">Kararoulette</span>
+      </div>
+    </div>
+    <p class="note">1 · Garder tel quel — Le logo actuel, avec lueur et étincelles.</p>
+  </div>
+
+  <div class="col">
+    <div class="bloc-marque">
+      <div class="vignette">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Logo simplifié">
+          <rect width="512" height="512" fill="#b3124a"/>
+          <g transform="rotate(-14 256 270)">
+            <path d="M204 330h104l-16 128a20 20 0 0 1-20 16h-32a20 20 0 0 1-20-16z" fill="#e99a10"/>
+            <rect x="190" y="308" width="132" height="36" rx="12" fill="#23081d"/>
+            <rect x="146" y="94" width="220" height="220" rx="52" fill="#ffd23f" stroke="#23081d" stroke-width="12"/>
+            <g fill="#23081d"><circle cx="203" cy="151" r="24"/><circle cx="309" cy="151" r="24"/><circle cx="256" cy="204" r="24"/><circle cx="203" cy="257" r="24"/><circle cx="309" cy="257" r="24"/></g>
+          </g>
+        </svg>
+      </div>
+      <div class="ligne-app">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+          <rect width="512" height="512" fill="#b3124a"/>
+          <g transform="rotate(-14 256 270)">
+            <path d="M204 330h104l-16 128a20 20 0 0 1-20 16h-32a20 20 0 0 1-20-16z" fill="#e99a10"/>
+            <rect x="190" y="308" width="132" height="36" rx="12" fill="#23081d"/>
+            <rect x="146" y="94" width="220" height="220" rx="52" fill="#ffd23f" stroke="#23081d" stroke-width="12"/>
+            <g fill="#23081d"><circle cx="203" cy="151" r="24"/><circle cx="309" cy="151" r="24"/><circle cx="256" cy="204" r="24"/><circle cx="203" cy="257" r="24"/><circle cx="309" cy="257" r="24"/></g>
+          </g>
+        </svg>
+        <span class="nom">Kararoulette</span>
+      </div>
+    </div>
+    <p class="note">2 · Simplifier — Même idée, plus net en petit (icône d'appli, télé).</p>
+  </div>
+
+  <div class="col">
+    <div class="bloc-marque">
+      <div class="vignette attente">On repart d'une page blanche (à faire avec toi)</div>
+      <div class="ligne-app">
+        <span class="logo-mini" style="display:inline-block;border:2px dashed #ffd9e6;border-radius:10px"></span>
+        <span class="nom">Kararoulette</span>
+      </div>
+    </div>
+    <p class="note">3 · Refaire — Nouveau logo : plus long, à décider ensemble.</p>
+  </div>
+</div>
+
+<h2>Le ton des animations</h2>
+<div class="cols deux">
+
+  <div class="col">
+    <h3>A · Sobre</h3>
+    <div class="ecran-points sobre">
+      <div class="plus">+25</div>
+      <div class="liste">
+        <span><span>Chantée</span><b>+10</b></span>
+        <span><span>Défi réussi</span><b>+10</b></span>
+        <span><span>Découverte</span><b>+5</b></span>
+      </div>
+    </div>
+    <p class="note">Calme et rapide : la vidéo reste la star.</p>
+  </div>
+
+  <div class="col">
+    <h3>B · Spectacle</h3>
+    <div class="ecran-points spectacle">
+      <div class="ampoules" aria-hidden="true">
+        <span class="ampoule"></span><span class="ampoule"></span><span class="ampoule"></span><span class="ampoule"></span><span class="ampoule"></span><span class="ampoule"></span><span class="ampoule"></span><span class="ampoule"></span>
+      </div>
+      <div class="confettis" aria-hidden="true">
+        <span class="confetti c1"></span><span class="confetti c2"></span><span class="confetti c3"></span><span class="confetti c4"></span><span class="confetti c5"></span><span class="confetti c6"></span><span class="confetti c7"></span><span class="confetti c8"></span><span class="confetti c9"></span><span class="confetti c10"></span><span class="confetti c11"></span><span class="confetti c12"></span>
+      </div>
+      <div class="plus">+25</div>
+      <div class="liste">
+        <span><span>Chantée</span><b>+10</b></span>
+        <span><span>Défi réussi</span><b>+10</b></span>
+        <span><span>Découverte</span><b>+5</b></span>
+      </div>
+    </div>
+    <p class="note">Ambiance jeu télévisé ; réservé aux moments forts (points, podium, roue).</p>
+  </div>
+</div>
+
+</main></body></html>

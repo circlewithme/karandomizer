@@ -2,23 +2,28 @@
 
 # Kararoulette
 
-**Le karaoké au hasard !**
+**Le karaoké au hasard !**
 
-Petite application web pour le karaoké : on garde la liste des chansons qu'on aime chanter,
-on filtre (ambiance, style, difficulté, époque, langue…) et on **tire une chanson au sort**.
-Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et tablette.
+Petite application de karaoké : tu gardes la liste des chansons que tu aimes chanter, tu règles le tirage
+(ambiance, difficulté, époque, langue, style, playlist Deezer) et tu **tires une chanson au sort**.
+Tu peux chanter seul, ou animer une **soirée** à plusieurs avec un **jeu** (défis, jokers, rebondissements, points, podium).
+Pensée d'abord pour le téléphone, elle marche aussi sur ordinateur et sur la télé (application Android TV).
+
+L'appli a trois rubriques : **Tirage**, **Mes chansons** et **Profil**.
 
 ## Contenu du dépôt
 
 | Fichier / dossier | À quoi ça sert |
 |---|---|
-| `site/` | L'application : `index.html` (la structure de la page), `style.css` (l'apparence), `app.js` (le fonctionnement), et ses icônes pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
-| `firestore.rules` | Les règles d'accès du catalogue en ligne (à coller dans Firebase) : chaque compte ne voit que ses chansons. |
+| `site/` | L'application : `index.html` (la structure de la page), `tokens.css` (couleurs, tailles, espacements de la charte), `style.css` (l'apparence), `app.js` (le fonctionnement), `avatars.js` (les personnages d'avatar), `ambiances-deezer.js` (ambiances déjà calculées pour les playlists proposées), `boot.js` (mode télé et démarrage), et les icônes pour l'écran d'accueil. C'est le seul dossier publié sur Internet. |
+| `firestore.rules` | Les règles d'accès du catalogue en ligne (à coller dans Firebase) : chaque compte ne voit que ses chansons, et ses amis peuvent les lire. |
 | `firebase.json` | Les réglages du simulateur Firebase utilisé par les vérifications automatiques. |
 | `sauvegardes/` | Les sauvegardes du catalogue (fichiers `.json` exportés depuis l'appli). Elles ne sont pas publiées. |
 | `logo/` | Le logo en images à télécharger : icône carrée, icône arrondie, micro-dé seul, logo horizontal (fond magenta ou transparent). Ces fichiers ne sont pas publiés sur le site. |
-| `tests/` | Les vérifications automatiques (voir plus bas). Non publiées. |
-| `outils/` | Petits outils pour Claude (par exemple le cadrage automatique des avatars). Non publiés. |
+| `tests/` | Les vérifications automatiques (`npm test`, voir plus bas). Non publiées. |
+| `outils/` | Petits outils pour Claude : `audit-espacement.cjs` et `audit-lexique.cjs` (contrôles de qualité), cadrage des avatars, ambiances Deezer, icônes Android. Non publiés. |
+| `ui-ux-kararoulette/` | Le carnet de conception (`DESIGN.md`), les réglages (`tokens.css`) et les maquettes validées. Non publiés. |
+| `android-app/` | L'enveloppe Android (téléphone et Android TV) qui affiche le site. Non publiée sur Netlify. |
 | `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
 | `netlify.toml`, `package.json` | Les réglages pour Netlify. |
 
@@ -51,85 +56,113 @@ coûte : **15 crédits**, soit 20 mises en ligne par mois au maximum. Les versio
 
 ## Les comptes
 
-**⚙ Réglages** → **Mon compte** → **Continuer avec Google**, ou un e-mail et un mot de passe.
+Rubrique **Profil** → **Se connecter** (ou **Continuer avec Google**, ou un e-mail et un mot de passe).
 
-- La première connexion sur un appareil ajoute à votre compte les chansons de cet appareil (les doublons titre + artiste sont ignorés).
-- Ensuite, chaque changement est envoyé tout seul et arrive **en direct** sur vos autres appareils.
+- La première connexion sur un appareil ajoute à ton compte les chansons de cet appareil (les doublons titre + artiste sont ignorés).
+- Ensuite, chaque changement est envoyé tout seul et arrive **en direct** sur tes autres appareils.
 - Sans réseau, l'appli continue de marcher : les changements partent au retour de la connexion.
-- **Se déconnecter** vide l'appareil ; vos chansons restent dans votre compte.
+- **Se déconnecter** vide l'appareil ; tes chansons restent dans ton compte.
 - Sans compte, l'appli marche comme avant : les chansons restent sur l'appareil.
-- **Profil** : à la première connexion, l'appli propose de choisir un **pseudo** (unique) et un **avatar** : un personnage avec la couleur de fond de votre choix, ou **votre propre photo** (recadrée et réduite automatiquement, visible par les autres utilisateurs). Modifiable ensuite dans **Mon compte**.
-- **Amis** : **Mon compte** → **👥 Mes amis** → taper le début de son pseudo → **Ajouter**. Votre ami accepte (une pastille jaune apparaît sur son avatar en haut). Vous pouvez alors voir son catalogue et lui « emprunter » des chansons avec **+**.
+- **Modifier le profil** : une fois connecté, **Profil** → **Modifier le profil** pour choisir un **pseudo** (unique) et un **avatar** : un personnage avec la couleur de fond de ton choix, ou **ta propre photo** (recadrée et réduite automatiquement, visible par les autres utilisateurs).
+- **Amis** : **Profil** → **Amis** → taper le début de son pseudo → **Ajouter**. Ton ami accepte (une pastille jaune apparaît sur son avatar). Tu peux alors voir ses chansons et lui « emprunter » des chansons avec **+**.
 
 **Important : chaque fois que le fichier `firestore.rules` change, il faut le recoller dans Firebase**
 (Firestore Database → Règles → tout remplacer → Publier). Sinon, les nouvelles fonctions sont refusées.
 
 ## Activer les comptes (Firebase, une seule fois)
 
-1. Aller sur [console.firebase.google.com](https://console.firebase.google.com) avec votre compte Google → **Créer un projet** (nom : `kararoulette`, Google Analytics : non).
+1. Aller sur [console.firebase.google.com](https://console.firebase.google.com) avec ton compte Google → **Créer un projet** (nom : `kararoulette`, Google Analytics : non).
 2. **Authentication** → **Commencer** → onglet **Mode de connexion** : activer **Google** puis **Adresse e-mail/Mot de passe**.
 3. Toujours dans **Authentication** → **Paramètres** → **Domaines autorisés** → ajouter `karandomizer.netlify.app`
    (et l'adresse de la version d'essai, par exemple `deploy-preview-5--karandomizer.netlify.app`, pour tester avant de publier).
 4. **Firestore Database** → **Créer une base de données** → emplacement **europe-west9 (Paris)** → **mode production**.
    Puis onglet **Règles** : remplacer tout le texte par le contenu du fichier `firestore.rules` → **Publier**.
-5. **⚙ Paramètres du projet** → **Vos applications** → icône **</>** (Web) → nom `Kararoulette` → **Enregistrer l'application**.
+5. **Paramètres du projet** → **Vos applications** → icône **</>** (Web) → nom `Kararoulette` → **Enregistrer l'application**.
    Firebase affiche un bloc `firebaseConfig` : copier les valeurs `apiKey`, `authDomain`, `projectId`, `appId` dans `FIREBASE` au début de la partie « Comptes » de `site/app.js`
    (ou les donner à Claude). Ce ne sont pas des secrets : elles sont faites pour être visibles dans l'appli ; la sécurité vient des règles de l'étape 4.
 
-L'ancienne variable Netlify `CATALOGUE_CODE` ne sert plus : vous pouvez la supprimer.
+L'ancienne variable Netlify `CATALOGUE_CODE` ne sert plus : tu peux la supprimer.
 
 ## Le tirage (seul ou en soirée) 🎤
 
-Onglet **Tirage** : un seul gros bouton, et en dessous quelques lignes.
+Rubrique **Tirage** : un seul gros bouton **Tirer au sort**, et en dessous un bouton **Réglages du tirage** (avec un résumé visuel : participants, source, mode, ambiance).
 
-- **🎵 Chansons** : votre catalogue, ou **une playlist Deezer** (17 sélections faites par les équipes de Deezer — karaoké, variété française, duos, années 80 à 2020, slows, Disney… — ou n'importe quelle autre trouvée avec **Chercher** ; il faut une connexion).
-- **👥 Qui chante ?** : vous seul par défaut. Ajoutez des **invités** (juste un prénom) ou vos **amis** (ils chantent dans leur propre catalogue ; les invités piochent dans tous les catalogues) : le bouton devient **À qui le tour ?**, la roue des participants choisit qui chante (chacun passe une fois avant que le tour recommence).
-- **Ambiance** : **🎡 Au hasard** fait tourner la roue des ambiances avant de choisir la chanson. **Difficulté** et **Plus de filtres** comme avant.
-- **📜 Ce soir** : qui a chanté quoi, et **Terminer la soirée**.
+Les **Réglages du tirage** s'ouvrent dans un panneau (sur téléphone et ordinateur ; sur la télé, liste à gauche et choix à droite) :
 
-Sur la chanson tirée : **▶** sur la pochette joue un extrait de 30 secondes (avec un fondu), **Chanter sur YouTube**, **J'ai chanté / Chanté !**, **Une autre**. Une chanson qui plaît peut être gardée avec **+ Ajouter à mon catalogue**.
+- **Qui chante ?** : toi seul par défaut. **Ajouter** ouvre la fenêtre **Participants** : ajoute des **invités** (juste un prénom) ou tes **amis** (ils chantent dans leur propre catalogue ; les invités piochent dans tous les catalogues). À partir de deux participants, la roue des participants choisit qui chante (chacun passe une fois avant que le tour recommence).
+- **Chansons** : **Mes chansons** (ton catalogue filtré) ou **Playlists** (une ou plusieurs playlists Deezer : 17 playlists proposées — karaoké, variété française, duos, années 80 à 2020, slows, Disney… — ou une recherche ; il faut une connexion).
+- **Ambiance** : **Au hasard** (la roue des ambiances choisit 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion), ou une ambiance précise.
+- **Mode de soirée** (à partir de deux participants) : **Tranquille**, **Show** ou **Délire** (voir « Le jeu de soirée » plus bas).
+- **Filtres avancés** : époque, difficulté, langue, style, favoris seulement (et infos à vérifier dans Mes chansons).
+- **Terminer la soirée** (en bas) : demande **Oui / Non**, ajoute le bonus courage, affiche le **podium**, puis remet tout à zéro.
+
+Sur la chanson tirée : la pochette s'affiche dans son cadre d'ampoules (un extrait de 30 secondes se lance tout seul), puis **Lancer la vidéo** (bouton principal), **Autre chanson** (seul) ou **Jokers** + **Passer son tour** (à plusieurs), et **Ajouter à mes chansons** si la chanson ne vient pas de ton catalogue.
+Une chanson est **comptée chantée toute seule** aux deux tiers de la vidéo : il n'y a plus de bouton « J'ai chanté ».
+
+## Le jeu de soirée 🎲
+
+À partir de deux participants (montée de la soirée), le tirage devient un jeu, sur cet appareil seulement :
+
+- **Modes** : **Tranquille** (aucun point, aucun défi), **Show** (défis **Scène**), **Délire** (défis **Délire**). Le mode se choisit dans les Réglages du tirage.
+- **Points** : chanter 10, défi réussi +20, découverte +10, cadeau +10, courage +5 par joker non utilisé à la fin. Les points comptent pour la soirée seulement ; un mini-classement s'affiche sur l'accueil du Tirage et le **podium** à la fin.
+- **Défis** : une carte « Ton défi » avant la vidéo (ou **Bouclier** pour refuser un défi sans perdre de points).
+- **Jokers** (3 au maximum en main, 1 au départ) : **Autre chanson**, **Au choix** (3 chansons proposées), **Appel à un ami** (duo), **Bouclier**.
+- **Rebondissements** (annoncés avant la chanson) : chanson mystère, cadeau, relais, tous en chœur, blind test, roue de la fortune, vol de joker.
+- **Points gagnés** : un écran récapitule les points après chaque chanson (fermeture automatique ou un appui).
+- **Réglages du jeu** : dans **Profil** → **À propos** → ligne **Version** → 7 appuis rapides (Options développeur) → **Réglages du jeu** (fréquences des défis et rebondissements, jamais deux chansons spéciales d'affilée).
 
 ## Les vidéos karaoké 🎬
 
-Après un tirage (ou depuis la fiche d'une chanson), « Lancer la vidéo karaoké » ouvre la vidéo **dans l'appli**, en grand. Touchez le plein écran de la vidéo, ou tournez le téléphone, pour l'agrandir.
+Après un tirage (ou depuis la fiche d'une chanson), **Lancer la vidéo** ouvre la vidéo **dans l'appli**, en grand.
 
-- **La vidéo ne va pas ?** « 🎬 Changer de vidéo » propose d'autres vidéos karaoké : celle que vous choisissez est retenue pour la chanson et revient la prochaine fois (sur tous vos appareils si vous êtes connecté).
-- **Pas de vidéo trouvée ?** « Chercher sur YouTube », copiez le lien de la bonne vidéo (« Partager » puis « Copier le lien »), revenez dans l'appli et touchez « Coller le lien copié ».
-- Quelques chaînes interdisent la lecture en dehors de YouTube : choisissez une autre vidéo, ou « Ouvrir dans YouTube ».
+- Sur la **télé**, une fenêtre **Prêt ?** attend : OK (ou **Lancer la vidéo**) démarre. N'importe quelle touche ouvre le menu bas (−10 s, lecture/pause, +10 s, titre · artiste, Autre vidéo) ; OK met en pause, ◀ ▶ reculent/avancent de 10 s, Retour ferme le menu puis le lecteur.
+- Sur **téléphone**, tiens-le en paysage (sinon « Tourne ton téléphone ») ; toucher la vidéo ouvre ou ferme le menu bas.
+- Sur **ordinateur**, la vidéo est en grand avec une bande de commandes dessous (en plein écran, le menu s'ouvre au mouvement de la souris).
+- **La vidéo ne va pas ?** **Autre vidéo** propose d'autres vidéos karaoké et permet de coller un lien : celle que tu choisis est retenue pour la chanson et revient la prochaine fois (sur tous tes appareils si tu es connecté).
+- **Pas de vidéo trouvée ?** La fenêtre « Pas de vidéo pour cette chanson » propose **Autre vidéo** ou **Autre chanson** ; tu peux chercher sur YouTube, copier le lien de la bonne vidéo (« Partager » puis « Copier le lien ») et le coller dans **Autre vidéo**.
+- Quelques chaînes interdisent la lecture en dehors de YouTube : choisis une autre vidéo, ou « Ouvrir dans YouTube ».
+- Au bout de la vidéo : « Bravo ! La roue arrive… » puis retour au Tirage.
 
 ### Recherche automatique des vidéos (facultatif, gratuit)
 
-Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans « clé ») : vous collez le lien une fois par chanson. Pour qu'elle trouve la vidéo toute seule, créez une clé gratuite (environ 100 nouvelles chansons par jour ; une vidéo trouvée est retenue, la rechercher ne coûte qu'une fois) :
+Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans « clé ») : tu colles le lien une fois par chanson. Pour qu'elle trouve la vidéo toute seule, crée une clé gratuite (environ 100 nouvelles chansons par jour ; une vidéo trouvée est retenue, la rechercher ne coûte qu'une fois) :
 
-1. Ouvrez https://console.cloud.google.com/ avec le compte Google de Firebase, et choisissez en haut le projet **kararoulette**.
-2. Menu ☰ → **API et services** → **Bibliothèque** → cherchez **YouTube Data API v3** → **Activer**.
+1. Ouvre https://console.cloud.google.com/ avec le compte Google de Firebase, et choisis en haut le projet **kararoulette**.
+2. Menu ☰ → **API et services** → **Bibliothèque** → cherche **YouTube Data API v3** → **Activer**.
 3. **API et services** → **Identifiants** → **Créer des identifiants** → **Clé API**.
-4. Sur la clé créée → **Modifier** : *Restrictions relatives aux applications* = **Sites web**, ajoutez `https://karandomizer.netlify.app/*` ; *Restrictions relatives aux API* = **YouTube Data API v3**. Enregistrez.
-5. Envoyez la clé à Claude (elle est faite pour être visible dans une page web, comme celle de Firebase, la restriction de l'étape 4 la protège) : il la colle dans l'appli.
+4. Sur la clé créée → **Modifier** : *Restrictions relatives aux applications* = **Sites web**, ajoute `https://karandomizer.netlify.app/*` ; *Restrictions relatives aux API* = **YouTube Data API v3**. Enregistre.
+5. Envoie la clé à Claude (elle est faite pour être visible dans une page web, comme celle de Firebase, la restriction de l'étape 4 la protège) : il la colle dans l'appli.
 
 ### Importer une playlist YouTube de son compte Google
 
-**Réglages → Importer → « Importer une playlist YouTube »** : Google demande la permission de *voir* votre compte YouTube (l'appli ne peut rien modifier), puis vos playlists s'affichent (et « Vidéos que j'aime »). Touchez-en une : chaque vidéo devient une chanson du catalogue, avec cette vidéo comme lien pour chanter. Titre et artiste sont lus dans le titre de la vidéo, puis complétés par iTunes (pochette, année, style). Les chansons déjà présentes ne sont pas ajoutées en double (elles reçoivent la vidéo si elles n'en avaient pas). La permission dure une heure ; après, Google la redemande. La playlist n'est **pas suivie en direct** : les playlists importées restent listées sous le bouton, et **« 🔄 Mettre à jour »** relit la playlist pour ajouter les nouvelles chansons (« Tout mettre à jour » pour toutes). Une chanson retirée sur YouTube reste dans le catalogue.
+**Profil → Importer → « Une playlist YouTube »** : Google demande la permission de *voir* ton compte YouTube (l'appli ne peut rien modifier), puis tes playlists s'affichent (et « Vidéos que j'aime »). Touche-en une : chaque vidéo devient une chanson de **Mes chansons**, avec cette vidéo comme lien pour chanter. Titre et artiste sont lus dans le titre de la vidéo, puis complétés par iTunes (pochette, année, style). Les chansons déjà présentes ne sont pas ajoutées en double (elles reçoivent la vidéo si elles n'en avaient pas). La permission dure une heure ; après, Google la redemande. La playlist n'est **pas suivie en direct** : les playlists importées restent listées sous le bouton, et **« 🔄 Mettre à jour »** relit la playlist pour ajouter les nouvelles chansons (« Tout mettre à jour » pour toutes). Une chanson retirée sur YouTube reste dans Mes chansons.
 
 À régler une fois dans Google (sinon Google affiche une erreur ou refuse) :
 
 1. https://console.cloud.google.com/ → projet **kararoulette** → **Google Auth Platform** (ou « Écran de consentement OAuth »).
-2. **Accès aux données** → **Ajouter ou supprimer des champs d'application** → cochez `.../auth/youtube.readonly` (« Afficher votre compte YouTube ») → **Mettre à jour** → **Enregistrer**.
-3. **Audience** : si l'appli est « En test », ajoutez l'adresse Gmail de chaque personne qui pourra importer (100 au maximum). Si elle est « En production », tout le monde peut, mais Google affiche « Google n'a pas validé cette application » : touchez **Paramètres avancés** → **Accéder à kararoulette**. Pour supprimer ce message, il faudrait faire valider l'appli par Google (long, demande une page de confidentialité).
+2. **Accès aux données** → **Ajouter ou supprimer des champs d'application** → coche `.../auth/youtube.readonly` (« Afficher votre compte YouTube » — texte de Google) → **Mettre à jour** → **Enregistrer**.
+3. **Audience** : si l'appli est « En test », ajoute l'adresse Gmail de chaque personne qui pourra importer (100 au maximum). Si elle est « En production », tout le monde peut, mais Google affiche « Google n'a pas validé cette application » : touche **Paramètres avancés** → **Accéder à kararoulette**. Pour supprimer ce message, il faudrait faire valider l'appli par Google (long, demande une page de confidentialité).
+
+## Mes chansons et la fiche
+
+- La rubrique **Mes chansons** réunit la recherche (titre ou artiste), les filtres et tri (Titre A → Z, Artiste A → Z, Ajoutées récemment, Les plus chantées), la liste de tes chansons (♥ pour les favoris, ligne grise par chanson) et **Idées pour vous** (une seule liste mélangée : classiques du karaoké, tubes des maisons de karaoké, autres chansons de tes artistes).
+- Cherche une chanson : les classiques apparaissent pendant la frappe, **Chercher sur iTunes** complète ; **+** ajoute directement la chanson et ouvre sa fiche. **Ajouter à la main, sans recherche** ouvre une fiche vide.
+- Un appui sur une chanson ouvre sa **fiche** (plein écran sur téléphone, à droite sur ordinateur à partir de 1024 px, liste + choix sur la télé) : **Lancer la vidéo**, **Favori**, **Ambiance**, **Difficulté**, **Langue**, **Sans karaoké** (la chanson ne sera plus tirée), **Modifier titre et artiste** (avec **Remplir avec iTunes**), et **Supprimer cette chanson** (confirmation Oui / Non). Les réglages s'enregistrent tout seuls, avec **Annuler** dans le message en bas.
 
 ## Sauvegarde de sécurité
 
-Même avec le catalogue en ligne, gardez de temps en temps une copie :
-**⚙ Réglages** → **Télécharger la sauvegarde complète**, puis rangez le fichier dans `sauvegardes/`.
-Pour la restaurer : **⚙ Réglages** → **Importer un fichier** → choisir le fichier.
+Même avec le compte en ligne, garde de temps en temps une copie :
+**Profil** → **Sauvegarde** → **Télécharger la sauvegarde complète**, puis range le fichier dans `sauvegardes/`.
+Pour la restaurer : **Profil** → **Importer** → **Un fichier** → choisir le fichier.
 
 ## Vérifier que tout marche
 
-`npm test` lance une série de vérifications automatiques dans un navigateur invisible, au format téléphone :
-tirage sans répétition, filtres, favoris, import d'une liste avec les infos iTunes, sauvegarde puis restauration,
-comptes (création, deuxième appareil, mises à jour en direct, déconnexion, personne ne lit le catalogue d'un autre), alerte « mémoire pleine »…
-Chaque ligne affiche ✓ ou ✗. Les comptes sont testés avec un simulateur Firebase : rien n'est envoyé à Google.
-Il faut Node.js, Playwright, Java et l'outil Firebase (`npm install -g firebase-tools`).
+- `npm test` lance les vérifications automatiques dans un navigateur invisible (tirage, lecteur, fiche, import, comptes, amis, jeu de soirée, mode télé…). Chaque ligne affiche ✓ ou ✗. Les comptes sont testés avec un simulateur Firebase : rien n'est envoyé à Google.
+  Il faut Node.js, Playwright, Java 21 et l'outil Firebase (`npm install -g firebase-tools`).
+- `node outils/audit-espacement.cjs` vérifie les espacements et les cibles tactiles sur tous les écrans et tous les formats (téléphone, téléphone couché pour le lecteur, ordinateur en 1280×800, 1440×900 et 1920×1080, télé) : 0 violation attendue. Options : `--json`, `--shots` (captures dans un dossier temporaire), `AUDIT_ONLY=phone:accueil` pour un contrôle ciblé.
+- `node outils/audit-lexique.cjs` relit tout le texte visible et signale les mots interdits du lexique (Roulette, Catalogue, Mon compte, J'ai chanté…) et le vouvoiement : 0 mot interdit attendu.
+- `node outils/audit-contraste.cjs` calcule le contraste (règle AA) de chaque texte affiché et des bordures de champs/boutons : 0 contraste insuffisant attendu.
+- Ces trois contrôles et `npm test` n'ont besoin d'aucun accès Internet (iTunes, Deezer, YouTube et Firebase sont simulés).
 
 ## Ouvrir l'appli sans Internet
 
@@ -145,12 +178,14 @@ Ouvrir le site dans Chrome (Android) ou Safari (iPhone), puis menu **⋮** → *
 
 Trois ambiances : 🕺 **Ça danse**, 🎸 **Ça envoie**, 💔 **Émotion**. L'appli les propose toute seule
 (énergie de la musique mesurée par ReccoBeats, ballades repérées sur Wikipédia), sans compte ni clé.
-**⚙ Réglages → Ambiances → « ✨ Reclasser avec la musique »** range tout le catalogue d'un coup.
+**Profil → Options développeur → Ambiances → « Reclasser avec la musique »** range tout d'un coup.
 Une ambiance choisie à la main n'est jamais modifiée par l'appli.
+Les Options développeur sont cachées : **Profil → À propos**, puis 7 appuis rapides sur la ligne **Version**.
 
 ## Appli Android (téléphone et Android TV)
 
 L'appli Android est une « enveloppe » qui affiche le site Kararoulette (`android-app/`). Les mises à jour du site arrivent donc toutes seules dans l'appli, sans réinstaller.
+Sur Android TV, mets l'adresse du site avec `?tv=1` à la fin pour essayer le mode télé dans un navigateur (par exemple celui de l'appli « Downloader ») ; l'aperçu d'une demande de fusion (`deploy-preview-<numéro>--karandomizer.netlify.app`) est mis à jour gratuitement à chaque envoi.
 
 **Obtenir le fichier APK** : sur GitHub, onglet **Releases** (à droite de la page du dépôt) → dernière « Appli Android » → télécharger `Kararoulette.apk`. Pour en refaire un : onglet **Actions** → « Appli Android (APK) » → **Run workflow**.
 

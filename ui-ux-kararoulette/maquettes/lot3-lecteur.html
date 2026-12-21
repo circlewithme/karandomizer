@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lot 3 · Télé et lecteur — maquettes Kararoulette</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--neutral-950);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal);padding:var(--space-6) var(--space-6) var(--space-8)}
+.page-head{margin:0 0 var(--space-7)}
+.page-head h1{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--text-pc-5);color:var(--text);margin:0 0 var(--space-2)}
+.page-head p{margin:0;font-size:var(--text-pc-2);color:var(--text-muted)}
+
+.row{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start;margin-bottom:var(--space-7)}
+figure{margin:0}
+figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--text-muted)}
+.capnote{display:block;margin-top:var(--space-1)}
+
+/* ---------- cadres d'écran ---------- */
+.ecran{position:relative;overflow:hidden;background:var(--bg);color:var(--text);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-md);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal)}
+.phone{width:390px;height:844px;display:flex;flex-direction:column;--f1:var(--text-size-1);--f2:var(--text-size-2);--f3:var(--text-size-3);--f4:var(--text-size-4);--f5:var(--text-size-5);--ic:var(--icon-size);--btn-h:var(--target-touch)}
+.phone-land{width:844px;height:390px;display:flex;flex-direction:column;--f1:var(--text-size-1);--f2:var(--text-size-2);--f3:var(--text-size-3);--f4:var(--text-size-4);--f5:var(--text-size-5);--ic:var(--icon-size);--btn-h:var(--target-touch)}
+.tv{width:960px;height:540px;display:flex;flex-direction:column;--f1:var(--text-size-tv-1);--f2:var(--text-size-tv-2);--f3:var(--text-size-tv-3);--f4:var(--text-size-tv-4);--f5:var(--text-size-tv-5);--ic:var(--icon-size-tv);--btn-h:var(--target-tv)}
+.pc-wrap{width:960px;height:600px;overflow:hidden}
+.pc{width:1280px;height:800px;transform:scale(0.75);transform-origin:top left;display:flex;flex-direction:column;--f1:var(--text-pc-1);--f2:var(--text-pc-2);--f3:var(--text-pc-3);--f4:var(--text-pc-4);--f5:var(--text-pc-5);--ic:var(--icon-size);--btn-h:var(--target-pc)}
+
+.bungee{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight)}
+
+/* ---------- logo ---------- */
+.logo{display:block;flex:none}
+.logo svg{display:block;width:100%;height:100%}
+.l128{width:128px;height:128px}
+.l160{width:160px;height:160px}
+
+/* ---------- boutons : 3 styles seulement ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);line-height:var(--leading-normal);text-align:center;color:var(--text);background:transparent;text-decoration:none;white-space:nowrap}
+.btn i{font-size:var(--ic);line-height:1;flex:none}
+.btn-main{background:var(--bg-accent);color:var(--text-on-accent);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
+.btn-sec{background:transparent;border:var(--border-width) solid var(--border-strong);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950))}
+.btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:4px;padding:var(--space-2) var(--space-4);font-size:var(--f1)}
+
+/* le halo télé s'ajoute au relief des boutons (double anneau prune puis jaune) */
+.tv .btn-main.tv-focus{box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950)),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .btn-sec.tv-focus{box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950)),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .mic.tv-focus,.tv .kbkey.tv-focus{box-shadow:var(--focus-ring);transform:scale(var(--focus-scale));position:relative;z-index:1}
+
+/* ---------- avatars ---------- */
+.av{display:inline-flex;flex:none;border-radius:var(--radius-full);overflow:hidden}
+.av svg{display:block;width:100%;height:100%}
+.av32{width:var(--space-6);height:var(--space-6)}
+.av48{width:var(--target-touch);height:var(--target-touch)}
+
+/* ---------- cadre d'ampoules (signature) et vidéo ---------- */
+.bulbs{position:relative;display:inline-block;flex:none;padding:var(--space-6);background:var(--neutral-800);border-radius:var(--radius-sm)}
+.bulbs.pv{padding:var(--space-4)}
+.phone .bulbs.pv,.phone-land .bulbs.pv{padding:var(--space-2)}
+.bulb{position:absolute;width:12px;height:12px;border-radius:var(--radius-full);background:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent);transform:translate(-50%,-50%)}
+.bulb.dim{background:color-mix(in srgb,var(--accent) 55%,var(--bg))}
+.tv .bulb,.pc .bulb{width:16px;height:16px}
+
+.video{display:flex;align-items:center;justify-content:center;flex:none;width:var(--vw);height:var(--vh);border-radius:var(--radius-sm);background:linear-gradient(160deg,var(--neutral-800) 0%,var(--neutral-700) 52%,var(--neutral-900) 100%);color:var(--text);font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
+.tv .video{--vw:800px;--vh:450px}
+.pc .video{--vw:1120px;--vh:630px}
+.phone-land .video{--vw:604.444px;--vh:340px}
+
+/* ---------- pastilles ---------- */
+.pill{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;height:var(--space-7);padding:0 var(--space-4);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);font-size:var(--f1);font-weight:var(--weight-strong);color:var(--text-muted);white-space:nowrap;line-height:var(--leading-normal)}
+.pill i{font-size:var(--ic);line-height:1}
+.tv .pill{height:var(--target-tv);padding:0 var(--space-5)}
+.pill.soft{background:var(--accent-soft);border-color:transparent;color:var(--text)}
+.pill.soft i{color:var(--accent)}
+
+.tagpill{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;height:var(--target-pc);padding:0 var(--space-4);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-full);font-size:var(--f2);font-weight:var(--weight-strong);white-space:nowrap;line-height:var(--leading-normal)}
+.tagpill.has-av{padding:var(--space-1) var(--space-3)}
+.tv .tagpill{height:var(--target-tv);font-size:var(--f1)}
+.tv .tagpill.has-av{padding:var(--space-1) var(--space-4)}
+.pc .tagpill{padding:0 var(--space-4)}
+
+/* ---------- fond assombri, fenêtres ---------- */
+.behind{position:absolute;inset:0;display:flex;flex-direction:column}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--neutral-950) 65%,transparent)}
+.win{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-elevated);box-shadow:var(--shadow-floating);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:var(--space-6) var(--space-6) calc(var(--space-6) + var(--space-2));text-align:center}
+.tv-win{width:640px}
+.win-h{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.win-sub{font-size:var(--f1);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
+.win-row{display:flex;align-items:center;justify-content:center;gap:var(--space-5);margin-top:var(--space-4)}
+
+/* ---------- confettis statiques (décor) ---------- */
+.confetti{position:absolute;z-index:0;border-radius:2px}
+.confetti.round{border-radius:var(--radius-full)}
+.c-a{background:var(--accent)}
+.c-b{background:var(--brand)}
+.c-c{background:var(--state-info)}
+.c-d{background:var(--state-success)}
+
+/* ---------- écran de démarrage télé ---------- */
+.splash{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
+.splash-name{font-family:var(--font-heading);font-weight:400;font-size:var(--f5);line-height:var(--leading-tight);color:var(--text)}
+.splash-slogan{font-size:var(--f2);color:var(--text-muted)}
+.splash-bar{width:240px;height:var(--space-2);margin-top:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden}
+.splash-bar span{display:block;width:40%;height:100%;border-radius:var(--radius-full);background:var(--accent)}
+
+/* ---------- lecteur télé : vidéo plein écran + barre basse compacte ---------- */
+.player{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.tv .player{padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
+
+/* barre basse posée sur le bas de la vidéo (TV et téléphone paysage) */
+.pvbar{position:absolute;left:var(--space-4);right:var(--space-4);bottom:var(--space-4);display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);height:88px;padding:var(--space-4);background:var(--bg);border-radius:var(--radius-sm)}
+.pvctl{display:flex;align-items:center;gap:var(--space-5)}
+.pvctl .btn{min-height:var(--target-tv);height:var(--target-tv)}
+.pvctl .btn-sec{padding:0 var(--space-4);font-size:var(--f1)}
+.btn-ic{width:var(--space-8);padding:0}
+.pvsong{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal);white-space:nowrap}
+/* pastille du défi posée sur la vidéo, en haut à gauche (16 px de marge dans la vidéo) */
+.pvdefi{position:absolute;top:var(--space-6);left:var(--space-6)}
+
+/* lecteur téléphone paysage */
+.pll{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.pll .pvbar{left:var(--space-5);right:var(--space-5);bottom:var(--space-5);gap:var(--space-3)}
+.pll .pvdefi{top:var(--space-5);left:var(--space-5)}
+.pll-ctl{display:flex;align-items:center;gap:var(--space-3)}
+.pll-ctl .btn{font-size:var(--f2)}
+.pll-play{width:var(--target-tv);height:var(--target-tv);min-height:var(--target-tv);padding:0}
+.pll .btn-link{min-height:var(--target-touch)}
+
+/* téléphone tenu à la verticale (iPhone) */
+.rot{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--space-4);text-align:center}
+.rot-ico{font-size:96px;line-height:1;color:var(--accent)}
+.rot-h{font-size:var(--f4);color:var(--text)}
+.rot-t{font-size:var(--f2);color:var(--text-muted)}
+
+/* rideaux de scène */
+.curtain{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center;background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--brand) 30%,var(--neutral-900)) 0%,transparent 62%),repeating-linear-gradient(90deg,var(--neutral-900) 0 56px,color-mix(in srgb,var(--neutral-800) 85%,var(--neutral-900)) 56px 112px)}
+.cur-h{font-size:var(--f5);color:var(--text)}
+.cur-song{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.cur-artist{font-size:var(--f2);color:var(--text-muted)}
+.curtain .btn-main{margin-top:var(--space-5)}
+.cur-msg{font-size:var(--f2)}
+.curtain .seek{width:240px;margin-top:var(--space-2)}
+
+/* trait de progression (lecture seule, sans curseur) */
+.seek{display:block;width:100%;height:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden;flex:none}
+.seek span{display:block;height:100%;border-radius:var(--radius-full);background:var(--accent)}
+
+/* ---------- lecteur PC : vidéo en haut, une bande en dessous ---------- */
+.pcp{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--space-5)}
+.pcp-band{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);width:1152px;height:72px}
+.pcp-left,.pcp-right{display:flex;align-items:center;gap:var(--space-3)}
+.pcp-right{gap:var(--space-4)}
+.pcp-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.pcp-artist{font-size:var(--f2);color:var(--text-muted)}
+.pcp-ctl{display:flex;align-items:center;gap:var(--space-4)}
+.pcp-ctl .btn{min-height:var(--target-tv);padding:0 var(--space-5);font-size:var(--f2)}
+.pcp-play{width:72px;height:72px;min-height:72px;padding:0}
+.pcp-band .btn-link{min-height:var(--target-tv);padding:var(--space-2) var(--space-5)}
+
+/* ---------- saisie télé : dictée ---------- */
+.dict{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;padding:var(--space-7) var(--layout-tv-safe) var(--layout-tv-safe-y);gap:var(--space-5)}
+.mic{display:inline-flex;align-items:center;justify-content:center;flex:none;width:128px;height:128px;padding:0;border:0;border-radius:var(--radius-full);background:var(--accent-soft);color:var(--accent);font-size:64px;line-height:1}
+.mic i{line-height:1}
+.dict-h{font-size:var(--f4);color:var(--text)}
+.wavebars{display:flex;align-items:center;gap:var(--space-2);height:var(--space-6);flex:none}
+.wavebars span{display:block;width:var(--space-2);border-radius:var(--radius-full);background:var(--accent);animation:wbar var(--duration-show) ease-in-out infinite alternate}
+.wavebars span:nth-child(1){height:var(--space-4);animation-delay:0ms}
+.wavebars span:nth-child(2){height:28px;animation-delay:120ms}
+.wavebars span:nth-child(3){height:var(--space-6);animation-delay:240ms}
+.wavebars span:nth-child(4){height:var(--space-5);animation-delay:60ms}
+.wavebars span:nth-child(5){height:var(--space-4);animation-delay:180ms}
+@keyframes wbar{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+.dict-field{display:flex;align-items:center;justify-content:center;min-height:72px;min-width:480px;padding:var(--space-4) var(--space-5);background:var(--bg);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.dict-btns{display:flex;align-items:center;gap:var(--space-5)}
+
+/* ---------- saisie télé : clavier de secours ---------- */
+.kb{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--layout-tv-safe-y) var(--layout-tv-safe);gap:var(--space-5)}
+.kb-field{display:flex;align-items:center;align-self:stretch;min-height:72px;padding:0 var(--space-5);background:var(--bg);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.kb-rows{display:flex;flex-direction:column;align-items:center;align-self:stretch;gap:var(--space-5)}
+.kb-row{display:flex;gap:var(--space-5);justify-content:center}
+.kb-row4{align-self:stretch}
+.kbkey{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--space-8);height:var(--space-8);padding:0;border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);line-height:1}
+.kb-space{flex:1;width:auto;padding:0 var(--space-4)}
+.kb .btn{min-height:var(--space-8);padding:0 var(--space-5)}
+
+/* ---------- correctifs espacement téléphone / PC (ne touchent pas la télé) ---------- */
+.phone .tagpill,.phone-land .tagpill{height:var(--target-pc)}
+.phone .tagpill.has-av,.phone-land .tagpill.has-av{padding:var(--space-1) var(--space-3)}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>Lot 3 · Télé et lecteur</h1>
+  <p>Écran de démarrage télé, lecteur vidéo (télé, téléphone en paysage et PC) et saisie télé. Chansons d'exemple : « Halo — Beyoncé » et « Africa — Toto ».</p>
+</header>
+
+<main>
+<!-- 1. Écran de démarrage télé -->
+<div class="row">
+<figure data-inventaire="Écran de démarrage télé">
+  <div class="ecran tv">
+    <div class="splash">
+      <span class="logo l160" data-logo></span>
+      <div class="splash-name">KARAROULETTE</div>
+      <div class="splash-slogan">Le karaoké au hasard&#8239;!</div>
+      <div class="splash-bar"><span></span></div>
+    </div>
+  </div>
+  <figcaption>Écran de démarrage télé — télé 960×540<span class="capnote">Affiché environ 3 s au lancement de l'appli sur la télé.</span></figcaption>
+</figure>
+</div>
+
+<!-- 2. Lecteur vidéo · lecture, menu fermé — télé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran tv player">
+    <div class="bulbs pv"><div class="video"><span>Vidéo karaoké</span></div></div>
+  </div>
+  <figcaption>Lecteur · lecture, menu fermé — télé 960×540<span class="capnote">La vidéo seule dans son cadre d'ampoules. N'importe quelle touche ouvre le menu.</span></figcaption>
+</figure>
+</div>
+
+<!-- 3. Lecteur vidéo · menu ouvert — télé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran tv player">
+    <div class="bulbs pv">
+      <div class="video"><span>Vidéo karaoké</span></div>
+      <span class="pill soft pvdefi"><i class="ph-fill ph-star"></i>Défi : chante en dansant</span>
+      <div class="pvbar">
+        <div class="pvctl">
+          <button class="btn btn-sec">−10 s</button>
+          <button class="btn btn-main btn-ic tv-focus" aria-label="Lecture / pause"><i class="ph-fill ph-pause"></i></button>
+          <button class="btn btn-sec">+10 s</button>
+        </div>
+        <div class="pvsong">Halo · Beyoncé</div>
+        <a class="btn btn-link" href="#">Autre vidéo</a>
+      </div>
+    </div>
+  </div>
+  <figcaption>Lecteur · menu ouvert — télé 960×540<span class="capnote">Le menu se referme seul après quelques secondes. Pas de barre d'avancement sur la télé.</span></figcaption>
+</figure>
+</div>
+
+<!-- 4. Lecteur vidéo · rideau de démarrage — télé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran tv curtain">
+    <span class="tagpill has-av"><span class="av av48" data-av="chat:turquoise"></span>Au tour de Léa</span>
+    <div class="bungee cur-h">Prêt ?</div>
+    <div class="cur-song">Halo</div>
+    <div class="cur-artist">Beyoncé</div>
+    <button class="btn btn-main tv-focus"><i class="ph-fill ph-play"></i>Lancer la vidéo</button>
+  </div>
+  <figcaption>Lecteur · rideau de démarrage — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 5. Lecteur vidéo · rideau de pause — télé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran tv curtain">
+    <span class="tagpill has-av"><span class="av av48" data-av="chat:turquoise"></span>Au tour de Léa</span>
+    <div class="bungee cur-h">En pause</div>
+    <div class="cur-song">Halo</div>
+    <div class="cur-artist">Beyoncé</div>
+    <button class="btn btn-main tv-focus"><i class="ph-fill ph-play"></i>Reprendre</button>
+  </div>
+  <figcaption>Lecteur · rideau de pause — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 6. Lecteur vidéo · rideau de fin — télé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran tv curtain">
+    <span class="confetti c-a" style="left:4%;top:10%;width:14px;height:14px;transform:rotate(18deg)"></span>
+    <span class="confetti c-b round" style="left:9%;top:30%;width:12px;height:12px"></span>
+    <span class="confetti c-c" style="left:14%;top:54%;width:18px;height:8px;transform:rotate(-24deg)"></span>
+    <span class="confetti c-d round" style="left:6%;top:72%;width:12px;height:12px"></span>
+    <span class="confetti c-a round" style="left:12%;top:88%;width:12px;height:12px"></span>
+    <span class="confetti c-a" style="left:82%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span>
+    <span class="confetti c-b round" style="left:90%;top:24%;width:12px;height:12px"></span>
+    <span class="confetti c-c round" style="left:94%;top:46%;width:10px;height:10px"></span>
+    <span class="confetti c-d" style="left:84%;top:62%;width:16px;height:8px;transform:rotate(-16deg)"></span>
+    <span class="confetti c-a round" style="left:91%;top:80%;width:12px;height:12px"></span>
+    <div class="bungee cur-h">Bravo&#8239;!</div>
+    <div class="cur-msg">La roue arrive…</div>
+    <div class="seek"><span style="width:60%"></span></div>
+  </div>
+  <figcaption>Lecteur · rideau de fin — télé 960×540<span class="capnote">La chanson est comptée chantée toute seule, puis retour au tirage.</span></figcaption>
+</figure>
+</div>
+
+<!-- 7. Lecteur vidéo · aucune vidéo trouvée — télé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran tv">
+    <div class="behind">
+      <div class="player">
+        <div class="bulbs pv"><div class="video"><span>Vidéo karaoké</span></div></div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <div class="win tv-win">
+      <div class="win-h">Pas de vidéo pour cette chanson</div>
+      <div class="win-sub">Choisis une autre vidéo ou tire une autre chanson.</div>
+      <div class="win-row">
+        <button class="btn btn-main tv-focus"><i class="ph-fill ph-film-slate"></i>Autre vidéo</button>
+        <button class="btn btn-sec"><i class="ph-fill ph-shuffle"></i>Autre chanson</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Lecteur · aucune vidéo trouvée — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 8. Lecteur vidéo · téléphone paysage, lecture, menu fermé -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran phone-land">
+    <div class="pll">
+      <div class="bulbs pv"><div class="video"><span>Vidéo karaoké</span></div></div>
+    </div>
+  </div>
+  <figcaption>Lecteur · lecture, menu fermé — téléphone paysage 844×390<span class="capnote">L'appli passe toute seule en paysage pendant la vidéo. Toucher l'écran ouvre le menu.</span></figcaption>
+</figure>
+</div>
+
+<!-- 9. Lecteur vidéo · téléphone paysage, menu ouvert -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran phone-land">
+    <div class="pll">
+      <div class="bulbs pv">
+        <div class="video"><span>Vidéo karaoké</span></div>
+        <span class="pill soft pvdefi"><i class="ph-fill ph-star"></i>Défi : chante en dansant</span>
+        <div class="pvbar">
+          <div class="pll-ctl">
+            <button class="btn btn-sec">−10 s</button>
+            <button class="btn btn-main pll-play" aria-label="Lecture / pause"><i class="ph-fill ph-pause"></i></button>
+            <button class="btn btn-sec">+10 s</button>
+          </div>
+          <div class="pvsong">Halo · Beyoncé</div>
+          <a class="btn btn-link" href="#">Autre vidéo</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>Lecteur · menu ouvert — téléphone paysage 844×390</figcaption>
+</figure>
+</div>
+
+<!-- 10. Lecteur vidéo · téléphone tenu à la verticale (iPhone) -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="ecran phone">
+    <div class="rot">
+      <i class="ph-fill ph-device-rotate rot-ico"></i>
+      <div class="bungee rot-h">Tourne ton téléphone</div>
+      <div class="rot-t">La vidéo passe en grand</div>
+    </div>
+  </div>
+  <figcaption>Lecteur · téléphone tenu à la verticale (iPhone, qui refuse le verrouillage) — téléphone 390×844<span class="capnote">La vidéo est en pause en attendant.</span></figcaption>
+</figure>
+</div>
+
+<!-- 11. Lecteur vidéo · lecture — PC -->
+<div class="row">
+<figure data-inventaire="Lecteur vidéo">
+  <div class="pc-wrap">
+  <div class="ecran pc">
+    <div class="pcp">
+      <div class="bulbs pv"><div class="video"><span>Vidéo karaoké</span></div></div>
+      <div class="pcp-band">
+        <div class="pcp-left">
+          <div class="pcp-title">Halo</div>
+          <div class="pcp-artist">Beyoncé</div>
+          <span class="tagpill has-av"><span class="av av32" data-av="chat:turquoise"></span>Au tour de Léa</span>
+        </div>
+        <div class="pcp-ctl">
+          <button class="btn btn-sec">−10 s</button>
+          <button class="btn btn-main pcp-play" aria-label="Lecture / pause"><i class="ph-fill ph-pause"></i></button>
+          <button class="btn btn-sec">+10 s</button>
+        </div>
+        <div class="pcp-right">
+          <span class="pill soft"><i class="ph-fill ph-star"></i>Défi : chante en dansant</span>
+          <a class="btn btn-link" href="#">Autre vidéo</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <figcaption>Lecteur · lecture — PC 1280×800</figcaption>
+</figure>
+</div>
+
+<!-- 12. Saisie télé · dictée — télé -->
+<div class="row">
+<figure data-inventaire="Saisie télé (Dicter)">
+  <div class="ecran tv">
+    <div class="dict">
+      <button class="mic tv-focus" aria-label="Dicter"><i class="ph-fill ph-microphone-stage"></i></button>
+      <div class="bungee dict-h">Parle, je t'écoute</div>
+      <div class="wavebars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <div class="dict-field">Beyoncé</div>
+      <div class="dict-btns">
+        <button class="btn btn-sec"><i class="ph-fill ph-keyboard"></i>Écrire au clavier</button>
+        <button class="btn btn-main"><i class="ph-fill ph-check"></i>Utiliser ce texte</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Saisie télé · dictée — télé 960×540<span class="capnote">La dictée d'abord ; le clavier reste en secours.</span></figcaption>
+</figure>
+</div>
+
+<!-- 13. Saisie télé · clavier de secours — télé -->
+<div class="row">
+<figure data-inventaire="Saisie télé (Dicter)">
+  <div class="ecran tv">
+    <div class="kb">
+      <div class="kb-field">Beyoncé</div>
+      <div class="kb-rows">
+        <div class="kb-row">
+          <button class="kbkey">A</button>
+          <button class="kbkey">Z</button>
+          <button class="kbkey tv-focus">E</button>
+          <button class="kbkey">R</button>
+          <button class="kbkey">T</button>
+          <button class="kbkey">Y</button>
+          <button class="kbkey">U</button>
+          <button class="kbkey">I</button>
+          <button class="kbkey">O</button>
+          <button class="kbkey">P</button>
+        </div>
+        <div class="kb-row">
+          <button class="kbkey">Q</button>
+          <button class="kbkey">S</button>
+          <button class="kbkey">D</button>
+          <button class="kbkey">F</button>
+          <button class="kbkey">G</button>
+          <button class="kbkey">H</button>
+          <button class="kbkey">J</button>
+          <button class="kbkey">K</button>
+          <button class="kbkey">L</button>
+          <button class="kbkey">M</button>
+        </div>
+        <div class="kb-row">
+          <button class="kbkey">W</button>
+          <button class="kbkey">X</button>
+          <button class="kbkey">C</button>
+          <button class="kbkey">V</button>
+          <button class="kbkey">B</button>
+          <button class="kbkey">N</button>
+          <button class="kbkey">'</button>
+        </div>
+        <div class="kb-row kb-row4">
+          <button class="kbkey kb-space">Espace</button>
+          <button class="btn btn-sec"><i class="ph-fill ph-backspace"></i>Effacer</button>
+          <button class="btn btn-main"><i class="ph-fill ph-check"></i>Utiliser ce texte</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>Saisie télé · clavier de secours — télé 960×540</figcaption>
+</figure>
+</div>
+</main>
+
+<script src="../../site/avatars.js"></script>
+<script>
+(function(){
+  var A = window.KARA_AVATARS, n = 0;
+
+  /* logo sans fond repris du bandeau de l'appli (site/index.html), identifiants lg-* uniques */
+  var LOGO = '<svg viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold-__N__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle-__N__" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle-__N__)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold-__N__)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg>';
+  document.querySelectorAll('[data-logo]').forEach(function(el, i){
+    el.innerHTML = LOGO.replace(/__N__/g, i + 1);
+  });
+
+  document.querySelectorAll('[data-av]').forEach(function(el){
+    var p = el.getAttribute('data-av').split(':');
+    n++;
+    el.innerHTML = A.svg(p[0], p[1], n);
+  });
+
+  /* cadre d'ampoules : ampoules posées sur la bordure, une à chaque coin (rectangle) */
+  document.querySelectorAll('.bulbs').forEach(function(b){
+    var inner = b.firstElementChild;
+    if (!inner) return;
+    var pad = parseFloat(getComputedStyle(b).paddingLeft) || 32;
+    var mob = b.closest('.phone,.phone-land');
+    var d = mob ? (pad >= 12 ? 12 : 8) : 16;
+    var W = inner.offsetWidth + pad, H = inner.offsetHeight + pad;
+    var nW = Math.max(1, Math.round(W / (2.5 * d)));
+    var nH = Math.max(1, Math.round(H / (2.5 * d)));
+    var base = pad / 2, pts = [], k;
+    for (k = 0; k < nW; k++) pts.push([base + W * k / nW, base]);
+    for (k = 0; k < nH; k++) pts.push([base + W, base + H * k / nH]);
+    for (k = 0; k < nW; k++) pts.push([base + W - W * k / nW, base + H]);
+    for (k = 0; k < nH; k++) pts.push([base, base + H - H * k / nH]);
+    var html = '';
+    pts.forEach(function(p, i){
+      html += '<span class="bulb' + (i % 2 ? ' dim' : '') + '" style="left:' + p[0].toFixed(1) + 'px;top:' + p[1].toFixed(1) + 'px"></span>';
+    });
+    b.insertAdjacentHTML('beforeend', html);
+  });
+})();
+</script>
+</body>
+</html>

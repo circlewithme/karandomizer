@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lot 5 · Profil — maquettes Kararoulette</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--neutral-950);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal);padding:var(--space-6) var(--space-6) var(--space-8)}
+.page-head{margin:0 0 var(--space-7)}
+.page-head h1{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--text-pc-5);color:var(--text);margin:0 0 var(--space-2)}
+.page-head p{margin:0;font-size:var(--text-pc-2);color:var(--text-muted)}
+
+.row{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start;margin-bottom:var(--space-7)}
+figure{margin:0}
+figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--text-muted)}
+.capnote{display:block;margin-top:var(--space-1)}
+
+/* ---------- cadres d'écran ---------- */
+.ecran{position:relative;overflow:hidden;background:var(--bg);color:var(--text);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-md);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal)}
+.phone{width:390px;height:844px;display:flex;flex-direction:column;--f1:var(--text-size-1);--f2:var(--text-size-2);--f3:var(--text-size-3);--f4:var(--text-size-4);--f5:var(--text-size-5);--ic:var(--icon-size);--btn-h:var(--target-touch)}
+.tv{width:960px;height:540px;display:flex;flex-direction:column;--f1:var(--text-size-tv-1);--f2:var(--text-size-tv-2);--f3:var(--text-size-tv-3);--f4:var(--text-size-tv-4);--f5:var(--text-size-tv-5);--ic:var(--icon-size-tv);--btn-h:var(--target-tv)}
+.pc-wrap{width:960px;height:600px;overflow:hidden}
+.pc{width:1280px;height:800px;transform:scale(0.75);transform-origin:top left;display:flex;flex-direction:column;--f1:var(--text-pc-1);--f2:var(--text-pc-2);--f3:var(--text-pc-3);--f4:var(--text-pc-4);--f5:var(--text-pc-5);--ic:var(--icon-size);--btn-h:var(--target-pc)}
+
+.bungee{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight)}
+
+/* ---------- bandeau du haut ---------- */
+.topbar{display:flex;align-items:center;gap:var(--space-3);background:var(--brand);color:var(--brand-contrast);flex:none}
+.phone .topbar{height:var(--target-tv);padding:0 var(--space-4)}
+.tv .topbar,.pc .topbar{padding:var(--space-2) var(--space-4)}
+.brandname{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f3);color:var(--brand-contrast)}
+.logo{display:block;flex:none}
+.logo svg{display:block;width:100%;height:100%}
+.l32{width:var(--space-6);height:var(--space-6)}
+.l40{width:var(--target-pc);height:var(--target-pc)}
+.tvs .tvset-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--f4);line-height:var(--leading-tight);color:var(--brand-contrast)}
+
+/* ---------- onglets ---------- */
+.tabs-top{display:flex;align-items:center;gap:var(--space-2);margin-left:auto}
+.tabs-top .tab{display:inline-flex;align-items:center;gap:var(--space-2);height:var(--btn-h);padding:0 var(--space-4);border-radius:var(--radius-full);font-size:var(--f2);font-weight:var(--weight-strong);color:var(--brand-contrast);white-space:nowrap}
+.tabs-top .tab i{font-size:var(--ic);line-height:1}
+.tabs-top .tab.on{background:var(--accent);color:var(--text-on-accent)}
+.tv .tabs-top .tab{font-size:var(--f1);padding:0 var(--space-3);gap:var(--space-1)}
+.pc .tabs-top{gap:var(--space-3)}
+.tabbar{display:flex;gap:var(--space-2);background:var(--bg-subtle);border-top:var(--border-width) solid var(--border-subtle);padding:var(--space-2);flex:none}
+.tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--space-1);padding:var(--space-1) 0;color:var(--text-muted);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
+.tabbar .tab i{display:inline-flex;align-items:center;justify-content:center;width:var(--target-touch);height:var(--space-6);border-radius:var(--radius-full);font-size:var(--ic);line-height:1}
+.tabbar .tab.on{color:var(--text)}
+.tabbar .tab.on i{background:var(--accent);color:var(--text-on-accent)}
+
+/* ---------- boutons : 3 styles seulement (principal, secondaire, petit lien) ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);line-height:var(--leading-normal);text-align:center;color:var(--text);background:transparent;text-decoration:none;white-space:nowrap}
+.btn i{font-size:var(--ic);line-height:1;flex:none}
+.btn-main{background:var(--bg-accent);color:var(--text-on-accent);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
+.btn-sec{background:transparent;border:var(--border-width) solid var(--border-strong);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950))}
+.btn-danger{background:var(--state-error);color:var(--text-on-state);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--state-error) 60%,var(--neutral-950))}
+.btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:4px;padding:var(--space-2) var(--space-4);font-size:var(--f2);min-height:var(--target-touch)}
+.btn-quiet-danger{background:transparent;border:0;box-shadow:none;color:var(--text-muted);font-size:var(--f1);font-weight:var(--weight-regular);text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.pc .btn-quiet-danger{min-height:56px}
+.pc .btn-link{min-height:var(--target-pc);padding:var(--space-1) var(--space-4)}
+.tv .btn-link{font-size:var(--f1);min-height:var(--target-tv);padding:0 var(--space-4)}
+.tv .btn-quiet-danger{font-size:var(--f1);min-height:var(--target-tv);font-weight:var(--weight-regular)}
+.btn-full{display:flex;width:100%}
+.btn-sm{padding:0 var(--space-4)}
+.center{display:flex;justify-content:center}
+.quiet-end{margin-top:var(--space-4)}
+
+/* ---------- avatars, pochettes, pastilles ---------- */
+.av{display:inline-flex;flex:none;border-radius:var(--radius-full);overflow:hidden}
+.av svg{display:block;width:100%;height:100%}
+.av32{width:var(--space-6);height:var(--space-6)}
+.av40{width:var(--target-pc);height:var(--target-pc)}
+.av48{width:var(--target-touch);height:var(--target-touch)}
+.av72{width:72px;height:72px}
+.av96{width:96px;height:96px}
+.av-empty{display:inline-flex;align-items:center;justify-content:center;flex:none;width:72px;height:72px;border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text-muted);font-size:var(--icon-size-tv);line-height:1}
+.cover{display:flex;align-items:center;justify-content:center;flex:none;width:var(--poc,160px);height:var(--poc,160px);background:var(--neutral-700);border-radius:var(--radius-sm);font-family:var(--font-heading);font-weight:400;line-height:1;color:var(--accent);font-size:calc(var(--poc,160px) * 0.34)}
+.cover i{font-size:var(--ic);line-height:1}
+.cover48{--poc:var(--target-touch)}
+.cover56{--poc:var(--target-tv)}
+.cover40{--poc:var(--target-pc)}
+
+.pill{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;height:var(--space-7);padding:0 var(--space-4);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);font-size:var(--f1);font-weight:var(--weight-strong);color:var(--text-muted);white-space:nowrap;line-height:var(--leading-normal)}
+.pill i{font-size:var(--ic);line-height:1}
+.pill.soft{background:var(--accent-soft);border-color:transparent;color:var(--text)}
+.pill.soft i{color:var(--accent)}
+.tv .pill{height:var(--target-tv);padding:0 var(--space-5)}
+.count{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--space-5);height:var(--space-5);border-radius:var(--radius-full);background:var(--accent);color:var(--text-on-accent);font-size:var(--f1);font-weight:var(--weight-strong);line-height:1}
+
+/* ---------- boutons ronds d'icône ---------- */
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);padding:0;border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);line-height:1}
+.iconbtn i{font-size:var(--ic);line-height:1}
+.iconbtn.plain{border:0;border-radius:var(--radius-full);color:var(--text-muted)}
+.iconbtn.plus{background:var(--bg-accent);color:var(--text-on-accent);border:0;border-radius:var(--radius-full);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
+.pc .iconbtn{width:var(--target-pc);height:var(--target-pc)}
+
+/* ---------- champs, messages ---------- */
+.field{display:flex;align-items:center;gap:var(--space-2);height:var(--target-touch);padding:0 var(--space-3);background:var(--bg);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--f2);color:var(--text-muted);flex:none}
+.field i{font-size:var(--ic);line-height:1;flex:none}
+.field .ph-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field .val{flex:1;min-width:0;color:var(--text);font-weight:var(--weight-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.field.err{border-color:var(--state-error)}
+.pc .field{height:var(--target-pc)}
+.label{font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
+.emsg{display:flex;align-items:flex-start;gap:var(--space-2);font-size:var(--f1);font-weight:var(--weight-strong);color:var(--state-error);line-height:var(--leading-normal)}
+.emsg i{font-size:var(--ic);line-height:1;flex:none;color:var(--state-error)}
+.okmsg{display:flex;align-items:center;gap:var(--space-2);font-size:var(--f1);font-weight:var(--weight-strong);color:var(--state-success);line-height:var(--leading-normal)}
+.okmsg i{font-size:var(--ic);line-height:1;flex:none;color:var(--state-success)}
+.toolrow{display:flex;gap:var(--space-2)}
+.toolrow .btn{flex:1;min-width:0;padding:0 var(--space-4)}
+.seg{flex:1;display:flex;align-items:center;justify-content:center;min-height:var(--target-touch);padding:0 var(--space-4);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);font-size:var(--f2);font-weight:var(--weight-strong);text-align:center;line-height:var(--leading-normal);white-space:nowrap}
+.seg.on{background:var(--bg-accent);border-color:var(--bg-accent);color:var(--text-on-accent)}
+.orline{display:flex;justify-content:center;font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
+
+/* ---------- listes téléphone ---------- */
+.mbody{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--space-4) var(--space-4) 0;gap:var(--space-3)}
+.mbody.g16{gap:var(--space-4)}
+.secblock{display:flex;flex-direction:column;gap:var(--space-2)}
+.secblock > .btn-link{align-self:flex-start}
+.seclab{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
+.gsec{display:flex;flex-direction:column;gap:var(--space-2)}
+.glab{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.srows{display:flex;flex-direction:column;gap:var(--space-2)}
+.srow{display:flex;align-items:center;gap:var(--space-3);min-height:64px}
+button.srow{width:100%;background:transparent;border:0;padding:0;font-family:var(--font-body);font-weight:var(--weight-regular);color:var(--text);text-align:left;line-height:var(--leading-normal)}
+.srow .cover{width:var(--target-touch);height:var(--target-touch);font-size:calc(var(--target-touch) * 0.34)}
+.srow-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.srow-title{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow-sub{display:flex;align-items:center;gap:var(--space-2);min-width:0;font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal);white-space:nowrap;overflow:hidden}
+.srow .ico{font-size:var(--ic);line-height:1;flex:none;color:var(--text-muted)}
+.inforow{display:flex;align-items:center;min-height:var(--space-7);font-size:var(--f2);line-height:var(--leading-normal);color:var(--text)}
+.inforow.muted{color:var(--text-muted)}
+
+/* ---------- profil (téléphone) ---------- */
+.phead{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);padding:var(--space-5) var(--space-4) 0;flex:none}
+.pname{font-size:var(--f3);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.pmail{font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
+.pbody{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-4) var(--space-4) 0}
+.sects{display:flex;flex-direction:column;gap:var(--space-2)}
+.sect{display:flex;align-items:center;gap:var(--space-3);width:100%;height:56px;padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font-family:var(--font-body);font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal);text-align:left;white-space:nowrap}
+.sect>i{font-size:var(--ic);line-height:1;flex:none;color:var(--text-muted)}
+.sect .stxt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sect .sval{color:var(--text-muted);font-weight:var(--weight-regular)}
+.pnote{font-size:var(--f2);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
+
+/* ---------- grille d'avatars et de couleurs ---------- */
+.avgrid{display:grid;grid-template-columns:repeat(5,56px);gap:var(--space-2);justify-content:center}
+.avcell{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;padding:0;border:0;border-radius:var(--radius-full);background:transparent}
+.avcell.on{box-shadow:0 0 0 3px var(--accent)}
+.colgrid{display:grid;grid-template-columns:repeat(4,48px);gap:var(--space-2);justify-content:center}
+.colcell{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border:0;border-radius:var(--radius-full);background:transparent}
+.colcell.on{box-shadow:0 0 0 3px var(--accent)}
+.coldot{display:block;width:36px;height:36px;border-radius:var(--radius-full)}
+
+/* ---------- cadrage photo ---------- */
+.crop{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:var(--space-5) var(--space-4) var(--space-4)}
+.cropzone{position:relative;width:320px;height:320px;border-radius:var(--radius-sm);overflow:hidden;background:linear-gradient(135deg,var(--brand) 0%,var(--neutral-700) 48%,var(--state-info) 100%);flex:none}
+.cropring{position:absolute;left:50%;top:50%;width:240px;height:240px;margin:-120px 0 0 -120px;border-radius:var(--radius-full);box-shadow:0 0 0 3px var(--bg),0 0 0 999px color-mix(in srgb,var(--neutral-950) 68%,transparent)}
+.cropslider{position:relative;width:100%;height:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);flex:none}
+.cropslider span{display:block;height:100%;border-radius:var(--radius-full);background:var(--accent)}
+.cropthumb{position:absolute;top:50%;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:var(--radius-full);background:var(--text)}
+.footrow{display:flex;align-items:center;gap:var(--space-4);width:100%}
+.footrow .btn-main{flex:1;min-width:0}
+
+/* ---------- interrupteurs ---------- */
+.swrow{width:100%;justify-content:space-between;gap:var(--space-2);padding:0 var(--space-4);text-align:left}
+.swrow .swl{display:inline-flex;align-items:center;gap:var(--space-2);font-weight:var(--weight-strong);white-space:nowrap}
+.swrow .swl i{font-size:var(--ic);line-height:1;color:var(--text-muted)}
+.swrow .swl.on i{color:var(--accent)}
+.switch{position:relative;display:inline-block;flex:none;width:44px;height:24px;border-radius:var(--radius-full);background:var(--neutral-700);border:var(--border-width) solid var(--border-strong)}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:var(--radius-full);background:var(--text-muted)}
+.switch.on{background:var(--bg-accent);border-color:var(--bg-accent)}
+.switch.on::after{left:auto;right:2px;background:var(--text-on-accent)}
+
+/* ---------- chargement ---------- */
+.loadline{display:flex;align-items:center;gap:var(--space-2);min-height:var(--space-7);font-size:var(--f2);color:var(--text-muted);flex:none}
+.loadline i{flex:none;font-size:var(--ic);line-height:1;color:var(--accent);animation:spin 1.1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.seek{display:block;width:100%;height:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden;flex:none}
+.seek span{display:block;height:100%;border-radius:var(--radius-full);background:var(--accent)}
+
+/* ---------- feuilles (panneaux) ---------- */
+.behind{position:absolute;inset:0;display:flex;flex-direction:column}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--neutral-950) 62%,transparent)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg-elevated);border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:var(--shadow-floating);display:flex;flex-direction:column;overflow:hidden}
+.sheet.full{top:0;border-radius:0}
+.handle{width:var(--space-6);height:var(--space-1);border-radius:var(--radius-full);background:var(--border-strong);margin:var(--space-3) auto var(--space-2);flex:none}
+.sheet-title{margin:0;padding:0 var(--space-4) var(--space-2);font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-normal);flex:none}
+.sheet-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-2) var(--space-4) var(--space-4);overflow:hidden}
+.fhead-p{display:flex;align-items:center;gap:var(--space-4)}
+.ftxt{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.ftitle{font-size:var(--f3);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.fsub{font-size:var(--f1);color:var(--text-muted)}
+
+/* ---------- fenêtres Oui / Non (reprises de lot2 / lot4) ---------- */
+.win{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-elevated);box-shadow:var(--shadow-floating);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:var(--space-6) var(--space-6) calc(var(--space-6) + var(--space-2));text-align:center}
+.ph-win{left:var(--space-5);right:var(--space-5);transform:translateY(-50%);gap:var(--space-4);padding:var(--space-5)}
+.win-h{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.win-sub{font-size:var(--f1);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
+.win-col{display:flex;flex-direction:column;gap:var(--space-4);width:100%;margin-top:var(--space-2)}
+
+/* ---------- bandeau d'aperçu ---------- */
+.pvbar{display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--space-7);padding:var(--space-2) var(--space-4);background:color-mix(in srgb,var(--state-warning) 18%,var(--bg));color:var(--state-warning);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-normal);flex:none;white-space:nowrap}
+.pvbar i{font-size:var(--ic);line-height:1;flex:none}
+.pvbar a{color:inherit;text-underline-offset:4px}
+
+/* ---------- télé : liste + choix (modèle unique de lot4) ---------- */
+.tvs-body{flex:1;min-height:0;display:flex;align-items:flex-start;gap:48px;padding:40px var(--layout-tv-safe) 0}
+.tvs-b .tvs-body{padding-top:48px}
+.tvs-left{flex:none;width:432px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tvs-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.tvs-list,.tvs-choices{display:flex;flex-direction:column;gap:8px}
+.lrow{display:flex;align-items:center;gap:8px;height:56px;padding:0 16px;border-radius:var(--radius-sm);font-size:28px;line-height:var(--leading-normal);color:var(--text);background:transparent;white-space:nowrap}
+.lrow>i{font-size:32px;line-height:1;flex:none}
+.lrow .ltxt{flex:1;min-width:0}
+.lrow .lval{flex:none;display:inline-flex;align-items:center;gap:8px;color:var(--text-muted)}
+.lrow .lval>i{font-size:32px;line-height:1;display:none}
+.lrow.tv-focus .lval>i{display:inline-block}
+.tv .lrow.tv-focus{background:var(--bg-elevated);box-shadow:inset 0 0 0 3px var(--focus-ring-color);transform:none}
+.lrow.sm{font-size:24px}
+.tvs-colhead{font-size:24px;line-height:var(--leading-normal);color:var(--text-muted)}
+.tv .crow{display:flex;align-items:center;gap:12px;height:56px;padding:0 16px;border-radius:var(--radius-sm);font-size:28px;line-height:var(--leading-normal);color:var(--text);white-space:nowrap}
+.crow .chk{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--radius-full);font-size:24px;line-height:1}
+.crow .chk i{font-size:24px;line-height:1;visibility:hidden}
+.crow.on .chk{background:var(--accent);color:var(--text-on-accent)}
+.crow.on .chk i{visibility:visible}
+.tvs-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:8px var(--layout-tv-safe) var(--layout-tv-safe-y)}
+
+/* ---------- télé : rangées de chansons (reprises de lot4) ---------- */
+.tv-row{display:flex;align-items:center;gap:var(--space-4);height:72px;padding:0 var(--space-4);border-radius:var(--radius-sm)}
+.tv-row .cover{width:var(--target-tv);height:var(--target-tv);font-size:calc(var(--target-tv) * 0.34)}
+.tr-txt{flex:1;min-width:0;display:flex;align-items:baseline;gap:var(--space-4)}
+.tv-row-title{font-size:var(--f3);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap}
+.tv-row-artist{font-size:var(--f2);color:var(--text-muted);line-height:var(--leading-tight);white-space:nowrap}
+.tv .tv-row.tv-focus{background:var(--bg-selected)}
+.tv-rows{display:flex;flex-direction:column;gap:var(--space-5);width:744px}
+.tvlist{flex:1;min-height:0;display:flex;flex-direction:column;padding:var(--space-2) var(--layout-tv-safe) var(--layout-tv-safe-y) 80px;position:relative}
+.tvlist-head{display:flex;align-items:center;justify-content:space-between;height:var(--target-tv);margin-bottom:var(--space-5)}
+.ch-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:var(--leading-tight);color:var(--text)}
+
+/* ---------- PC : deux volets (repris de lot4) ---------- */
+.pc{--btn-h:56px}
+.pc .btn{padding:0 var(--space-5);gap:var(--space-3)}
+.pc .btn-link{min-height:56px;padding:var(--space-2) var(--space-5)}
+.pc .field{height:56px;gap:var(--space-3);padding:0 var(--space-4)}
+.pc .tabs-top{gap:var(--space-3)}
+.pc .iconbtn{width:48px;height:48px}
+.pc-main{flex:1;min-height:0;display:flex}
+.plist{width:420px;flex:none;min-height:0;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-4) var(--space-4) 0;border-right:var(--border-width) solid var(--border-subtle)}
+.plist .srows{gap:var(--space-3)}
+.pc .srow.pcrow{height:var(--list-row-height-pc);gap:var(--space-3);padding:0 var(--space-2);border-radius:var(--radius-sm)}
+.pc .srow.pcrow.on{background:var(--bg-selected)}
+.pc .srow.pcrow .srow-t{gap:var(--space-1)}
+.pc .srow.pcrow .srow-title{font-size:var(--f2);line-height:var(--leading-normal)}
+.qfoot{margin-top:auto;display:flex;align-items:center;justify-content:flex-start;padding:var(--space-4) var(--space-4) var(--space-5)}
+.pfiche{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-6);overflow:hidden}
+.pfiche .fhead{display:flex;align-items:center;gap:var(--space-5)}
+.pfiche .fhead-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-3)}
+.pfiche .f-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.pfiche .f-artist{font-size:var(--f3);color:var(--text-muted)}
+.pfiche .fhead .btn-sec{align-self:center;min-height:56px;padding:0 var(--space-5)}
+.pamis{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-4) var(--space-6);overflow:hidden}
+.pcol2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-5);align-items:start}
+.pcol{display:flex;flex-direction:column;gap:var(--space-3)}
+.pcol .srows{gap:var(--space-3)}
+.pcol .jr{display:flex;align-items:center;gap:var(--space-3)}
+.pcol .jr .srow-t{flex:1;min-width:0}
+.pcol .srow-title{font-size:var(--f2)}
+
+/* ---------- tirage (accueil, sous le bandeau d'aperçu) ---------- */
+.roulette{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:var(--roul);height:var(--roul);padding:var(--space-5);border:0;border-radius:var(--radius-full);background:var(--bg-accent);color:var(--text-on-accent);font-family:var(--font-heading);font-weight:400;font-size:var(--f4);line-height:var(--leading-tight);text-align:center;box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
+.roulette::before{content:"";position:absolute;inset:0;border-radius:var(--radius-full);background:radial-gradient(circle closest-side,transparent calc(100% - 14px),color-mix(in srgb,var(--accent) 80%,var(--neutral-950)) calc(100% - 14px) calc(100% - 12px),transparent calc(100% - 12px)),repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--accent) 78%,var(--neutral-950)) 0deg 0.8deg,transparent 0.8deg 45deg),repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--accent) 93%,var(--neutral-950)) 0deg 45deg,transparent 45deg 90deg),var(--accent)}
+.roulette span{position:relative}
+.phone{--roul:240px}
+.tv{--roul:240px}
+.tv .roulette.tv-focus{box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950)),var(--focus-ring);transform:scale(var(--focus-scale))}
+.setbtn{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);width:100%;padding:var(--space-4);border-radius:var(--radius-sm);text-align:left}
+.setbtn .sl{display:flex;align-items:center;gap:var(--space-2);font-size:var(--f2);font-weight:var(--weight-strong);min-width:0;line-height:var(--leading-tight)}
+.setbtn .sl i{font-size:var(--ic);color:var(--text-muted);flex:none}
+.setbtn .sp{display:flex;align-items:center;gap:var(--space-2);flex-wrap:nowrap}
+.avstack{display:flex;align-items:center}
+.phone .avstack{gap:var(--space-2)}
+.phone .avstack .av + .av{margin-left:0}
+.tv .avstack .av + .av{margin-left:calc(var(--space-3) * -1)}
+.pip{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--space-6);height:var(--space-6);border-radius:var(--radius-full);background:var(--bg);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--ic)}
+.tv .pip{width:var(--target-pc);height:var(--target-pc)}
+.pipmode{display:inline-flex;align-items:center;justify-content:center;flex:none;height:var(--space-6);padding:0 var(--space-2);border-radius:var(--radius-full);background:var(--accent-soft);color:var(--text);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.tv .pipmode{height:var(--target-pc)}
+.setbtn .caret{font-size:var(--ic);color:var(--text-muted);flex:none}
+.rank{display:flex;flex-direction:column;gap:var(--space-2);width:100%}
+.rank-title{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f3);color:var(--text)}
+.rk-row{display:grid;grid-template-columns:var(--space-5) auto minmax(0,1fr) auto;align-items:center;column-gap:var(--space-3)}
+.rk-pos{font-family:var(--font-heading);font-weight:400;font-size:var(--f4);line-height:1;color:var(--text-muted);text-align:center}
+.rk-row.first .rk-pos{color:var(--accent)}
+.rk-av{position:relative;display:inline-flex}
+.rk-mid{display:flex;flex-direction:column;gap:var(--space-2);min-width:0}
+.rk-name{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.rk-bar{display:block;height:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden}
+.rk-bar i{display:block;height:100%;border-radius:var(--radius-full);background:var(--accent)}
+.rk-jk{display:inline-flex;align-items:center;gap:var(--space-2);font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-tight)}
+.rk-pts{font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--accent)}
+.accueil-p{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 var(--space-4) var(--space-4)}
+.accueil-p .rank{margin-top:var(--space-4)}
+.roulette-zone{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:var(--space-5) 0}
+.accueil-p .setbtn{flex:none}
+.tv-accueil{flex:1;min-height:0;display:flex;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
+.tv-accueil.withbar{padding:var(--space-3) var(--layout-tv-safe);gap:var(--space-4)}
+.tv-left{flex:1.3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-6)}
+.tv-accueil.withbar{padding:var(--space-3) var(--layout-tv-safe);gap:var(--space-4)}
+.tv-accueil.withbar .tv-left{gap:var(--space-5)}
+.tv-accueil.withbar .setbtn{flex:none}
+.tv-left .setbtn{width:100%}
+.tv .setbtn{padding:var(--space-4);gap:var(--space-3)}
+.tv-rank{flex:1;background:var(--bg-elevated);border-radius:var(--radius-md);padding:var(--space-5);display:flex;flex-direction:column;justify-content:center;gap:var(--space-4)}
+.tv .rank-title{font-size:var(--f3)}
+.tv .rank{gap:var(--space-4)}
+.tv .rk-row{grid-template-columns:var(--space-6) auto minmax(0,1fr) auto}
+.tv .rk-pos{font-size:var(--f3)}
+.tv .rk-pts{font-size:var(--f3)}
+.tv .rk-name{font-size:var(--f2)}
+.tv .rk-crown{display:none}
+.av24{width:var(--space-5);height:var(--space-5)}
+.av56{width:var(--target-tv);height:var(--target-tv)}
+@media (prefers-reduced-motion: reduce){.loadline i{animation:none}}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>Lot 5 · Profil</h1>
+  <p>Profil et connexion, modifier le profil (dont Bienvenue et cadrage photo), amis et chansons d'un ami, Importer, Options développeur, bandeau d'aperçu et fenêtre Oui / Non. Exemple : Rastabebar (rasta@exemple.fr), amis Léa et Karim, demande de Julie, demande envoyée à Marc. Chansons de Léa : Halo — Beyoncé, Africa — Toto, Je veux — Zaz, Dancing Queen — ABBA.</p>
+</header>
+
+<main>
+<!-- 1. Profil · accueil — téléphone -->
+<div class="row">
+<figure data-inventaire="Profil">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="phead">
+      <span class="av av72" data-av="micro:magenta"></span>
+      <div class="pname">Rastabebar</div>
+      <div class="pmail">rasta@exemple.fr</div>
+      <a class="btn btn-link" href="#">Modifier le profil</a>
+    </div>
+    <div class="pbody">
+      <div class="sects">
+        <button class="sect"><i class="ph-fill ph-users-three"></i><span class="stxt">Amis</span><span class="count">1</span><i class="ph-fill ph-caret-right"></i></button>
+        <button class="sect"><i class="ph-fill ph-file-arrow-up"></i><span class="stxt">Importer</span><i class="ph-fill ph-caret-right"></i></button>
+        <button class="sect"><i class="ph-fill ph-cloud-arrow-down"></i><span class="stxt">Sauvegarde</span><i class="ph-fill ph-caret-right"></i></button>
+        <button class="sect"><i class="ph-fill ph-info"></i><span class="stxt">À propos</span><i class="ph-fill ph-caret-right"></i></button>
+      </div>
+      <div class="center quiet-end"><a class="btn btn-quiet-danger" href="#">Se déconnecter</a></div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Profil · accueil — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 2. Profil · non connecté — téléphone -->
+<figure data-inventaire="Profil">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="phead">
+      <span class="av-empty"><i class="ph-fill ph-user"></i></span>
+      <div class="pnote">Connecte-toi pour retrouver tes chansons partout</div>
+      <button class="btn btn-main">Se connecter</button>
+    </div>
+    <div class="pbody">
+      <div class="sects">
+        <button class="sect"><i class="ph-fill ph-file-arrow-up"></i><span class="stxt">Importer</span><i class="ph-fill ph-caret-right"></i></button>
+        <button class="sect"><i class="ph-fill ph-cloud-arrow-down"></i><span class="stxt">Sauvegarde</span><i class="ph-fill ph-caret-right"></i></button>
+        <button class="sect"><i class="ph-fill ph-info"></i><span class="stxt">À propos</span><i class="ph-fill ph-caret-right"></i></button>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Profil · non connecté — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 3. À propos — téléphone -->
+<figure data-inventaire="Profil">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="pbody">
+      <div class="secblock">
+        <div class="seclab">Version</div>
+        <div class="inforow">2026.12.19</div>
+      </div>
+      <div class="secblock">
+        <div class="seclab">Sources</div>
+        <div class="inforow muted">Playlist et pochettes fournies par Deezer</div>
+        <div class="inforow muted">Aperçus fournis par Apple</div>
+        <div class="inforow muted">Vidéos : YouTube</div>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>À propos — téléphone 390×844<span class="capnote">La version est une simple ligne ; les options développeur restent cachées.</span></figcaption>
+</figure>
+</div>
+
+<!-- 4. Profil · deux volets — PC -->
+<div class="row">
+<figure data-inventaire="Profil">
+  <div class="pc-wrap">
+  <div class="ecran pc">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+      <nav class="tabs-top">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </header>
+    <div class="pc-main">
+      <div class="plist">
+        <div class="srows">
+          <button class="srow pcrow on"><i class="ico ph-fill ph-user"></i><div class="srow-t"><div class="srow-title">Mon profil</div></div></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-users-three"></i><div class="srow-t"><div class="srow-title">Amis</div></div><span class="count">1</span></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-file-arrow-up"></i><div class="srow-t"><div class="srow-title">Importer</div></div></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-cloud-arrow-down"></i><div class="srow-t"><div class="srow-title">Sauvegarde</div></div></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-info"></i><div class="srow-t"><div class="srow-title">À propos</div></div></button>
+        </div>
+        <div class="qfoot"><a class="btn btn-quiet-danger" href="#">Se déconnecter</a></div>
+      </div>
+      <div class="pfiche">
+        <div class="fhead">
+          <span class="av av96" data-av="micro:magenta"></span>
+          <div class="fhead-txt">
+            <div class="f-title">Rastabebar</div>
+            <div class="f-artist">rasta@exemple.fr</div>
+          </div>
+          <button class="btn btn-sec">Modifier le profil</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <figcaption>Profil · deux volets — PC 1280×800<span class="capnote">À gauche la liste des sections, à droite le contenu de la section choisie.</span></figcaption>
+</figure>
+</div>
+
+<!-- 5. Profil · liste + choix — télé -->
+<div class="row">
+<figure data-inventaire="Profil">
+  <div class="ecran tv tvs">
+    <header class="topbar">
+      <span class="logo l40" data-logo></span>
+      <h2 class="tvset-title">Profil</h2>
+    </header>
+    <div class="tvs-body">
+      <div class="tvs-left">
+        <div class="tvs-list">
+          <div class="lrow"><i class="ph-fill ph-user"></i><span class="ltxt">Compte</span><span class="lval">Rastabebar<i class="ph-fill ph-caret-right"></i></span></div>
+          <div class="lrow tv-focus"><i class="ph-fill ph-users-three"></i><span class="ltxt">Amis</span><span class="lval">1 demande<i class="ph-fill ph-caret-right"></i></span></div>
+          <div class="lrow"><i class="ph-fill ph-info"></i><span class="ltxt">Version</span><span class="lval">2026.12.19<i class="ph-fill ph-caret-right"></i></span></div>
+        </div>
+      </div>
+      <div class="tvs-right">
+        <div class="tvs-colhead" data-audit-label>Amis</div>
+        <div class="tvs-choices">
+          <div class="crow"><span class="chk"></span>Julie · demande reçue</div>
+          <div class="crow"><span class="chk"></span>Léa</div>
+          <div class="crow"><span class="chk"></span>Karim</div>
+        </div>
+      </div>
+    </div>
+    <div class="tvs-foot">
+      <span></span>
+      <a class="btn btn-quiet-danger" href="#">Se déconnecter</a>
+    </div>
+  </div>
+  <figcaption>Profil · liste + choix — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 6. Connexion · se connecter — téléphone -->
+<div class="row">
+<figure data-inventaire="Connexion">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="mbody g16">
+      <div class="toolrow">
+        <span class="seg on">Se connecter</span>
+        <span class="seg">Créer un compte</span>
+      </div>
+      <button class="btn btn-sec btn-full"><i class="ph-fill ph-google-logo"></i>Continuer avec Google</button>
+      <div class="orline">ou</div>
+      <div class="field"><i class="ph-fill ph-envelope"></i><span class="val">rasta@exemple.fr</span></div>
+      <div class="field"><i class="ph-fill ph-lock"></i><span class="val">••••••••</span></div>
+      <button class="btn btn-main btn-full">Se connecter</button>
+      <div class="center"><a class="btn btn-link" href="#">Mot de passe oublié ?</a></div>
+    </div>
+  </div>
+  <figcaption>Connexion · se connecter — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 7. Connexion · erreur — téléphone -->
+<figure data-inventaire="Connexion">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="mbody g16">
+      <div class="toolrow">
+        <span class="seg on">Se connecter</span>
+        <span class="seg">Créer un compte</span>
+      </div>
+      <button class="btn btn-sec btn-full"><i class="ph-fill ph-google-logo"></i>Continuer avec Google</button>
+      <div class="orline">ou</div>
+      <div class="field"><i class="ph-fill ph-envelope"></i><span class="val">rasta@exemple.fr</span></div>
+      <div class="gsec">
+        <div class="field err"><i class="ph-fill ph-lock"></i><span class="val">••••••••</span></div>
+        <div class="emsg"><i class="ph-fill ph-warning"></i><span>Mot de passe incorrect. Réessaie ou demande un nouveau mot de passe.</span></div>
+      </div>
+      <button class="btn btn-main btn-full">Se connecter</button>
+      <div class="center"><a class="btn btn-link" href="#">Mot de passe oublié ?</a></div>
+    </div>
+  </div>
+  <figcaption>Connexion · erreur de connexion — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 8. Connexion · créer un compte — téléphone -->
+<figure data-inventaire="Connexion">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="mbody g16">
+      <div class="toolrow">
+        <span class="seg">Se connecter</span>
+        <span class="seg on">Créer un compte</span>
+      </div>
+      <button class="btn btn-sec btn-full"><i class="ph-fill ph-google-logo"></i>Continuer avec Google</button>
+      <div class="orline">ou</div>
+      <div class="field"><i class="ph-fill ph-envelope"></i><span class="ph-txt">E-mail</span></div>
+      <div class="gsec">
+        <div class="field"><i class="ph-fill ph-lock"></i><span class="ph-txt">Mot de passe</span></div>
+        <div class="label">8 caractères minimum</div>
+      </div>
+      <button class="btn btn-main btn-full">Créer un compte</button>
+    </div>
+  </div>
+  <figcaption>Connexion · créer un compte — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 9. Connexion — télé -->
+<div class="row">
+<figure data-inventaire="Connexion">
+  <div class="ecran tv tvs">
+    <header class="topbar">
+      <span class="logo l40" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="tvs-body">
+      <div class="tvs-left">
+        <div class="tvs-list">
+          <div class="lrow tv-focus"><i class="ph-fill ph-google-logo"></i><span class="ltxt">Continuer avec Google</span></div>
+          <div class="lrow"><i class="ph-fill ph-envelope"></i><span class="ltxt">Se connecter par e-mail</span></div>
+        </div>
+      </div>
+      <div class="tvs-right">
+        <div class="tvs-colhead">Utilise le compte Google de la télé, ou tape ton e-mail.</div>
+      </div>
+    </div>
+  </div>
+  <figcaption>Connexion — télé 960×540<span class="capnote">Google ouvre le sélecteur de compte de la télé ; l'e-mail ouvre la saisie Dicter (lot 3).</span></figcaption>
+</figure>
+</div>
+
+<!-- 10. Modifier le profil — téléphone -->
+<div class="row">
+<figure data-inventaire="Modifier le profil">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="pbody">
+      <div class="center"><span class="av av96" data-av="micro:magenta"></span></div>
+      <div class="center"><a class="btn btn-link" href="#"><i class="ph-fill ph-camera"></i>Choisir une photo</a></div>
+      <div class="gsec">
+        <div class="label">Pseudo</div>
+        <div class="field"><i class="ph-fill ph-user"></i><span class="val">Rastabebar</span></div>
+        <div class="okmsg"><i class="ph-fill ph-check-circle"></i>Disponible</div>
+      </div>
+      <div class="avgrid">
+        <button class="avcell on" aria-label="Micro-dé"><span class="av av48" data-av="micro:magenta"></span></button>
+        <button class="avcell" aria-label="Boule disco"><span class="av av48" data-av="disco:violet"></span></button>
+        <button class="avcell" aria-label="Pop star"><span class="av av48" data-av="etoile:magenta"></span></button>
+        <button class="avcell" aria-label="Vinyle"><span class="av av48" data-av="vinyle:jaune"></span></button>
+        <button class="avcell" aria-label="Cassette"><span class="av av48" data-av="cassette:turquoise"></span></button>
+        <button class="avcell" aria-label="Note"><span class="av av48" data-av="note:bleu"></span></button>
+        <button class="avcell" aria-label="Guitare"><span class="av av48" data-av="guitare:vert"></span></button>
+        <button class="avcell" aria-label="Chat rock"><span class="av av48" data-av="chat:orange"></span></button>
+        <button class="avcell" aria-label="Roi du karaoké"><span class="av av48" data-av="couronne:violet"></span></button>
+        <button class="avcell" aria-label="Cœur"><span class="av av48" data-av="coeur:magenta"></span></button>
+        <button class="avcell" aria-label="Éclair"><span class="av av48" data-av="eclair:nuit"></span></button>
+        <button class="avcell" aria-label="Enceinte"><span class="av av48" data-av="enceinte:nuit"></span></button>
+        <button class="avcell" aria-label="Casque audio"><span class="av av48" data-av="casque:turquoise"></span></button>
+        <button class="avcell" aria-label="Maracas"><span class="av av48" data-av="maracas:jaune"></span></button>
+        <button class="avcell" aria-label="Projecteur"><span class="av av48" data-av="projecteur:orange"></span></button>
+      </div>
+      <div class="colgrid">
+        <button class="colcell on" aria-label="Magenta"><span class="coldot" style="background:linear-gradient(135deg,#ff3d86,#a80d47)"></span></button>
+        <button class="colcell" aria-label="Turquoise"><span class="coldot" style="background:linear-gradient(135deg,#3ad6c5,#0b7f86)"></span></button>
+        <button class="colcell" aria-label="Nuit"><span class="coldot" style="background:linear-gradient(135deg,#3b4cca,#141c5e)"></span></button>
+        <button class="colcell" aria-label="Jaune"><span class="coldot" style="background:linear-gradient(135deg,#ffe27a,#f2a516)"></span></button>
+        <button class="colcell" aria-label="Orange"><span class="coldot" style="background:linear-gradient(135deg,#ffa94d,#c2410c)"></span></button>
+        <button class="colcell" aria-label="Violet"><span class="coldot" style="background:linear-gradient(135deg,#8b5cf6,#3b1a7a)"></span></button>
+        <button class="colcell" aria-label="Bleu"><span class="coldot" style="background:linear-gradient(135deg,#5bb8ff,#1f5fb8)"></span></button>
+        <button class="colcell" aria-label="Vert"><span class="coldot" style="background:linear-gradient(135deg,#4ade80,#15803d)"></span></button>
+      </div>
+      <button class="btn btn-main btn-full">Enregistrer</button>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Modifier le profil — téléphone 390×844<span class="capnote">15 personnages (5×3) et 8 fonds (4×2) ; le pseudo est vérifié en direct.</span></figcaption>
+</figure>
+
+<!-- 11. Bienvenue — téléphone -->
+<figure data-inventaire="Modifier le profil">
+  <div class="ecran phone">
+    <div class="pbody">
+      <div class="bungee" style="font-size:var(--f5);text-align:center;padding-top:var(--space-5)">Bienvenue !</div>
+      <div class="pnote">Choisis ton pseudo et ton avatar</div>
+      <div class="center"><span class="av av72" data-av="micro:magenta"></span></div>
+      <div class="gsec">
+        <div class="label">Pseudo</div>
+        <div class="field"><i class="ph-fill ph-user"></i><span class="val">Rastabebar</span></div>
+      </div>
+      <div class="avgrid">
+        <button class="avcell on" aria-label="Micro-dé"><span class="av av48" data-av="micro:magenta"></span></button>
+        <button class="avcell" aria-label="Boule disco"><span class="av av48" data-av="disco:violet"></span></button>
+        <button class="avcell" aria-label="Pop star"><span class="av av48" data-av="etoile:magenta"></span></button>
+        <button class="avcell" aria-label="Vinyle"><span class="av av48" data-av="vinyle:jaune"></span></button>
+        <button class="avcell" aria-label="Cassette"><span class="av av48" data-av="cassette:turquoise"></span></button>
+        <button class="avcell" aria-label="Note"><span class="av av48" data-av="note:bleu"></span></button>
+        <button class="avcell" aria-label="Guitare"><span class="av av48" data-av="guitare:vert"></span></button>
+        <button class="avcell" aria-label="Chat rock"><span class="av av48" data-av="chat:orange"></span></button>
+        <button class="avcell" aria-label="Roi du karaoké"><span class="av av48" data-av="couronne:violet"></span></button>
+        <button class="avcell" aria-label="Cœur"><span class="av av48" data-av="coeur:magenta"></span></button>
+        <button class="avcell" aria-label="Éclair"><span class="av av48" data-av="eclair:nuit"></span></button>
+        <button class="avcell" aria-label="Enceinte"><span class="av av48" data-av="enceinte:nuit"></span></button>
+        <button class="avcell" aria-label="Casque audio"><span class="av av48" data-av="casque:turquoise"></span></button>
+        <button class="avcell" aria-label="Maracas"><span class="av av48" data-av="maracas:jaune"></span></button>
+        <button class="avcell" aria-label="Projecteur"><span class="av av48" data-av="projecteur:orange"></span></button>
+      </div>
+      <div class="colgrid">
+        <button class="colcell on" aria-label="Magenta"><span class="coldot" style="background:linear-gradient(135deg,#ff3d86,#a80d47)"></span></button>
+        <button class="colcell" aria-label="Turquoise"><span class="coldot" style="background:linear-gradient(135deg,#3ad6c5,#0b7f86)"></span></button>
+        <button class="colcell" aria-label="Nuit"><span class="coldot" style="background:linear-gradient(135deg,#3b4cca,#141c5e)"></span></button>
+        <button class="colcell" aria-label="Jaune"><span class="coldot" style="background:linear-gradient(135deg,#ffe27a,#f2a516)"></span></button>
+        <button class="colcell" aria-label="Orange"><span class="coldot" style="background:linear-gradient(135deg,#ffa94d,#c2410c)"></span></button>
+        <button class="colcell" aria-label="Violet"><span class="coldot" style="background:linear-gradient(135deg,#8b5cf6,#3b1a7a)"></span></button>
+        <button class="colcell" aria-label="Bleu"><span class="coldot" style="background:linear-gradient(135deg,#5bb8ff,#1f5fb8)"></span></button>
+        <button class="colcell" aria-label="Vert"><span class="coldot" style="background:linear-gradient(135deg,#4ade80,#15803d)"></span></button>
+      </div>
+      <button class="btn btn-main btn-full">C’est parti</button>
+      <div class="center"><a class="btn btn-link" href="#">Plus tard</a></div>
+    </div>
+  </div>
+  <figcaption>Bienvenue (premier compte) — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 12. Cadrage de la photo — téléphone -->
+<figure data-inventaire="Modifier le profil">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="crop">
+      <div class="cropzone"><span class="cropring"></span></div>
+      <div class="cropslider"><span style="width:55%"></span><span class="cropthumb" style="left:55%"></span></div>
+      <div class="footrow">
+        <a class="btn btn-link" href="#">Annuler</a>
+        <button class="btn btn-main">Utiliser la photo</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Cadrage de la photo — téléphone 390×844<span class="capnote">Glisse la photo sous le cercle, zoome avec le curseur ou deux doigts.</span></figcaption>
+</figure>
+</div>
+
+<!-- 13. Amis — téléphone -->
+<div class="row">
+<figure data-inventaire="Amis">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="mbody g16">
+      <div class="field"><i class="ph-fill ph-magnifying-glass"></i><span class="ph-txt">Chercher un pseudo</span></div>
+      <div class="secblock">
+        <div class="seclab">Demandes reçues</div>
+        <div class="srows">
+          <div class="srow">
+            <span class="av av48" data-av="disco:violet"></span>
+            <div class="srow-t"><div class="srow-title">Julie</div></div>
+            <button class="btn btn-main btn-sm">Accepter</button>
+            <a class="btn btn-link" href="#">Refuser</a>
+          </div>
+        </div>
+      </div>
+      <div class="secblock">
+        <div class="seclab">Mes amis</div>
+        <div class="srows">
+          <div class="srow">
+            <span class="av av48" data-av="chat:turquoise"></span>
+            <div class="srow-t"><div class="srow-title">Léa</div></div>
+            <button class="btn btn-sec">Ses chansons</button>
+          </div>
+          <div class="srow">
+            <span class="av av48" data-av="guitare:orange"></span>
+            <div class="srow-t"><div class="srow-title">Karim</div></div>
+            <button class="btn btn-sec">Ses chansons</button>
+          </div>
+        </div>
+      </div>
+      <div class="secblock">
+        <div class="seclab">Demande envoyée</div>
+        <div class="srows">
+          <div class="srow">
+            <span class="av av48" data-av="couronne:violet"></span>
+            <div class="srow-t"><div class="srow-title">Marc</div></div>
+            <a class="btn btn-link" href="#">Annuler</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Amis — téléphone 390×844<span class="capnote">« Retirer des amis » n'apparaît que sur la fiche d'un ami, jamais dans la liste.</span></figcaption>
+</figure>
+
+<!-- 14. Amis · volet du Profil — PC -->
+<figure data-inventaire="Amis">
+  <div class="pc-wrap">
+  <div class="ecran pc">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+      <nav class="tabs-top">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </header>
+    <div class="pc-main">
+      <div class="plist">
+        <div class="srows">
+          <button class="srow pcrow"><i class="ico ph-fill ph-user"></i><div class="srow-t"><div class="srow-title">Mon profil</div></div></button>
+          <button class="srow pcrow on"><i class="ico ph-fill ph-users-three"></i><div class="srow-t"><div class="srow-title">Amis</div></div><span class="count">1</span></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-file-arrow-up"></i><div class="srow-t"><div class="srow-title">Importer</div></div></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-cloud-arrow-down"></i><div class="srow-t"><div class="srow-title">Sauvegarde</div></div></button>
+          <button class="srow pcrow"><i class="ico ph-fill ph-info"></i><div class="srow-t"><div class="srow-title">À propos</div></div></button>
+        </div>
+        <div class="qfoot"><a class="btn btn-quiet-danger" href="#">Se déconnecter</a></div>
+      </div>
+      <div class="pamis">
+        <div class="field"><i class="ph-fill ph-magnifying-glass"></i><span class="ph-txt">Chercher un pseudo</span></div>
+        <div class="pcol2">
+          <div class="pcol">
+            <div class="secblock">
+              <div class="seclab">Demandes reçues</div>
+              <div class="srows">
+                <div class="srow pcrow">
+                  <span class="av av40" data-av="disco:violet"></span>
+                  <div class="srow-t"><div class="srow-title">Julie</div></div>
+                  <button class="btn btn-main btn-sm">Accepter</button>
+                  <a class="btn btn-link" href="#">Refuser</a>
+                </div>
+              </div>
+            </div>
+            <div class="secblock">
+              <div class="seclab">Demande envoyée</div>
+              <div class="srows">
+                <div class="srow pcrow">
+                  <span class="av av40" data-av="couronne:violet"></span>
+                  <div class="srow-t"><div class="srow-title">Marc</div></div>
+                  <a class="btn btn-link" href="#">Annuler</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="pcol">
+            <div class="secblock">
+              <div class="seclab">Mes amis</div>
+              <div class="srows">
+                <div class="srow pcrow">
+                  <span class="av av40" data-av="chat:turquoise"></span>
+                  <div class="srow-t"><div class="srow-title">Léa</div></div>
+                  <button class="btn btn-sec btn-sm">Ses chansons</button>
+                </div>
+                <div class="srow pcrow">
+                  <span class="av av40" data-av="guitare:orange"></span>
+                  <div class="srow-t"><div class="srow-title">Karim</div></div>
+                  <button class="btn btn-sec btn-sm">Ses chansons</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+  <figcaption>Amis · volet du Profil — PC 1280×800</figcaption>
+</figure>
+</div>
+
+<!-- 15. Amis · liste + choix — télé -->
+<div class="row">
+<figure data-inventaire="Amis">
+  <div class="ecran tv tvs">
+    <header class="topbar">
+      <span class="logo l40" data-logo></span>
+      <h2 class="tvset-title">Amis</h2>
+    </header>
+    <div class="tvs-body">
+      <div class="tvs-left">
+        <div class="tvs-list">
+          <div class="lrow tv-focus"><i class="ph-fill ph-user"></i><span class="ltxt">Julie</span><span class="lval">demande reçue<i class="ph-fill ph-caret-right"></i></span></div>
+          <div class="lrow"><i class="ph-fill ph-user"></i><span class="ltxt">Léa</span></div>
+          <div class="lrow"><i class="ph-fill ph-user"></i><span class="ltxt">Karim</span></div>
+          <div class="lrow"><i class="ph-fill ph-magnifying-glass"></i><span class="ltxt">Chercher un ami</span></div>
+        </div>
+      </div>
+      <div class="tvs-right">
+        <div class="tvs-colhead" data-audit-label>Demande de Julie</div>
+        <div class="tvs-choices">
+          <div class="crow"><span class="chk"></span>Accepter</div>
+          <div class="crow"><span class="chk"></span>Refuser</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>Amis · liste + choix — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 16. Chansons de Léa — téléphone -->
+<div class="row">
+<figure data-inventaire="Chansons d'un ami">
+  <div class="ecran phone">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l32" data-logo></span>
+        <span class="brandname">KARAROULETTE</span>
+      </header>
+      <div class="mbody"></div>
+      <nav class="tabbar">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <section class="sheet full">
+      <div class="handle"></div>
+      <h2 class="sheet-title">Chansons de Léa</h2>
+      <div class="sheet-body">
+        <div class="fhead-p">
+          <span class="av av48" data-av="chat:turquoise"></span>
+          <div class="ftxt"><div class="ftitle">Léa</div><div class="fsub">4 chansons</div></div>
+        </div>
+        <div class="field"><i class="ph-fill ph-magnifying-glass"></i><span class="ph-txt">Chercher une chanson</span></div>
+        <div class="srows">
+          <div class="srow">
+            <span class="cover cover48">H</span>
+            <div class="srow-t"><div class="srow-title">Halo</div><div class="srow-sub">Beyoncé</div></div>
+            <span class="pill soft"><i class="ph-fill ph-check"></i>Déjà là</span>
+          </div>
+          <div class="srow">
+            <span class="cover cover48">A</span>
+            <div class="srow-t"><div class="srow-title">Africa</div><div class="srow-sub">Toto</div></div>
+            <button class="iconbtn plus" aria-label="Ajouter Africa"><i class="ph-fill ph-plus"></i></button>
+          </div>
+          <div class="srow">
+            <span class="cover cover48">J</span>
+            <div class="srow-t"><div class="srow-title">Je veux</div><div class="srow-sub">Zaz</div></div>
+            <button class="iconbtn plus" aria-label="Ajouter Je veux"><i class="ph-fill ph-plus"></i></button>
+          </div>
+          <div class="srow">
+            <span class="cover cover48">D</span>
+            <div class="srow-t"><div class="srow-title">Dancing Queen</div><div class="srow-sub">ABBA</div></div>
+            <button class="iconbtn plus" aria-label="Ajouter Dancing Queen"><i class="ph-fill ph-plus"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <figcaption>Chansons d’un ami — téléphone 390×844<span class="capnote">« + » copie la chanson dans mes chansons ; « Déjà là » signale celles que j’ai.</span></figcaption>
+</figure>
+
+<!-- 17. Chansons de Léa — télé -->
+<figure data-inventaire="Chansons d'un ami">
+  <div class="ecran tv">
+    <header class="topbar">
+      <span class="logo l40" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+      <nav class="tabs-top">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </header>
+    <div class="tvlist">
+      <div class="tvlist-head">
+        <h2 class="ch-title">Chansons de Léa</h2>
+        <span class="pill"><span class="av av32" data-av="chat:turquoise"></span>Léa</span>
+      </div>
+      <div class="tv-rows">
+        <div class="tv-row tv-focus">
+          <span class="cover cover56">H</span>
+          <div class="tr-txt"><span class="tv-row-title">Halo</span><span class="tv-row-artist">Beyoncé</span></div>
+          <span class="pill soft"><i class="ph-fill ph-check"></i>Déjà là</span>
+        </div>
+        <div class="tv-row">
+          <span class="cover cover56">A</span>
+          <div class="tr-txt"><span class="tv-row-title">Africa</span><span class="tv-row-artist">Toto</span></div>
+          <span class="pill"><i class="ph-fill ph-plus"></i>Ajouter</span>
+        </div>
+        <div class="tv-row">
+          <span class="cover cover56">J</span>
+          <div class="tr-txt"><span class="tv-row-title">Je veux</span><span class="tv-row-artist">Zaz</span></div>
+          <span class="pill"><i class="ph-fill ph-plus"></i>Ajouter</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>Chansons d’un ami — télé 960×540<span class="capnote">Mêmes rangées que « Mes chansons » (lot 4) ; OK sur « Ajouter » copie la chanson.</span></figcaption>
+</figure>
+</div>
+
+<!-- 18. Importer — téléphone -->
+<div class="row">
+<figure data-inventaire="Importer">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="mbody g16">
+      <div class="sects">
+        <button class="sect"><i class="ph-fill ph-file-arrow-up"></i><span class="stxt">Un fichier</span><i class="ph-fill ph-caret-right"></i></button>
+        <button class="sect"><i class="ph-fill ph-youtube-logo"></i><span class="stxt">Une playlist YouTube</span><i class="ph-fill ph-caret-right"></i></button>
+      </div>
+      <div class="secblock">
+        <div class="seclab">Playlists importées</div>
+        <div class="srow">
+          <span class="cover cover48">K</span>
+          <div class="srow-t"><div class="srow-title">Karaoké 80</div><div class="srow-sub">24 chansons</div></div>
+          <button class="iconbtn plain" aria-label="Oublier cette playlist"><i class="ph-fill ph-x"></i></button>
+        </div>
+        <a class="btn btn-link" href="#"><i class="ph-fill ph-arrows-clockwise"></i>Mettre à jour</a>
+      </div>
+      <button class="btn btn-sec btn-full"><i class="ph-fill ph-arrows-clockwise"></i>Tout mettre à jour</button>
+      <div class="gsec">
+        <div class="loadline"><i class="ph-fill ph-circle-notch"></i>Importation en cours : 12 sur 24</div>
+        <div class="seek"><span style="width:50%"></span></div>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Importer — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 19. Importer · playlist YouTube — téléphone -->
+<figure data-inventaire="Importer">
+  <div class="ecran phone">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l32" data-logo></span>
+        <span class="brandname">KARAROULETTE</span>
+      </header>
+      <div class="mbody g16">
+        <div class="sects">
+          <button class="sect"><i class="ph-fill ph-file-arrow-up"></i><span class="stxt">Un fichier</span><i class="ph-fill ph-caret-right"></i></button>
+          <button class="sect"><i class="ph-fill ph-youtube-logo"></i><span class="stxt">Une playlist YouTube</span><i class="ph-fill ph-caret-right"></i></button>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <section class="sheet">
+      <div class="handle"></div>
+      <h2 class="sheet-title">Playlist YouTube</h2>
+      <div class="sheet-body">
+        <div class="srows">
+          <div class="srow">
+            <span class="cover cover48"><i class="ph-fill ph-thumbs-up"></i></span>
+            <div class="srow-t"><div class="srow-title">Vidéos que j’aime</div></div>
+            <span class="srow-sub">31 vidéos</span>
+          </div>
+          <div class="srow">
+            <span class="cover cover48">K</span>
+            <div class="srow-t"><div class="srow-title">Karaoké 80</div></div>
+            <span class="srow-sub">24 vidéos</span>
+          </div>
+          <div class="srow">
+            <span class="cover cover48">C</span>
+            <div class="srow-t"><div class="srow-title">Chansons françaises</div></div>
+            <span class="srow-sub">38 vidéos</span>
+          </div>
+          <div class="srow">
+            <span class="cover cover48">S</span>
+            <div class="srow-t"><div class="srow-title">Soirée disco</div></div>
+            <span class="srow-sub">29 vidéos</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+  <figcaption>Importer · choix de playlist YouTube — téléphone 390×844<span class="capnote">Le compte Google de la télé choisit la playlist ; « Vidéos que j’aime » porte l’icône pouce.</span></figcaption>
+</figure>
+</div>
+
+<!-- 20. Options développeur — téléphone -->
+<div class="row">
+<figure data-inventaire="Options développeur">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="mbody g16">
+      <div class="secblock">
+        <div class="seclab">Tester une version</div>
+        <div class="field"><i class="ph-fill ph-hash"></i><span class="ph-txt">Numéro de la demande (ex. 12)</span></div>
+        <button class="btn btn-main btn-full">Ouvrir l’aperçu</button>
+      </div>
+      <div class="secblock">
+        <div class="seclab">Réglages du jeu</div>
+        <button class="btn btn-sec btn-full swrow"><span class="swl on"><i class="ph-fill ph-lightning"></i>Rebondissements</span><span class="switch on" aria-hidden="true"></span></button>
+        <button class="btn btn-sec btn-full swrow"><span class="swl on"><i class="ph-fill ph-cards"></i>Jokers</span><span class="switch on" aria-hidden="true"></span></button>
+        <button class="btn btn-sec btn-full swrow"><span class="swl"><i class="ph-fill ph-target"></i>Défis</span><span class="switch" aria-hidden="true"></span></button>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Options développeur — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 21. Bandeau d'aperçu — téléphone -->
+<div class="row">
+<figure data-inventaire="Bandeau d'aperçu">
+  <div class="ecran phone">
+    <div class="pvbar"><i class="ph-fill ph-warning"></i><span>Version de test ·</span><a href="#">Revenir à la vraie version</a></div>
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="accueil-p">
+      <div class="rank">
+        <div class="rank-title">Classement</div>
+        <div class="rk-row first">
+          <span class="rk-pos">1</span>
+          <span class="rk-av"><span class="av av40" data-av="chat:turquoise"></span></span>
+          <div class="rk-mid">
+            <div class="rk-name">Léa</div>
+            <div class="rk-bar"><i style="width:100%"></i></div>
+            <div class="rk-jk"><i class="ph-fill ph-cards"></i>2 jokers</div>
+          </div>
+          <span class="rk-pts">35</span>
+        </div>
+        <div class="rk-row">
+          <span class="rk-pos">2</span>
+          <span class="rk-av"><span class="av av40" data-av="micro:magenta"></span></span>
+          <div class="rk-mid">
+            <div class="rk-name">Toi</div>
+            <div class="rk-bar"><i style="width:57%"></i></div>
+            <div class="rk-jk"><i class="ph-fill ph-cards"></i>1 joker</div>
+          </div>
+          <span class="rk-pts">20</span>
+        </div>
+        <div class="rk-row">
+          <span class="rk-pos">3</span>
+          <span class="rk-av"><span class="av av40" data-av="guitare:orange"></span></span>
+          <div class="rk-mid">
+            <div class="rk-name">Karim</div>
+            <div class="rk-bar"><i style="width:43%"></i></div>
+            <div class="rk-jk"><i class="ph-fill ph-cards"></i>1 joker</div>
+          </div>
+          <span class="rk-pts">15</span>
+        </div>
+      </div>
+      <div class="roulette-zone">
+        <button class="roulette"><span>TIRER<br>AU SORT</span></button>
+      </div>
+      <button class="btn btn-sec setbtn">
+        <span class="sl"><i class="ph-fill ph-sliders-horizontal"></i>Réglages du tirage</span>
+        <span class="sp">
+          <span class="avstack"><span class="av av24" data-av="chat:turquoise"></span><span class="av av24" data-av="guitare:orange"></span><span class="av av24" data-av="micro:magenta"></span></span>
+          <span class="pip"><i class="ph-fill ph-music-notes"></i></span>
+          <span class="pipmode">Show</span>
+          <span class="pip"><i class="ph-fill ph-shuffle"></i></span>
+          <i class="ph-fill ph-caret-right caret"></i>
+        </span>
+      </button>
+    </div>
+    <nav class="tabbar">
+      <span class="tab on"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Bandeau d’aperçu — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 22. Bandeau d'aperçu — télé -->
+<div class="row">
+<figure data-inventaire="Bandeau d'aperçu">
+  <div class="ecran tv">
+    <div class="pvbar"><i class="ph-fill ph-warning"></i><span>Version de test ·</span><a href="#">Revenir à la vraie version</a></div>
+    <header class="topbar">
+      <span class="logo l40" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+      <nav class="tabs-top">
+        <span class="tab on"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </header>
+    <div class="tv-accueil withbar">
+      <div class="tv-left">
+        <button class="roulette tv-focus"><span>TIRER<br>AU SORT</span></button>
+        <button class="btn btn-sec setbtn">
+          <span class="sl"><i class="ph-fill ph-sliders-horizontal"></i>Réglages du tirage</span>
+          <span class="sp">
+            <span class="avstack" data-audit-ignore><span class="av av40" data-av="chat:turquoise"></span><span class="av av40" data-av="guitare:orange"></span><span class="av av40" data-av="micro:magenta"></span></span>
+            <span class="pip"><i class="ph-fill ph-music-notes"></i></span>
+            <span class="pipmode">Show</span>
+            <span class="pip"><i class="ph-fill ph-shuffle"></i></span>
+            <i class="ph-fill ph-caret-right caret"></i>
+          </span>
+        </button>
+      </div>
+      <aside class="tv-rank">
+        <div class="rank">
+          <div class="rank-title">Classement</div>
+          <div class="rk-row first">
+            <span class="rk-pos">1</span>
+            <span class="rk-av"><span class="av av56" data-av="chat:turquoise"></span></span>
+            <div class="rk-mid">
+              <div class="rk-name">Léa</div>
+              <div class="rk-bar"><i style="width:100%"></i></div>
+              <div class="rk-jk"><i class="ph-fill ph-cards"></i>2 jokers</div>
+            </div>
+            <span class="rk-pts">35</span>
+          </div>
+          <div class="rk-row">
+            <span class="rk-pos">2</span>
+            <span class="rk-av"><span class="av av56" data-av="micro:magenta"></span></span>
+            <div class="rk-mid">
+              <div class="rk-name">Toi</div>
+              <div class="rk-bar"><i style="width:57%"></i></div>
+              <div class="rk-jk"><i class="ph-fill ph-cards"></i>1 joker</div>
+            </div>
+            <span class="rk-pts">20</span>
+          </div>
+          <div class="rk-row">
+            <span class="rk-pos">3</span>
+            <span class="rk-av"><span class="av av56" data-av="guitare:orange"></span></span>
+            <div class="rk-mid">
+              <div class="rk-name">Karim</div>
+              <div class="rk-bar"><i style="width:43%"></i></div>
+              <div class="rk-jk"><i class="ph-fill ph-cards"></i>1 joker</div>
+            </div>
+            <span class="rk-pts">15</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <figcaption>Bandeau d’aperçu — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 23. Fenêtre Oui / Non · se déconnecter — téléphone -->
+<div class="row">
+<figure data-inventaire="Fenêtre Oui / Non">
+  <div class="ecran phone">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l32" data-logo></span>
+        <span class="brandname">KARAROULETTE</span>
+      </header>
+      <div class="phead">
+        <span class="av av72" data-av="micro:magenta"></span>
+        <div class="pname">Rastabebar</div>
+        <div class="pmail">rasta@exemple.fr</div>
+        <a class="btn btn-link" href="#">Modifier le profil</a>
+      </div>
+      <div class="pbody">
+        <div class="sects">
+          <button class="sect"><i class="ph-fill ph-users-three"></i><span class="stxt">Amis</span><span class="count">1</span><i class="ph-fill ph-caret-right"></i></button>
+          <button class="sect"><i class="ph-fill ph-file-arrow-up"></i><span class="stxt">Importer</span><i class="ph-fill ph-caret-right"></i></button>
+          <button class="sect"><i class="ph-fill ph-cloud-arrow-down"></i><span class="stxt">Sauvegarde</span><i class="ph-fill ph-caret-right"></i></button>
+          <button class="sect"><i class="ph-fill ph-info"></i><span class="stxt">À propos</span><i class="ph-fill ph-caret-right"></i></button>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <div class="win ph-win">
+      <div class="win-h">Se déconnecter ?</div>
+      <div class="win-sub">Tes chansons restent sauvegardées en ligne.</div>
+      <div class="win-col">
+        <button class="btn btn-danger btn-full"><i class="ph-fill ph-warning"></i>Se déconnecter</button>
+        <button class="btn btn-main btn-full">Rester connecté</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Fenêtre Oui / Non · se déconnecter — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 24. Fenêtre Oui / Non · retirer un ami — téléphone -->
+<figure data-inventaire="Fenêtre Oui / Non">
+  <div class="ecran phone">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l32" data-logo></span>
+        <span class="brandname">KARAROULETTE</span>
+      </header>
+      <div class="mbody g16">
+        <div class="field"><i class="ph-fill ph-magnifying-glass"></i><span class="ph-txt">Chercher un pseudo</span></div>
+        <div class="secblock">
+          <div class="seclab">Mes amis</div>
+          <div class="srows">
+            <div class="srow">
+              <span class="av av48" data-av="chat:turquoise"></span>
+              <div class="srow-t"><div class="srow-title">Léa</div></div>
+              <button class="btn btn-sec">Ses chansons</button>
+            </div>
+            <div class="srow">
+              <span class="av av48" data-av="guitare:orange"></span>
+              <div class="srow-t"><div class="srow-title">Karim</div></div>
+              <button class="btn btn-sec">Ses chansons</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <span class="tab"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab on"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <div class="win ph-win">
+      <div class="win-h">Retirer Léa de tes amis ?</div>
+      <div class="win-sub">Tu ne verras plus ses chansons depuis ton profil.</div>
+      <div class="win-col">
+        <button class="btn btn-danger btn-full"><i class="ph-fill ph-warning"></i>Retirer</button>
+        <button class="btn btn-main btn-full">Garder</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Fenêtre Oui / Non · retirer un ami — téléphone 390×844<span class="capnote">Même fenêtre que « Supprimer cette chanson » (lot 4) : l’action dangereuse en rouge, le choix sûr en jaune.</span></figcaption>
+</figure>
+</div>
+</main>
+
+<script src="../../site/avatars.js"></script>
+<script>
+(function(){
+  var A = window.KARA_AVATARS, n = 0;
+
+  /* logo sans fond repris du bandeau de l'appli (site/index.html), identifiants lg-* uniques */
+  var LOGO = '<svg viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold-__N__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle-__N__" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle-__N__)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold-__N__)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg>';
+  document.querySelectorAll('[data-logo]').forEach(function(el, i){
+    el.innerHTML = LOGO.replace(/__N__/g, i + 1);
+  });
+
+  document.querySelectorAll('[data-av]').forEach(function(el){
+    var p = el.getAttribute('data-av').split(':');
+    n++;
+    el.innerHTML = A.svg(p[0], p[1], n);
+  });
+})();
+</script>
+</body>
+</html>

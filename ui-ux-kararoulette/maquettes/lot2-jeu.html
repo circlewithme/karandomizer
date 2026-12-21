@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lot 2 · Jeu de soirée — maquettes Kararoulette</title>
+<link rel="stylesheet" href="../tokens.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+<style>
+:root{--podium-bronze:#c8834a} /* décor du podium seulement */
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--neutral-950);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal);padding:var(--space-6) var(--space-6) var(--space-8)}
+.page-head{margin:0 0 var(--space-7)}
+.page-head h1{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--text-pc-5);color:var(--text);margin:0 0 var(--space-2)}
+.page-head p{margin:0;font-size:var(--text-pc-2);color:var(--text-muted)}
+
+.row{display:flex;flex-wrap:wrap;gap:var(--space-6);align-items:flex-start;margin-bottom:var(--space-7)}
+figure{margin:0}
+figcaption{margin-top:var(--space-3);font-size:var(--text-size-1);color:var(--text-muted)}
+.capnote{display:block;margin-top:var(--space-1)}
+
+/* ---------- cadres d'écran ---------- */
+.ecran{position:relative;overflow:hidden;background:var(--bg);color:var(--text);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-md);font-family:var(--font-body);font-weight:var(--weight-regular);line-height:var(--leading-normal)}
+.phone{width:390px;height:844px;display:flex;flex-direction:column;--f1:var(--text-size-1);--f2:var(--text-size-2);--f3:var(--text-size-3);--f4:var(--text-size-4);--f5:var(--text-size-5);--ic:var(--icon-size);--btn-h:var(--target-touch)}
+.tv{width:960px;height:540px;display:flex;flex-direction:column;--f1:var(--text-size-tv-1);--f2:var(--text-size-tv-2);--f3:var(--text-size-tv-3);--f4:var(--text-size-tv-4);--f5:var(--text-size-tv-5);--ic:var(--icon-size-tv);--btn-h:var(--target-tv)}
+.bungee{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight)}
+.grow{flex:1}
+
+/* ---------- bandeau du haut ---------- */
+.topbar{display:flex;align-items:center;gap:var(--space-3);background:var(--brand);color:var(--brand-contrast);flex:none}
+.phone .topbar{height:var(--target-tv);padding:0 var(--space-4)}
+.tv .topbar{padding:var(--space-2) var(--space-4)}
+.brandname{font-family:var(--font-heading);font-weight:400;line-height:var(--leading-tight);font-size:var(--f3);color:var(--brand-contrast)}
+.logo{display:block;flex:none}
+.logo svg{display:block;width:100%;height:100%}
+.l32{width:var(--space-6);height:var(--space-6)}
+.l40{width:var(--target-pc);height:var(--target-pc)}
+.l64{width:var(--space-8);height:var(--space-8)}
+.tvset-title{margin:0;font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:var(--leading-tight);color:var(--brand-contrast)}
+
+/* ---------- barre d'onglets téléphone ---------- */
+.tabbar{display:flex;gap:var(--space-2);background:var(--bg-subtle);border-top:var(--border-width) solid var(--border-subtle);padding:var(--space-2);flex:none}
+.tabbar .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:var(--space-1);padding:var(--space-1) 0;color:var(--text-muted);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
+.tabbar .tab i{display:inline-flex;align-items:center;justify-content:center;width:var(--target-touch);height:var(--space-6);border-radius:var(--radius-full);font-size:var(--ic);line-height:1}
+.tabbar .tab.on{color:var(--text)}
+.tabbar .tab.on i{background:var(--accent);color:var(--text-on-accent)}
+
+/* ---------- boutons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:0 var(--space-4);border:0;border-radius:var(--radius-sm);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);line-height:var(--leading-normal);text-align:center;color:var(--text);background:transparent;text-decoration:none}
+.btn i{font-size:var(--ic);line-height:1;flex:none}
+.btn-main{background:var(--bg-accent);color:var(--text-on-accent);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950))}
+.btn-sec{background:transparent;border:var(--border-width) solid var(--border-strong);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950))}
+.btn-link{background:transparent;color:var(--text-accent);text-decoration:underline;text-underline-offset:4px;padding:var(--space-2) var(--space-3);font-size:var(--f1)}
+.btn-full{display:flex;width:100%}
+
+/* le halo télé s'ajoute au relief des boutons (double anneau prune puis jaune) */
+.tv .btn-main.tv-focus{box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950)),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .btn-sec.tv-focus{box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950)),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .pick.tv-focus,.tv .jokcard.tv-focus,.tv .chtile.tv-focus{box-shadow:var(--focus-ring);transform:scale(var(--focus-scale));position:relative;z-index:1}
+
+/* ---------- avatars, pochettes, ampoules ---------- */
+.av{display:inline-flex;flex:none;border-radius:var(--radius-full);overflow:hidden}
+.av svg{display:block;width:100%;height:100%}
+.av32{width:var(--space-6);height:var(--space-6)}
+.av48{width:var(--target-touch);height:var(--target-touch)}
+.av56{width:var(--target-tv);height:var(--target-tv)}
+/* tailles d'avatar (dessin) : 64, 72, 80, 88, 96 px */
+.av64{width:var(--space-8);height:var(--space-8)}
+.av72{width:72px;height:72px}
+.av80{width:80px;height:80px}
+.av88{width:88px;height:88px}
+.av96{width:96px;height:96px}
+.cover{display:flex;align-items:center;justify-content:center;flex:none;width:var(--poc,160px);height:var(--poc,160px);background:var(--neutral-700);border-radius:var(--radius-sm);font-family:var(--font-heading);font-weight:400;line-height:1;color:var(--accent);font-size:calc(var(--poc,160px) * 0.34)}
+.cover200{--poc:200px}
+.cover .q{font-size:calc(var(--poc,160px) * 0.5);line-height:1;color:var(--accent)}
+/* cadre d'ampoules : bordure --neutral-800 de 32 px, ampoules posées dessus (générées en JS) */
+.bulbs{position:relative;display:inline-block;flex:none;padding:var(--space-6);background:var(--neutral-800);border-radius:var(--radius-sm)}
+.bulb{position:absolute;width:12px;height:12px;border-radius:var(--radius-full);background:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 70%,transparent);transform:translate(-50%,-50%)}
+.bulb.dim{background:color-mix(in srgb,var(--accent) 55%,var(--bg))}
+.tv .bulb{width:16px;height:16px}
+
+/* ---------- pastilles, tuiles, cartes ---------- */
+.pill{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;height:var(--space-7);padding:0 var(--space-4);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);font-size:var(--f1);font-weight:var(--weight-strong);color:var(--text-muted);white-space:nowrap}
+.pill i{font-size:var(--ic);line-height:1}
+.tv .pill{height:var(--target-tv);padding:0 var(--space-5)}
+.pill.soft{background:var(--accent-soft);border-color:transparent;color:var(--text)}
+.pill.soft i{color:var(--accent)}
+.pill.avpill{padding:var(--space-1) var(--space-4) var(--space-1) var(--space-3);font-size:var(--f2);color:var(--text)}
+
+.tile{display:flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--btn-h);padding:var(--space-2) var(--space-3);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.tile i{font-size:var(--ic);line-height:1}
+.tile.on{background:var(--bg-accent);border-color:var(--bg-accent);color:var(--text-on-accent)}
+
+.pickrow{display:flex;justify-content:center;gap:var(--space-6)}
+.pick{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:var(--space-2);padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.pick i{font-size:var(--ic);line-height:1}
+.pico{display:inline-flex;align-items:center;justify-content:center;width:var(--space-8);height:var(--space-8);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text-muted);font-size:var(--ic)}
+
+/* ---------- annonces plein écran (télé) ---------- */
+.anno{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
+.gift .pill{margin-bottom:var(--space-2)}
+.gift-ico{font-size:96px;line-height:1;color:var(--accent)}
+.gift-title{font-size:var(--f5);margin-top:var(--space-4);margin-bottom:var(--space-2)}
+.gift-text{margin:0 0 var(--space-6);font-size:var(--f2);line-height:var(--leading-tight);max-width:800px;text-wrap:balance}
+.ask{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight);margin-bottom:var(--space-5)}
+.blind-title{font-size:var(--f5);margin-bottom:var(--space-5)}
+.blind .pill{margin-bottom:var(--space-6)}
+.blind-q{font-size:var(--f2);font-weight:var(--weight-strong);margin-bottom:var(--space-5)}
+.wave i{animation:wave var(--duration-show) ease-in-out infinite alternate}
+@keyframes wave{from{opacity:1}to{opacity:.35}}
+
+/* ---------- fond assombri, feuilles, fenêtres ---------- */
+.behind{position:absolute;inset:0;display:flex;flex-direction:column}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--neutral-950) 65%,transparent)}
+.win{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg-elevated);box-shadow:var(--shadow-floating);border-radius:var(--radius-lg);display:flex;flex-direction:column;align-items:center;gap:var(--space-5);padding:var(--space-6) var(--space-6) calc(var(--space-6) + var(--space-2));text-align:center}
+.tv-win{width:640px}
+.ph-win{left:var(--space-5);right:var(--space-5);transform:translateY(-50%);gap:var(--space-4);padding:var(--space-5)}
+.defi-text{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.win-sub{font-size:var(--f1);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
+.win-h{font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.win-row{display:flex;align-items:center;justify-content:center;gap:var(--space-5);margin-top:var(--space-4)}
+.ph-win .pill{font-size:var(--f2)}
+
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--bg-elevated);border-radius:var(--radius-lg) var(--radius-lg) 0 0;box-shadow:var(--shadow-floating);display:flex;flex-direction:column;overflow:hidden}
+.handle{width:var(--space-6);height:var(--space-1);border-radius:var(--radius-full);background:var(--border-strong);margin:var(--space-3) auto var(--space-2);flex:none}
+.sheet-title{margin:0;padding:0 var(--space-4) var(--space-2);font-size:var(--f4);font-weight:var(--weight-strong);line-height:var(--leading-normal);flex:none}
+.sheet-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:var(--space-3);padding:var(--space-2) var(--space-4) var(--space-4);overflow:hidden}
+.sheet-foot{flex:none;padding:var(--space-4);background:var(--bg-subtle);border-top:var(--border-width) solid var(--border-subtle)}
+
+/* ---------- résultat (derrière et chanson mystère) ---------- */
+.tagpill{display:inline-flex;align-items:center;gap:var(--space-2);flex:none;height:var(--target-pc);padding:0 var(--space-3);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-full);font-size:var(--f2);font-weight:var(--weight-strong);white-space:nowrap}
+.tagpill.has-av{padding:var(--space-1) var(--space-3) var(--space-1) var(--space-1)}
+.res-p{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding:var(--space-4)}
+.res-p.myst{justify-content:center}
+.rest{display:flex;flex-direction:column;align-items:center;gap:var(--space-2)}
+.res-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight);text-align:center}
+.res-artist{font-size:var(--f2);color:var(--text-muted);text-align:center}
+.hintline{font-size:var(--f1);color:var(--text-muted);text-align:center}
+.row2{display:flex;gap:var(--space-2);width:100%}
+.row2 .btn{flex:1;min-width:0;padding:0 var(--space-2);gap:var(--space-1);white-space:nowrap}
+.count{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--space-5);height:var(--space-5);border-radius:var(--radius-full);background:var(--accent);color:var(--text-on-accent);font-size:var(--f1);font-weight:var(--weight-strong);line-height:1}
+
+/* résultat télé derrière la carte défi (sans ampoules) */
+.tvres-behind{position:absolute;inset:0;display:flex;align-items:center;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
+.tvb-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-3)}
+.tvb-title{font-size:var(--f5);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.tvb-artist{font-size:var(--f2);color:var(--text-muted)}
+.tvb-btns{display:flex;gap:var(--space-5);align-items:center;margin-top:var(--space-1)}
+.tvb-btns .btn{font-size:var(--f1);min-height:var(--target-tv)}
+.tv .count{width:var(--space-6);height:var(--space-6)}
+
+/* réglages télé derrière la fenêtre Oui / Non */
+.tvbd{flex:1;min-height:0;display:flex;gap:var(--space-6);padding:var(--space-5) var(--layout-tv-safe)}
+.tvbd-col{flex:1;display:flex;flex-direction:column;justify-content:center;gap:var(--space-5)}
+.bd-lab{font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.bd-avs{display:flex;gap:var(--space-5)}
+.bd-tiles{display:flex;gap:var(--space-5)}
+.bd-tiles .tile{min-height:var(--target-tv);padding:0 var(--space-4);font-size:var(--f1)}
+
+/* ---------- roue de la fortune (téléphone) ---------- */
+.annop{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);padding:var(--space-7) var(--space-5);text-align:center}
+.ann-title{font-size:var(--f5)}
+.ann-ico{font-size:80px;line-height:1;color:var(--accent);margin-top:var(--space-2)}
+.ann-text{margin:0;font-size:var(--f2);line-height:var(--leading-normal)}
+.annop .ask{margin:var(--space-3) 0 0;font-size:var(--f2)}
+.tgts{display:flex;flex-direction:column;gap:var(--space-3);width:100%;max-width:340px;margin-top:var(--space-3)}
+.tgt{display:flex;align-items:center;gap:var(--space-3);width:100%;min-height:var(--target-tv);padding:0 var(--space-4);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);box-shadow:0 var(--relief) 0 color-mix(in srgb,var(--border-strong) 60%,var(--neutral-950));font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--f2);text-align:left}
+.tjk{margin-left:auto;display:inline-flex;align-items:center;gap:var(--space-1);font-weight:var(--weight-regular);font-size:var(--f1);color:var(--text-muted)}
+.tjk i{font-size:1em;line-height:1}
+.hint-p{font-size:var(--f1);color:var(--text-muted);text-align:center}
+
+.fortune{padding:var(--space-7) var(--space-5) var(--space-6);gap:var(--space-4)}
+.fortune .fwheel{margin:auto 0}
+.fwheel{position:relative;width:300px;height:300px;flex:none}
+.fwheel > svg{display:block;width:300px;height:300px}
+.fwheel .s0,.fwheel .s4{fill:var(--neutral-700)}
+.fwheel .s1{fill:var(--neutral-600)}
+.fwheel .s2{fill:var(--accent)}
+.fwheel .s3{fill:var(--accent-soft)}
+.fwheel .fwline{fill:none;stroke:var(--accent);stroke-width:3px}
+.fwheel .fwrim{fill:none;stroke:var(--accent);stroke-width:4px}
+.fwheel .fwhub{fill:var(--bg)}
+.fw-ptr{position:absolute;top:calc(var(--space-2) * -1);left:50%;transform:translateX(-50%);width:var(--space-6);height:var(--space-5);background:var(--accent);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 2px 0 color-mix(in srgb,var(--accent) 60%,var(--neutral-950)));z-index:2}
+.fw-hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--target-pc);height:var(--target-pc)}
+.wflab{position:absolute;transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:var(--space-1);font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--text);white-space:nowrap;z-index:1}
+.wflab.on{color:var(--text-on-accent)}
+.wflab i{font-size:var(--f3);line-height:1}
+
+/* ---------- jokers ---------- */
+.jc{display:flex;align-items:center;gap:var(--space-3);padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg)}
+.jc-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-full);background:var(--accent-soft);color:var(--accent);font-size:var(--space-6);line-height:1}
+.jc-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:var(--space-2)}
+.jname{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-normal)}
+.jhelp{font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
+.jc .btn{padding:0 var(--space-4)}
+.credit{font-size:var(--f1);color:var(--text-muted)}
+
+.jokertv{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-6);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center}
+.jv-title{margin:0;font-size:var(--f3)}
+.jv-cards{display:flex;gap:var(--space-5)}
+.jokcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-3);width:260px;height:260px;padding:var(--space-5) var(--space-4);border-radius:var(--radius-sm);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);text-align:center}
+.jokcard > i{font-size:var(--space-8);line-height:1;color:var(--accent)}
+.jv-name{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.jv-help{font-size:var(--f1);color:var(--text-muted);line-height:var(--leading-normal)}
+.jv-hint{font-size:var(--f1);color:var(--text-muted)}
+
+/* ---------- au choix (télé) ---------- */
+.choix{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(var(--space-6) + var(--space-2));padding:var(--layout-tv-safe-y) var(--layout-tv-safe)}
+.ch-title{margin:0;font-size:var(--f3)}
+.ch-row{display:flex;align-items:stretch;gap:var(--space-6)}
+.chtile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--space-3);width:230px;padding:var(--space-4);border-radius:var(--radius-sm);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);text-align:center}
+.ch-name{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.ch-art{font-size:var(--f1);color:var(--text-muted)}
+
+/* ---------- points gagnés ---------- */
+.pts{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--layout-tv-safe-y) var(--space-6)}
+.pts-col{position:relative;z-index:1;width:100%;max-width:480px;display:flex;flex-direction:column;align-items:center;gap:var(--space-3)}
+.pts-name{font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+/* chiffre du gain : le plus grand texte de l'écran (moment fort), deux fois la taille du grand titre */
+.pts-big{font-family:var(--font-heading);font-weight:400;font-size:calc(var(--text-size-tv-5) * 2);line-height:1;color:var(--accent)}
+.phone .pts-big{font-size:calc(var(--text-size-5) * 2)}
+.pts-rows{display:flex;flex-direction:column;gap:var(--space-2);align-self:stretch}
+.pts-row{display:flex;align-items:center;gap:var(--space-4);font-size:var(--f2);font-weight:var(--weight-strong);line-height:var(--leading-tight)}
+.pts-row i{font-size:var(--ic);line-height:1;color:var(--accent);flex:none}
+.pts-row span{flex:1}
+.pts-row b{font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--accent)}
+.phone.pts .pts-col{max-width:none;gap:var(--space-3)}
+
+/* confettis statiques (décor) */
+.confetti{position:absolute;z-index:0;border-radius:2px}
+.confetti.round{border-radius:var(--radius-full)}
+.c-a{background:var(--accent)}
+.c-b{background:var(--brand)}
+.c-c{background:var(--state-info)}
+.c-d{background:var(--state-success)}
+
+/* ---------- podium ---------- */
+/* ---------- podium : gagnants posés sur leur marche (la marche ne porte que la médaille) ---------- */
+.podium{display:flex;flex-direction:column;align-items:center;padding:var(--layout-tv-safe-y) var(--layout-tv-safe) calc(var(--space-6) + var(--space-2))}
+.pod-title{margin:0;font-size:var(--f4);line-height:var(--leading-tight)}
+.pod-row{display:flex;align-items:flex-end;justify-content:center;gap:var(--space-2);position:relative;z-index:1;margin-top:var(--space-6)}
+.pod-col{display:flex;flex-direction:column;align-items:center}
+.pod-av{position:relative;display:inline-flex;flex:none}
+.pod-crown{position:absolute;top:calc(var(--space-2) * -1);right:calc(var(--space-2) * -1);font-size:var(--ic);line-height:1;color:var(--accent)}
+.step-name{margin-top:var(--space-2);font-size:var(--f1);font-weight:var(--weight-strong);line-height:var(--leading-normal);text-align:center}
+.step-pts{margin-top:var(--space-1);font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;color:var(--accent)}
+.pod-col > .step,.pod-col > .bulbs{margin-top:var(--space-4)}
+.step{position:relative;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;background:var(--bg-elevated);border-radius:var(--radius-sm) var(--radius-sm) 0 0;padding-top:var(--space-4)}
+.step.s1{width:240px;height:88px}
+.step.s2{width:240px;height:96px;box-shadow:inset 0 var(--space-1) 0 var(--neutral-200)}
+.step.s3{width:240px;height:64px;padding-top:0;align-items:center;box-shadow:inset 0 var(--space-1) 0 var(--podium-bronze)}
+.step-medal{display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);border-radius:var(--radius-full);font-family:var(--font-heading);font-weight:400;font-size:var(--f3);line-height:1;background:var(--accent);color:var(--text-on-accent)}
+.s2 .step-medal{background:var(--neutral-200);color:var(--neutral-900)}
+.s3 .step-medal{background:var(--podium-bronze);color:var(--neutral-950)}
+.step.s3 .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f1)}
+.bulbs.sm{padding:var(--space-5)}
+.bulbs.sm .bulb{width:12px;height:12px}
+.podium .btn-main{font-size:var(--f1);padding:0 var(--space-6);margin-top:calc(var(--space-6) + var(--space-1))}
+
+/* podium téléphone */
+.phone.podium{align-items:stretch;padding:var(--space-5) var(--space-4) var(--space-4)}
+.pod-center{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.phone .pod-row{gap:var(--space-2);margin-top:var(--space-7)}
+.phone .step.s1{width:92px;height:116px}
+.phone .step.s2{width:92px;height:130px}
+.phone .step.s3{width:92px;height:90px}
+.phone .step-name{font-size:var(--f2)}
+.phone .step-pts{font-size:var(--f3)}
+.phone .step-medal,.phone .step.s3 .step-medal{width:var(--target-pc);height:var(--target-pc);font-size:var(--f3)}
+.phone .step.s3{padding-top:var(--space-4);align-items:flex-start}
+.phone.podium .btn-main{width:100%;min-height:var(--target-touch);font-size:var(--f2);margin-top:0}
+
+/* ---------- correctifs espacement téléphone (ne touchent pas la télé) ---------- */
+.phone .pod-crown{top:calc(var(--space-6) * -1);right:auto;left:50%;transform:translateX(-50%)}
+.phone .step-pts{margin-top:var(--space-2)}
+.phone .row2{flex-direction:column}
+.phone .row2 .btn{flex:none;width:100%;padding:0 var(--space-4);gap:var(--space-2)}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>Lot 2 · Jeu de soirée</h1>
+  <p>Mode Show (et Délire) avec Léa, Karim et toi.</p>
+</header>
+
+<main>
+<!-- 1. Carte défi — télé -->
+<div class="row">
+<figure data-inventaire="Carte défi">
+  <div class="ecran tv">
+    <div class="behind">
+      <div class="tvres-behind">
+        <div class="cover cover200">A</div>
+        <div class="tvb-col">
+          <span class="tagpill has-av"><span class="av av48" data-av="chat:turquoise"></span>C'est à toi, Léa !</span>
+          <div class="tvb-title">Africa</div>
+          <div class="tvb-artist">Toto</div>
+          <div class="tvb-btns">
+            <button class="btn btn-main"><i class="ph-fill ph-play"></i>Lancer la vidéo</button>
+            <button class="btn btn-sec"><i class="ph-fill ph-cards"></i>Jokers<span class="count">2</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <div class="win tv-win">
+      <span class="pill soft"><i class="ph-fill ph-star"></i>Défi Scène</span>
+      <div class="defi-text">Fais chanter le refrain au public.</div>
+      <span class="pill soft"><i class="ph-fill ph-trophy"></i>+10 points et un joker</span>
+      <div class="win-row">
+        <button class="btn btn-main tv-focus"><i class="ph-fill ph-play"></i>C'est parti</button>
+        <button class="btn btn-sec"><i class="ph-fill ph-shield"></i>Bouclier</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Carte défi — télé 960×540<span class="capnote">S'ouvre après « Lancer la vidéo ». Retour = revenir au résultat.</span></figcaption>
+</figure>
+</div>
+
+<!-- 2. Carte défi — téléphone, mode Délire -->
+<div class="row">
+<figure data-inventaire="Carte défi">
+  <div class="ecran phone">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l32" data-logo></span>
+        <span class="brandname">KARAROULETTE</span>
+      </header>
+      <div class="res-p">
+        <span class="tagpill has-av"><span class="av av32" data-av="chat:turquoise"></span>C'est à toi, Léa !</span>
+        <div class="cover cover200">A</div>
+        <div class="rest"><div class="res-title">Africa</div><div class="res-artist">Toto</div></div>
+        <button class="btn btn-main btn-full"><i class="ph-fill ph-play"></i>Lancer la vidéo</button>
+        <div class="row2">
+          <button class="btn btn-sec"><i class="ph-fill ph-cards"></i>Jokers<span class="count">2</span></button>
+          <button class="btn btn-sec"><i class="ph-fill ph-skip-forward"></i>Passer son tour</button>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <span class="tab on"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <div class="win ph-win">
+      <span class="pill soft"><i class="ph-fill ph-smiley-wink"></i>Défi Délire</span>
+      <div class="defi-text">Chante comme un robot.</div>
+      <span class="pill soft"><i class="ph-fill ph-trophy"></i>+10 points et un joker</span>
+      <button class="btn btn-main btn-full">C'est parti</button>
+    </div>
+  </div>
+  <figcaption>Carte défi (mode Délire) — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 3. Rebondissement · Le cadeau — télé -->
+<div class="row">
+<figure data-inventaire="Rebondissements">
+  <div class="ecran tv">
+    <div class="anno gift">
+      <span class="pill">Rebondissement</span>
+      <i class="ph-fill ph-gift gift-ico"></i>
+      <div class="bungee gift-title">LE CADEAU</div>
+      <div class="gift-text">Léa offre sa chanson à quelqu'un : +10 s'il la chante.</div>
+      <div class="ask" data-audit-label>À qui ?</div>
+      <div class="pickrow">
+        <button class="pick tv-focus"><span class="av av64" data-av="guitare:orange"></span>Karim</button>
+        <button class="pick"><span class="av av64" data-av="micro:magenta"></span>Toi</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Rebondissement · Le cadeau — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 4. Rebondissement · Blind test — télé -->
+<div class="row">
+<figure data-inventaire="Rebondissements">
+  <div class="ecran tv">
+    <div class="anno blind">
+      <div class="bungee blind-title">BLIND TEST</div>
+      <span class="pill wave"><i class="ph-fill ph-waveform"></i>Extrait de 10 s en cours</span>
+      <div class="blind-q" data-audit-label>Qui a trouvé le titre ?</div>
+      <div class="pickrow">
+        <button class="pick tv-focus"><span class="av av64" data-av="chat:turquoise"></span>Léa</button>
+        <button class="pick"><span class="av av64" data-av="guitare:orange"></span>Karim</button>
+        <button class="pick"><span class="av av64" data-av="micro:magenta"></span>Toi</button>
+        <button class="pick"><span class="pico"><i class="ph-fill ph-x-circle"></i></span>Personne</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Rebondissement · Blind test — télé 960×540<span class="capnote">Le gagnant gagne +5. Ensuite Léa chante normalement.</span></figcaption>
+</figure>
+</div>
+
+<!-- 5 et 6. Roue de la fortune + Chanson mystère — téléphone -->
+<div class="row">
+<figure data-inventaire="Rebondissements">
+  <div class="ecran phone">
+    <div class="annop fortune">
+      <div class="ann-title bungee">ROUE DE LA FORTUNE</div>
+      <div class="fwheel" id="fwheel">
+        <div class="fw-ptr"></div>
+        <span class="logo fw-hub" data-logo></span>
+      </div>
+      <span class="pill avpill"><span class="av av32" data-av="guitare:orange"></span>Karim tente sa chance</span>
+      <div class="hint-p">Touche l'écran pour passer</div>
+    </div>
+  </div>
+  <figcaption>Rebondissement · Roue de la fortune — téléphone 390×844</figcaption>
+</figure>
+
+<!-- 6. Rebondissement · Chanson mystère — téléphone -->
+<figure data-inventaire="Rebondissements">
+  <div class="ecran phone">
+    <header class="topbar">
+      <span class="logo l32" data-logo></span>
+      <span class="brandname">KARAROULETTE</span>
+    </header>
+    <div class="res-p myst">
+      <span class="tagpill">À toi de chanter !</span>
+      <div class="bulbs"><div class="cover cover200"><i class="ph-fill ph-question q"></i></div></div>
+      <div class="rest">
+        <div class="res-title">Chanson mystère</div>
+        <div class="hintline">Le titre apparaît au lancement de la vidéo.</div>
+      </div>
+      <button class="btn btn-main btn-full"><i class="ph-fill ph-play"></i>Lancer la vidéo</button>
+      <div class="row2">
+        <button class="btn btn-sec"><i class="ph-fill ph-cards"></i>Jokers<span class="count">1</span></button>
+        <button class="btn btn-sec"><i class="ph-fill ph-skip-forward"></i>Passer son tour</button>
+      </div>
+    </div>
+    <nav class="tabbar">
+      <span class="tab on"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+      <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+      <span class="tab"><i class="ph-fill ph-user-circle"></i>Profil</span>
+    </nav>
+  </div>
+  <figcaption>Rebondissement · Chanson mystère — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 7 et 8. Vol de joker + Jokers — téléphone -->
+<div class="row">
+<figure data-inventaire="Rebondissements">
+  <div class="ecran phone">
+    <div class="annop">
+      <span class="pill">Rebondissement</span>
+      <i class="ph-fill ph-hand-grabbing ann-ico"></i>
+      <div class="ann-title bungee">VOL DE JOKER</div>
+      <div class="ann-text">Karim prend un joker à quelqu'un.</div>
+      <div class="ask">À qui ?</div>
+      <div class="tgts">
+        <button class="tgt"><span class="av av32" data-av="chat:turquoise"></span><span>Léa</span><span class="tjk"><i class="ph-fill ph-cards"></i>2 jokers</span></button>
+        <button class="tgt"><span class="av av32" data-av="micro:magenta"></span><span>Toi</span><span class="tjk"><i class="ph-fill ph-cards"></i>1 joker</span></button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Rebondissement · Vol de joker — téléphone 390×844<span class="capnote">Même modèle d'annonce pour Relais et Tous en chœur.</span></figcaption>
+</figure>
+
+<!-- 8. Jokers — téléphone -->
+<figure data-inventaire="Jokers">
+  <div class="ecran phone">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l32" data-logo></span>
+        <span class="brandname">KARAROULETTE</span>
+      </header>
+      <div class="res-p">
+        <span class="tagpill has-av"><span class="av av32" data-av="chat:turquoise"></span>C'est à toi, Léa !</span>
+        <div class="cover cover200">A</div>
+        <div class="rest"><div class="res-title">Africa</div><div class="res-artist">Toto</div></div>
+        <button class="btn btn-main btn-full"><i class="ph-fill ph-play"></i>Lancer la vidéo</button>
+        <div class="row2">
+          <button class="btn btn-sec"><i class="ph-fill ph-cards"></i>Jokers<span class="count">2</span></button>
+          <button class="btn btn-sec"><i class="ph-fill ph-skip-forward"></i>Passer son tour</button>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <span class="tab on"><i class="ph-fill ph-dice-five"></i>Tirage</span>
+        <span class="tab"><i class="ph-fill ph-music-notes"></i>Mes chansons</span>
+        <span class="tab"><i class="ph-fill ph-user-circle"></i>Profil</span>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <section class="sheet">
+      <div class="handle"></div>
+      <h2 class="sheet-title">Tes jokers · Léa</h2>
+      <div class="sheet-body">
+        <div class="jc">
+          <span class="jc-ico"><i class="ph-fill ph-shuffle"></i></span>
+          <div class="jc-txt"><div class="jname">Autre chanson</div><div class="jhelp">Tire une autre chanson</div></div>
+          <button class="btn btn-sec">Utiliser</button>
+        </div>
+        <div class="jc">
+          <span class="jc-ico"><i class="ph-fill ph-hand-pointing"></i></span>
+          <div class="jc-txt"><div class="jname">Au choix</div><div class="jhelp">Choisis parmi 3 chansons</div></div>
+          <button class="btn btn-sec">Utiliser</button>
+        </div>
+        <div class="credit">3 jokers au maximum</div>
+      </div>
+      <div class="sheet-foot">
+        <button class="btn btn-sec btn-full">Fermer</button>
+      </div>
+    </section>
+  </div>
+  <figcaption>Jokers — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 9. Jokers — télé -->
+<div class="row">
+<figure data-inventaire="Jokers">
+  <div class="ecran tv jokertv">
+    <h2 class="jv-title bungee">Tes jokers · Léa</h2>
+    <div class="jv-cards">
+      <div class="jokcard tv-focus">
+        <i class="ph-fill ph-shuffle"></i>
+        <div class="jv-name">Autre chanson</div>
+        <div class="jv-help">Tire une autre chanson</div>
+      </div>
+      <div class="jokcard">
+        <i class="ph-fill ph-hand-pointing"></i>
+        <div class="jv-name">Au choix</div>
+        <div class="jv-help">Choisis parmi 3 chansons</div>
+      </div>
+      <div class="jokcard">
+        <i class="ph-fill ph-shield"></i>
+        <div class="jv-name">Bouclier</div>
+        <div class="jv-help">Refuse un défi sans perdre de points</div>
+      </div>
+    </div>
+    <div class="jv-hint">OK pour utiliser · Retour pour fermer</div>
+  </div>
+  <figcaption>Jokers — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 10. Au choix — télé -->
+<div class="row">
+<figure data-inventaire="Jokers">
+  <div class="ecran tv">
+    <div class="choix">
+      <h2 class="ch-title bungee">Au choix : prends ta chanson</h2>
+      <div class="ch-row">
+        <div class="chtile tv-focus">
+          <div class="cover">A</div>
+          <div class="ch-name">Africa</div>
+          <div class="ch-art">Toto</div>
+        </div>
+        <div class="chtile">
+          <div class="cover">A</div>
+          <div class="ch-name">Alexandrie Alexandra</div>
+          <div class="ch-art">Claude François</div>
+        </div>
+        <div class="chtile">
+          <div class="cover">H</div>
+          <div class="ch-name">Halo</div>
+          <div class="ch-art">Beyoncé</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <figcaption>Au choix — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 11. Points gagnés — télé -->
+<div class="row">
+<figure data-inventaire="Points gagnés">
+  <div class="ecran tv pts">
+    <span class="confetti c-a" style="left:3%;top:8%;width:14px;height:14px;transform:rotate(18deg)"></span>
+    <span class="confetti c-b round" style="left:10%;top:26%;width:12px;height:12px"></span>
+    <span class="confetti c-c" style="left:17%;top:50%;width:18px;height:8px;transform:rotate(-24deg)"></span>
+    <span class="confetti c-d round" style="left:5%;top:66%;width:12px;height:12px"></span>
+    <span class="confetti c-a round" style="left:14%;top:84%;width:12px;height:12px"></span>
+    <span class="confetti c-d" style="left:21%;top:14%;width:14px;height:8px;transform:rotate(22deg)"></span>
+    <span class="confetti c-a" style="left:80%;top:6%;width:12px;height:16px;transform:rotate(32deg)"></span>
+    <span class="confetti c-b round" style="left:88%;top:20%;width:12px;height:12px"></span>
+    <span class="confetti c-c round" style="left:94%;top:40%;width:10px;height:10px"></span>
+    <span class="confetti c-d" style="left:82%;top:58%;width:16px;height:8px;transform:rotate(-16deg)"></span>
+    <span class="confetti c-a round" style="left:90%;top:76%;width:12px;height:12px"></span>
+    <span class="confetti c-b" style="left:79%;top:88%;width:12px;height:16px;transform:rotate(-28deg)"></span>
+    <div class="pts-col">
+      <span class="av av96" data-av="chat:turquoise"></span>
+      <div class="pts-name">Léa</div>
+      <div class="pts-big">+25</div>
+      <div class="pts-rows">
+        <div class="pts-row"><i class="ph-fill ph-microphone-stage"></i><span>Chantée</span><b>+10</b></div>
+        <div class="pts-row"><i class="ph-fill ph-star"></i><span>Défi réussi</span><b>+10</b></div>
+        <div class="pts-row"><i class="ph-fill ph-compass"></i><span>Découverte</span><b>+5</b></div>
+      </div>
+      <span class="pill soft"><i class="ph-fill ph-shield"></i>Nouveau joker : Bouclier</span>
+    </div>
+  </div>
+  <figcaption>Points gagnés — télé 960×540<span class="capnote">S'affiche à la fin de la vidéo, puis retour tout seul au Tirage (classement à jour).</span></figcaption>
+</figure>
+</div>
+
+<!-- 12. Points gagnés — téléphone -->
+<div class="row">
+<figure data-inventaire="Points gagnés">
+  <div class="ecran phone pts">
+    <span class="confetti c-a" style="left:8%;top:4%;width:12px;height:12px;transform:rotate(18deg)"></span>
+    <span class="confetti c-b round" style="left:26%;top:8%;width:10px;height:10px"></span>
+    <span class="confetti c-c" style="left:58%;top:4%;width:14px;height:8px;transform:rotate(-24deg)"></span>
+    <span class="confetti c-d round" style="left:80%;top:8%;width:10px;height:10px"></span>
+    <span class="confetti c-a" style="left:90%;top:4%;width:10px;height:14px;transform:rotate(32deg)"></span>
+    <span class="confetti c-d" style="left:10%;top:78%;width:12px;height:8px;transform:rotate(22deg)"></span>
+    <span class="confetti c-c round" style="left:84%;top:80%;width:10px;height:10px"></span>
+    <div class="pts-col">
+      <span class="av av96" data-av="chat:turquoise"></span>
+      <div class="pts-name">Léa</div>
+      <div class="pts-big">+25</div>
+      <div class="pts-rows">
+        <div class="pts-row"><i class="ph-fill ph-microphone-stage"></i><span>Chantée</span><b>+10</b></div>
+        <div class="pts-row"><i class="ph-fill ph-star"></i><span>Défi réussi</span><b>+10</b></div>
+        <div class="pts-row"><i class="ph-fill ph-compass"></i><span>Découverte</span><b>+5</b></div>
+      </div>
+      <span class="pill soft"><i class="ph-fill ph-shield"></i>Nouveau joker : Bouclier</span>
+    </div>
+  </div>
+  <figcaption>Points gagnés — téléphone 390×844</figcaption>
+</figure>
+</div>
+
+<!-- 13. Fenêtre Oui / Non — télé -->
+<div class="row">
+<figure data-inventaire="Fenêtre Oui / Non" data-inventaire-2="Terminer la soirée et podium">
+  <div class="ecran tv">
+    <div class="behind">
+      <header class="topbar">
+        <span class="logo l40" data-logo></span>
+        <span class="tvset-title">Réglages du tirage</span>
+      </header>
+      <div class="tvbd">
+        <div class="tvbd-col">
+          <div class="bd-lab">Qui chante ?</div>
+          <div class="bd-avs">
+            <span class="av av56" data-av="chat:turquoise"></span>
+            <span class="av av56" data-av="guitare:orange"></span>
+            <span class="av av56" data-av="micro:magenta"></span>
+          </div>
+          <div class="bd-lab">Chansons</div>
+          <div class="bd-tiles"><span class="tile on">Mes chansons</span><span class="tile">Playlists</span></div>
+        </div>
+        <div class="tvbd-col">
+          <div class="bd-lab">Ambiance</div>
+          <div class="bd-tiles"><span class="tile on">Au hasard</span><span class="tile">Ça danse</span></div>
+          <div class="bd-lab">Mode de soirée</div>
+          <div class="bd-tiles"><span class="tile">Tranquille</span><span class="tile on">Show</span><span class="tile">Délire</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="scrim"></div>
+    <div class="win tv-win">
+      <div class="win-h">Terminer la soirée ?</div>
+      <div class="win-sub">Les points et les jokers seront remis à zéro.</div>
+      <div class="win-row">
+        <button class="btn btn-sec tv-focus">Non, continuer</button>
+        <button class="btn btn-main">Oui, terminer</button>
+      </div>
+    </div>
+  </div>
+  <figcaption>Fenêtre Oui / Non — télé 960×540<span class="capnote">Retour = Non. Même fenêtre pour supprimer une chanson ou se déconnecter.</span></figcaption>
+</figure>
+</div>
+
+<!-- 14. Podium — télé -->
+<div class="row">
+<figure data-inventaire="Terminer la soirée et podium">
+  <div class="ecran tv podium">
+    <span class="confetti c-a" style="left:3%;top:8%;width:14px;height:14px;transform:rotate(18deg)"></span>
+    <span class="confetti c-b round" style="left:5%;top:30%;width:12px;height:12px"></span>
+    <span class="confetti c-c" style="left:2%;top:52%;width:16px;height:8px;transform:rotate(-24deg)"></span>
+    <span class="confetti c-d round" style="left:4%;top:74%;width:12px;height:12px"></span>
+    <span class="confetti c-a round" style="left:3%;top:90%;width:10px;height:10px"></span>
+    <span class="confetti c-a" style="left:94%;top:10%;width:12px;height:16px;transform:rotate(32deg)"></span>
+    <span class="confetti c-b round" style="left:93%;top:32%;width:12px;height:12px"></span>
+    <span class="confetti c-d" style="left:95%;top:56%;width:12px;height:8px;transform:rotate(-16deg)"></span>
+    <span class="confetti c-c round" style="left:94%;top:74%;width:10px;height:10px"></span>
+    <span class="confetti c-a round" style="left:96%;top:90%;width:10px;height:10px"></span>
+    <h2 class="pod-title bungee">PODIUM</h2>
+    <div class="pod-row">
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av64" data-av="micro:magenta"></span></span>
+        <div class="step-name">Toi</div>
+        <div class="step-pts" data-audit-ignore>70</div>
+        <div class="step s2"><span class="step-medal">2</span></div>
+      </div>
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av72" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown" data-audit-ignore></i></span>
+        <div class="step-name">Léa</div>
+        <div class="step-pts" data-audit-ignore>85</div>
+        <div class="bulbs sm"><div class="step s1"><span class="step-medal">1</span></div></div>
+      </div>
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
+        <div class="step-name">Karim</div>
+        <div class="step-pts" data-audit-ignore>55</div>
+        <div class="step s3"><span class="step-medal">3</span></div>
+      </div>
+    </div>
+    <button class="btn btn-main tv-focus">Nouvelle soirée</button>
+  </div>
+  <figcaption>Podium — télé 960×540</figcaption>
+</figure>
+</div>
+
+<!-- 15. Podium — téléphone -->
+<div class="row">
+<figure data-inventaire="Terminer la soirée et podium">
+  <div class="ecran phone podium">
+    <span class="confetti c-a" style="left:8%;top:4%;width:12px;height:12px;transform:rotate(18deg)"></span>
+    <span class="confetti c-b round" style="left:26%;top:8%;width:10px;height:10px"></span>
+    <span class="confetti c-c" style="left:60%;top:4%;width:14px;height:8px;transform:rotate(-24deg)"></span>
+    <span class="confetti c-d round" style="left:78%;top:8%;width:10px;height:10px"></span>
+    <span class="confetti c-a" style="left:90%;top:4%;width:10px;height:14px;transform:rotate(32deg)"></span>
+    <span class="confetti c-d round" style="left:10%;top:78%;width:10px;height:10px"></span>
+    <span class="confetti c-c" style="left:86%;top:82%;width:14px;height:8px;transform:rotate(22deg)"></span>
+    <div class="pod-center">
+    <h2 class="pod-title bungee">PODIUM</h2>
+    <div class="pod-row">
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av72" data-av="micro:magenta"></span></span>
+        <div class="step-name">Toi</div>
+        <div class="step-pts">70</div>
+        <div class="step s2"><span class="step-medal">2</span></div>
+      </div>
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av88" data-av="chat:turquoise"></span><i class="ph-fill ph-crown pod-crown"></i></span>
+        <div class="step-name">Léa</div>
+        <div class="step-pts">85</div>
+        <div class="bulbs"><div class="step s1"><span class="step-medal">1</span></div></div>
+      </div>
+      <div class="pod-col">
+        <span class="pod-av"><span class="av av56" data-av="guitare:orange"></span></span>
+        <div class="step-name">Karim</div>
+        <div class="step-pts">55</div>
+        <div class="step s3"><span class="step-medal">3</span></div>
+      </div>
+    </div>
+    </div>
+    <button class="btn btn-main">Nouvelle soirée</button>
+  </div>
+  <figcaption>Podium — téléphone 390×844</figcaption>
+</figure>
+</div>
+</main>
+
+<script src="../../site/avatars.js"></script>
+<script>
+(function(){
+  var A = window.KARA_AVATARS, n = 0;
+
+  /* logo sans fond repris du bandeau de l'appli (site/index.html), identifiants lg-* uniques */
+  var LOGO = '<svg viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold-__N__" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle-__N__" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle-__N__)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold-__N__)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg>';
+  document.querySelectorAll('[data-logo]').forEach(function(el, i){
+    el.innerHTML = LOGO.replace(/__N__/g, i + 1);
+  });
+
+  document.querySelectorAll('[data-av]').forEach(function(el){
+    var p = el.getAttribute('data-av').split(':');
+    n++;
+    el.innerHTML = A.svg(p[0], p[1], n);
+  });
+
+  /* cadre d'ampoules : ampoules posées sur la bordure de 32 px, une à chaque coin (rectangle) */
+  document.querySelectorAll('.bulbs').forEach(function(b){
+    var inner = b.firstElementChild;
+    if (!inner) return;
+    var pad = parseFloat(getComputedStyle(b).paddingLeft) || 32;
+    var d = b.closest('.phone') ? 12 : (b.classList.contains('sm') ? 12 : 16);
+    var W = inner.offsetWidth + pad, H = inner.offsetHeight + pad;
+    var nW = Math.max(1, Math.round(W / (2.5 * d)));
+    var nH = Math.max(1, Math.round(H / (2.5 * d)));
+    var base = pad / 2, pts = [], k;
+    for (k = 0; k < nW; k++) pts.push([base + W * k / nW, base]);
+    for (k = 0; k < nH; k++) pts.push([base + W, base + H * k / nH]);
+    for (k = 0; k < nW; k++) pts.push([base + W - W * k / nW, base + H]);
+    for (k = 0; k < nH; k++) pts.push([base, base + H - H * k / nH]);
+    var html = '';
+    pts.forEach(function(p, i){
+      html += '<span class="bulb' + (i % 2 ? ' dim' : '') + '" style="left:' + p[0].toFixed(1) + 'px;top:' + p[1].toFixed(1) + 'px"></span>';
+    });
+    b.insertAdjacentHTML('beforeend', html);
+  });
+
+  /* roue de la fortune (téléphone) : 5 parts */
+  var host = document.getElementById('fwheel');
+  if (host) {
+    var C = 150, R = 138, RIM = 140, ROT = 18;
+    var parts = [
+      { l: '+5', c: 's0' },
+      { l: '+10', c: 's1' },
+      { l: '+20', c: 's2', on: true },
+      { l: '<i class="ph-fill ph-cards"></i>Joker', c: 's3' },
+      { l: 'Perdu', c: 's4' }
+    ];
+    var rad = function(d){ return d * Math.PI / 180; };
+    var pt = function(r, a){ return [C + r * Math.cos(rad(a)), C + r * Math.sin(rad(a))]; };
+    var s = '<svg viewBox="0 0 300 300" width="300" height="300" aria-hidden="true">';
+    parts.forEach(function(p, i){
+      var mid = -90 + i * 72 + ROT, a0 = mid - 36, a1 = mid + 36;
+      var p0 = pt(R, a0), p1 = pt(R, a1);
+      s += '<path class="' + p.c + '" d="M' + C + ' ' + C + 'L' + p0[0].toFixed(1) + ' ' + p0[1].toFixed(1) + 'A' + R + ' ' + R + ' 0 0 1 ' + p1[0].toFixed(1) + ' ' + p1[1].toFixed(1) + 'Z"/>';
+    });
+    parts.forEach(function(p, i){
+      var q = pt(R, -90 + i * 72 + ROT - 36);
+      s += '<line class="fwline" x1="' + C + '" y1="' + C + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '"/>';
+    });
+    s += '<circle class="fwrim" cx="' + C + '" cy="' + C + '" r="' + RIM + '"/>';
+    s += '<circle class="fwhub" cx="' + C + '" cy="' + C + '" r="26"/>';
+    s += '</svg>';
+    parts.forEach(function(p, i){
+      var q = pt(84, -90 + i * 72 + ROT);
+      s += '<span class="wflab' + (p.on ? ' on' : '') + '" style="left:' + q[0].toFixed(1) + 'px;top:' + q[1].toFixed(1) + 'px">' + p.l + '</span>';
+    });
+    host.insertAdjacentHTML('beforeend', s);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · Déroulé d'une soirée avec le jeu (schéma gris)</title>
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26). Schéma gris en fil de fer : seule la structure compte. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f4f4f4;color:#222}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:28px;line-height:1.2;margin:0 0 4px}
+.sub{color:#555;margin:0 0 14px;max-width:95ch}
+.legende{display:flex;flex-wrap:wrap;gap:6px 22px;background:#fff;border:1px solid #ddd;border-radius:8px;padding:8px 14px;font-size:13px;color:#333;margin:0 0 8px}
+.legende span{display:inline-flex;align-items:center;gap:7px}
+.sw{display:inline-block;flex:none;width:30px;height:16px;border-radius:3px;background:#555}
+.sw.sel{border:3px solid #111;background:#fff}
+.sw.out{border:1px solid #666;background:#fff}
+.sw.lk{background:none;width:auto;text-decoration:underline;color:#444;font-size:13px}
+.sw.amp{border:2px dashed #777;background:#fff}
+h2{font-size:22px;line-height:1.25;margin:44px 0 4px;border-top:2px solid #ccc;padding-top:22px}
+.lead{color:#222;margin:0 0 20px;font-weight:600}
+.grille{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px 36px;align-items:start;margin-top:24px}
+@media(max-width:1000px){.grille{grid-template-columns:1fr}}
+.carte{margin:0;position:relative;max-width:480px;width:100%}
+@media(min-width:1001px){.carte{margin:0 auto}}
+.num{position:absolute;top:-11px;left:-11px;z-index:2;min-width:24px;height:24px;padding:0 5px;border-radius:12px;background:#222;color:#fff;font:700 12px/24px system-ui,sans-serif;text-align:center}
+.carte.full{grid-column:1/-1}
+figcaption{margin-top:8px;font-size:13px}
+figcaption b{display:block;font-size:14px;color:#111;margin-bottom:2px}
+figcaption p{margin:0;color:#444}
+.puis{display:inline-block;margin-top:5px;font-size:12px;font-weight:600;color:#555}
+
+/* --- écran 16:9 --- */
+.ecran{position:relative;width:100%;aspect-ratio:16/9;border:1px solid #888;border-radius:8px;background:#fafafa;color:#222;font-size:10px;line-height:1.25;overflow:hidden;display:flex;flex-direction:column}
+.ecran.centre-col{align-items:center;justify-content:center;text-align:center;gap:8px;padding:16px 26px}
+.barre{display:flex;gap:4px;padding:5px 10px;border-bottom:1px solid #ccc;background:#e9e9e9;font-weight:600;flex:none}
+.barre .onglet{padding:2px 8px;border-bottom:2px solid transparent;color:#666}
+.barre .onglet.act{color:#111;border-bottom-color:#111}
+.corps{flex:1;min-height:0;display:flex;gap:10px;padding:10px}
+.centre{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #666;border-radius:5px;background:#fff;padding:4px 9px;font-weight:600;white-space:nowrap}
+.btn.main{background:#444;border-color:#444;color:#fff}
+.sel{outline:3px solid #111;outline-offset:2px}
+.btn.gros{font-size:19px;padding:26px 36px;border-radius:16px}
+.btn.resume{font-size:9px;width:100%;max-width:270px;white-space:normal;text-align:center;padding:5px 8px}
+.lk{text-decoration:underline;color:#444}
+.av{display:inline-block;flex:none;width:15px;height:15px;border-radius:50%;background:#b5b5b5;border:1px solid #777}
+.poc{background:#c6c6c6;border-radius:3px}
+.amp{border:2px dashed #777;border-radius:8px}
+.classement{width:118px;flex:none;border-left:1px solid #ccc;padding-left:9px;display:flex;flex-direction:column;justify-content:center;gap:7px;font-size:9.5px}
+.classement .ligne{display:flex;align-items:center;gap:5px}
+.classement .ligne b{margin-left:auto}
+.classement .lk{font-size:9px;align-self:flex-start}
+
+/* écran 2 : réglages */
+.dim{background:#d6d6d6;border:1px solid #bbb;border-radius:6px;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+.dim .rond{width:64px;height:64px;border-radius:50%;background:#b9b9b9}
+.dim .bar{width:70%;height:8px;border-radius:4px;background:#b9b9b9}
+.panneau{width:62%;flex:none;background:#fff;border:1px solid #777;border-radius:6px;padding:4px 6px;display:flex;flex-direction:column;gap:2.5px;font-size:8px;overflow:hidden}
+.sec{display:flex;flex-direction:column;gap:2px}
+.st{font-weight:700;font-size:8.5px}
+.rangee{display:flex;align-items:center;gap:4px;flex-wrap:nowrap}
+.rangee small{font-size:8px}
+.choix{border:1px solid #888;border-radius:4px;padding:2px 5px;background:#fff;white-space:nowrap}
+.choix.act{background:#444;border-color:#444;color:#fff;font-weight:600}
+.tuiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+.tuile{border:1px solid #888;border-radius:4px;padding:3px 1px;text-align:center;font-size:7.5px;white-space:nowrap}
+.tuile.act{background:#444;border-color:#444;color:#fff;font-weight:600}
+.aide{font-size:7px;color:#555}
+.repli{border-top:1px solid #ddd;padding-top:2px;color:#555;font-size:8px}
+.pied{margin-top:auto;align-self:stretch;font-size:9px;padding:3px}
+.btn.sm{font-size:8px;padding:2px 6px;margin-left:auto}
+
+/* écran 3 : roue */
+.c3{align-items:center;justify-content:center;gap:8px}
+.roue{position:relative;width:124px;height:124px;border-radius:50%;border:2px solid #777;background:conic-gradient(#dedede 0 33.3%,#c8c8c8 0 66.6%,#ececec 0);flex:none}
+.roue::after{content:"";position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#888;border:2px solid #fafafa}
+.roue .nom{position:absolute;font-size:9px;font-weight:600}
+.roue .n1{top:16px;left:50%;transform:translateX(-50%)}
+.roue .n2{bottom:20px;left:14px}
+.roue .n3{bottom:20px;right:14px}
+.tour{font-size:17px;font-weight:700}
+.ok{color:#777;font-size:9px}
+
+/* écrans 4, 5, 10, 11, 9 */
+.c4{flex-direction:row;align-items:center;gap:14px;padding:14px 16px}
+.gauche{flex:none;display:flex;align-items:center;justify-content:center}
+.poc.amp{width:128px;height:128px;display:flex;align-items:center;justify-content:center;background:#c6c6c6}
+.play{width:28px;height:28px;border-radius:50%;background:#444;color:#fff;display:flex;align-items:center;justify-content:center;font-size:10px}
+.droite{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.qui{display:flex;align-items:center;gap:5px;font-size:10px;color:#444}
+.titre-ch{font-size:24px;font-weight:800;line-height:1.05}
+.artiste{font-size:13px;color:#444}
+.amb{font-size:10px;color:#333}
+.carte-defi{border:1px solid #666;border-radius:5px;background:#ececec;padding:4px 7px;display:flex;flex-direction:column;gap:2px;width:100%}
+.cd-etq{font-size:8.5px;font-weight:700;color:#333}
+.cd-txt{font-size:10px;font-weight:600}
+.cd-reussi{font-size:8px;color:#555}
+.c5 .poc.amp{width:104px;height:104px}
+.c5 .titre-ch{font-size:20px}
+.c5 .droite{gap:4px}
+
+/* écran 6 : jokers */
+.c6 .corps{gap:8px;align-items:stretch}
+.panneau-j{flex:1.3;min-width:0;background:#fff;border:1px solid #777;border-radius:6px;padding:8px 9px;display:flex;flex-direction:column;gap:7px}
+.pj-titre{font-weight:700;font-size:11px}
+.jrow{display:flex;align-items:center;gap:6px;border:1px solid #ddd;border-radius:4px;padding:5px 6px;font-size:9px}
+.jrow div{flex:1;min-width:0}
+.jrow .btn{font-size:8.5px;padding:2px 7px}
+.gris{color:#888;font-size:9px}
+.mini6{flex:1;min-width:0;background:#fff;border:1px solid #888;border-radius:6px;padding:7px 8px;display:flex;flex-direction:column;gap:5px;font-size:8.5px}
+.mini6 .n6{display:inline-block;background:#222;color:#fff;border-radius:9px;font-size:8px;padding:0 5px;line-height:14px;font-weight:700}
+.lrow{display:flex;align-items:center;gap:6px;border:1px solid #ddd;border-radius:4px;padding:4px 5px;font-size:8.5px}
+.lrow.sel{border:2px solid #111;padding:3px 4px;background:#eee;font-weight:600}
+.lrow .poc{width:20px;height:20px;flex:none}
+.lrow span:last-child{min-width:0;line-height:1.15}
+
+/* écran 7 : lecteur */
+.c7{padding:8px 8px 6px;align-items:center}
+.video{position:relative;flex:1;width:100%;min-height:0;background:#e2e2e2;display:flex;align-items:center;justify-content:center}
+.defi{position:absolute;top:7px;left:7px;background:#444;color:#fff;font-size:8.5px;font-weight:600;padding:2px 6px;border-radius:4px}
+.rangee-bas{position:absolute;left:0;right:0;bottom:7px;display:flex;align-items:center;justify-content:center;gap:10px}
+.rangee-bas .btn{font-size:10px;padding:5px 12px}
+.autre{font-size:9px;margin-top:4px;flex:none}
+
+/* écran 8 : points */
+.c8{background:#3a3a3a;color:#f2f2f2;align-items:center;justify-content:center;gap:12px}
+.plus{font-size:52px;font-weight:800;line-height:1}
+.liste-points{display:flex;flex-direction:column;gap:3px;font-size:11px;text-align:left}
+.liste-points span{display:flex;justify-content:space-between;gap:18px;min-width:170px}
+
+/* écrans 9, 10, 11 */
+.etiquette{display:inline-block;border:1px solid #666;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;color:#333}
+.titre-reb{font-size:22px;font-weight:800;line-height:1.1}
+.txt{margin:0;font-size:12px;max-width:34ch}
+.txt.fort{font-size:15px;font-weight:700}
+.rangee-av{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.avbtn{display:inline-flex;align-items:center;gap:5px;border:1px solid #666;border-radius:16px;background:#fff;padding:3px 10px 3px 5px;font-weight:600;font-size:10px}
+
+/* écran 12 : deux mini-cadres */
+.duo{display:flex;gap:14px;align-items:flex-start}
+.mini{flex:1;min-width:0;aspect-ratio:16/9;border:1px solid #888;border-radius:6px;background:#fafafa;overflow:hidden;display:flex;flex-direction:column;padding:6px 7px;gap:3px;font-size:8.5px}
+.mini .m-tete{display:flex;align-items:center;gap:5px;font-weight:700;font-size:9px}
+.mini .m-tete .n6{display:inline-block;background:#222;color:#fff;border-radius:9px;font-size:8px;padding:0 5px;line-height:14px;font-weight:700}
+.mini .m-res{flex:1;display:flex;gap:7px;align-items:center;min-height:0}
+.mini .m-poc{width:44px;height:44px;flex:none}
+.mini .m-btns{display:flex;flex-direction:column;gap:4px;margin-top:auto}
+.mini .btn{font-size:8.5px;padding:3px 6px}
+.mini .titre-ch{font-size:12px}
+
+/* écran 13 : fenêtre */
+.c13{background:#c9c9c9;align-items:center;justify-content:center}
+.fenetre{width:66%;background:#fff;border:1px solid #666;border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 3px 10px rgba(0,0,0,.2)}
+.f-titre{font-size:15px;font-weight:800}
+.f-etq{align-self:flex-start;border:1px solid #666;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700;color:#333}
+.f-defi{font-size:13px;font-weight:600}
+.fenetre .f-note{margin:0;font-size:9px;color:#555}
+.fenetre p{margin:0;font-size:11px;color:#333}
+.fenetre .rangee{justify-content:flex-end;gap:8px}
+.fenetre .btn{font-size:10px;padding:5px 10px}
+
+/* écran 14 : podium */
+.c14{align-items:center;justify-content:flex-end;gap:7px;padding:10px 16px 10px}
+.marches{display:flex;align-items:flex-end;justify-content:center;gap:8px;width:100%;max-width:330px;flex:1;min-height:0}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.etq{display:flex;align-items:center;gap:4px;font-size:9.5px;font-weight:600;white-space:nowrap}
+.etq b{font-size:10px}
+.marche{width:100%;background:#b5b5b5;border-radius:4px 4px 0 0}
+.m1{height:62%;background:#9a9a9a}
+.m2{height:44%;background:#b5b5b5}
+.m3{height:28%;background:#c9c9c9}
+.marche.amp{border-width:2px;border-color:#555;border-style:dashed;background:#8f8f8f}
+.bonus{font-size:8.5px;color:#555;text-align:center}
+.c14 .btn.main{font-size:11px;padding:5px 14px}
+
+/* points à valider */
+.valider{background:#fff;border:1px solid #bbb;border-left:5px solid #444;border-radius:8px;padding:14px 20px;margin-top:48px}
+.valider h2{margin:0 0 8px;border-top:0;padding-top:0;font-size:19px}
+.valider ul{margin:0;padding-left:20px}
+.valider li{margin:5px 0}
+</style></head>
+<body><main>
+
+<h1>Kararoulette · Déroulé d'une soirée avec le jeu (schéma gris)</h1>
+<p class="sub">Mode Show, 3 participants (Léa, Karim, toi), sur la télé. Même déroulé sur téléphone et PC, présenté en colonne.</p>
+<div class="legende">
+  <span><i class="sw sel"></i>cadre épais = sélectionné à l'arrivée (télécommande)</span>
+  <span><i class="sw"></i>bouton plein gris foncé = bouton principal</span>
+  <span><i class="sw out"></i>bouton contour = secondaire</span>
+  <span><i class="sw lk">lien</i>texte souligné = petit lien</span>
+  <span><i class="sw amp"></i>cadre en pointillés = cadre d'ampoules (signature)</span>
+</div>
+
+<!-- SECTION A -->
+<h2>A · Préparer la soirée (une fois)</h2>
+<div class="grille">
+
+  <!-- 1 -->
+  <figure class="carte">
+    <span class="num">1</span>
+    <div class="ecran">
+      <div class="barre"><span class="onglet act">Tirage</span><span class="onglet">Mes chansons</span><span class="onglet">Profil</span></div>
+      <div class="corps">
+        <div class="centre">
+          <div class="btn main gros sel">Tirer au sort</div>
+          <div class="btn resume">3 participants · Mes chansons · Show · Au hasard</div>
+        </div>
+        <aside class="classement">
+          <div class="ligne"><span class="av"></span><span>Léa</span><b>35</b></div>
+          <div class="ligne"><span class="av"></span><span>Toi</span><b>20</b></div>
+          <div class="ligne"><span class="av"></span><span>Karim</span><b>15</b></div>
+          <span class="lk">Terminer la soirée</span>
+        </aside>
+      </div>
+    </div>
+    <figcaption><b>Tirage · accueil</b><p>Le résumé ouvre les réglages. Le mini-classement apparaît dès qu'on est plusieurs.</p></figcaption>
+  </figure>
+
+  <!-- 2 -->
+  <figure class="carte">
+    <span class="num">2</span>
+    <div class="ecran">
+      <div class="barre"><span class="onglet act">Tirage</span><span class="onglet">Mes chansons</span><span class="onglet">Profil</span></div>
+      <div class="corps">
+        <div class="dim"><span class="rond"></span><span class="bar"></span><span class="bar"></span></div>
+        <aside class="panneau">
+          <div class="sec"><div class="st">Qui chante ?</div><div class="rangee"><span class="av"></span><small>Léa</small><span class="av"></span><small>Karim</small><span class="av"></span><small>Toi</small><span class="btn sm">Ajouter</span></div></div>
+          <div class="sec"><div class="st">Chansons</div><div class="rangee"><span class="choix act">Mes chansons</span><span class="choix">Playlists</span></div></div>
+          <div class="sec"><div class="st">Ambiance</div><div class="tuiles"><span class="tuile act">Au hasard</span><span class="tuile">🕺 Ça danse</span><span class="tuile">🎸 Ça envoie</span><span class="tuile">💔 Émotion</span></div></div>
+          <div class="sec"><div class="st">Mode de soirée</div><div class="rangee"><span class="choix">Tranquille</span><span class="choix act">Show</span><span class="choix">Délire</span></div><div class="aide">Show : points, jokers, défis Scène et rebondissements</div></div>
+          <div class="repli">Filtres avancés ›</div>
+          <div class="btn main pied">C'est réglé</div>
+        </aside>
+      </div>
+    </div>
+    <figcaption><b>Réglages du tirage</b><p>Seul, la section Mode de soirée n'apparaît pas (pas de jeu).</p></figcaption>
+  </figure>
+</div>
+
+<!-- SECTION B -->
+<h2>B · Une chanson (la boucle)</h2>
+<p class="lead">2 appuis par chanson : Tirer au sort, puis Lancer la vidéo (3 avec un défi : C'est parti). Tout le reste est automatique.</p>
+<div class="grille">
+
+  <!-- 3 -->
+  <figure class="carte">
+    <span class="num">3</span>
+    <div class="ecran c3">
+      <div class="roue"><span class="nom n1">Léa</span><span class="nom n2">Karim</span><span class="nom n3">Toi</span></div>
+      <div class="tour">Au tour de Léa</div>
+      <div class="ok">Appuie sur OK pour passer</div>
+    </div>
+    <figcaption><b>Animation</b><p>Roue des participants, puis roue des ambiances, puis défilement des titres. Un appui n'importe où saute au résultat.</p><span class="puis">→ puis l'écran 4</span></figcaption>
+  </figure>
+
+  <!-- 4 -->
+  <figure class="carte">
+    <span class="num">4</span>
+    <div class="ecran c4">
+      <div class="gauche"><div class="poc amp"><span class="play">▶</span></div></div>
+      <div class="droite">
+        <div class="qui"><span class="av"></span>C'est à toi, Léa !</div>
+        <div class="titre-ch">Africa</div>
+        <div class="artiste">Toto</div>
+        <div class="amb">🕺 Ça danse</div>
+        <div class="btn main sel">Lancer la vidéo</div>
+        <div class="btn">Jokers (2)</div>
+        <span class="lk">Passer son tour</span>
+      </div>
+    </div>
+    <figcaption><b>Résultat</b><p>Chanson normale (pas de défi ni de rebondissement). Les jokers remplacent “Autre chanson” à plusieurs.</p><span class="puis">→ puis l'écran 7 (ou 5 s'il y a un défi, 6 si on ouvre les jokers)</span></figcaption>
+  </figure>
+
+  <!-- 5 -->
+  <figure class="carte">
+    <span class="num">5</span>
+    <div class="ecran c13">
+      <div class="fenetre">
+        <span class="f-etq">Défi Scène</span>
+        <div class="f-defi">Fais chanter le refrain au public.</div>
+        <p class="f-note">Réussi si tu vas jusqu'au bout : +10 et un joker</p>
+        <div class="rangee">
+          <span class="btn main sel">C'est parti</span>
+          <span class="btn">Bouclier (refuser le défi)</span>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Carte défi</b><p>S'ouvre après “Lancer la vidéo” quand la chanson a un défi. La vidéo démarre avec “C'est parti”. Retour = revenir au résultat.</p><span class="puis">→ puis l'écran 7</span></figcaption>
+  </figure>
+
+  <!-- 6 -->
+  <figure class="carte">
+    <span class="num">6</span>
+    <div class="ecran c6">
+      <div class="corps">
+        <div class="panneau-j">
+          <div class="pj-titre">Tes jokers · Léa</div>
+          <div class="jrow"><div><b>Autre chanson</b> — tire une autre chanson</div><span class="btn">Utiliser</span></div>
+          <div class="jrow"><div><b>Au choix</b> — choisis parmi 3 chansons</div><span class="btn">Utiliser</span></div>
+          <div class="gris">3 jokers au maximum</div>
+          <span class="lk">Fermer</span>
+        </div>
+        <div class="mini6">
+          <div class="pj-titre"><span class="n6">6b</span> Au choix</div>
+          <div class="lrow sel"><span class="poc"></span><span>Africa · Toto</span></div>
+          <div class="lrow"><span class="poc"></span><span>Alexandrie Alexandra · Claude François</span></div>
+          <div class="lrow"><span class="poc"></span><span>Halo · Beyoncé</span></div>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Jokers · et 6b « Au choix »</b><p>Ouvert depuis « Jokers (2) » sur le résultat. « Au choix » montre 3 chansons, la première sélectionnée.</p><span class="puis">→ puis l'écran 7</span></figcaption>
+  </figure>
+
+  <!-- 7 -->
+  <figure class="carte">
+    <span class="num">7</span>
+    <div class="ecran c7">
+      <div class="video amp">
+        <span class="defi">Défi : fais chanter le refrain au public</span>
+        <div class="rangee-bas">
+          <span class="btn">−10 s</span>
+          <span class="btn main sel">▶ ❚❚</span>
+          <span class="btn">+10 s</span>
+        </div>
+      </div>
+      <span class="lk autre">Autre vidéo</span>
+    </div>
+    <figcaption><b>Lecteur</b><p>La rangée apparaît à n'importe quelle touche et disparaît seule. Plus de bouton “J'ai chanté” : chanson comptée aux deux tiers.</p><span class="puis">→ puis l'écran 8 en fin de vidéo</span></figcaption>
+  </figure>
+
+  <!-- 8 -->
+  <figure class="carte">
+    <span class="num">8</span>
+    <div class="ecran c8">
+      <div class="plus">+25</div>
+      <div class="liste-points">
+        <span><span>Chantée</span><b>+10</b></span>
+        <span><span>Défi réussi</span><b>+10</b></span>
+        <span><span>Découverte</span><b>+5</b></span>
+        <span><span>Nouveau joker : Bouclier</span></span>
+      </div>
+    </div>
+    <figcaption><b>Points gagnés</b><p>Puis retour automatique au Tirage, mini-classement à jour, “Tirer au sort” sélectionné pour la personne suivante.</p><span class="puis">→ puis retour à l'écran 1 pour la personne suivante</span></figcaption>
+  </figure>
+</div>
+
+<!-- SECTION C -->
+<h2>C · Les cas particuliers</h2>
+<div class="grille">
+
+  <!-- 9 -->
+  <figure class="carte">
+    <span class="num">9</span>
+    <div class="ecran centre-col">
+      <span class="etiquette">Rebondissement</span>
+      <div class="titre-reb">Le cadeau</div>
+      <p class="txt">Léa offre sa chanson à quelqu'un. S'il la chante : +10 en bonus.</p>
+      <div class="rangee-av"><span class="avbtn sel"><span class="av"></span>Karim</span><span class="avbtn"><span class="av"></span>Toi</span></div>
+      <span class="lk">Passer son tour</span>
+    </div>
+    <figcaption><b>Rebondissement · annonce</b><p>Remplace le défi. 7 rebondissements : Chanson mystère, Le cadeau, Relais, Tous en chœur, Blind test, Roue de la fortune, Vol de joker.</p><span class="puis">→ puis Léa chante normalement (écran 4)</span></figcaption>
+  </figure>
+
+  <!-- 10 -->
+  <figure class="carte">
+    <span class="num">10</span>
+    <div class="ecran centre-col">
+      <div class="titre-reb">Blind test</div>
+      <p class="txt">Qui a trouvé le titre ?</p>
+      <div class="rangee-av">
+        <span class="avbtn"><span class="av"></span>Léa</span>
+        <span class="avbtn"><span class="av"></span>Karim</span>
+        <span class="avbtn"><span class="av"></span>Toi</span>
+        <span class="btn">Personne</span>
+      </div>
+      <div class="gris">Extrait de 10 s en cours</div>
+    </div>
+    <figcaption><b>Rebondissement · Blind test</b><p>Le gagnant est désigné à la télécommande, puis Léa chante normalement.</p><span class="puis">→ puis l'écran 4</span></figcaption>
+  </figure>
+
+  <!-- 11 -->
+  <figure class="carte">
+    <span class="num">11</span>
+    <div class="ecran centre-col">
+      <p class="txt fort">Pas de version karaoké pour cette chanson</p>
+      <div class="gris">Elle ne sortira plus au tirage.</div>
+      <div class="btn main sel">Tirer une autre chanson</div>
+    </div>
+    <figcaption><b>Pas de version karaoké</b><p>Ne coûte pas de joker. Réactivable dans la fiche de la chanson.</p></figcaption>
+  </figure>
+
+  <!-- 12 -->
+  <figure class="carte">
+    <span class="num">12</span>
+    <div class="duo">
+      <div class="mini">
+        <div class="m-tete"><span class="n6">12a</span> Seul</div>
+        <div class="m-res">
+          <div class="poc m-poc"></div>
+          <div><div class="titre-ch">Africa</div><div>Toto</div></div>
+        </div>
+        <div class="m-btns">
+          <span class="btn main">Lancer la vidéo</span>
+          <span class="btn">Autre chanson</span>
+        </div>
+      </div>
+      <div class="mini">
+        <div class="m-tete"><span class="n6">12b</span> Tranquille</div>
+        <div class="m-res">
+          <div class="poc m-poc"></div>
+          <div><div class="titre-ch">Africa</div><div>Toto</div></div>
+        </div>
+        <div class="m-btns">
+          <span class="btn main">Lancer la vidéo</span>
+          <span class="btn">Autre chanson (1 joker)</span>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Seul ou en Tranquille</b><p>Pas de points, de défis ni de rebondissements.</p></figcaption>
+  </figure>
+</div>
+
+<!-- SECTION D -->
+<h2>D · Finir la soirée</h2>
+<div class="grille">
+
+  <!-- 13 -->
+  <figure class="carte">
+    <span class="num">13</span>
+    <div class="ecran c13">
+      <div class="fenetre">
+        <div class="f-titre">Terminer la soirée ?</div>
+        <p>Les points et les jokers seront remis à zéro.</p>
+        <div class="rangee">
+          <span class="btn sel">Non, continuer</span>
+          <span class="btn main">Oui, terminer</span>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>Terminer la soirée</b><p>Retour = Non.</p></figcaption>
+  </figure>
+
+  <!-- 14 -->
+  <figure class="carte">
+    <span class="num">14</span>
+    <div class="ecran c14">
+      <div class="marches">
+        <div class="col"><div class="etq"><span class="av"></span>Toi <b>70</b></div><div class="marche m2"></div></div>
+        <div class="col"><div class="etq"><span class="av"></span>Léa <b>85</b></div><div class="marche m1 amp"></div></div>
+        <div class="col"><div class="etq"><span class="av"></span>Karim <b>55</b></div><div class="marche m3"></div></div>
+      </div>
+      <div class="bonus">Bonus courage : +5 par joker non utilisé (déjà compté)</div>
+      <div class="btn main">Nouvelle soirée</div>
+    </div>
+    <figcaption><b>Podium</b><p>Puis tout repart à zéro.</p></figcaption>
+  </figure>
+</div>
+
+<div class="valider">
+  <h2>Décisions validées</h2>
+  <ul>
+    <li>Le défi s'affiche dans une fenêtre à part, après “Lancer la vidéo” (écran 5).</li>
+    <li>Après les points, retour au Tirage : on appuie sur “Tirer au sort” pour la personne suivante.</li>
+    <li>Le mini-classement est visible en permanence sur l'accueil du Tirage en soirée.</li>
+  </ul>
+</div>
+
+</main></body></html>

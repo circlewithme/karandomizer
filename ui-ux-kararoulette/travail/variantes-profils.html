@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · styles de départ (étape 2)</title>
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26, étape 2). Valeurs provisoires : la police du texte et l'échelle se règlent à l'étape 3. -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bungee&family=DM+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#e9e9ec;color:#222}
+main{max-width:1320px;margin:0 auto;padding:32px 24px 80px}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:22px;margin:48px 0 8px;border-top:2px solid #ccc;padding-top:24px}
+p.sub{color:#555;margin:0 0 8px;max-width:900px}
+.prof{display:grid;grid-template-columns:260px 1fr;gap:24px;margin-top:24px;align-items:start}
+.prof .txt h3{margin:0 0 4px;font-size:20px}.prof .txt p{margin:4px 0;font-size:15px;color:#444}
+.prof .txt .tag{display:inline-block;background:#fff;border:1px solid #ccc;border-radius:4px;padding:0 6px;font-size:13px;margin:2px 4px 2px 0}
+.screens{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:12px;color:#555;margin:0 0 4px}
+/* ======== maquettes ======== */
+.k{font-family:"DM Sans",system-ui,sans-serif;--y:#ffd23f;--m:#d4145a;box-sizing:border-box}
+.k *{box-sizing:border-box}
+.k .bg{font-family:Bungee,sans-serif;letter-spacing:.5px}
+.phone{width:300px;height:620px;border-radius:28px;overflow:hidden;position:relative;display:flex;flex-direction:column;border:6px solid #111}
+.tv{width:560px;height:315px;overflow:hidden;position:relative;display:flex;flex-direction:column;border:6px solid #111;border-radius:6px}
+.hd{display:flex;align-items:center;gap:8px;padding:12px 16px;font-size:14px}
+.hd img{width:24px;height:24px}
+.hd .bg{font-size:15px}
+.cov{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.nav{margin-top:auto;display:flex;justify-content:space-around;padding:8px 0 12px;font-size:11px;text-align:center}
+.nav span{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:64px}
+.nav i{display:block;width:20px;height:20px;border:2px solid currentColor;border-radius:6px}
+.btn{display:flex;align-items:center;justify-content:center;height:48px;font-weight:600;font-size:16px;width:100%}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:2px 8px;margin:0 4px 4px 0}
+.lk{font-size:13px;text-align:center;text-decoration:underline;margin-top:8px}
+.rank{font-size:13px}.rank div{display:flex;justify-content:space-between;padding:4px 0}
+.av{width:22px;height:22px;border-radius:50%;display:inline-block;vertical-align:middle;margin-right:6px}
+.big{border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+
+/* --- A : Coulisses (Spotify) --- */
+.A{background:#141014;color:#fff}
+.A .hd{background:#141014}
+.A .sub2{color:#b9adb5}
+.A .btn.p{background:var(--y);color:#1a0616;border-radius:999px}
+.A .btn.s{background:transparent;color:#fff;border:1px solid #6d5d68;border-radius:999px}
+.A .chip{background:#2a2228;color:#e8dde4;border-radius:4px}
+.A .nav{background:#141014;color:#9c8f98}.A .nav .on{color:#fff}
+.A .cov{border-radius:6px}
+.A.tv .big{background:var(--y);color:#1a0616}
+.A .side{background:#1e181d;border-radius:8px}
+/* --- B : Salle de concert (Plex) --- */
+.B{background:#1d0a19;color:#fff8f2}
+.B .hd{background:linear-gradient(#1d0a19,#1d0a19)}
+.B .sub2{color:#d6bfcd}
+.B .btn.p{background:var(--y);color:#23081d;border-radius:8px}
+.B .btn.s{background:#33152e;color:#fff8f2;border-radius:8px}
+.B .chip{background:#33152e;color:#f1dde9;border-radius:8px}
+.B .nav{background:#160713;color:#b9a0b0}.B .nav .on{color:var(--y)}
+.B .cov{border-radius:8px}
+.B.tv .big{background:var(--y);color:#23081d;box-shadow:0 0 60px 10px #ffd23f40}
+.B .side{background:#2a1025;border-radius:8px}
+/* --- C : Plateau de jeu (Duolingo) --- */
+.C{background:#23081d;color:#fff}
+.C .hd{background:var(--m)}
+.C .sub2{color:#e5c9da}
+.C .btn.p{background:var(--y);color:#23081d;border-radius:16px;box-shadow:0 4px 0 #b88a00}
+.C .btn.s{background:#3a1232;color:#fff;border-radius:16px;box-shadow:0 4px 0 #1a0515}
+.C .chip{background:#3a1232;color:#f5dcea;border-radius:999px;border:2px solid #57204c}
+.C .nav{background:#1a0616;color:#c9a9bd;border-top:2px solid #3a1232}.C .nav .on{color:var(--y)}
+.C .cov{border-radius:16px;border:3px solid #fff}
+.C.tv .big{background:var(--y);color:#23081d;box-shadow:0 8px 0 #b88a00}
+.C .side{background:#3a1232;border-radius:16px;border:2px solid #57204c}
+
+/* ======== signatures ======== */
+.sig{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px}
+.sig .one{width:300px}
+.sig .one p{font-size:14px;color:#444;margin:8px 0 0}
+.stage{height:360px;border-radius:12px;overflow:hidden;background:#1d0a19;color:#fff;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;position:relative;font-family:"DM Sans",system-ui}
+.bulbs{padding:10px;border-radius:14px;background:
+ radial-gradient(circle,#ffe27a 0 3px,transparent 4px) 0 0/16px 16px;}
+.bulbs .in{background:#1d0a19;border-radius:8px;padding:8px}
+.spot{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,#ffd23f55,transparent 60%)}
+.band{position:absolute;left:0;right:0;top:0;height:6px;background:#d4145a}
+.notch{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
+.q{background:#fff6d6;border:1px solid #f0d27a;border-radius:8px;padding:12px 16px;margin-top:16px}
+</style></head><body><main>
+<h1>Kararoulette · 3 styles de départ</h1>
+<p class="sub">Même écran pour les trois : à gauche le <b>résultat d'un tirage sur le téléphone</b>, à droite le <b>tirage sur la télé</b> en soirée. Couleurs magenta, jaune, prune, police Bungee et logo gardés partout. Ce qui change : le fond, la forme des boutons, la place du magenta. Le thème est sombre partout (ton choix). La police du texte et les tailles exactes se règlent à l'étape suivante.</p>
+
+<!-- ================= A ================= -->
+<h2>A · « Coulisses » (inspiré de Spotify, touche Netflix pour la télé)</h2>
+<div class="prof"><div class="txt">
+<p>Fond presque noir, la pochette et la chanson en vedette. Le <b>jaune</b> ne sert qu'au bouton principal ; le <b>magenta</b> se fait rare (logo, petites touches). Boutons en pilule, très peu de décor.</p>
+<p><span class="tag">sobre</span><span class="tag">contenu roi</span><span class="tag">calme</span></p>
+<p><b>Risque</b> : perd un peu le côté fête ; le prune disparaît presque.</p>
+</div><div class="screens">
+<div><p class="cap">Téléphone · résultat</p><div class="k phone A">
+ <div class="hd"><img src="../../site/icon.svg" alt=""><span class="bg">KARAROULETTE</span></div>
+ <div style="padding:8px 20px;display:flex;flex-direction:column;gap:8px;flex:1">
+  <p style="margin:0;font-size:13px" class="sub2">C'est à toi, Léa !</p>
+  <img class="cov" src="https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/97/73/d3/9773d3c4-704c-1872-fa95-fb989ec0becd/00600753009727.rgb.jpg/300x300bb.jpg" alt="" style="width:180px;margin:0 auto">
+  <div><div class="bg" style="font-size:22px">ARMSTRONG</div><div class="sub2">Claude Nougaro</div></div>
+  <div><span class="chip">🕺 Ça danse</span><span class="chip">Variété française</span><span class="chip">Années 60</span></div>
+  <div class="btn p">Lancer la vidéo</div>
+  <div class="btn s">Autre chanson · 1 joker</div>
+  <div class="lk sub2">Passer son tour</div>
+ </div>
+ <div class="nav"><span class="on"><i></i>Tirage</span><span><i></i>Mes chansons</span><span><i></i>Profil</span></div>
+</div></div>
+<div><p class="cap">Télé · tirage en soirée</p><div class="k tv A">
+ <div class="hd"><img src="../../site/icon.svg" alt=""><span class="bg">KARAROULETTE</span><span style="margin-left:auto;display:flex;gap:20px;font-size:13px"><b>Tirage</b><span class="sub2">Mes chansons</span><span class="sub2">Profil</span></span></div>
+ <div style="display:flex;gap:16px;padding:8px 24px 20px;flex:1">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+   <div class="big bg" style="width:150px;height:150px;font-size:18px">TIRER<br>AU SORT</div>
+   <div class="sub2" style="font-size:13px">3 participants · Mes chansons · Show · Toutes ambiances ›</div>
+  </div>
+  <div class="side rank" style="width:170px;padding:12px">
+   <div style="font-weight:600">Classement</div>
+   <div><span><span class="av" style="background:#e0336e"></span>Léa</span><b>45</b></div>
+   <div><span><span class="av" style="background:#3a9bd9"></span>Moi</span><b>30</b></div>
+   <div><span><span class="av" style="background:#36b37e"></span>Tom</span><b>15</b></div>
+  </div>
+ </div>
+</div></div>
+</div></div>
+
+<!-- ================= B ================= -->
+<h2>B · « Salle de concert » (inspiré de Plex)</h2>
+<div class="prof"><div class="txt">
+<p>Fond <b>prune profond</b> chaleureux au lieu du noir, le <b>jaune projecteur</b> comme seul accent, avec un léger halo sur l'élément vedette. Arrondis moyens (8 px), surfaces prune un peu plus claires.</p>
+<p><span class="tag">chaleureux</span><span class="tag">soirée</span><span class="tag">identité forte</span></p>
+<p><b>Risque</b> : le magenta passe au second plan (logo et sélection).</p>
+</div><div class="screens">
+<div><p class="cap">Téléphone · résultat</p><div class="k phone B">
+ <div class="hd"><img src="../../site/icon.svg" alt=""><span class="bg">KARAROULETTE</span></div>
+ <div style="padding:8px 20px;display:flex;flex-direction:column;gap:8px;flex:1">
+  <p style="margin:0;font-size:13px" class="sub2">C'est à toi, Léa !</p>
+  <img class="cov" src="https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/97/73/d3/9773d3c4-704c-1872-fa95-fb989ec0becd/00600753009727.rgb.jpg/300x300bb.jpg" alt="" style="width:180px;margin:0 auto;box-shadow:0 0 40px 4px #ffd23f40">
+  <div><div class="bg" style="font-size:22px;color:var(--y)">ARMSTRONG</div><div class="sub2">Claude Nougaro</div></div>
+  <div><span class="chip">🕺 Ça danse</span><span class="chip">Variété française</span><span class="chip">Années 60</span></div>
+  <div class="btn p">Lancer la vidéo</div>
+  <div class="btn s">Autre chanson · 1 joker</div>
+  <div class="lk sub2">Passer son tour</div>
+ </div>
+ <div class="nav"><span class="on"><i></i>Tirage</span><span><i></i>Mes chansons</span><span><i></i>Profil</span></div>
+</div></div>
+<div><p class="cap">Télé · tirage en soirée</p><div class="k tv B">
+ <div class="hd"><img src="../../site/icon.svg" alt=""><span class="bg">KARAROULETTE</span><span style="margin-left:auto;display:flex;gap:20px;font-size:13px"><b style="color:var(--y)">Tirage</b><span class="sub2">Mes chansons</span><span class="sub2">Profil</span></span></div>
+ <div style="display:flex;gap:16px;padding:8px 24px 20px;flex:1">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+   <div class="big bg" style="width:150px;height:150px;font-size:18px">TIRER<br>AU SORT</div>
+   <div class="sub2" style="font-size:13px">3 participants · Mes chansons · Show · Toutes ambiances ›</div>
+  </div>
+  <div class="side rank" style="width:170px;padding:12px">
+   <div style="font-weight:600;color:var(--y)">Classement</div>
+   <div><span><span class="av" style="background:#e0336e"></span>Léa</span><b>45</b></div>
+   <div><span><span class="av" style="background:#3a9bd9"></span>Moi</span><b>30</b></div>
+   <div><span><span class="av" style="background:#36b37e"></span>Tom</span><b>15</b></div>
+  </div>
+ </div>
+</div></div>
+</div></div>
+
+<!-- ================= C ================= -->
+<h2>C · « Plateau de jeu » (inspiré de Duolingo)</h2>
+<div class="prof"><div class="txt">
+<p>Bandeau <b>magenta</b> en haut comme aujourd'hui, fond prune, boutons <b>en relief</b> (un bord plus foncé dessous), coins très arrondis (16 px), pochette encadrée de blanc. Le plus « jeu télévisé ».</p>
+<p><span class="tag">ludique</span><span class="tag">jeu</span><span class="tag">proche de l'actuel</span></p>
+<p><b>Risque</b> : plus chargé, peut vite refaire « gadget » si on n'est pas strict.</p>
+</div><div class="screens">
+<div><p class="cap">Téléphone · résultat</p><div class="k phone C">
+ <div class="hd"><img src="../../site/icon.svg" alt=""><span class="bg">KARAROULETTE</span></div>
+ <div style="padding:12px 20px;display:flex;flex-direction:column;gap:8px;flex:1">
+  <p style="margin:0;font-size:13px" class="sub2">C'est à toi, Léa !</p>
+  <img class="cov" src="https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/97/73/d3/9773d3c4-704c-1872-fa95-fb989ec0becd/00600753009727.rgb.jpg/300x300bb.jpg" alt="" style="width:170px;margin:0 auto">
+  <div><div class="bg" style="font-size:22px;color:var(--y)">ARMSTRONG</div><div class="sub2">Claude Nougaro</div></div>
+  <div><span class="chip">🕺 Ça danse</span><span class="chip">Variété française</span><span class="chip">Années 60</span></div>
+  <div class="btn p">Lancer la vidéo</div>
+  <div class="btn s" style="margin-top:4px">Autre chanson · 1 joker</div>
+  <div class="lk sub2">Passer son tour</div>
+ </div>
+ <div class="nav"><span class="on"><i></i>Tirage</span><span><i></i>Mes chansons</span><span><i></i>Profil</span></div>
+</div></div>
+<div><p class="cap">Télé · tirage en soirée</p><div class="k tv C">
+ <div class="hd"><img src="../../site/icon.svg" alt=""><span class="bg">KARAROULETTE</span><span style="margin-left:auto;display:flex;gap:20px;font-size:13px"><b>Tirage</b><span>Mes chansons</span><span>Profil</span></span></div>
+ <div style="display:flex;gap:16px;padding:12px 24px 20px;flex:1">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">
+   <div class="big bg" style="width:150px;height:150px;font-size:18px">TIRER<br>AU SORT</div>
+   <div class="sub2" style="font-size:13px">3 participants · Mes chansons · Show · Toutes ambiances ›</div>
+  </div>
+  <div class="side rank" style="width:170px;padding:12px">
+   <div style="font-weight:600;color:var(--y)">Classement</div>
+   <div><span><span class="av" style="background:#e0336e"></span>Léa</span><b>45</b></div>
+   <div><span><span class="av" style="background:#3a9bd9"></span>Moi</span><b>30</b></div>
+   <div><span><span class="av" style="background:#36b37e"></span>Tom</span><b>15</b></div>
+  </div>
+ </div>
+</div></div>
+</div></div>
+
+<!-- ================= Signatures ================= -->
+<h2>La signature : le détail qu'on reconnaît tout de suite</h2>
+<p class="sub">Un seul détail, toujours le même, utilisé seulement aux moments forts. Il s'ajoute au style choisi au-dessus. Ici montré sur l'écran « Au tour de Léa ».</p>
+<div class="sig">
+<div class="one"><div class="stage k">
+ <div class="bulbs"><div class="in"><img src="https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/97/73/d3/9773d3c4-704c-1872-fa95-fb989ec0becd/00600753009727.rgb.jpg/300x300bb.jpg" alt="" style="width:150px;display:block;border-radius:4px"></div></div>
+ <div class="bg" style="font-size:20px;color:#ffd23f">ARMSTRONG</div><div style="font-size:14px;color:#d6bfcd">Claude Nougaro</div>
+</div><p><b>1 · Les ampoules de scène</b> : le cadre d'ampoules du lecteur devient la signature. On le met <b>seulement</b> autour de la vidéo, de la pochette tirée et du podium.</p></div>
+
+<div class="one"><div class="stage k"><div class="spot"></div>
+ <img src="https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/97/73/d3/9773d3c4-704c-1872-fa95-fb989ec0becd/00600753009727.rgb.jpg/300x300bb.jpg" alt="" style="width:150px;border-radius:8px;position:relative">
+ <div class="bg" style="font-size:20px;color:#ffd23f;position:relative">ARMSTRONG</div><div style="font-size:14px;color:#d6bfcd;position:relative">Claude Nougaro</div>
+</div><p><b>2 · Le projecteur</b> : un halo jaune tombe d'en haut sur l'élément vedette (gros bouton, chanson tirée, gagnant). Un seul halo par écran.</p></div>
+
+<div class="one"><div class="stage k"><div class="band"></div>
+ <img class="notch" src="https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/97/73/d3/9773d3c4-704c-1872-fa95-fb989ec0becd/00600753009727.rgb.jpg/300x300bb.jpg" alt="" style="width:150px">
+ <div class="bg" style="font-size:20px;color:#ffd23f">ARMSTRONG</div><div style="font-size:14px;color:#d6bfcd">Claude Nougaro</div>
+</div><p><b>3 · Le ticket coupé</b> : un fin trait magenta en haut de l'écran et un coin coupé (comme un billet de concert) sur les pochettes et les cartes du jeu.</p></div>
+</div>
+<div class="q">Les 3 questions sont posées dans la conversation.</div>
+</main></body></html>

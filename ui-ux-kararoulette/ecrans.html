@@ -1,0 +1,1397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Écrans de Kararoulette · Kararoulette</title>
+<style>
+/* ==========================================================================
+   RÉGLAGES : contenu de templates/tokens.css inséré par scripts/generer.py
+   (entre les marqueurs TOKENS ; ne pas recopier tokens.css à la main)
+   ========================================================================== */
+/* Réglages de Kararoulette · refonte #26 · source : DESIGN.md */
+/* ==========================================================================
+   tokens.css : réglages de l'interface (une seule source des valeurs)
+   --------------------------------------------------------------------------
+   CE FICHIER EST LA SEULE SOURCE DES VALEURS.
+   Toute taille, couleur, espacement, arrondi, ombre ou durée utilisée dans le
+   projet doit venir d'une variable écrite ici. Aucune valeur inventée ailleurs.
+
+   Thème sombre seul, sur toutes les plateformes, pas de bascule (étape 0).
+   Support : téléphone (principal), PC, télé. Retirer les blocs inutiles si un
+   support disparaît.
+   ========================================================================== */
+
+:root {
+  /* ---------------------------------------------------------------------
+     1. COULEURS : ACCENT (la couleur pour agir, une seule)
+     --------------------------------------------------------------------- */
+  --accent: #ffd23f;              /* jaune : bouton principal, sélection, onglet actif, focus télé (12,9:1 avec #23081d) */
+  --accent-hover: #ffdd66;        /* accent au survol */
+  --accent-soft: #3a1532;         /* accent très discret : badge, fond teinté */
+  --accent-contrast: #23081d;     /* texte posé sur l'accent (12,9:1) */
+  --brand: #d4145a;               /* magenta de marque : bandeau du haut et logo seulement, jamais pour agir */
+  --brand-contrast: #ffffff;      /* texte posé sur la marque (5,2:1) */
+
+  /* ---------------------------------------------------------------------
+     2. COULEURS : NEUTRES (gris teintés prune, du plus clair au plus foncé)
+     --------------------------------------------------------------------- */
+  --neutral-50: #f6ebf2;
+  --neutral-100: #ecdbe5;
+  --neutral-200: #d8b9cc;
+  --neutral-300: #b99bb0;
+  --neutral-400: #a9889b;
+  --neutral-500: #8a6a7d;
+  --neutral-600: #6e4f63;
+  --neutral-700: #4a2540;
+  --neutral-800: #34112c;
+  --neutral-900: #23081d;
+  --neutral-950: #12050f;
+
+  /* ---------------------------------------------------------------------
+     3. COULEURS : ÉTATS (chaque couleur n'a qu'un seul sens, toujours avec
+     un mot ou une icône). Contrastes calculés (formule WCAG) sur le fond
+     #23081d et sur la surface #34112c ; seuil 4,5:1 pour le texte.
+     --------------------------------------------------------------------- */
+  --state-success: #5ee6a0;       /* réussite, validation (11,8:1 sur fond, 10,5:1 sur surface) */
+  --state-warning: #ff9f43;       /* attention, action à confirmer (9,2:1 sur fond, 8,2:1 sur surface) — distinct du jaune d'accent */
+  --state-error: #ff6b5b;         /* erreur, suppression, danger (6,7:1 sur fond, 6,0:1 sur surface) */
+  --state-info: #7cc4ff;          /* information neutre (10,0:1 sur fond, 8,9:1 sur surface) */
+
+  /* Rôles de fond */
+  --bg: #23081d;                  /* fond de la page (prune) */
+  --bg-subtle: #1a0616;           /* fond secondaire (barre d'onglets, pied de feuille) */
+  --bg-elevated: #34112c;         /* fond d'un panneau, d'une fenêtre (une seule ombre douce) */
+  --bg-selected: var(--accent-soft); /* fond d'une ligne ou d'un panneau sélectionné (#3a1532 : texte 13,6:1, atténué 8,8:1) */
+  --bg-disabled: #2b0d24;         /* fond d'un contrôle désactivé */
+  --bg-error-soft: #3a1a1a;       /* fond teinté d'un message d'erreur */
+  --bg-accent: var(--accent);     /* fond du bouton principal, de l'onglet actif et de la tuile sélectionnée */
+  --bg-accent-hover: var(--accent-hover);
+  --bg-success: var(--state-success);
+  --bg-warning: var(--state-warning);
+  --bg-error: var(--state-error);
+  --bg-info: var(--state-info);
+
+  /* Rôles de texte */
+  --text: #f6ebf2;                   /* texte courant (16,1:1 sur fond, 14,3:1 sur surface) */
+  --text-muted: #d8b9cc;             /* texte secondaire (10,4:1 sur fond, 9,3:1 sur surface) */
+  --text-accent: var(--accent);      /* lien, action discrète (12,9:1 sur fond) */
+  --text-success: var(--state-success);
+  --text-warning: var(--state-warning);
+  --text-error: var(--state-error);
+  --text-info: var(--state-info);
+  --text-on-accent: var(--accent-contrast); /* texte sur bouton principal */
+  --text-on-state: #23081d;          /* texte sur un fond d'état */
+  --text-disabled: #8a6a7d;          /* texte désactivé (exempté de contraste) */
+
+  /* Bordures et anneau de focus
+     - décoratives (séparateurs fins) : pas de seuil de contraste ;
+     - d'interface (champs, boutons secondaires) : ≥ 3:1 sur les fonds (WCAG 1.4.11).
+     --border-strong (#a9889b) : 6,0:1 sur --bg, 5,3:1 sur --bg-elevated ; --border en est l'alias. */
+  --border-subtle: #4a2540;            /* séparateurs décoratifs */
+  --border: var(--neutral-400);        /* alias de --border-strong (≥ 3:1) */
+  --border-strong: var(--neutral-400); /* champs et boutons secondaires (≥ 3:1) */
+  --focus-ring-color: var(--accent);   /* anneau autour de l'élément sélectionné (télécommande) */
+  --focus-ring: 0 0 0 4px var(--bg), 0 0 0 8px var(--focus-ring-color); /* anneau prune puis jaune, visible même sur un bouton jaune */
+  --focus-scale: 1.05;                 /* agrandissement du focus télé, un seul élément à la fois */
+
+  /* ---------------------------------------------------------------------
+     4. POLICES (2 familles maximum : Bungee + Manrope ; jamais de 3e)
+     --------------------------------------------------------------------- */
+  --font-heading: "Bungee", system-ui, sans-serif; /* titres courts, chiffres des points, podium */
+  --font-body: "Manrope", system-ui, sans-serif;   /* tout le texte, boutons compris */
+
+  /* Graisses : 400 et 600 seulement (jamais 300 ni de 3e graisse) */
+  --weight-regular: 400;  /* texte courant */
+  --weight-strong: 600;   /* boutons, libellés, chiffres */
+
+  /* ---------------------------------------------------------------------
+     5. ÉCHELLE DE TAILLES DE TEXTE (5 tailles, pas plus)
+     Base = téléphone : légende 13, texte 17, titre de carte 20,
+     titre de section 22, grand titre 28 px.
+     --------------------------------------------------------------------- */
+  --text-size-1: 0.8125rem;  /* 13 px : légende, aide, mention */
+  --text-size-2: 1.0625rem;  /* 17 px : texte courant, boutons */
+  --text-size-3: 1.25rem;    /* 20 px : titre de carte */
+  --text-size-4: 1.375rem;   /* 22 px : titre de section */
+  --text-size-5: 1.75rem;    /* 28 px : grand titre (un seul par écran) */
+
+  /* Échelle PC dédiée : 14 / 16 / 20 / 24 / 32 px (soirée possible sur grand écran). */
+  --text-pc-1: 0.875rem; /* 14 px : légende */
+  --text-pc-2: 1rem;     /* 16 px : texte courant */
+  --text-pc-3: 1.25rem;  /* 20 px : titre de carte */
+  --text-pc-4: 1.5rem;   /* 24 px : titre de section */
+  --text-pc-5: 2rem;     /* 32 px : grand titre */
+
+  /* Échelle TV dédiée : 24 / 28 / 32 / 40 / 56 px. Tout texte TV fait au moins 24 px (lecture à 3 m). */
+  --text-size-tv-1: 24px;   /* légende */
+  --text-size-tv-2: 28px;   /* texte courant */
+  --text-size-tv-3: 32px;   /* titre de carte */
+  --text-size-tv-4: 40px;   /* titre de section */
+  --text-size-tv-5: 56px;   /* grand titre */
+
+  /* Interlignes : 1,4 texte courant ; 1,1 titres Bungee. Aide d'une ligne maximum. */
+  --leading-tight: 1.1;   /* titres */
+  --leading-normal: 1.4;  /* texte courant */
+
+  /* Longueur de ligne confortable pour la lecture */
+  --measure: 65ch;
+
+  /* ---------------------------------------------------------------------
+     6. ÉCHELLE D'ESPACEMENTS (base 4 px, grille 8 px)
+     Échelle : 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 px. Aucune valeur hors grille.
+     Densité C · Aérée partout : padding 16–24 px, écart de liste 12–16 px,
+     sections 40–64 px. Proximité : écart dans un groupe ≥ 2 fois plus petit
+     qu'entre groupes (ex. 8 px / 24 px).
+     --------------------------------------------------------------------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* ---------------------------------------------------------------------
+     7. RAYONS (arrondis : 16 px partout, ronds pour les avatars)
+     --------------------------------------------------------------------- */
+  --radius-sm: 16px;     /* boutons, tuiles, champs */
+  --radius-md: 16px;     /* cartes, panneaux */
+  --radius-lg: 16px;     /* fenêtres */
+  --radius-full: 999px;  /* avatars, pastilles rondes */
+
+  /* ---------------------------------------------------------------------
+     8. OMBRES (aucune ombre sauf fenêtres par-dessus : une seule ombre douce ;
+        jamais de contour ni d'ombre portée sur les blocs posés dans la page)
+     --------------------------------------------------------------------- */
+  --shadow-none: none;
+  --shadow-floating: 0 8px 24px rgba(0, 0, 0, 0.35);  /* fenêtres par-dessus (une seule ombre douce) */
+
+  /* ---------------------------------------------------------------------
+     9. BORDURES ET RELIEF (épaisseurs)
+     --------------------------------------------------------------------- */
+  --border-width: 1px;
+  --border-width-strong: 3px; /* contour de sélection, halo de focus télé */
+  --relief: 4px;              /* bord inférieur plus foncé, réservé aux boutons */
+
+  /* ---------------------------------------------------------------------
+     10. MOUVEMENT (durées 150 / 200 / 250 / 300 ms ; spectacle 400 ms)
+     Sobre partout (fondus courts, glissement de 8 px) ; spectacle réservé aux
+     moments forts : points, podium, roues. Jamais pendant la vidéo.
+     --------------------------------------------------------------------- */
+  --duration-fast: 150ms;   /* changement de couleur, survol (PC) */
+  --duration-normal: 200ms; /* apparition d'un panneau */
+  --duration-mobile: 250ms; /* téléphone : fondus, glissements (200–300 ms) */
+  --duration-tv: 200ms;     /* télé : déplacements et focus (150–250 ms) */
+  --duration-spin: 300ms;   /* rotation d'un indicateur, pulsation */
+  --duration-show: 400ms;   /* « spectacle » : rebond du +N (points, podium, roues) */
+  --easing: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------------------------------------------------------------------
+     11. CIBLES (règle unique)
+     Téléphone 48 px, PC 40 px, télé 56 px ; 8 px minimum entre deux cibles
+     sur téléphone.
+     --------------------------------------------------------------------- */
+  --target-min: 48px;        /* minimum tactile (téléphone) */
+  --target-touch: 48px;      /* téléphone : 48 px */
+  --target-pc: 40px;         /* PC : 40 px */
+  --target-tv: 56px;         /* télé : 56 px (télécommande, à 3 m) */
+  --control-height: var(--target-pc); /* boutons et champs sur PC ; passe à --target-touch sur écran tactile ou sous 640 px */
+  --control-height-tv: 56px; /* boutons et champs sur télé */
+  --icon-size: 24px;         /* icônes Phosphor pleines : 24 px téléphone et PC */
+  --icon-size-tv: 32px;      /* icônes sur télé : 32 px */
+  --list-row-height: 64px;   /* ligne « Mes chansons » sur téléphone (≈ 8 chansons à l'écran) */
+  --list-row-height-pc: 56px; /* ligne « Mes chansons » sur PC */
+  --list-row-gap: 12px;      /* écart de liste (12–16 px), 8 px minimum entre deux cibles */
+
+  /* ---------------------------------------------------------------------
+     12. MISE EN PAGE (largeurs et marges de sécurité)
+     --------------------------------------------------------------------- */
+  --layout-content-max: 1120px; /* largeur maximale du contenu de la page */
+  --layout-pc-min: 960px;       /* largeur minimale d'un écran PC (défilement en dessous) */
+  --layout-tv: 960px;           /* cadre d'écran télé 16:9 (base 960 × 540) */
+  --layout-tv-safe: 48px;       /* marge de sécurité télé horizontale (48 px à gauche et à droite) */
+  --layout-tv-safe-y: 28px;     /* marge de sécurité télé verticale (28 px en haut et en bas) */
+  --layout-phone: 390px;        /* cadre d'écran téléphone */
+  --layout-spec: 256px;         /* colonne des libellés d'un aperçu */
+  --layout-token: 160px;        /* colonne des noms de variables */
+  --layout-swatch-min: 176px;   /* largeur minimale d'une pastille de palette */
+  --layout-variant-min: 240px;  /* largeur minimale d'une colonne de variante */
+}
+
+/* Mode tactile ou écran de téléphone (640 px et moins) : les contrôles passent
+   à --target-touch (48 px). */
+@media (pointer: coarse) {
+  :root {
+    --control-height: var(--target-touch);
+  }
+}
+@media (max-width: 640px) {
+  :root {
+    --control-height: var(--target-touch);
+  }
+}
+
+/* Focus clavier et télécommande : halo jaune 3 px + agrandissement ×1,05,
+   un seul élément à la fois (toujours un élément sélectionné). */
+:focus-visible {
+  outline: var(--border-width-strong) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+.tv-focus,
+[data-focus] {
+  box-shadow: var(--focus-ring);
+  transform: scale(var(--focus-scale));
+}
+
+/* Réglages « réduire les animations » (accessibilité) : tout s'arrête. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+
+/* ==========================================================================
+   COMPOSANTS PARTAGÉS
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-size-2);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-normal);
+  color: var(--text);
+  background: var(--bg);
+  transition: background-color var(--duration-normal) var(--easing), color var(--duration-normal) var(--easing);
+}
+h1, h2, h3, p, dl, dd, figure { margin: 0; }
+h1, h2 {
+  font-family: var(--font-heading);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
+h1 { font-size: var(--text-size-5); }
+h2 { font-size: var(--text-size-4); }
+h3 {
+  font-family: var(--font-body);
+  font-size: var(--text-size-3);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
+code, .token {
+  font-family: var(--font-mono);
+  font-size: var(--text-size-1);
+  color: var(--text-muted);
+}
+.icon { width: var(--icon-size); height: var(--icon-size); flex: none; }
+.muted { color: var(--text-muted); }
+.small { font-size: var(--text-size-1); }
+.sr-only {
+  position: absolute;
+  width: var(--border-width);
+  height: var(--border-width);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* --- Barre supérieure de la page modèle ---------------------------------- */
+.topbar { border-bottom: var(--border-width) solid var(--border-subtle); background: var(--bg); }
+.topbar-inner {
+  max-width: var(--layout-content-max);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-size-3);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  color: var(--text);
+}
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--bg-accent);
+  color: var(--text-on-accent);
+  font-family: var(--font-body);
+  font-size: var(--text-size-1);
+  font-weight: var(--weight-strong);
+}
+
+/* --- Pages modèle --------------------------------------------------------- */
+.page {
+  max-width: var(--layout-content-max);
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-4) var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+.page-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.section { display: flex; flex-direction: column; gap: var(--space-4); }
+.section-lead { color: var(--text-muted); max-width: var(--measure); }
+.footer {
+  max-width: var(--layout-content-max);
+  margin: 0 auto;
+  padding: 0 var(--space-4) var(--space-7);
+  color: var(--text-muted);
+  font-size: var(--text-size-1);
+}
+
+/* --- Boutons : 3 styles (principal, secondaire, discret) ----------------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-body);
+  font-size: var(--text-size-2);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing),
+              border-color var(--duration-fast) var(--easing),
+              color var(--duration-fast) var(--easing);
+}
+.btn-primary { background: var(--bg-accent); color: var(--text-on-accent); border-color: var(--bg-accent); }
+.btn-primary:hover { background: var(--bg-accent-hover); border-color: var(--bg-accent-hover); }
+.btn-secondary { background: var(--bg-elevated); color: var(--text); border-color: var(--border-strong); }
+.btn-secondary:hover { background: var(--bg-subtle); border-color: var(--text-muted); }
+.btn-discreet { background: transparent; color: var(--text-accent); border-color: transparent; }
+.btn-discreet:hover { background: var(--accent-soft); }
+.btn:focus-visible {
+  outline: var(--border-width-strong) solid var(--focus-ring-color);
+  outline-offset: var(--border-width-strong);
+}
+
+/* --- Badges d'état -------------------------------------------------------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--text-size-1);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+  color: var(--text-on-state);
+}
+.badge-warning { background: var(--bg-warning); }
+.badge-info { background: var(--bg-info); }
+.badge-success { background: var(--bg-success); }
+
+/* --- Lignes de liste (liens) --------------------------------------------- */
+.demande-list { list-style: none; margin: 0; padding: 0; }
+.list-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+  color: var(--text);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--easing);
+}
+.list-row:hover { background: var(--bg-subtle); }
+.list-row:focus-visible { outline: var(--border-width-strong) solid var(--focus-ring-color); outline-offset: calc(var(--border-width-strong) * -1); }
+/* Ligne sélectionnée : fond --bg-selected + titre en graisse 600 (pas de barre colorée). */
+.list-row.is-current { background: var(--bg-selected); }
+.list-row-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.list-row-title { font-weight: var(--weight-regular); }
+.list-row.is-current .list-row-title { font-weight: var(--weight-strong); }
+.list-row-meta { font-size: var(--text-size-1); color: var(--text-muted); }
+
+/* --- Champs de saisie (formulaire PC) ------------------------------------ */
+.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field-label { font-size: var(--text-size-1); font-weight: var(--weight-strong); color: var(--text); }
+.input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--text-size-2);
+  line-height: var(--leading-normal);
+}
+.input::placeholder { color: var(--text-muted); opacity: 1; }
+.input:focus { border-color: var(--focus-ring-color); box-shadow: var(--focus-ring); outline: none; }
+.input[aria-invalid="true"] { border-color: var(--text-error); }
+.field-help { font-size: var(--text-size-1); color: var(--text-muted); }
+.field-error { font-size: var(--text-size-1); font-weight: var(--weight-regular); color: var(--text-error); }
+
+/* --- Cadres de démonstration ---------------------------------------------- */
+.gabarit { display: flex; flex-direction: column; gap: var(--space-3); }
+.gabarit-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.gabarit-note { color: var(--text-muted); font-size: var(--text-size-1); max-width: var(--measure); }
+.frame-scroll { overflow-x: auto; }
+.frame {
+  background: var(--bg);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+/* ==========================================================================
+   ÉCRAN PC · OUTIL PRO (barre latérale + liste + panneau de détail)
+   ========================================================================== */
+.app-pc {
+  display: grid;
+  grid-template-columns: var(--layout-sidebar) minmax(0, 1fr);
+  min-width: var(--layout-pc-min);
+}
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-4);
+  background: var(--bg-subtle);
+  border-right: var(--border-width) solid var(--border-subtle);
+}
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-size-2);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+.side-brand .brand-mark { width: var(--space-6); height: var(--space-6); font-size: var(--text-size-1); }
+.side-nav { display: flex; flex-direction: column; gap: var(--space-1); }
+.side-link {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-decoration: none;
+}
+.side-link:hover { background: var(--bg-disabled); }
+.side-link:focus-visible { outline: var(--border-width-strong) solid var(--focus-ring-color); outline-offset: var(--border-width-strong); }
+.side-link.is-current { background: var(--bg-selected); color: var(--text-accent); font-weight: var(--weight-strong); }
+.side-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-7);
+  height: var(--space-7);
+  flex: none;
+  border-radius: var(--radius-full);
+  background: var(--bg-selected);
+  color: var(--text-accent);
+  font-size: var(--text-size-1);
+  font-weight: var(--weight-strong);
+}
+.side-user-name { font-size: var(--text-size-1); font-weight: var(--weight-strong); }
+.side-user-meta { font-size: var(--text-size-1); color: var(--text-muted); }
+
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) var(--layout-panel); min-width: 0; }
+.list-pane { display: flex; flex-direction: column; min-width: 0; }
+.pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+.pane-sub { font-size: var(--text-size-1); color: var(--text-muted); margin-top: var(--space-1); }
+
+.detail-pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-5);
+  border-left: var(--border-width) solid var(--border-subtle);
+  min-width: 0;
+}
+.detail-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.detail-head .ref { font-family: var(--font-mono); font-size: var(--text-size-1); color: var(--text-muted); }
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-token)), 1fr));
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: var(--border-width) solid var(--border-subtle);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+.meta-grid div { display: flex; flex-direction: column; gap: var(--space-1); }
+.meta-grid dt { font-size: var(--text-size-1); color: var(--text-muted); }
+.meta-grid dd { font-size: var(--text-size-2); }
+.detail-text { display: flex; flex-direction: column; gap: var(--space-2); }
+.detail-text .label { font-size: var(--text-size-1); font-weight: var(--weight-strong); }
+.detail-text p { max-width: var(--measure); }
+.detail-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: auto; }
+
+/* --- Écran PC · formulaire de création ------------------------------------
+   Un seul bouton principal, un bouton discret « Annuler ».
+   Sans carte dans une carte : les champs sont posés directement dans le cadre. */
+.form-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  min-width: var(--layout-pc-min);
+}
+.form-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+}
+.field-wide { grid-column: 1 / -1; }
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+/* ==========================================================================
+   ÉCRAN SMARTPHONE (cadre 390 px, onglets en bas)
+   ========================================================================== */
+.frame-phone {
+  width: var(--layout-phone);
+  max-width: 100%;
+  border-width: var(--border-width-strong);
+  border-color: var(--border-strong);
+  display: flex;
+  flex-direction: column;
+}
+.phone-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+.screen-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-size-4);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+.phone-sub { font-size: var(--text-size-1); color: var(--text-muted); margin-top: var(--space-1); }
+.phone-list { flex: 1; }
+.phone-list .list-row:last-child { border-bottom: none; }
+/* Zone de pouce : sur smartphone, les actions principales sont regroupées en bas
+   de l'écran, à portée du pouce, juste au-dessus des onglets. */
+.thumb-zone {
+  padding: var(--space-4);
+  border-top: var(--border-width) solid var(--border-subtle);
+  background: var(--bg);
+}
+.phone-primary { width: 100%; }
+/* Règle des cibles : sur smartphone, tout bouton fait au moins --target-touch. */
+.phone .btn { min-height: var(--target-touch); }
+.tabbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: var(--border-width) solid var(--border-subtle);
+  background: var(--bg-subtle);
+}
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--target-touch); /* cible tactile mobile : --target-touch (44 px, 48 px sur Android) */
+  padding: var(--space-2) var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-size-1);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+}
+.tab:hover { background: var(--bg-disabled); }
+.tab:focus-visible { outline: var(--border-width-strong) solid var(--focus-ring-color); outline-offset: calc(var(--border-width-strong) * -1); }
+.tab.is-current { color: var(--text-accent); font-weight: var(--weight-strong); }
+
+/* ==========================================================================
+   ÉCRAN ANDROID TV (cadre 16:9, marges de sécurité 5 %, texte ≥ 24 px)
+   Toujours en thème sombre : data-theme="dark" est posé sur le cadre.
+   - barre horizontale en haut avec onglets (navigation télécommande) ;
+   - bande « Reprendre » : un seul bouton en focus ;
+   - 2 rangées de vignettes de 152 px (5 par rangée), titres sur 2 lignes max ;
+   - échelle de texte TV dédiée : --text-size-tv-1 à -5 (24 / 28 / 32 / 40 / 56 px) ;
+   - marges de sécurité : 48 px à gauche et à droite (5 % de 960), 28 px en haut
+     et en bas (5,2 % de 540) ;
+   - focus agrandi (1,05×) : padding var(--space-1) sur .tile (l'anneau ne
+     recouvre jamais le titre), contour rentré (outline-offset négatif) et
+     gouttière des rangées pour rester DANS les marges de sécurité.
+   ========================================================================== */
+.frame-tv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--layout-tv);     /* 16:9 à taille fixe ; défile horizontalement sur petit écran */
+  flex: none;
+  aspect-ratio: 16 / 9;
+  padding: var(--layout-tv-safe-y) var(--layout-tv-safe); /* 28 px haut/bas, 48 px gauche/droite */
+  border: none;                /* aucun contour qui rognerait la zone utile */
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);          /* le cadre a son propre thème sombre : la couleur est résolue ici */
+  font-size: var(--text-size-tv-1); /* 24 px minimum pour tout le texte TV */
+  line-height: var(--leading-tight);
+}
+.tv-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--control-height-tv); flex: none; }
+.tv-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-family: var(--font-heading);
+  font-size: var(--text-size-tv-3);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+.tv-brand .brand-mark { width: var(--space-7); height: var(--space-7); font-size: var(--text-size-tv-1); }
+.tv-nav { display: flex; align-items: center; gap: var(--space-1); }
+.tv-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--control-height-tv);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: var(--border-width-strong) solid transparent;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-size-tv-1);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration-tv) var(--easing), background-color var(--duration-tv) var(--easing);
+}
+.tv-tab:hover { background: var(--bg-elevated); color: var(--text); }
+.tv-tab:focus-visible, .tv-tab.is-focus {
+  outline: var(--border-width-strong) solid var(--focus-ring-color);
+  outline-offset: calc(var(--border-width-strong) * -1);
+}
+.tv-tab.is-current { color: var(--text); font-weight: var(--weight-strong); border-bottom-color: var(--accent); }
+
+/* Bande « Reprendre » : un seul bouton, en focus. Le focus part du bord gauche
+   et le contour est rentré : il ne sort jamais de la marge de sécurité. */
+.tv-resume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: none;
+  min-height: var(--control-height-tv);
+}
+.tv-resume-label {
+  font-family: var(--font-heading);
+  font-size: var(--text-size-tv-4);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  white-space: nowrap;
+}
+.tv-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-height-tv);
+  padding: var(--space-1) var(--space-4);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: var(--text-size-tv-3);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  text-decoration: none;
+  white-space: nowrap;
+  transform-origin: left center;
+  transition: transform var(--duration-tv) var(--easing), background-color var(--duration-tv) var(--easing);
+}
+.tv-cta.is-focus, .tv-cta:hover {
+  transform: scale(1.05);
+  background: var(--bg-selected);
+  outline: var(--border-width-strong) solid var(--focus-ring-color);
+  outline-offset: calc(var(--border-width-strong) * -1);
+}
+
+/* Grand titre d'écran TV (accueil, écran de lecture) : 56 px, un seul par écran.
+   Non utilisé dans ce gabarit d'accueil, disponible pour les autres écrans TV. */
+.tv-screen-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-size-tv-5);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+
+/* Rangées de vignettes : budget vertical pour 960 × 540 avec les marges de 28 px */
+.tv-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: 0;
+}
+.tv-row { display: flex; flex-direction: column; gap: var(--space-1); }
+.tv-row-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-size-tv-2);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+.tv-tiles {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding-inline: var(--space-2); /* place pour le focus agrandi, dans la marge de 5 % */
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--layout-tile);
+  flex: none;
+  padding: var(--space-1); /* l'anneau de focus reste dans cette marge, sans toucher l'image ni le titre */
+  border-radius: var(--radius-lg);
+  color: var(--text);
+  text-decoration: none;
+  transition: transform var(--duration-tv) var(--easing), background-color var(--duration-tv) var(--easing);
+}
+.tile-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  background: var(--bg-selected);
+  color: var(--text-accent);
+  font-family: var(--font-heading);
+  font-size: var(--text-size-tv-3);
+  font-weight: var(--weight-strong);
+}
+/* Titre de vignette : 2 lignes maximum, le reste est coupé par des points de suspension.
+   À 152 px de large, un titre court de ~25 caractères tient sur 2 lignes sans troncature. */
+.tile-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-family: var(--font-body);
+  font-size: var(--text-size-tv-1);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-tight);
+}
+/* Focus télécommande : la vignette s'agrandit (1,05×) et reçoit un contour rentré.
+   Le padding de .tile protège le titre, la gouttière des rangées protège les bords. */
+.tile.is-focus, .tile:hover, .tile:focus-visible {
+  transform: scale(1.05);
+  background: var(--bg-elevated);
+  outline: var(--border-width-strong) solid var(--focus-ring-color);
+  outline-offset: calc(var(--border-width-strong) * -1);
+}
+
+/* ==========================================================================
+   ÉTATS DE LA LISTE : chargement, vide, erreur
+   Chaque état est un écran séparé et encadré, avec AU PLUS UN bouton principal.
+   ========================================================================== */
+.state-col { display: flex; flex-direction: column; gap: var(--space-2); }
+.state-note { color: var(--text-muted); font-size: var(--text-size-1); }
+.state-frame {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  background: var(--bg);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.skeleton { display: flex; flex-direction: column; animation: pulsation var(--duration-spin) ease-in-out infinite; }
+.skeleton-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width) solid var(--border-subtle);
+}
+.skeleton-row:last-child { border-bottom: none; }
+.skeleton-bar { display: block; height: var(--space-3); border-radius: var(--radius-sm); background: var(--bg-disabled); }
+.bar-60 { width: 60%; }
+.bar-40 { width: 40%; }
+@keyframes pulsation { 50% { opacity: 0.45; } }
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  text-align: center;
+}
+.empty-state p { color: var(--text-muted); max-width: var(--measure); }
+.empty-icon { width: var(--space-6); height: var(--space-6); color: var(--text-muted); }
+.alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--bg-error-soft);
+  border-radius: var(--radius-md);
+}
+.alert-icon { width: var(--space-5); height: var(--space-5); color: var(--text-error); flex: none; }
+.alert-body { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.alert-body h3 { color: var(--text-error); }
+.alert-body p { color: var(--text); max-width: var(--measure); }
+
+
+/* --- Écrans supplémentaires (ecrans_supplementaires) ---------------------- */
+.extra-ecran {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  background: var(--bg);
+  border: var(--border-width) solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.extra-entete { display: flex; flex-direction: column; gap: var(--space-1); }
+.extra-entete p { color: var(--text-muted); max-width: var(--measure); }
+.extra-champs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-field-min)), 1fr));
+  gap: var(--space-4) var(--space-5);
+  align-items: start;
+}
+.extra-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-2); }
+
+/* --- Blocs supplémentaires : menus, barres, fenêtres, onglets, panneaux, éditeur, planche */
+.extra-meta { font-size: var(--text-size-1); color: var(--text-muted); max-width: var(--measure); }
+.sup-sous-titre { font-family: var(--font-body); font-size: var(--text-size-3); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
+.sup-texte { max-width: var(--measure); }
+.sup-bloc-liste, .sup-bloc-tableau, .sup-formulaire { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.sup-formulaire { gap: var(--space-4); }
+
+/* Menu déroulant, sous-menu, raccourcis, séparateurs, élément désactivé */
+.sup-menu { display: flex; flex-direction: column; width: 100%; max-width: var(--layout-panel); padding: var(--space-1); border: var(--border-width) solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-elevated); box-shadow: var(--shadow-floating); }
+.sup-menu-item { display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: none; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: var(--font-body); font-size: var(--text-size-2); line-height: var(--leading-tight); text-align: left; cursor: pointer; }
+.sup-menu-item:hover, .sup-menu-item.is-actif { background: var(--bg-selected); }
+.sup-menu-item:focus-visible { outline: var(--border-width-strong) solid var(--focus-ring-color); outline-offset: calc(var(--border-width-strong) * -1); }
+.sup-menu-item:disabled { background: var(--bg-disabled); color: var(--text-disabled); cursor: not-allowed; }
+.sup-menu-item .icon { width: var(--icon-size); height: var(--icon-size); flex: none; color: var(--text-muted); }
+.sup-menu-libelle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sup-raccourci { flex: none; font-family: var(--font-mono); font-size: var(--text-size-1); color: var(--text-muted); white-space: nowrap; }
+.sup-fleche { flex: none; color: var(--text-muted); font-size: var(--text-size-1); }
+.sup-menu-separateur { height: var(--border-width); margin: var(--space-1) 0; background: var(--border-subtle); }
+.sup-sous-menu { display: flex; flex-direction: column; gap: var(--space-1); margin-left: var(--space-4); padding-left: var(--space-2); border-left: var(--border-width) solid var(--border-subtle); }
+
+/* Barre d'outils : groupes, séparateurs, actif, désactivé, infobulle */
+.sup-barre_outils { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-subtle); }
+.sup-tool-groupe { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.sup-tool-sep { flex: none; width: var(--border-width); height: var(--space-5); margin: 0 var(--space-1); background: var(--border-subtle); }
+.sup-tool { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: var(--control-height); min-height: var(--control-height); padding: var(--space-1) var(--space-3); border: var(--border-width) solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text); font-family: var(--font-body); font-size: var(--text-size-2); line-height: var(--leading-tight); cursor: pointer; }
+.sup-tool:hover { background: var(--bg-elevated); border-color: var(--border-subtle); }
+.sup-tool:focus-visible { outline: var(--border-width-strong) solid var(--focus-ring-color); outline-offset: calc(var(--border-width-strong) * -1); }
+.sup-tool.is-actif { background: var(--bg-selected); border-color: var(--border-strong); font-weight: var(--weight-strong); }
+.sup-tool:disabled { background: var(--bg-disabled); color: var(--text-disabled); cursor: not-allowed; }
+.sup-tool .icon { width: var(--icon-size); height: var(--icon-size); flex: none; }
+
+/* Fenêtre : barre de titre, corps, pied avec un seul bouton principal */
+.sup-fenetre { display: flex; flex-direction: column; width: 100%; max-width: var(--layout-pc-min); border: var(--border-width) solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg-elevated); box-shadow: var(--shadow-floating); overflow: hidden; }
+.sup-fenetre-barre { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--bg-subtle); border-bottom: var(--border-width) solid var(--border-subtle); }
+.sup-fenetre-titre { font-family: var(--font-heading); font-size: var(--text-size-3); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
+.sup-fenetre-fermer { flex: none; color: var(--text-muted); font-size: var(--text-size-3); line-height: var(--leading-tight); }
+.sup-fenetre-corps { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); }
+.sup-fenetre-pied { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--bg-subtle); border-top: var(--border-width) solid var(--border-subtle); }
+
+/* Onglets : barre d'onglets + contenu du premier onglet */
+.sup-onglets { display: flex; flex-direction: column; gap: var(--space-3); }
+.sup-onglets-barre { display: flex; flex-wrap: wrap; gap: var(--space-1); border-bottom: var(--border-width) solid var(--border-subtle); }
+.sup-onglet { display: inline-flex; align-items: center; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: none; border-bottom: var(--border-width-strong) solid transparent; background: transparent; color: var(--text-muted); font-family: var(--font-body); font-size: var(--text-size-2); line-height: var(--leading-tight); cursor: pointer; }
+.sup-onglet:hover { color: var(--text); background: var(--bg-subtle); }
+.sup-onglet:focus-visible { outline: var(--border-width-strong) solid var(--focus-ring-color); outline-offset: calc(var(--border-width-strong) * -1); }
+.sup-onglet.is-actif { color: var(--text); border-bottom-color: var(--accent); font-weight: var(--weight-strong); }
+.sup-onglet-contenu { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg); }
+
+/* Panneau latéral ou contextuel avec sections */
+.sup-panneau { display: flex; flex-direction: column; gap: var(--space-3); width: 100%; max-width: var(--layout-panel); padding: var(--space-4); border: var(--border-width) solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-subtle); }
+.sup-panneau-titre { font-family: var(--font-heading); font-size: var(--text-size-3); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
+.sup-panneau-section { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: var(--border-width) solid var(--border-subtle); }
+.sup-panneau-section-titre { font-size: var(--text-size-2); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
+
+/* Éditeur de texte avec barre de mise en forme flottante */
+.sup-editeur { position: relative; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); padding-top: var(--space-8); border: var(--border-width) solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg); }
+.sup-editeur-barre { position: absolute; top: var(--space-2); right: var(--space-2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); padding: var(--space-1); border: var(--border-width) solid var(--border-strong); border-radius: var(--radius-md); background: var(--bg-elevated); box-shadow: var(--shadow-floating); }
+.sup-editeur-zone { display: flex; flex-direction: column; gap: var(--space-2); min-height: var(--space-8); padding: var(--space-3); border-radius: var(--radius-sm); background: var(--bg-subtle); font-size: var(--text-size-2); line-height: var(--leading-normal); }
+
+/* Planche : plusieurs petites fenêtres, menus et infobulles dans une grille */
+.sup-planche { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--layout-field-min)), 1fr)); gap: var(--space-4); align-items: start; width: 100%; }
+.sup-planche > * { min-width: 0; }
+.sup-infobulle { display: inline-flex; align-items: center; max-width: 100%; padding: var(--space-1) var(--space-3); border-radius: var(--radius-md); background: var(--text); color: var(--bg); font-size: var(--text-size-1); line-height: var(--leading-normal); box-shadow: var(--shadow-floating); }
+
+/* --- Mouvement réduit (réglage du système) -------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <span class="brand">
+      <span class="brand-mark" aria-hidden="true">KR</span>
+      <span>Kararoulette</span>
+    </span>
+  </div>
+</header>
+
+<main class="page">
+
+  <header class="page-head">
+    <h1>Écrans de Kararoulette</h1>
+    
+  </header>
+
+  
+  
+  <section class="section" aria-labelledby="titre-pc">
+    <figure class="gabarit">
+      <figcaption class="gabarit-head">
+        <h2 id="titre-pc">Écran PC · outil pro</h2>
+        
+      </figcaption>
+
+      <div class="frame-scroll">
+        <div class="frame app-pc">
+          <aside class="sidebar">
+            <div class="side-brand">
+              <span class="brand-mark" aria-hidden="true">KR</span>
+              <span>Kararoulette</span>
+            </div>
+            <nav class="side-nav" aria-label="Navigation principale">
+              
+              <a class="side-link" href="#">Tirage</a>
+              
+              <a class="side-link is-current" href="#" aria-current="page">Mes chansons</a>
+              
+              <a class="side-link" href="#">Profil</a>
+              
+            </nav>
+            <div class="side-user">
+              <span class="avatar" aria-hidden="true">T</span>
+              <div>
+                <p class="side-user-name">Toi</p>
+                <p class="side-user-meta">128 chansons</p>
+              </div>
+            </div>
+          </aside>
+
+          <div class="workspace">
+            <div class="list-pane">
+              <header class="pane-head">
+                <div>
+                  <h3>Mes chansons</h3>
+                  <p class="pane-sub">128 chansons · 6 à vérifier</p>
+                </div>
+              </header>
+              <ul class="demande-list">
+                
+                <li>
+                  <a class="list-row is-current" href="#" aria-current="true">
+                    <span class="list-row-top"><span class="list-row-title">Africa</span><span class="badge badge-success">Chantée 3 fois</span></span>
+                    <span class="list-row-meta">Toto · 1982 · Ça danse</span>
+                  </a>
+                </li>
+                
+                <li>
+                  <a class="list-row" href="#">
+                    <span class="list-row-top"><span class="list-row-title">Halo</span><span class="badge badge-success">Chantée 3 fois</span></span>
+                    <span class="list-row-meta">Beyoncé · 2008 · Émotion</span>
+                  </a>
+                </li>
+                
+                <li>
+                  <a class="list-row" href="#">
+                    <span class="list-row-top"><span class="list-row-title">Toxic</span><span class="badge badge-info">Sans karaoké</span></span>
+                    <span class="list-row-meta">Britney Spears · 2003 · Ça envoie</span>
+                  </a>
+                </li>
+                
+                <li>
+                  <a class="list-row" href="#">
+                    <span class="list-row-top"><span class="list-row-title">La Bohème</span><span class="badge badge-warning">Infos à vérifier</span></span>
+                    <span class="list-row-meta">Charles Aznavour · 1965 · Émotion</span>
+                  </a>
+                </li>
+                
+              </ul>
+            </div>
+
+            <section class="detail-pane" aria-label="Fiche de la chanson">
+              <header class="detail-head">
+                <span class="ref">Toto · 1982</span>
+                <h3>Africa</h3>
+                <span class="badge badge-success">Chantée 3 fois</span>
+              </header>
+              <dl class="meta-grid">
+                
+                <div><dt>Artiste</dt><dd>Toto</dd></div>
+                
+                <div><dt>Année</dt><dd>1982</dd></div>
+                
+                <div><dt>Ambiance</dt><dd>Ça danse</dd></div>
+                
+                <div><dt>Difficulté</dt><dd>Moyen ★★</dd></div>
+                
+                <div><dt>Lien</dt><dd>youtube.com/watch?v=FTQbiNvZqaY</dd></div>
+                
+              </dl>
+              <div class="detail-text">
+                <p class="label">Résumé</p>
+                <p>Chanson de Toto (1982), ambiance Ça danse, difficulté Moyen.</p>
+              </div>
+              <div class="detail-actions">
+                <button class="btn btn-primary" type="button">Lancer la vidéo</button>
+                <button class="btn btn-secondary" type="button">Autre vidéo</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </section>
+  
+
+  
+  <section class="section" aria-labelledby="titre-pc-formulaire">
+    <figure class="gabarit">
+      <figcaption class="gabarit-head">
+        <h2 id="titre-pc-formulaire">Écran PC · formulaire de création</h2>
+        
+      </figcaption>
+
+      <div class="frame-scroll">
+        <div class="frame form-page">
+          <header class="form-head">
+            <h3>Ajouter à la main</h3>
+            <p class="pane-sub">Écris le titre et l&#x27;artiste : Kararoulette complète le reste.</p>
+          </header>
+
+          <div class="form-grid">
+            
+            <div class="field field-wide">
+              <label class="field-label" for="form-titre">Titre</label>
+              <input class="input" id="form-titre" type="text" value="Africa">
+              
+              
+            </div>
+            
+            <div class="field field-wide">
+              <label class="field-label" for="form-artiste">Artiste</label>
+              <input class="input" id="form-artiste" type="text" value="Toto">
+              
+              
+            </div>
+            
+          </div>
+
+          <div class="form-actions">
+            <button class="btn btn-primary" type="button">Ajouter la chanson</button>
+            <button class="btn btn-discreet" type="button">Annuler</button>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </section>
+  
+
+  <section class="section" aria-labelledby="titre-phone">
+    <figure class="gabarit">
+      <figcaption class="gabarit-head">
+        <h2 id="titre-phone">Écran smartphone</h2>
+        
+      </figcaption>
+
+      <div class="frame frame-phone phone">
+        <header class="phone-top">
+          <div>
+            <h3 class="screen-title">Mes chansons</h3>
+            <p class="phone-sub">128 chansons</p>
+          </div>
+          <button class="btn btn-discreet" type="button">Filtrer</button>
+        </header>
+
+        <ul class="demande-list phone-list">
+          
+          <li>
+            <a class="list-row" href="#">
+              <span class="list-row-top"><span class="list-row-title">Africa</span><span class="badge badge-success">Chantée 3 fois</span></span>
+              <span class="list-row-meta">Toto · 1982 · Ça danse</span>
+            </a>
+          </li>
+          
+          <li>
+            <a class="list-row" href="#">
+              <span class="list-row-top"><span class="list-row-title">Alexandrie Alexandra</span><span class="badge badge-warning">Infos à vérifier</span></span>
+              <span class="list-row-meta">Claude François · 1978 · Ça danse</span>
+            </a>
+          </li>
+          
+          <li>
+            <a class="list-row" href="#">
+              <span class="list-row-top"><span class="list-row-title">Halo</span><span class="badge badge-success">Chantée 3 fois</span></span>
+              <span class="list-row-meta">Beyoncé · 2008 · Émotion</span>
+            </a>
+          </li>
+          
+        </ul>
+
+        <!-- Zone de pouce : action principale en bas, juste au-dessus des onglets -->
+        <div class="thumb-zone">
+          <button class="btn btn-primary phone-primary" type="button">Ajouter une chanson</button>
+        </div>
+
+        <nav class="tabbar" aria-label="Navigation de l'application">
+          <a class="tab is-current" href="#" aria-current="page">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h10"></path>
+            </svg>
+            <span>Mes chansons</span>
+          </a>
+          <a class="tab" href="#">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="8" r="3"></circle><path d="M3 20a6 6 0 0 1 12 0"></path><path d="M16 5a3 3 0 0 1 0 6"></path><path d="M18 20a6 6 0 0 0-3-5.2"></path>
+            </svg>
+            <span>Tirage</span>
+          </a>
+          <a class="tab" href="#">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 7h16v13H4z"></path><path d="M4 7l2-3h12l2 3"></path><path d="M9 12h6"></path>
+            </svg>
+            <span>Profil</span>
+          </a>
+          <a class="tab" href="#">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle><path d="M12 3v3"></path><path d="M12 18v3"></path><path d="M3 12h3"></path><path d="M18 12h3"></path><path d="M5.6 5.6l2.1 2.1"></path><path d="M16.3 16.3l2.1 2.1"></path><path d="M18.4 5.6l-2.1 2.1"></path><path d="M7.7 16.3l-2.1 2.1"></path>
+            </svg>
+            <span></span>
+          </a>
+        </nav>
+      </div>
+    </figure>
+  </section>
+
+  <section class="section" aria-labelledby="titre-tv">
+    <figure class="gabarit">
+      <figcaption class="gabarit-head">
+        <h2 id="titre-tv">Écran Android TV</h2>
+        
+      </figcaption>
+
+      <div class="frame-scroll">
+      <div class="frame frame-tv" data-theme="dark">
+        <div class="tv-top">
+          <span class="tv-brand">
+            <span class="brand-mark" aria-hidden="true">KR</span>
+            <span>Kararoulette</span>
+          </span>
+          <nav class="tv-nav" aria-label="Navigation principale">
+            
+            <a class="tv-tab is-current" href="#" aria-current="page">Tirage</a>
+            
+            <a class="tv-tab" href="#">Mes chansons</a>
+            
+            <a class="tv-tab" href="#">Profil</a>
+            
+            <a class="tv-tab" href="#"></a>
+            
+          </nav>
+        </div>
+
+        <!-- Bande « Reprendre » : un seul bouton, en focus -->
+        <section class="tv-resume" aria-label="Reprendre">
+          <h3 class="tv-resume-label">Reprendre</h3>
+          <a class="tv-cta is-focus" href="#">Africa</a>
+        </section>
+
+        <div class="tv-rows">
+          
+          <section class="tv-row" aria-label="Mes favoris">
+            <h3 class="tv-row-title">Mes favoris</h3>
+            <div class="tv-tiles">
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">A</span>
+                <span class="tile-title">Africa</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">H</span>
+                <span class="tile-title">Halo</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">B</span>
+                <span class="tile-title">Bohemian Rhapsody</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">L</span>
+                <span class="tile-title">La Bohème</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">T</span>
+                <span class="tile-title">Toxic</span>
+              </a>
+              
+            </div>
+          </section>
+          
+          <section class="tv-row" aria-label="Idées pour vous">
+            <h3 class="tv-row-title">Idées pour vous</h3>
+            <div class="tv-tiles">
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">A</span>
+                <span class="tile-title">Alexandrie Alexandra</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">D</span>
+                <span class="tile-title">Dancing Queen</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">L</span>
+                <span class="tile-title">L&#x27;Été indien</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">J</span>
+                <span class="tile-title">Je l&#x27;aime à mourir</span>
+              </a>
+              
+              <a class="tile" href="#">
+                <span class="tile-thumb" aria-hidden="true">S</span>
+                <span class="tile-title">Sweet Dreams</span>
+              </a>
+              
+            </div>
+          </section>
+          
+        </div>
+      </div>
+      </div>
+    </figure>
+  </section>
+
+  <!-- =====================================================================
+       5. ÉTATS DE LA LISTE : chargement, vide, erreur
+       Trois écrans SÉPARÉS et ENCADRÉS. Chacun a AU PLUS UN bouton principal :
+       chargement = aucun bouton ; vide = « [Action principale] » ; erreur = « [Réessayer] ».
+       ===================================================================== -->
+  <section class="section" aria-labelledby="titre-etats">
+    <h2 id="titre-etats">États de la liste</h2>
+    
+
+    <!-- Écran 1 · Chargement (squelette) : aucun bouton -->
+    <div class="state-col">
+      <h3>Chargement (squelette)</h3>
+      
+      <div class="state-frame" aria-busy="true">
+        <p class="sr-only">Chargement de tes chansons…</p>
+        <div class="skeleton" aria-hidden="true">
+          <div class="skeleton-row"><span class="skeleton-bar bar-60"></span><span class="skeleton-bar bar-40"></span></div>
+          <div class="skeleton-row"><span class="skeleton-bar bar-60"></span><span class="skeleton-bar bar-40"></span></div>
+          <div class="skeleton-row"><span class="skeleton-bar bar-60"></span><span class="skeleton-bar bar-40"></span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Écran 2 · Vide (3 réponses) : un seul bouton principal -->
+    <div class="state-col">
+      <h3>Vide (3 réponses)</h3>
+      
+      <div class="state-frame">
+        <div class="empty-state">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 13l3-8h12l3 8v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"></path>
+            <path d="M3 13h5l2 3h4l2-3h5"></path>
+          </svg>
+          <h3>Aucune chanson pour l&#x27;instant</h3>
+          <p>Cherche un titre ou importe une playlist.</p>
+          <button class="btn btn-primary" type="button">Ajouter une chanson</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Écran 3 · Erreur (quoi + comment corriger) : un seul bouton principal -->
+    <div class="state-col">
+      <h3>Erreur (quoi + comment corriger)</h3>
+      
+      <div class="state-frame">
+        <div class="alert" role="alert">
+          <svg class="alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v6"></path>
+            <path d="M12 16.5v.5"></path>
+          </svg>
+          <div class="alert-body">
+            <h3>Pas de connexion</h3>
+            <p>Tes chansons sont gardées sur cet appareil et partiront dès le retour du réseau.</p>
+            <button class="btn btn-primary" type="button">Réessayer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  
+
+
+</main>
+
+
+
+<script>
+</script>
+</body>
+</html>

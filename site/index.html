@@ -3,11 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- Sites que l'appli a le droit de contacter. 127.0.0.1:9099 et :8080 = simulateur Firebase des tests (npm test). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com https://api.deezer.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com https://i.ytimg.com https://cdn-images.dzcdn.net https://e-cdns-images.dzcdn.net; media-src https://*.apple.com https://*.mzstatic.com https://*.dzcdn.net; connect-src 'self' https://api.reccobeats.com https://en.wikipedia.org https://fr.wikipedia.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com http://127.0.0.1:9099 http://127.0.0.1:8080; frame-src https://www.youtube-nocookie.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://itunes.apple.com https://api.deezer.com https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.mzstatic.com https://i.ytimg.com https://cdn-images.dzcdn.net https://e-cdns-images.dzcdn.net; media-src https://*.apple.com https://*.mzstatic.com https://*.dzcdn.net; connect-src 'self' https://api.reccobeats.com https://en.wikipedia.org https://fr.wikipedia.org https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://apis.google.com http://127.0.0.1:9099 http://127.0.0.1:8080; frame-src https://www.youtube-nocookie.com https://*.firebaseapp.com https://accounts.google.com https://apis.google.com http://127.0.0.1:9099; object-src 'none'; base-uri 'self'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#d4145a" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#8e0e44" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Kararoulette, le karaoké au hasard ! Votre catalogue de chansons : filtrez, tirez au sort, chantez.">
+<meta name="theme-color" content="#d4145a">
+<meta name="description" content="Kararoulette, le karaoké au hasard ! Tire une chanson au sort dans tes chansons et chante-la sur une vidéo karaoké, seul ou en soirée.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -19,196 +18,352 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <style>html.app{background:#1a0616}</style>
 <script src="boot.js"></script>
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="preview-bar" hidden>🧪 Version d'essai : rien n'est publié. <a href="https://karandomizer.netlify.app/">Revenir à la vraie version</a></div>
-<div id="splash" aria-hidden="true"><img class="sp-logo" src="icon-512.png" alt=""><p class="sp-name"><span style="--i:0">K</span><span style="--i:1">A</span><span style="--i:2">R</span><span style="--i:3">A</span><span style="--i:4">R</span><span style="--i:5">O</span><span style="--i:6">U</span><span style="--i:7">L</span><span style="--i:8">E</span><span style="--i:9">T</span><span style="--i:10">T</span><span style="--i:11">E</span></p><p class="sp-tag">Le karaoké au hasard&#8239;!</p><div class="sp-bulbs"></div></div>
+<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+<symbol id="i-microphone-stage" viewBox="0 0 256 256"><path d="M115.06,46.36a4,4,0,0,0-6.11.54A71.54,71.54,0,0,0,96,88a73.29,73.29,0,0,0,.63,9.42L27.12,192.22A15.93,15.93,0,0,0,28.71,213L43,227.29a15.93,15.93,0,0,0,20.78,1.59l94.81-69.53A73.29,73.29,0,0,0,168,160a71.54,71.54,0,0,0,41.09-12.93,4,4,0,0,0,.54-6.11Zm2.61,103.28-16,16a8,8,0,1,1-11.31-11.31l16-16a8,8,0,0,1,11.31,11.31Zm109.4-20.56a4,4,0,0,1-6.12.54L126.38,35.05a4,4,0,0,1,.54-6.12A71.93,71.93,0,0,1,227.07,129.08Z"/></symbol>
+<symbol id="i-music-notes" viewBox="0 0 256 256"><path d="M212.92,17.71a7.89,7.89,0,0,0-6.86-1.46l-128,32A8,8,0,0,0,72,56V166.1A36,36,0,1,0,88,196V102.25l112-28V134.1A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.71Z"/></symbol>
+<symbol id="i-user-circle" viewBox="0 0 256 256"><path d="M172,120a44,44,0,1,1-44-44A44.05,44.05,0,0,1,172,120Zm60,8A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88.09,88.09,0,0,0-91.47-87.93C77.43,41.89,39.87,81.12,40,128.25a87.65,87.65,0,0,0,22.24,58.16A79.71,79.71,0,0,1,84,165.1a4,4,0,0,1,4.83.32,59.83,59.83,0,0,0,78.28,0,4,4,0,0,1,4.83-.32,79.71,79.71,0,0,1,21.79,21.31A87.62,87.62,0,0,0,216,128Z"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 256 256"><path d="M224,128a8,8,0,0,1-8,8H120v64a8,8,0,0,1-13.66,5.66l-72-72a8,8,0,0,1,0-11.32l72-72A8,8,0,0,1,120,56v64h96A8,8,0,0,1,224,128Z"/></symbol>
+<symbol id="i-x" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM181.66,170.34a8,8,0,0,1-11.32,11.32L128,139.31,85.66,181.66a8,8,0,0,1-11.32-11.32L116.69,128,74.34,85.66A8,8,0,0,1,85.66,74.34L128,116.69l42.34-42.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+<symbol id="i-check" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM205.66,85.66l-96,96a8,8,0,0,1-11.32,0l-40-40a8,8,0,0,1,11.32-11.32L104,164.69l90.34-90.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+<symbol id="i-plus" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM184,136H136v48a8,8,0,0,1-16,0V136H72a8,8,0,0,1,0-16h48V72a8,8,0,0,1,16,0v48h48a8,8,0,0,1,0,16Z"/></symbol>
+<symbol id="i-play" viewBox="0 0 256 256"><path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65a16,16,0,0,1-16.2.3A15.86,15.86,0,0,1,64,216.13V39.87a15.86,15.86,0,0,1,8.12-13.82,16,16,0,0,1,16.2.3L232.4,114.49A15.74,15.74,0,0,1,240,128Z"/></symbol>
+<symbol id="i-stop" viewBox="0 0 256 256"><path d="M216,56V200a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40H200A16,16,0,0,1,216,56Z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 256 256"><path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z"/></symbol>
+<symbol id="i-heart" viewBox="0 0 256 256"><path d="M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"/></symbol>
+<symbol id="i-thumbs-up" viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"/></symbol>
+<symbol id="i-star" viewBox="0 0 256 256"><path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></symbol>
+<symbol id="i-magnifying-glass" viewBox="0 0 256 256"><path d="M168,112a56,56,0,1,1-56-56A56,56,0,0,1,168,112Zm61.66,117.66a8,8,0,0,1-11.32,0l-50.06-50.07a88,88,0,1,1,11.32-11.31l50.06,50.06A8,8,0,0,1,229.66,229.66ZM112,184a72,72,0,1,0-72-72A72.08,72.08,0,0,0,112,184Z"/></symbol>
+<symbol id="i-warning" viewBox="0 0 256 256"><path d="M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z"/></symbol>
+<symbol id="i-trash" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/></symbol>
+<symbol id="i-pencil-simple" viewBox="0 0 256 256"><path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z"/></symbol>
+<symbol id="i-skip-forward" viewBox="0 0 256 256"><path d="M208,40V216a8,8,0,0,1-16,0V146.77L72.43,221.55A15.95,15.95,0,0,1,48,208.12V47.88A15.95,15.95,0,0,1,72.43,34.45L192,109.23V40a8,8,0,0,1,16,0Z"/></symbol>
+<symbol id="i-shuffle" viewBox="0 0 256 256"><path d="M237.66,178.34a8,8,0,0,1,0,11.32l-24,24A8,8,0,0,1,200,208V192a72.15,72.15,0,0,1-57.65-30.14l-41.72-58.4A56.1,56.1,0,0,0,55.06,80H32a8,8,0,0,1,0-16H55.06a72.12,72.12,0,0,1,58.59,30.15l41.72,58.4A56.08,56.08,0,0,0,200,176V160a8,8,0,0,1,13.66-5.66ZM143,107a8,8,0,0,0,11.16-1.86l1.2-1.67A56.08,56.08,0,0,1,200,80V96a8,8,0,0,0,13.66,5.66l24-24a8,8,0,0,0,0-11.32l-24-24A8,8,0,0,0,200,48V64a72.15,72.15,0,0,0-57.65,30.14l-1.2,1.67A8,8,0,0,0,143,107Zm-30,42a8,8,0,0,0-11.16,1.86l-1.2,1.67A56.1,56.1,0,0,1,55.06,176H32a8,8,0,0,0,0,16H55.06a72.12,72.12,0,0,0,58.59-30.15l1.2-1.67A8,8,0,0,0,113,149Z"/></symbol>
+<symbol id="i-dice-five" viewBox="0 0 256 256"><path d="M192,32H64A32,32,0,0,0,32,64V192a32,32,0,0,0,32,32H192a32,32,0,0,0,32-32V64A32,32,0,0,0,192,32ZM92,176a12,12,0,1,1,12-12A12,12,0,0,1,92,176Zm0-72a12,12,0,1,1,12-12A12,12,0,0,1,92,104Zm36,36a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm36,36a12,12,0,1,1,12-12A12,12,0,0,1,164,176Zm0-72a12,12,0,1,1,12-12A12,12,0,0,1,164,104Z"/></symbol>
+<symbol id="i-playlist" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM64,72H192a8,8,0,0,1,0,16H64a8,8,0,0,1,0-16Zm0,48h72a8,8,0,0,1,0,16H64a8,8,0,0,1,0-16Zm40,64H64a8,8,0,0,1,0-16h40a8,8,0,0,1,0,16Zm103.59-53.47a8,8,0,0,1-10.12,5.06L184,131.1V176a24,24,0,1,1-16-22.62V120a8,8,0,0,1,10.53-7.59l24,8A8,8,0,0,1,207.59,130.53Z"/></symbol>
+<symbol id="i-upload-simple" viewBox="0 0 256 256"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0ZM88,80h32v64a8,8,0,0,0,16,0V80h32a8,8,0,0,0,5.66-13.66l-40-40a8,8,0,0,0-11.32,0l-40,40A8,8,0,0,0,88,80Z"/></symbol>
+<symbol id="i-download-simple" viewBox="0 0 256 256"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40A8,8,0,0,0,168,96H136V32a8,8,0,0,0-16,0V96H88a8,8,0,0,0-5.66,13.66Z"/></symbol>
+<symbol id="i-users" viewBox="0 0 256 256"><path d="M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"/></symbol>
+<symbol id="i-camera" viewBox="0 0 256 256"><path d="M208,56H180.28L166.65,35.56A8,8,0,0,0,160,32H96a8,8,0,0,0-6.65,3.56L75.71,56H48A24,24,0,0,0,24,80V192a24,24,0,0,0,24,24H208a24,24,0,0,0,24-24V80A24,24,0,0,0,208,56Zm-44,76a36,36,0,1,1-36-36A36,36,0,0,1,164,132Z"/></symbol>
+<symbol id="i-crown" viewBox="0 0 256 256"><path d="M248,80a28,28,0,1,0-51.12,15.77l-26.79,33L146,73.4a28,28,0,1,0-36.06,0L85.91,128.74l-26.79-33a28,28,0,1,0-26.6,12L47,194.63A16,16,0,0,0,62.78,208H193.22A16,16,0,0,0,209,194.63l14.47-86.85A28,28,0,0,0,248,80ZM128,40a12,12,0,1,1-12,12A12,12,0,0,1,128,40ZM24,80A12,12,0,1,1,36,92,12,12,0,0,1,24,80ZM220,92a12,12,0,1,1,12-12A12,12,0,0,1,220,92Z"/></symbol>
+<symbol id="i-trophy" viewBox="0 0 256 256"><path d="M232,64H208V48a8,8,0,0,0-8-8H56a8,8,0,0,0-8,8V64H24A16,16,0,0,0,8,80V96a40,40,0,0,0,40,40h3.65A80.13,80.13,0,0,0,120,191.61V216H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V191.58c31.94-3.23,58.44-25.64,68.08-55.58H208a40,40,0,0,0,40-40V80A16,16,0,0,0,232,64ZM48,120A24,24,0,0,1,24,96V80H48v32q0,4,.39,8ZM232,96a24,24,0,0,1-24,24h-.5a81.81,81.81,0,0,0,.5-8.9V80h24Z"/></symbol>
+<symbol id="i-gear-six" viewBox="0 0 256 256"><path d="M237.94,107.21a8,8,0,0,0-3.89-5.4l-29.83-17-.12-33.62a8,8,0,0,0-2.83-6.08,111.91,111.91,0,0,0-36.72-20.67,8,8,0,0,0-6.46.59L128,41.85,97.88,25a8,8,0,0,0-6.47-.6A111.92,111.92,0,0,0,54.73,45.15a8,8,0,0,0-2.83,6.07l-.15,33.65-29.83,17a8,8,0,0,0-3.89,5.4,106.47,106.47,0,0,0,0,41.56,8,8,0,0,0,3.89,5.4l29.83,17,.12,33.63a8,8,0,0,0,2.83,6.08,111.91,111.91,0,0,0,36.72,20.67,8,8,0,0,0,6.46-.59L128,214.15,158.12,231a7.91,7.91,0,0,0,3.9,1,8.09,8.09,0,0,0,2.57-.42,112.1,112.1,0,0,0,36.68-20.73,8,8,0,0,0,2.83-6.07l.15-33.65,29.83-17a8,8,0,0,0,3.89-5.4A106.47,106.47,0,0,0,237.94,107.21ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></symbol>
+<symbol id="i-faders" viewBox="0 0 256 256"><path d="M136,120v96a8,8,0,0,1-16,0V120a8,8,0,0,1,16,0Zm64,72a8,8,0,0,0-8,8v16a8,8,0,0,0,16,0V200A8,8,0,0,0,200,192Zm24-48H208V40a8,8,0,0,0-16,0V144H176a8,8,0,0,0-8,8v16a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V152A8,8,0,0,0,224,144ZM56,160a8,8,0,0,0-8,8v48a8,8,0,0,0,16,0V168A8,8,0,0,0,56,160Zm24-48H64V40a8,8,0,0,0-16,0v72H32a8,8,0,0,0-8,8v16a8,8,0,0,0,8,8H80a8,8,0,0,0,8-8V120A8,8,0,0,0,80,112Zm72-48H136V40a8,8,0,0,0-16,0V64H104a8,8,0,0,0-8,8V88a8,8,0,0,0,8,8h48a8,8,0,0,0,8-8V72A8,8,0,0,0,152,64Z"/></symbol>
+<symbol id="i-list" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM192,184H64a8,8,0,0,1,0-16H192a8,8,0,0,1,0,16Zm0-48H64a8,8,0,0,1,0-16H192a8,8,0,0,1,0,16Zm0-48H64a8,8,0,0,1,0-16H192a8,8,0,0,1,0,16Z"/></symbol>
+<symbol id="i-squares-four" viewBox="0 0 256 256"><path d="M120,56v48a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40h48A16,16,0,0,1,120,56Zm80-16H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm-96,96H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm96,0H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Z"/></symbol>
+<symbol id="i-arrow-counter-clockwise" viewBox="0 0 256 256"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z"/></symbol>
+<symbol id="i-arrow-clockwise" viewBox="0 0 256 256"><path d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1-5.66-13.66l17-17-10.55-9.65-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,1,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60l10.93,10L226.34,50.3A8,8,0,0,1,240,56Z"/></symbol>
+<symbol id="i-speaker-high" viewBox="0 0 256 256"><path d="M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z"/></symbol>
+<symbol id="i-speaker-slash" viewBox="0 0 256 256"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76L160,175.09v48.6a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.55-51A4,4,0,0,1,80,176.18V87.09L42.08,45.38A8,8,0,1,1,53.92,34.62Zm-27.21-55.46a8,8,0,0,0,11.29-.7,40,40,0,0,0,0-52.88,8,8,0,1,0-12,10.57,24,24,0,0,1,0,31.72A8,8,0,0,0,186.71,155.16Zm40.92-80.49a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66ZM153,119.87a4,4,0,0,0,7-2.7V32.25a8.27,8.27,0,0,0-2.88-6.4,8,8,0,0,0-10-.16L103.83,59.33a4,4,0,0,0-.5,5.85ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Z"/></symbol>
+<symbol id="i-caret-right" viewBox="0 0 256 256"><path d="M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z"/></symbol>
+<symbol id="i-sliders-horizontal" viewBox="0 0 256 256"><path d="M32,80a8,8,0,0,1,8-8H77.17a28,28,0,0,1,53.66,0H216a8,8,0,0,1,0,16H130.83a28,28,0,0,1-53.66,0H40A8,8,0,0,1,32,80Zm184,88H194.83a28,28,0,0,0-53.66,0H40a8,8,0,0,0,0,16H141.17a28,28,0,0,0,53.66,0H216a8,8,0,0,0,0-16Z"/></symbol>
+<symbol id="i-cards" viewBox="0 0 256 256"><path d="M200,88V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V88A16,16,0,0,1,40,72H184A16,16,0,0,1,200,88Zm16-48H64a8,8,0,0,0,0,16H216V176a8,8,0,0,0,16,0V56A16,16,0,0,0,216,40Z"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z"/></symbol>
+<symbol id="i-x-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z"/></symbol>
+<symbol id="i-plus-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z"/></symbol>
+<symbol id="i-warning-circle" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z"/></symbol>
+<symbol id="i-dots-three" viewBox="0 0 256 256"><path d="M224,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V96A16,16,0,0,0,224,80ZM60,140a12,12,0,1,1,12-12A12,12,0,0,1,60,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,128,140Zm68,0a12,12,0,1,1,12-12A12,12,0,0,1,196,140Z"/></symbol>
+<symbol id="i-envelope" viewBox="0 0 256 256"><path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48Zm0,16V88L128,128,32,88V64Zm0,128H32V104l80,32,16,6.4L144,136l80-32V192Z"/></symbol>
+<symbol id="i-lock" viewBox="0 0 256 256"><path fill-rule="evenodd" d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM128,192a16,16,0,1,1,16-16A16,16,0,0,1,128,192Zm0-56a24,24,0,0,0-8,1.4V120a8,8,0,0,1,16,0v17.4A24,24,0,0,0,128,136Z"/></symbol>
+<symbol id="i-info" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z"/></symbol>
+<symbol id="i-smiley-wink" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24ZM92,96a12,12,0,1,1-12,12A12,12,0,0,1,92,96Zm82.92,60c-10.29,17.79-27.39,28-46.92,28s-36.63-10.2-46.92-28a8,8,0,1,1,13.84-8c7.47,12.91,19.21,20,33.08,20s25.61-7.1,33.08-20a8,8,0,1,1,13.84,8ZM184,116H152a8,8,0,0,1,0-16h32a8,8,0,0,1,0,16Z"/></symbol>
+<symbol id="i-gift" viewBox="0 0 256 256"><path d="M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"/></symbol>
+<symbol id="i-hand-grabbing" viewBox="0 0 256 256"><path d="M216,104v48a88,88,0,0,1-176,0V136a16,16,0,0,1,32,0v8a8,8,0,0,0,16,0V88a16,16,0,0,1,32,0v16a8,8,0,0,0,16,0V88a16,16,0,0,1,32,0v16a8,8,0,0,0,16,0,16,16,0,0,1,32,0Z"/></symbol>
+<symbol id="i-hand-pointing" viewBox="0 0 256 256"><path d="M224,104v50.93c0,46.2-36.85,84.55-83,85.06A83.71,83.71,0,0,1,80.6,215.4C58.79,192.33,34.15,136,34.15,136a16,16,0,0,1,6.53-22.23c7.66-4,17.1-.84,21.4,6.62l21,36.44a6.09,6.09,0,0,0,6,3.09l.12,0A8.19,8.19,0,0,0,96,151.74V32a16,16,0,0,1,16.77-16c8.61.4,15.23,7.82,15.23,16.43V104a8,8,0,0,0,8.53,8,8.17,8.17,0,0,0,7.47-8.25V88a16,16,0,0,1,16.77-16c8.61.4,15.23,7.82,15.23,16.43V112a8,8,0,0,0,8.53,8,8.17,8.17,0,0,0,7.47-8.25v-7.28c0-8.61,6.62-16,15.23-16.43A16,16,0,0,1,224,104Z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 256 256"><path d="M224,56v56c0,52.72-25.52,84.67-46.93,102.19-23.06,18.86-46,25.27-47,25.53a8,8,0,0,1-4.2,0c-1-.26-23.91-6.67-47-25.53C57.52,196.67,32,164.72,32,112V56A16,16,0,0,1,48,40H208A16,16,0,0,1,224,56Z"/></symbol>
+<symbol id="i-waveform" viewBox="0 0 256 256"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM72,152a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,32a8,8,0,0,1-16,0V72a8,8,0,0,1,16,0Zm32-16a8,8,0,0,1-16,0V88a8,8,0,0,1,16,0Zm32-16a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm32,8a8,8,0,0,1-16,0V96a8,8,0,0,1,16,0Z"/></symbol>
+<symbol id="i-compass" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm51.58,57.79-32,64a4.08,4.08,0,0,1-1.79,1.79l-64,32a4,4,0,0,1-5.37-5.37l32-64a4.08,4.08,0,0,1,1.79-1.79l64-32A4,4,0,0,1,179.58,81.79Z"/></symbol>
+<symbol id="i-question" viewBox="0 0 256 256"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z"/></symbol>
+</svg>
+<div id="preview-bar" hidden><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg><span>Version d'essai</span><a href="https://karandomizer.netlify.app/">Revenir à la vraie version</a></div>
+<div id="splash" aria-hidden="true"><img class="sp-logo" src="icon-512.png" alt=""><p class="sp-name">KARAROULETTE</p><p class="sp-tag">Le karaoké au hasard&#8239;!</p><div class="sp-bar"><span></span></div></div>
 <header class="top">
   <div class="topbar">
     <div class="brand">
       <h1><svg class="logo" viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg><span>Kararoulette</span></h1>
       <p class="tagline">Le karaoké au hasard !</p>
     </div>
-    <button class="iconbtn" id="t-reglages" type="button" aria-label="Réglages" title="Réglages"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+    <nav class="tabs" role="tablist" aria-label="Sections" tabindex="-1">
+      <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"></use></svg>Tirage</button>
+      <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"></use></svg>Mes chansons</button>
+      <button role="tab" id="t-profil" aria-selected="false" data-v="reglages"><span class="tico"><svg class="ic" aria-hidden="true"><use href="#i-user-circle"></use></svg></span>Profil</button>
+    </nav>
   </div>
-  <nav class="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" id="t-tirage" aria-selected="true" data-v="tirage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>Tirage</button>
-    <button role="tab" id="t-catalogue" aria-selected="false" data-v="catalogue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Catalogue</button>
-    <button role="tab" id="t-ajouter" aria-selected="false" data-v="ajouter"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Ajouter</button>
-  </nav>
 </header>
 
 <main><div class="wrap">
 
 <section class="view" id="v-tirage">
-  <div class="draw">
-    <div class="filters">
-      <button class="btn main tv-only" type="button" id="tv-close">OK, c'est réglé</button>
-      <div id="party-tools" class="filters" hidden></div>
-      <div id="pick-tools" class="filters">
-        <h3 class="step"><span class="num">3</span>L'ambiance</h3>
-        <div class="tiles" id="f-moods" role="group" aria-label="Ambiance">
-          <button class="tile hasard" type="button" data-fmood="roue" aria-pressed="true"><span class="em" aria-hidden="true">🎡</span><span class="tl">Au hasard</span></button>
-          <button class="tile m-festif" type="button" data-fmood="festif" aria-pressed="false"><span class="em" aria-hidden="true">🕺</span><span class="tl">Ça danse</span></button>
-          <button class="tile m-energie" type="button" data-fmood="energie" aria-pressed="false"><span class="em" aria-hidden="true">🎸</span><span class="tl">Ça envoie</span></button>
-          <button class="tile m-doux" type="button" data-fmood="doux" aria-pressed="false"><span class="em" aria-hidden="true">💔</span><span class="tl">Émotion</span></button>
-        </div>
-        <div id="diff-step" class="filters">
-        <h3 class="step"><span class="num">4</span>La difficulté</h3>
-        <div class="tiles" id="f-diffs" role="group" aria-label="Difficulté">
-          <button class="tile hasard" type="button" data-fdiff="" aria-pressed="true"><span class="em" aria-hidden="true">🎲</span><span class="tl">Au hasard</span></button>
-          <button class="tile" type="button" data-fdiff="1" aria-pressed="false"><span class="em dots" aria-hidden="true">★<b>★★</b></span><span class="tl">Facile</span></button>
-          <button class="tile" type="button" data-fdiff="2" aria-pressed="false"><span class="em dots" aria-hidden="true">★★<b>★</b></span><span class="tl">Moyen</span></button>
-          <button class="tile" type="button" data-fdiff="3" aria-pressed="false"><span class="em dots" aria-hidden="true">★★★</span><span class="tl">Difficile</span></button>
-        </div>
-        </div>
-        <button class="fline" type="button" id="f-open"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="fl-t">Plus de filtres</span><span class="fsum" id="f-sum">Aucun</span><span class="badge" id="f-active"></span><span class="chev" aria-hidden="true">›</span></button>
+  <div class="tirage" id="tirage">
+    <div class="rank-wrap" id="rank-wrap" hidden></div>
+    <div class="tirage-main">
+      <div class="screen idle" id="screen" aria-live="polite"></div>
+      <div class="home-bar" id="home-bar">
+        <button class="btn setbtn" type="button" id="set-open" aria-haspopup="dialog">
+          <span class="sl"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg><span>Réglages du tirage</span></span>
+          <span class="sp" id="set-sum"></span>
+        </button>
       </div>
     </div>
-    <div class="screen idle" id="screen" aria-live="polite"></div>
   </div>
-  <button class="btn tv-only" type="button" id="tv-opts">⚙ Réglages du tirage</button>
+  <div class="tvset" id="tvset" hidden></div>
 </section>
 
 <section class="view" id="v-catalogue" hidden>
-  <div class="ctools">
-    <label class="search"><span class="sr">Rechercher</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="q" placeholder="Titre, artiste ou style" autocomplete="off"></label>
+  <div class="catwrap">
+  <div class="catlist">
+  <div class="banner" id="offline-banner" role="status" hidden><svg class="ic" aria-hidden="true"><use href="#i-warning"></use></svg><span>Hors ligne · tes changements partiront plus tard</span></div>
+  <div class="tvhead" id="tvhead" hidden>
+    <h2 class="tvhead-t">Mes chansons</h2>
+    <div class="tvhead-btns">
+      <button class="btn" type="button" id="tv-search"><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>Chercher</button>
+      <button class="btn" type="button" id="tv-filters"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Filtres <span class="badge" id="tv-fcount"></span></button>
+    </div>
+  </div>
+  <button class="tvq" type="button" id="tv-qclear" hidden>Recherche : <b id="tv-qtext"></b><span class="tvq-x">✕ Effacer</span></button>
+  <div class="ctools" id="ctools">
+    <label class="search"><span class="sr">Rechercher</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="q" placeholder="Titre ou artiste" autocomplete="off"></label>
     <div class="ctrow">
       <button class="btn small" type="button" id="c-toggle">Filtres <span class="badge" id="c-active"></span></button>
       <label class="sortlab" style="flex:1"><span class="sr">Trier par</span><select id="c-sort" style="width:100%"><option value="title">Titre A → Z</option><option value="artist">Artiste A → Z</option><option value="recent">Ajoutées récemment</option><option value="sung">Les plus chantées</option></select></label>
-      <button class="iconbtn" type="button" id="c-view" aria-label="Afficher en grandes cartes" title="Changer l'affichage"></button>
     </div>
   </div>
-  <p class="count" id="count2" style="margin-top:10px"></p>
+  <p class="count" id="count2"></p>
+  <div class="loadstate" id="load-state" hidden>
+    <p class="loadline"><svg class="ic spin" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>Je charge tes chansons.</p>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+    <div class="skelrow" aria-hidden="true"><span class="skel sk-cover"></span><span class="sk-txt"><span class="skel sk-bar sk-b1"></span><span class="skel sk-bar sk-b2"></span></span></div>
+  </div>
   <p class="hint tv-only" id="tv-hint">◀ ▶ : lettre précédente / suivante (tri par titre ou artiste)</p>
-  <div class="classify" id="cls-row" hidden><span id="cls-text"></span><span class="actions"><button class="btn small" type="button" id="cls-auto">✨ Proposer</button><button class="btn small" type="button" id="cls-go">Classer moi-même</button></span></div>
   <ul class="list rows" id="list"></ul>
-</section>
-
-<section class="view" id="v-ajouter" hidden>
-  <form class="panel" id="search">
-    <h3>Ajouter une chanson</h3>
-    <div class="ctrow">
-      <label class="search" style="flex:1"><span class="sr">Titre ou artiste</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input type="search" id="s-q" placeholder="Titre ou artiste" autocomplete="off" enterkeyhint="search"></label>
-      <button class="btn main" type="submit" id="s-go">Chercher</button>
-    </div>
-    <p class="hint" id="s-hint">Les classiques s'affichent pendant que vous tapez. « Chercher » interroge aussi iTunes pour trouver la pochette et l'année.</p>
+  <div class="emptystate" id="empty-state" hidden>
+    <span class="empty-ico" aria-hidden="true"><svg class="ic"><use href="#i-music-notes"></use></svg></span>
+    <div class="empty-txt"><p class="empty-h">Tu n'as pas encore de chansons</p><p class="empty-p">Ajoute-en depuis les idées.</p></div>
+    <button class="btn main" type="button" id="see-ideas">Voir les idées</button>
+    <button class="linkbtn" type="button" id="imp-from-cat">Importer un fichier</button>
+  </div>
+  <div class="addzone" id="add-zone" hidden>
+    <p class="seclab" id="add-label" hidden>Pour ajouter</p>
     <p class="msg" id="s-status" role="status"></p>
     <ul class="results" id="results"></ul>
+    <div class="actions" id="add-actions" hidden><button class="btn" type="button" id="s-go">Chercher sur iTunes</button><button class="btn" type="button" id="s-retry" hidden>Réessayer</button></div>
     <button class="linkbtn" type="button" id="manual-open">Ajouter à la main, sans recherche</button>
-  </form>
-
-
-  <div class="panel" id="sugg">
-    <h3>Idées de chansons</h3>
-    <div class="seg3" role="group" aria-label="Type d'idées">
-      <button class="btn small" type="button" data-smode="hits" aria-pressed="true">🎤 Tubes</button>
-      <button class="btn small" type="button" data-smode="classics" aria-pressed="false">Classiques</button>
-      <button class="btn small" type="button" data-smode="artists" aria-pressed="false">Vos artistes</button>
-    </div>
-    <div class="grid2" id="sg-filters">
-      <label>Langue<select id="sg-lang"><option value="">Toutes</option><option value="fr">Français</option><option value="en">Anglais</option><option value="other">Autres langues</option></select></label>
-      <label>Ambiance<select id="sg-mood"><option value="">Toutes</option><option value="festif">🕺 Ça danse</option><option value="energie">🎸 Ça envoie</option><option value="doux">💔 Émotion</option></select></label>
-    </div>
-    <div class="actions" id="sg-ideas" hidden><button class="btn main" type="button" id="sg-find">Chercher des idées</button></div>
+  </div>
+  <div class="ideas" id="sugg">
+    <h3>Idées pour vous</h3>
     <p class="msg" id="sg-status" role="status"></p>
     <ul class="results" id="sg-list"></ul>
-    <div class="actions"><button class="btn" type="button" id="sg-more" hidden>Voir plus d'idées</button></div>
+    <div class="actions"><button class="btn" type="button" id="sg-more" hidden>Voir plus d'idées</button><button class="btn" type="button" id="sg-retry" hidden>Réessayer</button></div>
+  </div>
+  </div>
+  <aside class="pane-fiche" id="pane-fiche" hidden></aside>
   </div>
 </section>
 
 <section class="view" id="v-reglages" hidden>
-  <div class="viewhead"><button class="iconbtn" type="button" id="back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2>Réglages</h2></div>
+  <div class="profwrap">
+    <div class="prof-side" id="prof-side"></div>
+    <div class="prof-pane" id="prof-pane">
+      <div class="prof-sec" id="prof-sec-profil" data-sec="profil" hidden><div id="prof-pchead"></div></div>
 
-  <div class="panel" id="account">
-    <h3>Mon compte</h3>
-    <p class="hint" id="acc-intro">Avec un compte, votre catalogue est gardé en ligne et vous le retrouvez sur tous vos appareils : téléphone, ordinateur, tablette. Sans compte, les chansons restent seulement sur cet appareil.</p>
-    <div id="acc-off" class="filters">
-      <button class="btn gbtn" type="button" id="acc-google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
-      <p class="flabel">Ou avec votre e-mail</p>
-      <label>E-mail<input type="email" id="acc-email" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email"></label>
-      <label>Mot de passe<input type="password" id="acc-pass" autocomplete="current-password"></label>
-      <div class="actions"><button class="btn main" type="button" id="acc-login">Se connecter</button><button class="btn" type="button" id="acc-create">Créer un compte</button></div>
-      <button class="linkbtn" type="button" id="acc-reset">Mot de passe oublié ?</button>
+      <div class="prof-sec" id="prof-sec-login" data-sec="login" hidden>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Connexion</h2></div>
+        <div class="loginbody" id="acc-off">
+          <div class="seg2" role="group" aria-label="Se connecter ou créer un compte">
+            <button class="seg on" type="button" id="acc-tab-login" aria-pressed="true">Se connecter</button>
+            <button class="seg" type="button" id="acc-tab-create" aria-pressed="false">Créer un compte</button>
+          </div>
+          <button class="btn gbtn btn-full" type="button" id="acc-google"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.2 0-11.5-4.1-13.4-9.8l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Continuer avec Google</button>
+          <div class="orline">ou</div>
+          <div class="gsec">
+            <label class="field" id="acc-email-f"><svg class="ic" aria-hidden="true"><use href="#i-envelope"></use></svg><span class="sr">E-mail</span><input type="email" id="acc-email" placeholder="E-mail" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label>
+            <p class="emsg" id="acc-email-err" role="alert" hidden></p>
+          </div>
+          <div class="gsec">
+            <label class="field" id="acc-pass-f"><svg class="ic" aria-hidden="true"><use href="#i-lock"></use></svg><span class="sr">Mot de passe</span><input type="password" id="acc-pass" placeholder="Mot de passe" autocomplete="current-password"></label>
+            <p class="glab" id="acc-pass-hint" hidden>8 caractères minimum</p>
+            <p class="emsg" id="acc-pass-err" role="alert" hidden></p>
+          </div>
+          <button class="btn main btn-full" type="button" id="acc-submit">Se connecter</button>
+          <div class="center" id="acc-reset-wrap"><button class="btn-link" type="button" id="acc-reset">Mot de passe oublié ?</button></div>
+          <p class="msg" id="acc-msg" data-sync-msg role="status"></p>
+        </div>
+      </div>
+
+      <div class="prof-sec" id="prof-amis" data-sec="amis" hidden>
+        <div class="viewhead"><button class="iconbtn" type="button" id="am-back" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Amis</h2></div>
+        <div class="amwrap">
+          <label class="search"><span class="sr">Chercher un ami par pseudo</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="am-q" placeholder="Chercher un ami par pseudo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+          <p class="msg" id="am-msg" role="status"></p>
+          <ul class="srows amlist" id="am-res"></ul>
+          <div id="am-body"></div>
+        </div>
+      </div>
+
+      <div class="prof-sec" id="prof-sec-importer" data-sec="importer" hidden>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Importer</h2></div>
+        <div class="impwrap">
+          <div class="sects">
+            <label class="sect" for="imp-file" tabindex="0" role="button"><svg class="ic" aria-hidden="true"><use href="#i-upload-simple"></use></svg><span class="stxt">Un fichier</span><svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></label>
+            <input type="file" id="imp-file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden>
+            <button class="sect" type="button" id="imp-yt"><svg class="ytlogo" viewBox="0 0 28 20" aria-hidden="true"><rect class="ytbg" width="28" height="20" rx="5"/><path class="ytplay" d="M11 5.5v9l8-4.5z"/></svg><span class="stxt">Une playlist YouTube</span><svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>
+          </div>
+          <p class="hint" id="imp-yt-hint">Avec ton compte Google : chaque vidéo s'ajoute à tes chansons, avec cette vidéo pour chanter.</p>
+          <div class="ytsaved-box" id="yt-saved" hidden></div>
+          <p class="msg" id="imp-msg" role="status"></p>
+          <div class="queue" id="queue" hidden>
+            <div class="bar"><i id="q-bar"></i></div>
+            <p class="msg" id="q-text" role="status"></p>
+            <p class="hint">Les infos (pochette, année, style) arrivent au fur et à mesure depuis iTunes, environ 3 secondes par chanson.</p>
+            <div class="actions" id="q-acts"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="prof-sec" id="prof-sec-sauvegarde" data-sec="sauvegarde" hidden>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Sauvegarde</h2></div>
+        <div class="savewrap">
+          <p class="hint">Télécharge un fichier qui garde toutes tes chansons. Pour le remettre, utilise « Un fichier » dans Importer.</p>
+          <button class="btn main" type="button" id="dl">Télécharger la sauvegarde complète</button>
+          <p class="msg" id="bk-msg" role="status"></p>
+        </div>
+      </div>
+
+      <div class="prof-sec" id="prof-sec-apropos" data-sec="apropos" hidden>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>À propos</h2></div>
+        <div class="aboutwrap">
+          <div class="secblock">
+            <div class="seclab">Version</div>
+            <div class="inforow verline" id="ver-line"><span id="app-version"></span></div>
+          </div>
+          <div class="secblock" id="about">
+            <div class="seclab">Synchronisation</div>
+            <p class="status" id="status" data-state="local"><i class="dot" aria-hidden="true"></i><span id="status-t">Sur cet appareil</span></p>
+            <button class="btn" type="button" id="acc-sync" hidden>Synchroniser maintenant</button>
+            <p class="msg" id="about-msg" data-sync-msg role="status"></p>
+          </div>
+          <div class="secblock">
+            <div class="seclab">Sources</div>
+            <p class="inforow muted">Infos des chansons et aperçus : Apple (iTunes)</p>
+            <p class="inforow muted"><span>Playlists et pochettes <a href="https://www.deezer.com/" target="_blank" rel="noopener">fournies par Deezer</a></span></p>
+            <p class="inforow muted">Ambiances : ReccoBeats et Wikipédia</p>
+            <p class="inforow muted">Vidéos : YouTube</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="prof-sec" id="prof-sec-dev" data-sec="dev" hidden>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Options développeur</h2></div>
+        <div class="devwrap">
+          <div class="secblock">
+            <div class="seclab">Tester une version</div>
+            <p class="hint">Ouvre l'aperçu d'une demande de fusion (son numéro est dans l'adresse GitHub). Tu devras peut-être te reconnecter : l'aperçu a sa propre mémoire. Pour revenir, touche « Revenir à la vraie version » en haut.</p>
+            <div class="devrow"><div class="devfield"><label class="field"><span class="sr">Numéro de la demande de fusion</span><input type="text" id="pv-num" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Numéro de la demande (ex. 12)"></label><p class="msg" id="pv-msg" role="status"></p></div><button class="btn main" type="button" id="pv-open">Ouvrir l'aperçu</button></div>
+          </div>
+          <div class="secblock">
+            <div class="seclab">Ambiances</div>
+            <p class="hint">L'appli écoute l'énergie de chaque chanson (ReccoBeats) et regarde si c'est une ballade (Wikipédia), puis la range en 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion. Les ambiances que tu choisis toi-même ne sont jamais modifiées.</p>
+            <button class="btn" type="button" id="reclass">Reclasser avec la musique</button>
+            <p class="msg" id="reclass-msg" role="status"></p>
+          </div>
+          <div class="secblock" id="jeu-cfg">
+            <div class="seclab">Réglages du jeu</div>
+            <p class="hint">Fréquences par chanson tirée, à plusieurs : 1 = à chaque chanson, 0 = jamais. Ces réglages restent sur cet appareil.</p>
+            <div class="gcrows">
+              <label class="gcrow">Défis Show : 1 chanson sur <input type="number" id="gc-defshow" min="0" max="99" step="1" inputmode="numeric" aria-label="Défis Show : 1 chanson sur N"></label>
+              <label class="gcrow">Rebondissements Show : 1 chanson sur <input type="number" id="gc-rebshow" min="0" max="99" step="1" inputmode="numeric" aria-label="Rebondissements Show : 1 chanson sur N"></label>
+              <label class="gcrow">Défis Délire : 1 chanson sur <input type="number" id="gc-defdelire" min="0" max="99" step="1" inputmode="numeric" aria-label="Défis Délire : 1 chanson sur N"></label>
+              <label class="gcrow">Rebondissements Délire : 1 chanson sur <input type="number" id="gc-rebdelire" min="0" max="99" step="1" inputmode="numeric" aria-label="Rebondissements Délire : 1 chanson sur N"></label>
+              <label class="gccheck"><input type="checkbox" id="gc-suite"> Jamais deux chansons spéciales d'affilée (Show)</label>
+            </div>
+            <button class="btn" type="button" id="gc-reset">Revenir aux valeurs par défaut</button>
+            <p class="msg" id="gc-msg" role="status"></p>
+          </div>
+          <button class="btn-quiet-danger devhide" type="button" id="dev-hide">Masquer les options développeur</button>
+        </div>
+      </div>
     </div>
-    <div id="acc-on" class="filters" hidden>
-      <div class="me"><span id="acc-av"></span><div class="me-t"><p class="me-name" id="acc-name"></p><p class="hint" id="acc-who"></p></div><button class="btn small" type="button" id="acc-prof">Modifier</button></div>
-      <button class="fline" type="button" id="acc-friends"><span class="fl-t">👥 Mes amis <span id="acc-fcount"></span></span><span class="badge" id="acc-req"></span><span class="chev" aria-hidden="true" style="margin-left:auto">›</span></button>
-      <p class="hint" id="acc-verify" hidden>Pensez à confirmer votre adresse : nous vous avons envoyé un e-mail. <button class="linkbtn" type="button" id="acc-resend">Renvoyer l'e-mail</button></p>
-      <div class="actions"><button class="btn" type="button" id="acc-sync">Synchroniser maintenant</button><button class="btn" type="button" id="acc-out">Se déconnecter</button></div>
-    </div>
-    <p class="msg" id="acc-msg" role="status"></p>
   </div>
-
-  <div class="panel">
-    <h3>Ambiances</h3>
-    <p class="hint">L'appli écoute l'énergie de chaque chanson (ReccoBeats) et regarde si c'est une ballade (Wikipédia), puis la range en 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion. Les ambiances que vous choisissez vous-même ne sont jamais modifiées.</p>
-    <button class="btn main" type="button" id="reclass" style="justify-self:start">✨ Reclasser avec la musique</button>
-    <p class="msg" id="reclass-msg" role="status"></p>
-  </div>
-
-  <div class="panel">
-    <h3>Importer</h3>
-    <p class="hint">Une sauvegarde de l'appli (.json) ou une liste de chansons (CSV, TXT, Excel enregistré en CSV). Les chansons déjà présentes ne sont pas ajoutées en double.</p>
-    <label class="btn main" for="imp-file" style="justify-self:start">Importer un fichier</label>
-    <input type="file" id="imp-file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden>
-    <button class="btn" type="button" id="imp-yt" style="justify-self:start"><svg width="22" height="16" viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#f00"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg>Importer une playlist YouTube</button>
-    <p class="hint" id="imp-yt-hint">Avec votre compte Google : chaque vidéo devient une chanson du catalogue, avec cette vidéo pour chanter.</p>
-    <div class="ytsaved-box" id="yt-saved" hidden></div>
-    <p class="msg" id="imp-msg" role="status"></p>
-    <div class="queue" id="queue" hidden>
-      <div class="bar"><i id="q-bar"></i></div>
-      <p class="msg" id="q-text" role="status"></p>
-      <p class="hint">Les infos (pochette, année, style) arrivent au fur et à mesure depuis iTunes, environ 3 secondes par chanson.</p>
-      <div class="actions" id="q-acts"></div>
-    </div>
-  </div>
-
-  <div class="panel">
-    <h3>Sauvegarde</h3>
-    <p class="hint">Un fichier qui garde tout votre catalogue. Pour le remettre, utilisez « Importer un fichier ».</p>
-    <button class="btn main" type="button" id="dl" style="justify-self:start">Télécharger la sauvegarde complète</button>
-    <p class="msg" id="bk-msg" role="status"></p>
-  </div>
-  <div class="panel" id="about">
-    <h3>À propos</h3>
-    <p class="status" id="status" data-state="local"><i class="dot" aria-hidden="true"></i><span id="status-t">Sur cet appareil</span></p>
-    <p class="hint">Kararoulette, version <b id="app-version"></b>. Playlists et extraits : Deezer. Infos des chansons : iTunes. Ambiances : ReccoBeats et Wikipédia.</p>
-  </div>
-  <div class="panel" id="preview">
-    <h3>Tester une version avant de la publier</h3>
-    <p class="hint">Ouvre l'aperçu d'une demande de fusion (son numéro est dans l'adresse GitHub). Vous devrez peut-être vous reconnecter : l'aperçu a sa propre mémoire. Pour revenir, touchez « Revenir à la vraie version » en haut.</p>
-    <div class="ctrow"><label style="flex:1"><span class="sr">Numéro de la demande de fusion</span><input type="text" id="pv-num" inputmode="numeric" maxlength="4" autocomplete="off"></label><button class="btn main" type="button" id="pv-open">Ouvrir l'aperçu</button></div>
-  </div>
-</section>
-
-<section class="view" id="v-amis" hidden>
-  <div class="viewhead"><button class="iconbtn" type="button" id="am-back" aria-label="Retour"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><h2>Mes amis</h2></div>
-  <div class="panel">
-    <h3>Ajouter un ami</h3>
-    <label class="search"><span class="sr">Pseudo de votre ami</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="search" id="am-q" placeholder="Pseudo de votre ami" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
-    <p class="msg" id="am-msg" role="status"></p>
-    <ul class="results" id="am-res"></ul>
-  </div>
-  <div id="am-body"></div>
 </section>
 
 </div></main>
 
-<div class="player" id="player" role="dialog" aria-modal="true" aria-labelledby="pl-h" hidden>
-  <div class="pl-top"><div class="pl-title"></div><button class="iconbtn" type="button" data-ytclose aria-label="Fermer la vidéo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-  <div class="pl-frame"><div class="pl-video"></div>
-    <div class="pl-bar" hidden>
-      <input class="pl-seek" type="range" min="0" max="1" value="0" step="1" aria-label="Avancer ou reculer dans la chanson">
-      <span class="pl-time">0:00 / 0:00</span>
-      <div class="pl-ctrl"><button type="button" data-yc="restart" aria-label="Recommencer depuis le début">⏮</button><button type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10</button><button class="pl-play" type="button" data-yc="play" aria-label="Lecture">▶</button><button type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10</button><button type="button" data-yc="mute" aria-label="Couper le son">🔊</button></div>
+<div class="player" id="player" role="dialog" aria-modal="true" aria-label="Lecteur vidéo" hidden>
+  <div class="pl-stage">
+    <div class="pl-outer">
+      <div class="pl-frame bulbs" id="pl-frame">
+        <div class="pl-video"></div>
+        <span class="pill soft pvdefi" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span class="pvdefi-t"></span></span>
+        <div class="pvbar" id="pl-bar" hidden>
+          <div class="pvtit"><b id="pl-bt"></b><span class="pvbar-a" id="pl-ba"></span></div>
+          <div class="pvctl">
+            <button class="btn" type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10 s</button>
+            <button class="btn main btn-ic pl-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
+            <button class="btn" type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10 s</button>
+          </div>
+          <div class="pvsong"><b id="pl-h"></b> · <span class="pvsong-a"></span></div>
+          <div class="pvright">
+            <span class="tagpill has-av" id="pl-who-bar" hidden></span>
+            <button class="btn-link" type="button" data-ytmore>Autre vidéo</button>
+          </div>
+        </div>
+      </div>
+      <div class="pcp-band" id="pl-band" hidden>
+        <div class="pcp-left"><span class="pcp-title" id="pl-pc-h"></span><span class="pcp-artist" id="pl-pc-a"></span></div>
+        <div class="pcp-ctl">
+          <button class="btn" type="button" data-yc="back" aria-label="Reculer de 10 secondes">−10 s</button>
+          <button class="btn main pcp-play" type="button" data-yc="play" aria-label="Lecture"><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg></button>
+          <button class="btn" type="button" data-yc="fwd" aria-label="Avancer de 10 secondes">+10 s</button>
+        </div>
+        <div class="pcp-right">
+          <span class="tagpill has-av" id="pl-who" hidden></span>
+          <span class="pill soft pvdefi" hidden><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span class="pvdefi-t"></span></span>
+          <button class="btn-link" type="button" data-ytmore>Autre vidéo</button>
+        </div>
+      </div>
     </div>
+    <div class="rot" id="pl-rot" hidden>
+      <svg class="ic rot-ico" aria-hidden="true"><use href="#i-arrow-clockwise"></use></svg>
+      <div class="bungee rot-h">Tourne ton téléphone</div>
+      <div class="rot-t">La vidéo passe en grand</div>
+    </div>
+    <button class="pl-x iconbtn" type="button" data-ytclose aria-label="Fermer la vidéo"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button>
+    <div class="pl-more" id="pl-more" hidden></div>
+    <p class="pl-msg msg" id="pl-msg" role="status"></p>
   </div>
-  <div class="pl-body"></div>
+  <div class="novideo" id="novideo" hidden><div class="scrim"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="nv-title"><svg class="ic modal-ico" aria-hidden="true"><use href="#i-warning-circle"></use></svg><h3 class="modal-title" id="nv-title">Pas de vidéo pour cette chanson</h3><p class="modal-text">Choisis une autre vidéo ou tire une autre chanson.</p><div class="modal-row"><button class="btn main" type="button" data-nvother><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg>Autre vidéo</button><button class="btn" type="button" data-nvok><svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>Autre chanson</button></div></div></div>
 </div>
 
+<div class="saisie" id="saisie" role="dialog" aria-modal="true" aria-labelledby="saisie-h" hidden>
+  <div class="dict" id="dict-view">
+    <button class="mic" type="button" id="dict-mic" aria-label="Dicter"><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"></use></svg></button>
+    <div class="bungee dict-h" id="saisie-h">Parle, je t'écoute</div>
+    <div class="wavebars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="dict-field" id="dict-text" aria-live="polite"></div>
+    <div class="dict-btns">
+      <button class="btn" type="button" id="dict-kb">Écrire au clavier</button>
+      <button class="btn main" type="button" id="dict-use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button>
+    </div>
+  </div>
+  <div class="kb" id="kb-view" hidden>
+    <div class="kb-field" id="kb-text" aria-live="polite"></div>
+    <div class="kb-rows" id="kb-rows"></div>
+  </div>
+</div>
+
+<div class="tvset tvcat" id="tvcat" hidden></div>
+<div class="tvset tvprof" id="tvprof" hidden></div>
+
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="s-title" id="sheet-box"></div></div>
+
+<div class="toast" id="toast" role="status" hidden><svg class="ic t-ico" aria-hidden="true"><use href="#i-check-circle"></use></svg><span class="t-msg"></span><button class="btn-link" type="button" data-toast-act hidden></button></div>
 
 <script src="avatars.js"></script>
 <script src="ambiances-deezer.js"></script>

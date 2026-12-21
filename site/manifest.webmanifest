@@ -1,7 +1,7 @@
 {
   "name": "Kararoulette",
   "short_name": "Kararoulette",
-  "description": "Le karaoké au hasard ! Votre catalogue de chansons : filtrez, tirez au sort, chantez.",
+  "description": "Le karaoké au hasard ! Tire une chanson au sort dans tes chansons et chante-la.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

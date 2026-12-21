@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kararoulette · Choix de la police du texte</title>
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&family=DM+Sans:wght@400;600&family=Nunito:wght@400;600&display=swap" rel="stylesheet">
+<!-- PAGE DE TRAVAIL : non livrée, non publiée (refonte #26, étape 3, séries 1-2). -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5;background:#1a0616;color:#f3e6ee}
+main{max-width:1240px;margin:0 auto;padding:32px 24px 80px}
+h1{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:28px;line-height:1.2;color:#ffd23f;margin:0 0 28px}
+h2{font-size:22px;line-height:1.25;font-weight:600;margin:44px 0 18px;color:#fff}
+h2:first-of-type{margin-top:0}
+.bungee{font-family:"Bungee",system-ui,sans-serif;font-weight:400}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;align-items:start}
+.cols.deux{grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+@media(max-width:1000px){.cols,.cols.deux{grid-template-columns:1fr}}
+.col h3{font-size:17px;font-weight:600;color:#fff;margin:0 0 10px}
+.note{font-size:14px;color:#b9a3b0;margin:10px 0 0}
+
+/* maquette de téléphone */
+.tel{width:360px;max-width:100%;background:#23081d;border-radius:16px;padding:16px;color:#fff;font-family:var(--f,Manrope),sans-serif;font-weight:400;box-shadow:0 0 0 1px #3a1e33}
+.col-a{--f:"Manrope"}
+.col-b{--f:"DM Sans"}
+.col-c{--f:"Nunito"}
+.col-m{--f:"Manrope"}
+.bandeau{margin:-16px -16px 16px;padding:12px 16px;background:#d4145a;border-radius:16px 16px 0 0}
+.bandeau .bungee{font-size:20px;line-height:1.1;color:#fff}
+.tel p{margin:0}
+.qui{font-size:15px;font-weight:600;margin-bottom:10px}
+.fiche{display:flex;gap:14px;align-items:flex-start}
+.poc{flex:none;width:120px;height:120px;border-radius:12px;background:#5a2a4c}
+.fiche-txt{min-width:0;display:flex;flex-direction:column;gap:2px}
+.titre-ch{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:28px;line-height:1.15;color:#ffd23f}
+.artiste{font-size:17px}
+.amb{font-size:13px;color:#e7c9da}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;height:48px;padding:0 12px;border-radius:16px;font-weight:600;font-size:17px;line-height:1.1;text-align:center}
+.btn-main{background:#ffd23f;color:#23081d;border:0;border-bottom:4px solid #c9a100}
+.btn-sec{background:transparent;color:#fff;border:2px solid #f3e6ee}
+.btn+.btn{margin-top:10px}
+.lien{display:inline-block;margin-top:12px;font-size:15px;color:#fff;text-decoration:underline;text-underline-offset:3px}
+.bloc{margin-top:18px;padding-top:16px;border-top:1px solid #4a2540}
+.bungee-titre{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:16px;line-height:1.2;color:#fff;margin-bottom:6px}
+.classe-row{display:flex;justify-content:space-between;gap:12px;font-size:17px;line-height:1.55}
+.classe-row b{font-weight:600}
+.chanson{display:flex;align-items:center;gap:12px}
+.poc-mini{flex:none;width:48px;height:48px;border-radius:8px;background:#5a2a4c}
+.chanson-txt{min-width:0}
+.chanson-nom{font-size:17px;font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chanson-meta{font-size:13px;font-weight:400;color:#d8b9cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aide{font-size:15px;line-height:1.4;color:#f3e6ee;margin-top:14px}
+.chiffres{font-size:17px;font-weight:600;margin-top:12px}
+
+/* section 2 */
+.essai .titre-ch{font-size:28px}
+.plus{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:56px;line-height:1.05;color:#ffd23f;margin:6px 0 14px}
+.essai .btn-bungee{font-family:"Bungee",system-ui,sans-serif;font-weight:400;font-size:16px}
+</style></head>
+<body><main>
+
+<h1>Kararoulette · Choix de la police du texte</h1>
+
+<h2>Quelle police pour le texte ?</h2>
+<div class="cols">
+
+  <div class="col col-a">
+    <h3>A · Manrope</h3>
+    <div class="tel">
+      <div class="bandeau"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt">
+          <span class="titre-ch">Africa</span>
+          <span class="artiste">Toto</span>
+          <span class="amb">🕺 Ça danse</span>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="btn btn-main">Lancer la vidéo</div>
+        <div class="btn btn-sec">Jokers (2)</div>
+      </div>
+      <span class="lien">Passer son tour</span>
+      <div class="bloc">
+        <div class="bungee-titre">Classement</div>
+        <div class="classe-row"><span>Léa</span><b>35</b></div>
+        <div class="classe-row"><span>Toi</span><b>20</b></div>
+        <div class="classe-row"><span>Karim</span><b>15</b></div>
+      </div>
+      <div class="bloc">
+        <div class="chanson">
+          <div class="poc-mini"></div>
+          <div class="chanson-txt">
+            <div class="chanson-nom">Alexandrie Alexandra</div>
+            <div class="chanson-meta">Claude François · 1977 · Ça danse</div>
+          </div>
+        </div>
+        <p class="aide">Pas de version karaoké pour cette chanson. Elle ne sortira plus au tirage.</p>
+        <p class="chiffres">+25 · 1 280 chansons · 0123456789</p>
+      </div>
+    </div>
+    <p class="note">Moderne et nette, chiffres bien dessinés.</p>
+  </div>
+
+  <div class="col col-b">
+    <h3>B · DM Sans</h3>
+    <div class="tel">
+      <div class="bandeau"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt">
+          <span class="titre-ch">Africa</span>
+          <span class="artiste">Toto</span>
+          <span class="amb">🕺 Ça danse</span>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="btn btn-main">Lancer la vidéo</div>
+        <div class="btn btn-sec">Jokers (2)</div>
+      </div>
+      <span class="lien">Passer son tour</span>
+      <div class="bloc">
+        <div class="bungee-titre">Classement</div>
+        <div class="classe-row"><span>Léa</span><b>35</b></div>
+        <div class="classe-row"><span>Toi</span><b>20</b></div>
+        <div class="classe-row"><span>Karim</span><b>15</b></div>
+      </div>
+      <div class="bloc">
+        <div class="chanson">
+          <div class="poc-mini"></div>
+          <div class="chanson-txt">
+            <div class="chanson-nom">Alexandrie Alexandra</div>
+            <div class="chanson-meta">Claude François · 1977 · Ça danse</div>
+          </div>
+        </div>
+        <p class="aide">Pas de version karaoké pour cette chanson. Elle ne sortira plus au tirage.</p>
+        <p class="chiffres">+25 · 1 280 chansons · 0123456789</p>
+      </div>
+    </div>
+    <p class="note">Douce et ronde, très lisible en petit.</p>
+  </div>
+
+  <div class="col col-c">
+    <h3>C · Nunito</h3>
+    <div class="tel">
+      <div class="bandeau"><span class="bungee">Kararoulette</span></div>
+      <p class="qui">C'est à toi, Léa !</p>
+      <div class="fiche">
+        <div class="poc"></div>
+        <div class="fiche-txt">
+          <span class="titre-ch">Africa</span>
+          <span class="artiste">Toto</span>
+          <span class="amb">🕺 Ça danse</span>
+        </div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="btn btn-main">Lancer la vidéo</div>
+        <div class="btn btn-sec">Jokers (2)</div>
+      </div>
+      <span class="lien">Passer son tour</span>
+      <div class="bloc">
+        <div class="bungee-titre">Classement</div>
+        <div class="classe-row"><span>Léa</span><b>35</b></div>
+        <div class="classe-row"><span>Toi</span><b>20</b></div>
+        <div class="classe-row"><span>Karim</span><b>15</b></div>
+      </div>
+      <div class="bloc">
+        <div class="chanson">
+          <div class="poc-mini"></div>
+          <div class="chanson-txt">
+            <div class="chanson-nom">Alexandrie Alexandra</div>
+            <div class="chanson-meta">Claude François · 1977 · Ça danse</div>
+          </div>
+        </div>
+        <p class="aide">Pas de version karaoké pour cette chanson. Elle ne sortira plus au tirage.</p>
+        <p class="chiffres">+25 · 1 280 chansons · 0123456789</p>
+      </div>
+    </div>
+    <p class="note">Arrondie, la plus “jeu”, un peu plus grasse.</p>
+  </div>
+</div>
+
+<h2>Bungee jusqu'où ?</h2>
+<div class="cols deux">
+
+  <div class="col col-m">
+    <h3>1 · Bungee pour les titres et les points seulement</h3>
+    <div class="tel essai">
+      <span class="titre-ch">Africa</span>
+      <div class="plus">+25</div>
+      <div class="btn btn-main">Lancer la vidéo</div>
+      <div class="btn btn-sec">Jokers (2)</div>
+    </div>
+    <p class="note">Les boutons restent faciles à lire.</p>
+  </div>
+
+  <div class="col col-m">
+    <h3>2 · Bungee aussi dans les boutons</h3>
+    <div class="tel essai">
+      <span class="titre-ch">Africa</span>
+      <div class="plus">+25</div>
+      <div class="btn btn-main btn-bungee">Lancer la vidéo</div>
+      <div class="btn btn-sec btn-bungee">Jokers (2)</div>
+    </div>
+    <p class="note">Plus “jeu télévisé”, mais Bungee est large et tout en majuscules.</p>
+  </div>
+</div>
+
+</main></body></html>
