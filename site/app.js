@@ -199,7 +199,7 @@ function wheelPersonIcon(p){
 function wheelPeople(list){
   return list.map((p,i)=>{
     const name=whoName(p),letters=Array.from(name),limit=list.length>8?7:10;
-    return {person:true,label:letters.length>limit?letters.slice(0,limit-1).join('')+'…':name,fit:letters.length>5,
+    return {person:true,label:letters.length>limit?letters.slice(0,limit-1).join('')+'…':name,fit:letters.length>8,
       fill:WHEEL_FILL[i%WHEEL_FILL.length],icon:wheelPersonIcon(p),
       win:avatarHTML(personOf(p),'av-party')+'<b>'+esc(name)+'</b>'+(p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')};
   });

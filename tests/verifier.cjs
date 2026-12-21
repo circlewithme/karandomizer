@@ -2435,6 +2435,13 @@ test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", a
   check((await idleFortune.locator(".disco-label").allTextContents()).join("/") === "+5/+10/+20/Joker/Perdu" && (await idleFortune.locator(".disco-pointer").count()) === 1, "les cinq parts de la fortune et le pointeur sont visibles avant le lancement");
   check(!/Touche l'écran pour passer/.test(await page.locator("#screen .anno-stage").innerText()), "la phrase « Touche l'écran pour passer » ne doit plus être sur l'annonce de la roue");
   check((await page.locator("#screen [data-groue]").count()) === 1, "roue cliquable pour lancer attendue");
+  const fwBox = await page.locator("#screen [data-groue]").boundingBox();
+  check(!!fwBox && fwBox.width >= 250 && Math.abs(fwBox.width - fwBox.height) < 2 && (await page.locator("#screen [data-groue]").isVisible()), "roue de la fortune visible et assez grande sur téléphone (≥ 250 px) : " + JSON.stringify(fwBox));
+  for (const [w, h] of [[360, 740], [1280, 800], [390, 844]]) {
+    await page.setViewportSize({ width: w, height: h });
+    const b = await page.locator("#screen [data-groue]").boundingBox();
+    check(!!b && b.width >= 280 && b.y >= 0 && b.y + b.height <= h, "roue de la fortune ≥ 280 px et entière à l'écran en " + w + "×" + h + " : " + JSON.stringify(b));
+  }
   const singerR = cur.p;
   const beforeRoue = (await partyOf(page)).game.scores;
   await setRand(page, [0]);

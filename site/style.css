@@ -1417,8 +1417,8 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
 @keyframes gwave{from{opacity:1}to{opacity:.35}}
 /* roue de la fortune : annonce */
 .fortune{padding:var(--space-7) var(--space-5) var(--space-6);gap:var(--space-4)}
-.fwbtn{position:relative;display:block;width:min(100%,360px,calc(100dvh - 180px));aspect-ratio:1;flex:none;margin:auto 0;padding:0;border:0;background:none;color:var(--text);cursor:pointer;border-radius:var(--radius-full)}
-.tv .fwbtn{width:min(100%,360px,calc(100dvh - 250px))}
+.fwbtn{position:relative;display:block;width:min(calc(100vw - 48px),360px,calc(100dvh - 180px));aspect-ratio:1;flex:none;margin:auto 0;padding:0;border:0;background:none;color:var(--text);cursor:pointer;border-radius:var(--radius-full)}
+.tv .fwbtn{width:min(360px,calc(100dvh - 250px))}
 .fwbtn:focus{outline:0;box-shadow:var(--focus-ring);transform:scale(var(--focus-scale))}
 
 /* jokers : feuille du bas (téléphone, PC centré) */
