@@ -2452,7 +2452,7 @@ test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", a
   check(cur.rebond && cur.rebond.type === "roue", "2e roue attendue");
   const singer2 = cur.p;
   const jkBefore = (await partyOf(page)).game.jokers[singer2].length;
-  await setRand(page, [0.7]);
+  await setRand(page, [0.65]);
   await page.click("#screen [data-groue]");
   await until(async () => { const x = await partyOf(page); return x.cur && x.cur.rebond && x.cur.rebond.result; }, 4000, "roue résolue (joker)");
   p = await partyOf(page);
@@ -2478,6 +2478,37 @@ test("Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker", a
   const afterG = p.game.jokers[gId];
   check(afterG.length === gJk.length - 1 && gJk.filter((t) => t === jt).length === afterG.filter((t) => t === jt).length + 1, "le joker est retiré à Léa au démarrage de la vidéo : " + JSON.stringify(p.game.jokers));
   check(p.game.jokers[thief].length <= 3 && p.game.jokers[thief].filter((t) => t === jt).length === beforeVol.game.jokers[thief].filter((t) => t === jt).length + 1, "le joker volé va dans la main du chanteur (plafond 3 respecté) : " + JSON.stringify([beforeVol.game.jokers[thief], p.game.jokers[thief]]));
+  await ctx.close();
+});
+
+test("Jeu : roue de la fortune — chances pondérées (+5 30 %, +10 25 %, +20 5 %, Joker 10 %, Perdu 30 %)", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  // tranches : [0;0,30[ +5, [0,30;0,55[ +10, [0,55;0,60[ +20, [0,60;0,70[ Joker, [0,70;1[ Perdu
+  const cases = [
+    [0.10, "pts", 5, "+5"],
+    [0.57, "pts", 20, "+20"],
+    [0.65, "joker", null, "Joker"],
+    [0.95, "none", null, "Perdu"],
+  ];
+  for (const [r, kind, pts, label] of cases) {
+    await page.evaluate((seed) => {
+      localStorage.setItem("karaoke-songs", JSON.stringify(seed));
+      const party = {
+        people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+        round: ["me"], done: [], seen: ["dancing queen|abba"], source: "cats", pls: [],
+        cur: { p: "me", key: "dancing queen|abba", id: "s1", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "", from: "", special: "rebond", rebond: { type: "roue", result: null, ack: false } },
+        game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 0 },
+      };
+      localStorage.setItem("karaoke-party", JSON.stringify(party));
+    }, SEED);
+    await page.reload();
+    await page.waitForSelector("#screen [data-groue]");
+    await setRand(page, [r]);
+    await page.click("#screen [data-groue]");
+    await until(async () => { const x = await partyOf(page); return x.cur && x.cur.rebond && x.cur.rebond.result; }, 4000, "roue résolue (" + label + ")");
+    const res = (await partyOf(page)).cur.rebond.result;
+    check(res.kind === kind && (pts === null || res.pts === pts), "r=" + r + " : " + label + " attendu : " + JSON.stringify(res));
+  }
   await ctx.close();
 });
 
