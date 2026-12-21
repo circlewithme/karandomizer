@@ -43,16 +43,23 @@
   button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
   button:focus-visible { outline: 3px solid white; outline-offset: 4px; }
   #spot {
+    --spot-font: clamp(18px, 7.3vw, 38px);
     position: absolute; inset: 26.75%; border-radius: 50%; display: grid; place-content: center; justify-items: center;
     gap: 5px; padding: 0 0 4px; color: var(--prune); border: 2px solid #fff0a6;
     border-bottom-color: #efb32b; touch-action: manipulation;
     background: radial-gradient(ellipse at 42% 10%, #fff0a0, var(--or) 60%, #f8be24);
     box-shadow: 0 8px 0 #99601a, 0 12px 0 #401329, 0 12px 28px #160615b8, inset 0 0 0 5px #ffe578;
-    font: clamp(18px, 7.3vw, 38px)/1.01 Bungee, sans-serif; text-align: center;
+    font: var(--spot-font)/1.01 Bungee, sans-serif; text-align: center;
   }
   #spot:active { box-shadow: 0 4px 0 #99601a, 0 8px 0 #401329, inset 0 0 0 5px #ffe578; translate: 0 4px; }
   #spot .die { width: 30px; height: 30px; rotate: -13deg; }
   #spot span { display: block; white-space: nowrap; }
+  #spot .disco-mic, #wheel[data-variant="B"] #spot .die { display: none; }
+  #wheel[data-variant="B"] #spot {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; font-size: calc(var(--spot-font) * .75);
+  }
+  #wheel[data-variant="B"] #spot .disco-mic { display: block; width: 23%; aspect-ratio: 1; flex: none; }
   #set-open {
     width: 280px; min-height: var(--settings); padding: 0 16px;
     display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -103,7 +110,7 @@
     :root { --header: 56px; --nav: 68px; --switch: 72px; --settings: 48px; --gap: 12px; }
     main { padding: 12px 8px; }
     #wheel { max-width: 344px; }
-    #spot { font-size: clamp(18px, 7.1vw, 26px); gap: 4px; }
+    #spot { --spot-font: clamp(18px, 7.1vw, 26px); gap: 4px; }
     #spot .die { width: 21px; height: 21px; }
     h1 { font-size: 23px; }
     .logo { width: 23px; height: 34px; }
@@ -282,6 +289,28 @@
     </svg>
     <button id="spot" type="button" aria-label="Tirer au sort">
       <svg class="ic die" aria-hidden="true"><use href="#i-die"/></svg>
+      <svg class="disco-mic" viewBox="4 5 56 56" aria-hidden="true">
+        <defs>
+          <linearGradient id="disco-mic-grille" x2="1" y2=".6">
+            <stop stop-color="#f8d7ba"/><stop offset=".32" stop-color="#9b5b78"/><stop offset=".69" stop-color="#582541"/><stop offset="1" stop-color="#2e1027"/>
+          </linearGradient>
+          <linearGradient id="disco-mic-body" x2="1" y2="0">
+            <stop stop-color="#fa80aa"/><stop offset=".38" stop-color="#df3878"/><stop offset="1" stop-color="#9c164e"/>
+          </linearGradient>
+          <pattern id="disco-mic-mesh" width="4" height="4" patternUnits="userSpaceOnUse">
+            <path d="M-1 1 1-1M0 4 4 0M3 5 5 3M0 0l4 4" fill="none" stroke="#35142c" stroke-opacity=".85" stroke-width=".7"/>
+          </pattern>
+        </defs>
+        <g transform="translate(31 35) rotate(44)" stroke="#341229" stroke-width="2.4" stroke-linejoin="round">
+          <path d="M-7-10H7L5 24Q4.7 28 1 28h-2q-3.7 0-4-4Z" fill="url(#disco-mic-body)"/>
+          <path d="m-4 0 1.4 20" fill="none" stroke="#ffa4c3" stroke-width="1.25" stroke-linecap="round"/>
+          <path d="M-12-16a12 12 0 0 1 24 0v3q0 6-5 8H-7q-5-2-5-8Z" fill="url(#disco-mic-grille)"/>
+          <path d="M-10.7-16a10.7 10.7 0 0 1 21.4 0v3q0 5-4 7H-6.7q-4-2-4-7Z" fill="url(#disco-mic-mesh)" stroke="none"/>
+          <path d="M-8.3-19q1.5-5.3 7.2-6.8m-8 9v1" fill="none" stroke="#fff1d2" stroke-width="1.65" stroke-linecap="round"/>
+          <rect x="-9" y="-10" width="18" height="6.5" rx="2.6" fill="url(#disco-mic-body)"/>
+          <path d="M-5-7.9h7" fill="none" stroke="#ff9ebe" stroke-width="1.1" stroke-linecap="round"/>
+        </g>
+      </svg>
       <span>TIRER<br>AU SORT</span>
     </button>
   </div>
