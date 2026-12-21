@@ -2266,7 +2266,8 @@ function nextSinger(){
 }
 /* --- jeu de soirée : moteur prévu en #32/#33 ; l'appli lit seulement les scores et les jokers s'ils existent --- */
 const modeLabel=m=>({tranquille:'Tranquille',show:'Show',delire:'Délire'})[m]||'';
-function modeHelp(m){return m==='tranquille'?'Tranquille : on chante, sans points ni jokers':m==='delire'?'Délire : points, jokers, défis Délire et rebondissements':'Show : points, jokers, défis Scène et rebondissements'}
+const MODE_DESC={tranquille:'On chante, sans points ni jokers',show:'Points, jokers et défis de scène',delire:'Points, jokers et défis déjantés'};
+function modeHelp(m){return modeLabel(m)+' : '+MODE_DESC[m]}
 function gameOn(){return !!(party&&party.people&&party.people.length>1&&party.game&&typeof party.game==='object')}
 function gameScores(){
   const g=party&&party.game;if(!g||!g.scores)return null;
@@ -2871,12 +2872,13 @@ function renderPartySheet(which){
     const isPl=party.source==='pl',game=gameOn();
     const ppl=party.people.map(p=>'<span class="who">'+avatarHTML(personOf(p),'av56')+'<span>'+esc(whoName(p))+'</span></span>').join('');
     const moods=[['roue','<svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>','Au hasard'],['festif','<span class="emoji" aria-hidden="true">🕺</span>','Ça danse'],['energie','<span class="emoji" aria-hidden="true">🎸</span>','Ça envoie'],['doux','<span class="emoji" aria-hidden="true">💔</span>','Émotion']];
+    const modeCards=game?'<div class="sec"><div class="sec-label">Mode de soirée</div><div class="tiles3 modes" role="group" aria-label="Mode de soirée">'+['tranquille','show','delire'].map(m=>'<button class="tile mode-card" type="button" data-pmode="'+m+'" aria-pressed="'+((party.game.mode||'show')===m)+'"><span class="mode-badge" aria-hidden="true"><svg class="mode-ic" aria-hidden="true"><use href="#mode-'+m+'"></use></svg></span><b class="mode-name">'+modeLabel(m)+'</b><small class="mode-desc">'+esc(MODE_DESC[m])+'</small></button>').join('')+'</div></div>':'';
     h='<div class="grab" aria-hidden="true"></div><h2 class="sheet-title" id="s-title">Réglages du tirage</h2>'
       +'<div class="sbody tight">'
       +'<div class="sec"><div class="sec-label">Qui chante&#8239;?</div><div class="who-row">'+ppl+'<button class="who addbtn" type="button" data-psheet="people"><span class="add-circle">'+IC.plus+'</span><span>Ajouter</span></button></div></div>'
+      +modeCards
       +'<div class="sec"><div class="sec-label">Chansons</div><div class="seg2" role="group" aria-label="Chansons"><button class="seg'+(isPl?'':' on')+'" type="button" data-pcat aria-pressed="'+(!isPl)+'">Mes chansons</button><button class="seg'+(isPl?' on':'')+'" type="button" data-pplay aria-pressed="'+isPl+'">Playlists</button></div></div>'
       +'<div class="sec"><div class="sec-label">Ambiance</div><div class="tiles4" role="group" aria-label="Ambiance">'+moods.map(([k,ico,lab])=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(fT.mood===k)+'">'+ico+'<span>'+lab+'</span></button>').join('')+'</div></div>'
-      +(game?'<div class="sec"><div class="sec-label">Mode de soirée</div><div class="tiles3" role="group" aria-label="Mode de soirée">'+['tranquille','show','delire'].map(m=>'<button class="tile" type="button" data-pmode="'+m+'" aria-pressed="'+((party.game.mode||'show')===m)+'">'+modeLabel(m)+'</button>').join('')+'</div><p class="help">'+esc(modeHelp(party.game.mode||'show'))+'</p></div>':'')
       +'<button class="filtres-btn" type="button" data-pfilters><span>Filtres avancés</span><span class="fv">'+esc(fTValue())+'</span><svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>'
       +'<button class="btn btn-quiet-danger quiet-end" type="button" data-pend>Terminer la soirée</button>'
       +'</div>'
@@ -3265,7 +3267,7 @@ function tvChoices(k){
   if(k==='people')return {head:'Qui chante ?',items:party.people.map(p=>({v:'person:'+p.id,label:whoName(p),on:true})).concat([{v:'addguest',label:'Ajouter un invité',on:false}])};
   if(k==='songs')return {head:'Chansons',items:[{v:'cats',label:'Mes chansons',on:party.source!=='pl'},{v:'pl',label:'Playlists',on:party.source==='pl'}]};
   if(k==='mood')return {head:'Ambiance',items:[['roue','Au hasard'],['festif','🕺 Ça danse'],['energie','🎸 Ça envoie'],['doux','💔 Émotion']].map(([v,l])=>({v,label:l,on:fT.mood===v}))};
-  if(k==='mode')return {head:'Mode de soirée',items:[['tranquille','Tranquille'],['show','Show'],['delire','Délire']].map(([v,l])=>({v,label:l,on:(gameOn()&&(party.game.mode||'show')===v)}))};
+  if(k==='mode')return {head:'Mode de soirée',items:['tranquille','show','delire'].map(v=>({v,label:modeLabel(v),desc:MODE_DESC[v],ic:'mode-'+v,on:(gameOn()&&(party.game.mode||'show')===v)}))};
   return {head:'Filtres avancés',items:[{v:'openfilters',label:fTCount()?'Régler les filtres ('+fTValue()+')':'Régler les filtres',on:false}]};
 }
 function renderTvSet(){
@@ -3276,7 +3278,7 @@ function renderTvSet(){
   const ch=tvChoices(tvSet.row);
   el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Réglages du tirage</h2></header>'
     +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TV_ROW_IC[k]+'"></use></svg><span class="ltxt">'+TV_ROW_LAB[k]+'</span><span class="lval">'+esc(tvRowValue(k))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')+'</div></div>'
-    +'<div class="tvs-right"><div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+esc(it.label)+'</button>').join('')+'</div></div></div>'
+    +'<div class="tvs-right"><div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+(it.ic?' crow-mode':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ic?'<span class="crow-mic" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#'+it.ic+'"></use></svg></span>':'')+(it.desc?'<span class="crow-txt"><span class="crow-name">'+esc(it.label)+'</span><span class="crow-desc">'+esc(it.desc)+'</span></span>':esc(it.label))+'</button>').join('')+'</div></div></div>'
     +'<div class="tvs-foot"><button class="btn main" type="button" data-tvclose>C\'est réglé</button><button class="btn btn-quiet-danger" type="button" data-pend>Terminer la soirée</button></div>';
   focusTvSet();
 }
