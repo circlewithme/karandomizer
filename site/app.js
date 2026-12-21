@@ -2445,7 +2445,7 @@ function gameDefiResolve(rows,ok){
       row.lines.push({ic:'x',label:'Défi raté',pts:0});
     }
   }
-  partySave();
+  if(party)partySave();
   return rows;
 }
 // carte « Défi réussi ? » montrée à la fermeture du lecteur, avant l'écran des points ; Échap/Retour ne répondent pas
@@ -2461,13 +2461,50 @@ async function askDefiResult(rows){
     +'</div></div>';
   return gameOverlay({cls:'gcard defi-win defi-result',html,noEsc:true,focusSel:'[data-gv="ok"]'});
 }
-async function finishGain(rows){
+// la question en attente est aussi gardée dans party.defiPending (sérialisable) : un rechargement pendant la carte la rouvre
+function defiSaveRows(rows){
+  return (rows||[]).filter(r=>r&&r.defiPending).map(r=>({
+    p:{id:r.p.id,kind:r.p.kind,name:r.p.name,uid:r.p.uid,avatar:r.p.avatar,fond:r.p.fond},
+    pts:r.pts,
+    lines:(r.lines||[]).map(l=>({ic:l.ic,label:l.label,pts:l.pts})),
+    defiPending:true,defiText:r.defiText,defiKind:r.defiKind
+  }));
+}
+function defiLoadRows(){
+  const list=party&&party.defiPending&&Array.isArray(party.defiPending.rows)?party.defiPending.rows:[];
+  return list.map(r=>({
+    p:{...(r.p||{})},pts:+r.pts||0,
+    lines:(r.lines||[]).map(l=>({ic:l.ic,label:l.label,pts:l.pts})),
+    defiPending:true,defiText:r.defiText,defiKind:r.defiKind
+  }));
+}
+let defiPendingBusy=false;
+async function runDefiPending(){
+  if(defiPendingBusy||!party||!party.defiPending||!Array.isArray(party.defiPending.rows)||!party.defiPending.rows.length)return;
+  defiPendingBusy=true;
+  try{
+    for(;;){
+      if(!party||!party.defiPending)return;
+      if(!$('#player').hidden){await pauseMs(200);continue} // jamais pendant que le lecteur est ouvert
+      if(askNo){await pauseMs(150);continue}                // une autre fenêtre est ouverte : on réessaie dès qu'elle se ferme
+      const rows=defiLoadRows();
+      const v=await askDefiResult(rows);
+      if(v==='ok'||v==='ko'){
+        if(!party||!party.defiPending)return;
+        delete party.defiPending;
+        gameDefiResolve(rows,v==='ok');
+        showGain(rows);
+        return;
+      }
+      if(!party||!party.defiPending)return; // remise à zéro de la soirée : sans effet
+      // la carte n'a pas pu s'ouvrir (autre fenêtre ouverte au même moment) : on réessaiera
+      await pauseMs(200);
+    }
+  }finally{defiPendingBusy=false}
+}
+function finishGain(rows){
   if(!rows||!rows.length)return;
-  if(!rows.some(r=>r&&r.defiPending)){showGain(rows);return}
-  const v=await askDefiResult(rows);
-  if(v!=='ok'&&v!=='ko')return;
-  if(!party||pendingGain)return;
-  gameDefiResolve(rows,v==='ok');
+  if(rows.some(r=>r&&r.defiPending)){runDefiPending();return}
   showGain(rows);
 }
 // noms affichés (tutoiement) : « Toi » pour moi, le prénom sinon, le pseudo s'il existe
@@ -2594,6 +2631,7 @@ function partyDone(){
   const gain=gameOn()?gameRewardSong():[];
   party.done.push({p:c.p,name:p?p.name:'',t:c.title,a:c.artist,key:c.key,at:new Date().toISOString()});
   if(c.id&&songs[c.id])sung(c.id);
+  if(gain&&gain.some(r=>r&&r.defiPending))party.defiPending={rows:defiSaveRows(gain)};
   party.cur=null;partySave();showScreen();renderParty();
   if(gain&&gain.length)pendingGain=gain;
 }
@@ -2643,6 +2681,7 @@ function closeGain(){
 }
 function partyScreen(sc){
   partyEnsure();
+  if(party&&party.defiPending&&$('#player').hidden&&!defiPendingBusy)runDefiPending();
   const c=party.cur,p=c&&party.people.find(x=>x.id===c.p),many=party.people.length>1,pl=plSource();
   if(!c||!p){
     // relance après rechargement avec le podium ouvert : on rouvre le podium (les points ne sont pas modifiés)

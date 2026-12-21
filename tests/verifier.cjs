@@ -2015,7 +2015,19 @@ test("Jeu : jokers — plafond de 3 en main, aucun joker gagné en plus par déf
   await setRand(page, [0, 0, 0, 0.3, 0.5]);
   const cur = await drawResult(page);
   check(cur.defi && cur.p === "me", "défi attendu");
-  await singNow(page);
+  await openDrawPlayer(page);
+  await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => partyOf(page).then((x) => !x.cur), 4000, "chanson comptée aux deux tiers");
+  await closePlayerByEscape(page);
+  await page.waitForSelector(".gcard.defi-result", { timeout: 3000 });
+  await page.click('.gcard.defi-result [data-gv="ok"]');
+  await page.waitForSelector("#ggain .pts-big", { timeout: 3000 });
+  const gainTxt = (await page.locator("#ggain").innerText()).replace(/\s+/g, " ");
+  check((await page.locator("#ggain .pts-big").innerText()) === "+40" && /Défi réussi \+20/.test(gainTxt), "écran +40 avec « Défi réussi +20 » attendu : " + gainTxt);
+  check(/Joker perdu : tu en as déjà 3/.test(gainTxt) && !/Nouveau joker/.test(gainTxt), "avec 3 jokers en main, « Réussi » doit afficher « Joker perdu : tu en as déjà 3 » : " + gainTxt);
+  await page.click("#ggain");
+  await page.waitForSelector("#spot");
   let p = await partyOf(page);
   const gId = p.people.find((x) => x.kind === "guest").id;
   check(p.game.scores.me === 40 && p.game.scores[gId] === 0, "points attendus : moi 40, Léa 0 : " + JSON.stringify(p.game.scores));
@@ -2131,6 +2143,119 @@ test("Jeu : carte « Défi réussi ? » — duo, une seule réponse pour les deu
   p = await partyOf(page);
   check(p.game.scores.me === 40 && p.game.scores[gId] === 40, "duo « Réussi » : +20 pour les deux (40 chacun) : " + JSON.stringify(p.game.scores));
   check(p.game.jokers.me.length === 1 && p.game.jokers[gId].length === 2, "duo « Réussi » : un joker gagné pour chacun : " + JSON.stringify(p.game.jokers));
+  await ctx.close();
+});
+
+test("Jeu : « Défi réussi ? » — rechargement pendant la carte : la carte revient, +20 et un joker une seule fois", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa"]);
+  await setRand(page, [0, 0, 0, 0.3, 0.5]); // défi Show sur Dancing Queen (jamais chantée)
+  const cur = await drawResult(page);
+  check(cur.defi && cur.p === "me", "défi Show attendu : " + JSON.stringify(cur));
+  await openDrawPlayer(page);
+  await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => partyOf(page).then((x) => !x.cur), 4000, "chanson comptée aux deux tiers");
+  await closePlayerByEscape(page);
+  await page.waitForSelector(".gcard.defi-result", { timeout: 3000 });
+  let p = await partyOf(page);
+  check(p.defiPending && p.defiPending.rows && p.defiPending.rows.length === 1, "la question en attente doit être gardée dans party.defiPending : " + JSON.stringify(p.defiPending));
+  check(p.game.scores.me === 20 && p.game.jokers.me.length === 1, "avant la réponse : 20 points et pas de joker gagné : " + JSON.stringify(p.game));
+  // rechargement pendant que la carte est ouverte : elle doit revenir, sans rien créditer deux fois
+  await page.reload();
+  await page.waitForSelector(".gcard.defi-result", { timeout: 4000 });
+  check((await page.locator(".gcard.defi-result .defi-text").innerText()) === cur.defi && (await page.locator(".gcard.defi-result .win-h").innerText()) === "Défi réussi ?", "la carte « Défi réussi ? » doit se rouvrir après rechargement");
+  const before = await partyOf(page);
+  check(before.game.scores.me === 20 && before.game.jokers.me.length === 1, "toujours rien de crédité pour le défi avant la réponse : " + JSON.stringify(before.game));
+  await page.click('.gcard.defi-result [data-gv="ok"]');
+  await page.waitForSelector("#ggain .pts-big", { timeout: 3000 });
+  const gainTxt = (await page.locator("#ggain").innerText()).replace(/\s+/g, " ");
+  check((await page.locator("#ggain .pts-big").innerText()) === "+40" && /Défi réussi \+20/.test(gainTxt) && /Nouveau joker/.test(gainTxt), "après rechargement, « Réussi » : +40 et un nouveau joker attendus : " + gainTxt);
+  p = await partyOf(page);
+  check(p.game.scores.me === 40 && p.game.jokers.me.length === 2 && !p.defiPending, "« Réussi » : +20 et un joker une seule fois, question effacée : " + JSON.stringify({ defiPending: p.defiPending, game: p.game }));
+  await page.click("#ggain");
+  await page.waitForSelector("#spot");
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await page.waitForTimeout(300);
+  check((await page.locator(".gcard.defi-result").count()) === 0 && (await page.locator("#ggain").count()) === 0, "après réponse, la carte ne doit plus revenir au rechargement suivant");
+  p = await partyOf(page);
+  check(p.game.scores.me === 40 && p.game.jokers.me.length === 2, "points et joker ne doivent pas être crédités deux fois : " + JSON.stringify(p.game));
+  await ctx.close();
+});
+
+test("Jeu : « Défi réussi ? » — remise à zéro de la soirée pendant la carte : aucun crédit, aucune carte au redémarrage", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { userAgent: "Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36 KararouletteApp" });
+  await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "appStateChange") window.__appState = f; }, exitApp: () => {} } } }; });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  check(await page.evaluate(() => typeof window.__appState === "function"), "l'écouteur Capacitor appStateChange est attendu");
+  await addGuests(page, ["Léa"]);
+  await setRand(page, [0, 0, 0, 0.3, 0.5]);
+  const cur = await drawResult(page);
+  check(cur.defi && cur.p === "me", "défi Show attendu");
+  await openDrawPlayer(page);
+  await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => partyOf(page).then((x) => !x.cur), 4000, "chanson comptée aux deux tiers");
+  await closePlayerByEscape(page);
+  await page.waitForSelector(".gcard.defi-result", { timeout: 3000 });
+  let p = await partyOf(page);
+  check(p.defiPending && p.game.scores.me === 20 && p.game.jokers.me.length === 1, "question en attente et 20 points avant la remise à zéro : " + JSON.stringify({ defiPending: !!p.defiPending, game: p.game }));
+  // l'appli passe en arrière-plan pendant la carte : la soirée est remise à zéro
+  await page.evaluate(() => window.__appState({ isActive: false }));
+  await page.waitForTimeout(250);
+  check((await page.locator(".gcard.defi-result").count()) === 0 && (await page.locator("#ggain").count()) === 0, "remise à zéro : la carte et l'écran des points doivent disparaître sans créditer");
+  p = await partyOf(page);
+  check(p && !p.game && !p.defiPending && p.people.length === 1 && !p.cur, "soirée remise à zéro attendue (plus de jeu ni de question en attente) : " + JSON.stringify(p && { game: !!p.game, defiPending: p.defiPending, people: p.people.length, cur: p.cur }));
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await page.waitForTimeout(400);
+  check((await page.locator(".gcard.defi-result").count()) === 0 && (await page.locator("#ggain").count()) === 0, "aucune carte ni écran de points ne doit revenir au redémarrage après la remise à zéro");
+  p = await partyOf(page);
+  check(p && !p.game && !p.defiPending && p.people.length === 1, "aucun crédit ni question en attente au redémarrage : " + JSON.stringify(p && { game: !!p.game, defiPending: p.defiPending, people: p.people.length }));
+  await ctx.close();
+});
+
+test("Jeu : « Défi réussi ? » — chœur, une seule carte et tous les chanteurs crédités", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await addGuests(page, ["Léa", "Tom"]);
+  await page.evaluate((defiTxt) => {
+    const p = JSON.parse(localStorage.getItem("karaoke-party"));
+    p.cur = { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "", from: "", special: "rebond", rebond: { type: "choeur", ack: true }, defi: defiTxt, defiList: "scene", defiIdx: 8 };
+    p.game.mode = "show";
+    p.game.scores = Object.fromEntries(p.people.map((x) => [x.id, 0]));
+    p.game.jokers = Object.fromEntries(p.people.map((x) => [x.id, ["autre"]]));
+    p.game.defis = [];
+    p.game.last = "normal";
+    p.game.seenDefis = { scene: [], delire: [] };
+    p.game.nb = 0;
+    localStorage.setItem("karaoke-party", JSON.stringify(p));
+  }, DEFIS_SCENE[8]);
+  await page.reload();
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  const ids = (await partyOf(page)).people.map((x) => x.id);
+  await openDrawPlayer(page);
+  await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => partyOf(page).then((x) => !x.cur), 4000, "chanson comptée aux deux tiers (chœur + défi)");
+  let p = await partyOf(page);
+  check(ids.every((id) => p.game.scores[id] === 20) && ids.every((id) => p.game.jokers[id].length === 1), "avant la réponse : 20 points et 1 joker pour chaque chanteur : " + JSON.stringify(p.game));
+  await closePlayerByEscape(page);
+  await page.waitForSelector(".gcard.defi-result", { timeout: 3000 });
+  check((await page.locator(".gcard.defi-result").count()) === 1, "chœur : une seule carte « Défi réussi ? » attendue pour tous les chanteurs");
+  await page.click('.gcard.defi-result [data-gv="ok"]');
+  await page.waitForSelector("#ggain .pts-big", { timeout: 3000 });
+  let pages = 1;
+  while ((await page.locator("#ggain").count()) && pages < 5) {
+    await page.click("#ggain");
+    await page.waitForTimeout(120);
+    pages++;
+  }
+  await page.waitForSelector("#spot");
+  p = await partyOf(page);
+  check(ids.every((id) => p.game.scores[id] === 40), "chœur « Réussi » : +20 pour chaque chanteur (40 chacun) : " + JSON.stringify(p.game.scores));
+  check(ids.every((id) => p.game.jokers[id].length === 2) && !p.defiPending, "chœur « Réussi » : un joker gagné pour chacun et question effacée : " + JSON.stringify(p.game.jokers));
   await ctx.close();
 });
 
