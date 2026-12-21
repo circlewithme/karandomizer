@@ -1,0 +1,436 @@
+<!doctype html>
+<!-- Prototype jetable · issue #56 · Disco convient-il aux trois étapes de jeu ?
+     Participants, Ambiances et Fortune en démonstration ; aucun tirage réel. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kararoulette · prototype des roues Disco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@600;700;800&display=swap">
+<script>
+  document.documentElement.classList.toggle('tv', new URLSearchParams(location.search).get('tv') === '1');
+</script>
+<style>
+  :root {
+    color-scheme: dark;
+    --prune: #23081d; --surface: #34112c; --magenta: #d4145a; --or: #ffd23f;
+    --ivoire: #fff1db; --text: #f6ebf2; --muted: #d8b9cc;
+    --header: 80px; --nav: 0px; --safe: env(safe-area-inset-bottom, 0px);
+    --switch: 68px; --wheel: 492px; --title-size: 24px; --title-room: calc(2.4 * var(--title-size)); --gap: 8px; --status: 56px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--prune); color: var(--text); font: 700 16px Manrope, sans-serif; }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .ic { width: 24px; height: 24px; fill: currentColor; flex: none; }
+  .top { height: var(--header); background: var(--magenta); color: white; padding: 0 16px; }
+  .topbar { max-width: 1100px; height: 100%; margin: auto; display: flex; align-items: center; justify-content: space-between; }
+  h1 { margin: 0; display: flex; align-items: center; gap: 8px; font: 32px/1 Bungee, sans-serif; text-transform: uppercase; }
+  .logo { width: 30px; height: 44px; }
+  .tagline { margin: 0; font-size: 15px; }
+  .tabs { display: flex; gap: 8px; }
+  .tab { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-height: 40px; border-radius: 100px; white-space: nowrap; }
+  .tab.active { color: var(--prune); background: var(--or); }
+  main {
+    height: calc(100dvh - var(--header) - var(--nav) - var(--switch) - var(--safe));
+    padding: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap);
+  }
+  #step-title { margin: 0; text-align: center; color: var(--ivoire); font: var(--title-size)/1.2 Bungee, sans-serif; text-wrap: balance; }
+  #wheel {
+    width: min(var(--wheel), calc(100vw - 16px), calc(100dvh - var(--header) - var(--nav) - var(--switch) - var(--safe) - var(--status) - 2 * var(--gap) - var(--title-room) - 16px));
+    aspect-ratio: 1; position: relative; flex: none;
+  }
+  #wheel-art { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  button { font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  button:focus-visible, .tv button:focus { outline: 3px solid white; outline-offset: 4px; }
+  #spot { position: absolute; inset: 3.125%; border: 0; border-radius: 50%; background: transparent; }
+  #spot:focus-visible, .tv #spot:focus { outline-color: var(--or); }
+  #wheel[data-state="spinning"] #spot { cursor: pointer; }
+  .slice { stroke: #f396bd; stroke-opacity: .55; stroke-width: 1.6; }
+  .slice.is-winner { stroke: #ffdd73; stroke-opacity: 1; stroke-width: 3; fill-opacity: .96; }
+  .winner-trim { fill: none; stroke: #ffd23f; stroke-width: 4; stroke-linecap: round; }
+  .face-label {
+    fill: var(--ivoire); text-anchor: middle; font: 800 24px Manrope, sans-serif;
+    paint-order: stroke; stroke: #23081d; stroke-width: 3; stroke-linejoin: round;
+  }
+  [data-variant="C"] .face-label { font: 24px Bungee, sans-serif; }
+  .face.is-winner .face-label { fill: #ffe48c; }
+  .equalizer-bar { transform-box: fill-box; transform-origin: center bottom; }
+  .float-note { transform-box: fill-box; transform-origin: center; }
+  [data-state="spinning"] .equalizer-bar { animation: beat .58s var(--lag) ease-in-out infinite; }
+  [data-state="spinning"] .float-note { animation: float-note .88s var(--lag, 0s) ease-in-out infinite; }
+  @keyframes beat { 25% { scale: 1 1.22; } 60% { scale: 1 .44; } }
+  @keyframes float-note { 50% { translate: 0 -7px; rotate: -9deg; } }
+  .status-line {
+    min-height: var(--status); display: flex; align-items: center; justify-content: center; flex-wrap: wrap;
+    gap: 8px 16px; text-align: center;
+  }
+  #result { color: var(--ivoire); font-weight: 800; }
+  #result:empty { display: none; }
+  #spin-action {
+    min-height: 48px; padding: 0 16px; background: var(--prune); border: 1px solid #a77c96;
+    border-radius: 16px; box-shadow: 0 4px 0 #74566a; color: var(--text); font-size: 15px;
+  }
+  #spin-action:hover { border-color: var(--or); color: var(--or); }
+  #variants {
+    position: fixed; bottom: calc(var(--nav) + var(--safe) + 10px); left: 50%; translate: -50% 0;
+    display: grid; grid-template-columns: 48px 148px 48px; align-items: center;
+    background: #faeaf5; color: var(--prune); border-radius: 28px;
+    box-shadow: 0 4px 18px #12041088; text-align: center;
+  }
+  #variants button {
+    width: 48px; height: 48px; display: grid; place-items: center; border: 0;
+    border-radius: 50%; background: #4a2341; color: white;
+  }
+  #variants button:hover { background: #762451; }
+  #variant-label { font-size: 14px; font-weight: 800; }
+  #variant-label small { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: .13em; }
+  @media (max-width: 760px) {
+    :root:not(.tv) { --header: 56px; --nav: 68px; --switch: 72px; --wheel: 344px; --title-size: 18px; }
+    :root:not(.tv) h1 { font-size: 23px; }
+    :root:not(.tv) .logo { width: 23px; height: 34px; }
+    :root:not(.tv) .tagline { display: none; }
+    :root:not(.tv) .tabs {
+      position: fixed; inset: auto 0 0; height: calc(var(--nav) + var(--safe)); padding: 8px 8px calc(8px + var(--safe));
+      border-top: 1px solid #644258; background: var(--surface);
+    }
+    :root:not(.tv) .tab, :root:not(.tv) .tab.active { flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 0; background: none; font-size: 13px; color: var(--muted); }
+    :root:not(.tv) .tab.active { color: var(--text); }
+    :root:not(.tv) .tab .ic { width: 48px; height: 28px; padding: 3px 12px; border-radius: 100px; }
+    :root:not(.tv) .tab.active .ic { color: var(--prune); background: var(--or); }
+  }
+  .tv { --header: 60px; --wheel: 288px; --gap: 4px; --switch: 80px; --title-room: calc(1.2 * var(--title-size)); }
+  .tv .top { padding-inline: 48px; }
+  .tv h1 { font-size: 26px; }
+  .tv .tagline { display: none; }
+  .tv #variants { bottom: 28px; }
+  @media (prefers-reduced-motion: reduce) { .equalizer-bar, .float-note { animation: none !important; } }
+</style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-microphone-stage" viewBox="0 0 256 256"><path d="M115.06,46.36a4,4,0,0,0-6.11.54A71.54,71.54,0,0,0,96,88a73.29,73.29,0,0,0,.63,9.42L27.12,192.22A15.93,15.93,0,0,0,28.71,213L43,227.29a15.93,15.93,0,0,0,20.78,1.59l94.81-69.53A73.29,73.29,0,0,0,168,160a71.54,71.54,0,0,0,41.09-12.93,4,4,0,0,0,.54-6.11Zm2.61,103.28-16,16a8,8,0,1,1-11.31-11.31l16-16a8,8,0,0,1,11.31,11.31Zm109.4-20.56a4,4,0,0,1-6.12.54L126.38,35.05a4,4,0,0,1,.54-6.12A71.93,71.93,0,0,1,227.07,129.08Z"/></symbol>
+  <symbol id="i-music-notes" viewBox="0 0 256 256"><path d="M212.92,17.71a7.89,7.89,0,0,0-6.86-1.46l-128,32A8,8,0,0,0,72,56V166.1A36,36,0,1,0,88,196V102.25l112-28V134.1A36,36,0,1,0,216,164V24A8,8,0,0,0,212.92,17.71Z"/></symbol>
+  <symbol id="i-user-circle" viewBox="0 0 256 256"><path d="M172,120a44,44,0,1,1-44-44A44.05,44.05,0,0,1,172,120Zm60,8A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88.09,88.09,0,0,0-91.47-87.93C77.43,41.89,39.87,81.12,40,128.25a87.65,87.65,0,0,0,22.24,58.16A79.71,79.71,0,0,1,84,165.1a4,4,0,0,1,4.83.32,59.83,59.83,0,0,0,78.28,0,4,4,0,0,1,4.83.32A88,88,0,0,0,216,128Z"/></symbol>
+  <path id="spark" d="M0-15Q3-3 15 0 3 3 0 15-3 3-15 0-3-3 0-15Z"/>
+  <!-- Quatre SVG exportés par KARA_AVATARS.svg (site/avatars.js). -->
+  <symbol id="person-etoile" viewBox="0 0 100 100"><defs><radialGradient id="av-etoile-disco" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#ff3d86"/><stop offset="1" stop-color="#a80d47"/></radialGradient><clipPath id="av-etoile-discoc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#av-etoile-disco)"/><g clip-path="url(#av-etoile-discoc)"><g transform="translate(5.65 10.08) scale(0.887)"><path d="M50 6l12.4 26.2 28.6 3.8-21 19.8 5.3 28.4L50 70.4 24.7 84.2 30 55.8 9 36l28.6-3.8z" fill="#ffd23f" stroke="#e99a10" stroke-width="3.4" stroke-linejoin="round"/><circle cx="40.5" cy="46" r="5.32" fill="#23081d"/><circle cx="59.5" cy="46" r="5.32" fill="#23081d"/><circle cx="42.305" cy="44.195" r="1.9" fill="#fff"/><circle cx="61.305" cy="44.195" r="1.9" fill="#fff"/><ellipse cx="36.225" cy="53.6" rx="3.99" ry="2.66" fill="#ff6b8b" opacity=".6"/><ellipse cx="63.775" cy="53.6" rx="3.99" ry="2.66" fill="#ff6b8b" opacity=".6"/><path d="M43.825 52.65q6.175 11.4 12.35 0z" fill="#23081d"/><path d="M46.77 57.02q3.23 2.85 6.46 0" fill="#ff6b8b"/></g><path d="M82 78.1l1.17 2.73 2.73 1.17-2.73 1.17-1.17 2.73-1.17-2.73-2.73-1.17 2.73-1.17z" fill="#fff6c9"/></g></symbol>
+  <symbol id="person-casque" viewBox="0 0 100 100"><defs><radialGradient id="av-casque-disco" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#3ad6c5"/><stop offset="1" stop-color="#0b7f86"/></radialGradient><clipPath id="av-casque-discoc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#av-casque-disco)"/><g clip-path="url(#av-casque-discoc)"><g transform="translate(2.9 0.31) scale(0.942)"><circle cx="50" cy="56" r="31" fill="#ffd23f"/><path d="M16 56a34 34 0 0 1 68 0" stroke="#23081d" stroke-width="7" fill="none" stroke-linecap="round"/><rect x="8" y="44" width="16" height="28" rx="7" fill="#ff3d86" stroke="#23081d" stroke-width="3"/><rect x="76" y="44" width="16" height="28" rx="7" fill="#ff3d86" stroke="#23081d" stroke-width="3"/><circle cx="40.5" cy="54" r="5.32" fill="#23081d"/><circle cx="59.5" cy="54" r="5.32" fill="#23081d"/><circle cx="42.305" cy="52.195" r="1.9" fill="#fff"/><circle cx="61.305" cy="52.195" r="1.9" fill="#fff"/><ellipse cx="36.225" cy="61.6" rx="3.99" ry="2.66" fill="#ff6b8b" opacity=".6"/><ellipse cx="63.775" cy="61.6" rx="3.99" ry="2.66" fill="#ff6b8b" opacity=".6"/><path d="M43.825 60.65q6.175 11.4 12.35 0z" fill="#23081d"/><path d="M46.77 65.02q3.23 2.85 6.46 0" fill="#ff6b8b"/></g></g></symbol>
+  <symbol id="person-chat" viewBox="0 0 100 100"><defs><radialGradient id="av-chat-disco" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#ffa94d"/><stop offset="1" stop-color="#c2410c"/></radialGradient><clipPath id="av-chat-discoc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#av-chat-disco)"/><g clip-path="url(#av-chat-discoc)"><g transform="translate(6.7 6.7) scale(0.866)"><path d="M16 42L20 10l22 18zM84 42L80 10 58 28z" fill="#4a3b52"/><path d="M22 34l2-14 11 9zM78 34l-2-14-11 9z" fill="#ff9fbe"/><ellipse cx="50" cy="57" rx="38" ry="33" fill="#4a3b52"/><path d="M30.05 46.75h39.9" stroke="#23081d" stroke-width="3.15" stroke-linecap="round"/><rect x="30.05" y="46.75" width="17.85" height="12.6" rx="5.25" fill="#23081d"/><rect x="52.1" y="46.75" width="17.85" height="12.6" rx="5.25" fill="#23081d"/><path d="M34.25 50.425h5.25M56.3 50.425h5.25" stroke="#fff" stroke-width="2.1" stroke-linecap="round" opacity=".8"/><path d="M42.65 65.65q7.35 7.35 14.7 0" fill="none" stroke="#23081d" stroke-width="3.36" stroke-linecap="round"/><path d="M46 62l4 4 4-4z" fill="#ff9fbe"/><path d="M8 60h16M8 67l16-2M92 60H76M92 67l-16-2" stroke="#d7cde0" stroke-width="1.8" stroke-linecap="round"/></g></g></symbol>
+  <symbol id="person-vinyle" viewBox="0 0 100 100"><defs><radialGradient id="av-vinyle-disco" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f2a516"/></radialGradient><clipPath id="av-vinyle-discoc"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#av-vinyle-disco)"/><g clip-path="url(#av-vinyle-discoc)"><g transform="translate(-0.92 -0.92) scale(1.018)"><circle cx="50" cy="50" r="42" fill="#23081d"/><circle cx="50" cy="50" r="38" fill="none" stroke="#4a1d40" stroke-width="1.6"/><path d="M17 36a36 36 0 0 1 18-20" stroke="#fff" stroke-width="3.4" stroke-linecap="round" opacity=".35" fill="none"/><circle cx="50" cy="50" r="30" fill="#ff3d86"/><circle cx="50" cy="50" r="2.4" fill="#23081d" opacity=".5"/><circle cx="40.5" cy="45" r="5.32" fill="#23081d"/><circle cx="59.5" cy="45" r="5.32" fill="#23081d"/><circle cx="42.305" cy="43.195" r="1.9" fill="#fff"/><circle cx="61.305" cy="43.195" r="1.9" fill="#fff"/><ellipse cx="36.225" cy="52.6" rx="3.99" ry="2.66" fill="#ff6b8b" opacity=".6"/><ellipse cx="63.775" cy="52.6" rx="3.99" ry="2.66" fill="#ff6b8b" opacity=".6"/><path d="M43.825 52.125q6.175 6.65 12.35 0" fill="none" stroke="#23081d" stroke-width="3.04" stroke-linecap="round"/></g></g></symbol>
+
+  <symbol id="art-danse" viewBox="0 0 80 80">
+    <defs>
+      <radialGradient id="ball-glass" cx=".28" cy=".2" r=".8"><stop stop-color="#fff5ec"/><stop offset=".45" stop-color="#d7bdff"/><stop offset="1" stop-color="#6c3e99"/></radialGradient>
+    </defs>
+    <path d="M40 1v12" fill="none" stroke="#fddc96" stroke-width="2.5"/>
+    <circle cx="40" cy="41" r="27" fill="url(#ball-glass)" stroke="#ffcaed" stroke-width="2"/>
+    <path d="M18 26h44M13 36h54M14 47h52M18 57h44M40 14v54m0-54c-22 8-22 45 0 54m0-54c22 8 22 45 0 54" fill="none" stroke="#6b408e" stroke-width="1.25"/>
+    <path d="M40 26h12l2 10H40zM19 47h9l3 10H21zM40 57h12l-4 9-8 2z" fill="#ff83c5" opacity=".8"/>
+    <path d="M28 26h12v10H25zM40 47h14l-2 10H40z" fill="#fff7eb"/>
+    <use href="#spark" transform="translate(12 17) scale(.58)" fill="#ffde7d"/><use href="#spark" transform="translate(69 58) scale(.6)" fill="#fff0b0"/>
+  </symbol>
+  <symbol id="art-rock" viewBox="0 0 80 80">
+    <g transform="rotate(37 40 42)" stroke="#35142c" stroke-width="2" stroke-linejoin="round">
+      <path d="M33 40 30 30l-8 5 1 15-7 11 26 15 22-18-9-11 2-17-10 3-5 8z" fill="#f65a95"/>
+      <path d="m18 59 23 14 20-16-11 4-16-6-4-8z" fill="#ac225d" stroke="none"/>
+      <path d="m35 40 13 1-3 10 7 9-12 9-14-9 7-7z" fill="#ffce76"/>
+      <path d="M37 17h7v36h-7z" fill="#88502d"/>
+      <path d="m36 17-2-12 13-4-2 16z" fill="#f16ead"/>
+      <path d="M38.7 14v42m3-46v46" fill="none" stroke="#fff0c1" stroke-width=".8"/>
+      <path d="M35 44h11m-12 5h12m-13 9h15" stroke="#fff0d6" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+    <use href="#spark" transform="translate(16 22) scale(.64)" fill="#ffd974"/><use href="#spark" transform="translate(64 62) scale(.55)" fill="#ffaad5"/>
+  </symbol>
+  <symbol id="art-emotion" viewBox="0 0 80 80">
+    <path d="M36 21C24 7 7 16 7 32c0 14 13 27 30 40l3-24-9-4 8-17z" fill="#fa5b91" stroke="#ffb5ce" stroke-width="2"/>
+    <path d="M44 21C55 7 73 15 74 31c1 15-13 29-31 42l6-28-10-4 9-16z" fill="#c94b96" stroke="#ffb5ce" stroke-width="2"/>
+    <path d="M14 30q2-9 11-10m27 1q8-6 14 2" fill="none" stroke="#ffead5" stroke-width="3" stroke-linecap="round"/>
+    <use href="#spark" transform="translate(17 60) scale(.54)" fill="#ffd978"/><use href="#spark" transform="translate(67 10) scale(.5)" fill="#ffe2c6"/>
+  </symbol>
+  <path id="fortune-star" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
+  <symbol id="art-five" viewBox="0 0 80 80">
+    <use href="#fortune-star" transform="translate(40 43) scale(1.03)" fill="#ffd23f" stroke="#fff0ad" stroke-width="1.5"/>
+    <use href="#spark" transform="translate(66 23) scale(.63)" fill="#ffafc9"/><use href="#spark" transform="translate(16 28) scale(.52)" fill="#ffe1a0"/>
+  </symbol>
+  <symbol id="art-ten" viewBox="0 0 80 80">
+    <use href="#fortune-star" transform="translate(29 44) rotate(-13) scale(.85)" fill="#ffc650" stroke="#fff0ad" stroke-width="1.5"/>
+    <use href="#fortune-star" transform="translate(56 29) rotate(15) scale(.68)" fill="#fa94bd" stroke="#ffd1df" stroke-width="1.5"/>
+    <use href="#spark" transform="translate(59 60) scale(.6)" fill="#ffdf91"/>
+  </symbol>
+  <symbol id="art-twenty" viewBox="0 0 80 80">
+    <use href="#fortune-star" transform="translate(40 34) scale(.98)" fill="#ffd23f" stroke="#fff5bb" stroke-width="1.5"/>
+    <use href="#fortune-star" transform="translate(16 52) rotate(-11) scale(.54)" fill="#fc89b8" stroke="#ffd1df" stroke-width="1.5"/>
+    <use href="#fortune-star" transform="translate(64 52) rotate(11) scale(.54)" fill="#fc89b8" stroke="#ffd1df" stroke-width="1.5"/>
+    <use href="#spark" transform="translate(40 65) scale(.54)" fill="#ffe3a2"/>
+  </symbol>
+  <symbol id="art-joker" viewBox="0 0 80 80">
+    <rect x="23" y="11" width="35" height="55" rx="6" transform="rotate(-23 40 40)" fill="#6b2b70" stroke="#f8a5da" stroke-width="2"/>
+    <g transform="rotate(15 41 41)">
+      <rect x="25" y="13" width="36" height="55" rx="6" fill="#ffe8b5" stroke="#ffa8b9" stroke-width="2"/>
+      <rect x="29" y="17" width="28" height="47" rx="4" fill="none" stroke="#b8698d" stroke-width="1"/>
+      <path d="m32 39 5 9h12l6-9-9 3-3-8-4 8z" fill="#a82865"/>
+      <path d="M38 52h11" stroke="#a82865" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="33" cy="23" r="2" fill="#a82865"/><circle cx="53" cy="58" r="2" fill="#a82865"/>
+    </g>
+    <use href="#spark" transform="translate(66 13) scale(.62)" fill="#fff0ab"/>
+  </symbol>
+  <symbol id="art-perdu" viewBox="0 0 80 80">
+    <circle cx="40" cy="40" r="25" fill="#591d40" stroke="#f394b6" stroke-width="2"/>
+    <circle cx="40" cy="40" r="20" fill="none" stroke="#ffbfce" stroke-dasharray="2 4"/>
+    <path d="m30 30 20 20m0-20L30 50" fill="none" stroke="#ff9bb5" stroke-width="7" stroke-linecap="round"/>
+    <path d="M12 16l5 4m49 40 5 4m-2-44-5 4M16 58l-5 4" stroke="#ffdc93" stroke-width="2.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="disco-mic" viewBox="4 5 56 56">
+    <defs>
+      <linearGradient id="disco-mic-grille" x2="1" y2=".6"><stop stop-color="#f8d7ba"/><stop offset=".32" stop-color="#9b5b78"/><stop offset=".69" stop-color="#582541"/><stop offset="1" stop-color="#2e1027"/></linearGradient>
+      <linearGradient id="disco-mic-body" x2="1" y2="0"><stop stop-color="#fa80aa"/><stop offset=".38" stop-color="#df3878"/><stop offset="1" stop-color="#9c164e"/></linearGradient>
+      <pattern id="disco-mic-mesh" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M-1 1 1-1M0 4 4 0M3 5 5 3M0 0l4 4" fill="none" stroke="#35142c" stroke-opacity=".85" stroke-width=".7"/></pattern>
+    </defs>
+    <g transform="translate(31 35) rotate(44)" stroke="#341229" stroke-width="2.4" stroke-linejoin="round">
+      <path d="M-7-10H7L5 24Q4.7 28 1 28h-2q-3.7 0-4-4Z" fill="url(#disco-mic-body)"/>
+      <path d="m-4 0 1.4 20" fill="none" stroke="#ffa4c3" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M-12-16a12 12 0 0 1 24 0v3q0 6-5 8H-7q-5-2-5-8Z" fill="url(#disco-mic-grille)"/>
+      <path d="M-10.7-16a10.7 10.7 0 0 1 21.4 0v3q0 5-4 7H-6.7q-4-2-4-7Z" fill="url(#disco-mic-mesh)" stroke="none"/>
+      <path d="M-8.3-19q1.5-5.3 7.2-6.8m-8 9v1" fill="none" stroke="#fff1d2" stroke-width="1.65" stroke-linecap="round"/>
+      <rect x="-9" y="-10" width="18" height="6.5" rx="2.6" fill="url(#disco-mic-body)"/>
+      <path d="M-5-7.9h7" fill="none" stroke="#ff9ebe" stroke-width="1.1" stroke-linecap="round"/>
+    </g>
+  </symbol>
+</svg>
+
+<header class="top">
+  <div class="topbar">
+    <div class="brand">
+      <h1><svg class="logo" viewBox="120 70 290 420" aria-hidden="true"><defs><linearGradient id="lg-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".35" stop-color="#ffd23f"/><stop offset="1" stop-color="#e99a10"/></linearGradient><linearGradient id="lg-handle" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6b51e"/><stop offset=".5" stop-color="#ffd23f"/><stop offset="1" stop-color="#c97a0a"/></linearGradient></defs><g transform="rotate(-14 256 270)"><path d="M214 330h84l-14 128a16 16 0 0 1-16 14h-24a16 16 0 0 1-16-14z" fill="url(#lg-handle)"/><rect x="200" y="312" width="112" height="30" rx="10" fill="#23081d"/><rect x="146" y="94" width="220" height="220" rx="52" fill="url(#lg-gold)"/><g fill="#23081d"><circle cx="203" cy="151" r="21"/><circle cx="309" cy="151" r="21"/><circle cx="256" cy="204" r="21"/><circle cx="203" cy="257" r="21"/><circle cx="309" cy="257" r="21"/></g></g></svg><span>Kararoulette</span></h1>
+      <p class="tagline">Le karaoké au hasard !</p>
+    </div>
+    <nav class="tabs" aria-label="Rubriques (décor)">
+      <span class="tab active"><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"/></svg>Tirage</span>
+      <span class="tab"><svg class="ic" aria-hidden="true"><use href="#i-music-notes"/></svg>Mes chansons</span>
+      <span class="tab"><svg class="ic" aria-hidden="true"><use href="#i-user-circle"/></svg>Profil</span>
+    </nav>
+  </div>
+</header>
+
+<main aria-labelledby="step-title">
+  <h2 id="step-title">Qui chante ?</h2>
+  <div id="wheel" data-variant="A" data-state="idle">
+    <svg id="wheel-art" viewBox="0 0 512 512" aria-hidden="true">
+      <defs>
+        <radialGradient id="disco-back"><stop offset=".76" stop-color="#d33e82" stop-opacity=".28"/><stop offset="1" stop-color="#d33e82" stop-opacity="0"/></radialGradient>
+        <radialGradient id="disco-disc" cx=".43" cy=".35"><stop stop-color="#482037"/><stop offset=".55" stop-color="#201020"/><stop offset="1" stop-color="#0e080f"/></radialGradient>
+        <linearGradient id="disco-shine" x1=".85" y1=".1" x2=".1" y2=".85"><stop stop-color="#ff7bad" stop-opacity=".67"/><stop offset=".52" stop-color="#b83d7c" stop-opacity="0"/><stop offset="1" stop-color="#ff83b7" stop-opacity=".60"/></linearGradient>
+        <radialGradient id="center-gold" cx=".42" cy=".12"><stop stop-color="#fff0a0"/><stop offset=".65" stop-color="#ffd23f"/><stop offset="1" stop-color="#f8be24"/></radialGradient>
+      </defs>
+      <circle cx="256" cy="256" r="256" fill="url(#disco-back)"/>
+      <circle cx="256" cy="261" r="239" fill="#140b17" stroke="#78415f" stroke-width="2"/>
+      <g id="record">
+        <circle cx="256" cy="256" r="238" fill="url(#disco-disc)" stroke="#794462" stroke-width="2"/>
+        <circle cx="256" cy="256" r="232" fill="none" stroke="#bb6f92" stroke-opacity=".67" stroke-width="2"/>
+        <path d="M256 256 368 54A231 231 0 0 1 486 235ZM256 256 144 458A231 231 0 0 1 26 277Z" fill="url(#disco-shine)"/>
+        <path d="M256 256 404 79A231 231 0 0 1 447 126ZM256 256 108 433A231 231 0 0 1 65 386Z" fill="#ffb5ce" opacity=".17"/>
+        <g id="grooves" fill="none"></g>
+        <g id="sectors"></g>
+        <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
+        <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-width="1" stroke-dasharray="2 5"/>
+        <path id="winner-arc" class="winner-trim" visibility="hidden"/>
+      </g>
+      <g id="equalizer"></g>
+      <g fill="#ffafdc">
+        <g transform="translate(28 88) rotate(-16)"><g class="float-note"><use href="#i-music-notes" width="37" height="37"/></g></g>
+        <g transform="translate(443 403) rotate(13)"><g class="float-note" style="--lag:-.18s"><use href="#i-music-notes" width="38" height="38"/></g></g>
+        <g transform="translate(46 410) rotate(-15)" fill="#ffe27a"><g class="float-note" style="--lag:-.32s"><use href="#i-music-notes" width="34" height="34"/></g></g>
+        <use href="#spark" transform="translate(80 72) scale(.55)"/><use href="#spark" transform="translate(444 79) scale(.65)"/>
+        <use href="#spark" transform="translate(478 377) scale(.5)"/><use href="#spark" transform="translate(32 389) scale(.42)"/>
+      </g>
+      <circle cx="256" cy="260" r="49" fill="#99601a" stroke="#2b0d27" stroke-width="4"/>
+      <circle cx="256" cy="256" r="47" fill="url(#center-gold)" stroke="#fff0a6" stroke-width="2"/>
+      <circle cx="256" cy="256" r="42" fill="none" stroke="#ffe578" stroke-width="1.5"/>
+      <use href="#disco-mic" x="226" y="226" width="60" height="60"/>
+      <g id="pointer">
+        <path d="M240 24q-2-8 6-8h20q8 0 6 8l-12 43q-4 8-8 0Z" fill="#42132f" stroke="#23081d" stroke-width="6"/>
+        <path d="M240 19q-2-8 6-8h20q8 0 6 8l-12 44q-4 8-8 0Z" fill="url(#center-gold)" stroke="#fff0a6" stroke-width="2"/>
+        <path d="m248 19 8 29 8-29z" fill="#9e5429" opacity=".66"/>
+      </g>
+    </svg>
+    <button id="spot" type="button" aria-label="Lancer la roue" aria-describedby="step-title"></button>
+  </div>
+  <div class="status-line">
+    <span id="result" role="status" aria-atomic="true"></span>
+    <button id="spin-action" type="button">Lancer la roue</button>
+  </div>
+</main>
+
+<div id="variants" role="group" aria-label="Comparer les maquettes">
+  <button type="button" id="variant-prev" aria-label="Variante précédente">←</button>
+  <div id="variant-label" aria-live="polite" aria-atomic="true"><small>Prototype</small><span>A · Participants</span></div>
+  <button type="button" id="variant-next" aria-label="Variante suivante">→</button>
+</div>
+
+<script>
+  const $ = selector => document.querySelector(selector);
+  const wheel = $('#wheel');
+  const spot = $('#spot');
+  const action = $('#spin-action');
+  const record = $('#record');
+  const sectors = $('#sectors');
+  const result = $('#result');
+  const trim = $('#winner-arc');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const fragmentVariant = /^#variant=([ABC])$/;
+  const moods = [
+    ['Ça danse', 'art-danse', '#8e2567'],
+    ['Ça envoie', 'art-rock', '#522e6e'],
+    ['Émotion', 'art-emotion', '#762740']
+  ];
+  const variants = [
+    {
+      key: 'A', label: 'Participants', title: 'Qui chante ?', first: 1, prefix: 'Au micro : ',
+      items: [
+        ['Alex', 'person-etoile', '#782053'], ['Inès', 'person-casque', '#25475d'],
+        ['Léo', 'person-chat', '#733944'], ['Maya', 'person-vinyle', '#4b326c']
+      ]
+    },
+    {key: 'B', label: 'Ambiances', title: 'La roue choisit l’ambiance', first: 4, prefix: 'Ambiance : ', items: [...moods, ...moods]},
+    {
+      key: 'C', label: 'Fortune', title: 'La roue de la fortune', first: 2, prefix: 'Résultat : ',
+      items: [
+        ['+5', 'art-five', '#6b4256'], ['+10', 'art-ten', '#502e68'], ['+20', 'art-twenty', '#82305d'],
+        ['Joker', 'art-joker', '#294659'], ['Perdu', 'art-perdu', '#633043']
+      ]
+    }
+  ];
+  let current = 0;
+  let turns = 0;
+  let angle = 0;
+  let running = null;
+  let faces = [];
+
+  const repeat = (count, shape) => Array.from({length: count}, (_, i) => shape(i)).join('');
+  const rotate = (a) => `rotate(${a} 256 256)`;
+  const wrap = (a) => ((a % 360) + 360) % 360;
+  const point = (r, a) => [256 + r * Math.sin(a * Math.PI / 180), 256 - r * Math.cos(a * Math.PI / 180)];
+  const arc = (r, half) => `${point(r, -half).join(' ')} A${r} ${r} 0 0 1 ${point(r, half).join(' ')}`;
+  $('#grooves').innerHTML = repeat(53, i => `<circle cx="256" cy="256" r="${66 + i * 3.1}" stroke="${i % 4 === 0 ? '#e882ae' : '#e5c4d2'}" opacity="${i % 4 === 0 ? .43 : .15}"/>`);
+  const bars = [10, 17, 26, 13, 23, 9, 21, 28, 15, 11, 23, 15];
+  $('#equalizer').innerHTML = repeat(72, i => `<g transform="${rotate(2.5 + i * 5)}">
+    <rect class="equalizer-bar" x="254" y="${59 - bars[i % bars.length]}" width="4" height="${bars[i % bars.length]}" rx="2"
+      fill="${i % 12 < 6 ? '#ffd761' : '#fb6cad'}" style="--lag:-${(i % 9) * .063}s"/>
+  </g>`);
+
+  function drawAngle(a) {
+    angle = a;
+    record.setAttribute('transform', rotate(a));
+    faces.forEach((face, i) => face.setAttribute('transform', `rotate(${-a - 360 * i / faces.length})`));
+  }
+
+  function clearWinner() {
+    sectors.querySelectorAll('.is-winner').forEach(el => el.classList.remove('is-winner'));
+    trim.setAttribute('visibility', 'hidden');
+  }
+
+  function setState(state, label, message = '') {
+    wheel.dataset.state = state;
+    spot.setAttribute('aria-label', label);
+    action.textContent = label;
+    result.textContent = message;
+  }
+
+  function show(index) {
+    if (running) cancelAnimationFrame(running.frame);
+    running = null;
+    turns = 0;
+    current = (index + variants.length) % variants.length;
+    const {key, title, label, items} = variants[current];
+    wheel.dataset.variant = key;
+    $('#step-title').textContent = title;
+    $('#variant-label span').textContent = `${key} · ${label}`;
+    const step = 360 / items.length;
+    const size = key === 'A' ? 77 : 70;
+    const radius = key === 'B' ? 126 : 123;
+    sectors.innerHTML = items.map(([name, art, color], i) => `<g data-sector="${i}" transform="${rotate(step * i)}">
+      <path class="slice" d="M256 256 ${arc(187, step / 2)}Z" fill="${color}" fill-opacity=".72"/>
+    </g>`).join('') + items.map(([name, art], i) => `<g transform="${rotate(step * i)}">
+      <g transform="translate(256 ${256 - radius})"><g class="face">
+        ${key === 'A' ? `<circle cy="-12" r="${size / 2 + 1}" fill="#2a0d26" stroke="#ffcbba" stroke-width="2"/>` : ''}
+        <use href="#${art}" x="${-size / 2}" y="${-12 - size / 2}" width="${size}" height="${size}"/>
+        <text class="face-label" y="45">${name}</text>
+      </g></g>
+    </g>`).join('');
+    faces = [...sectors.querySelectorAll('.face')];
+    clearWinner();
+    drawAngle(0);
+    setState('idle', 'Lancer la roue');
+
+    const url = new URL(location.href);
+    url.searchParams.set('variant', key);
+    if (fragmentVariant.test(url.hash)) url.hash = '';
+    try { history.replaceState(null, '', url); } catch {
+      const hash = `#variant=${key}`;
+      if (location.hash !== hash) location.replace(hash);
+    }
+  }
+
+  function finish() {
+    if (!running) return;
+    const {frame, target, winner, step} = running;
+    cancelAnimationFrame(frame);
+    running = null;
+    drawAngle(wrap(target));
+    const {items, prefix} = variants[current];
+    const slice = sectors.querySelector(`[data-sector="${winner}"] .slice`);
+    slice.classList.add('is-winner');
+    faces[winner].classList.add('is-winner');
+    trim.setAttribute('d', `M${arc(187, step / 2 - 1)}`);
+    trim.setAttribute('transform', rotate(step * winner));
+    trim.setAttribute('visibility', 'visible');
+    setState('result', 'Relancer', prefix + items[winner][0]);
+  }
+
+  function spin() {
+    if (running) { finish(); return; }
+    clearWinner();
+    const {items, first} = variants[current];
+    const winner = (first + turns++) % items.length;
+    const start = angle;
+    const step = 360 / items.length;
+    // Le milieu du quartier gagnant arrive exactement à midi.
+    const target = start + 5 * 360 + wrap(-winner * step - start);
+    running = {frame: 0, target, winner, step};
+    if (motion.matches) { finish(); return; }
+    setState('spinning', 'Passer l’animation');
+    const started = performance.now();
+    function tick(now) {
+      const t = Math.min(1, (now - started) / 4500);
+      if (t >= 1) { finish(); return; }
+      drawAngle(start + (target - start) * (1 - (1 - t) ** 3.2));
+      running.frame = requestAnimationFrame(tick);
+    }
+    running.frame = requestAnimationFrame(tick);
+  }
+
+  spot.addEventListener('click', spin);
+  action.addEventListener('click', spin);
+  $('#variant-prev').addEventListener('click', () => show(current - 1));
+  $('#variant-next').addEventListener('click', () => show(current + 1));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      show(current + (e.key === 'ArrowLeft' ? -1 : 1));
+    } else if (e.key === 'OK' || e.key === 'Accept' || e.keyCode === 23) {
+      e.preventDefault();
+      if (!e.repeat) (document.activeElement?.closest('button') || spot).click();
+    } else if (e.repeat && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+    }
+  });
+  motion.addEventListener('change', () => { if (motion.matches) finish(); });
+  const initial = fragmentVariant.exec(location.hash)?.[1] ?? new URL(location.href).searchParams.get('variant');
+  show(Math.max(0, variants.findIndex(variant => variant.key === initial)));
+  if (document.documentElement.classList.contains('tv')) spot.focus();
+</script>
+</body>
+</html>
