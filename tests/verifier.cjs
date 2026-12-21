@@ -1774,6 +1774,8 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   check(/Mode de soirée/.test(await page.locator("#sheet-box").innerText()), "« Mode de soirée » devrait apparaître avec le moteur");
   check((await page.locator("#sheet-box [data-pmode]").count()) === 3, "3 modes de soirée attendus");
   check((await page.locator('#sheet-box [data-pmode="show"]').getAttribute("aria-pressed")) === "true", "mode Show sélectionné");
+  check((await page.locator("#sheet-box [data-pmode] svg").count()) === 3, "chaque carte de mode de soirée devrait contenir une icône svg");
+  check((await page.locator('#sheet-box [data-pmode][aria-pressed="true"]').count()) === 1, "un seul mode de soirée sélectionné à la fois");
   await page.click('#sheet-box [data-pmode="delire"]');
   check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.mode)) === "delire", "le mode choisi n'est pas enregistré");
   check((await page.locator("#sheet-box [data-fmood]").count()) === 4, "4 ambiances");
@@ -3813,7 +3815,7 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   });
   check(home.sh <= 800, "l'accueil ne devrait pas défiler sur ordinateur : " + home.sh);
   check(home.set.h <= 40 && home.set.w <= 280 && home.setFont >= 14 && home.setFont <= 15 && Math.abs((home.set.l + home.set.r) / 2 - home.cx) <= 1, "« Réglages du tirage » compact et centré attendu sur ordinateur : " + JSON.stringify(home.set) + " " + home.setFont + "px");
-  check(home.rouletteFont >= 21 && home.rouletteFont <= 24, "texte « TIRER AU SORT » réduit attendu sur ordinateur : " + home.rouletteFont);
+  check(home.rouletteFont >= 30 && home.rouletteFont <= 34, "texte « TIRER AU SORT » agrandi attendu sur ordinateur : " + home.rouletteFont);
   check((!home.av || (home.av.w <= 24 && home.av.h <= 24)) && (!home.pip || (home.pip.w <= 24 && home.pip.h <= 24)), "résumé compact (24 px) attendu sur ordinateur");
   await page.click("#spot");
   await page.waitForSelector("#screen.result");

@@ -1552,3 +1552,38 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
   .pod-col.p1 .av{width:calc(var(--space-8) + var(--space-5));height:calc(var(--space-8) + var(--space-5))}
   .pod-col.p3 .av{width:var(--target-tv);height:var(--target-tv)}
 }
+
+/* ======================================================================
+   #54 : ordinateur (texte de la roue, fenêtres à la taille du contenu),
+   cartes « Mode de soirée » (téléphone, PC) et choix sur la télé.
+   ====================================================================== */
+@media(min-width:761px){
+  html:not(.tv) .roulette{font-size:var(--tf5)}
+  html:not(.tv) #sheet-box[data-kind="party-settings"],
+  html:not(.tv) #sheet-box[data-kind="party-songs"]{height:auto;max-height:calc(100dvh - var(--space-6));border-radius:var(--radius-md)}
+}
+/* grandes cartes du mode de soirée */
+.modes{gap:var(--space-2)}
+.modes .mode-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:var(--space-2);min-height:var(--target-touch);padding:var(--space-4);border-radius:var(--radius-md);background:var(--bg);border:calc(var(--border-width) * 2) solid var(--border-subtle);color:var(--text);font-family:var(--font-body);font-weight:400;line-height:var(--leading-tight);text-align:center;cursor:pointer}
+.mode-badge{display:flex;align-items:center;justify-content:center;flex:none;width:64px;height:64px;border-radius:var(--radius-full);background:var(--neutral-700)}
+.mode-ic{display:block;width:50px;height:50px}
+.mode-name{font-family:var(--font-heading);font-weight:400;font-size:11px;line-height:var(--leading-tight);color:inherit}
+.mode-desc{font-size:var(--text-size-1);font-weight:var(--weight-regular);line-height:var(--leading-tight);color:var(--text-muted)}
+.modes .mode-card[aria-pressed="true"]{background:var(--bg-accent);border-color:var(--bg-accent);color:var(--text-on-accent);box-shadow:var(--btn-relief-principal)}
+.mode-card[aria-pressed="true"] .mode-badge{background:var(--bg)}
+.mode-card[aria-pressed="true"] .mode-desc{color:color-mix(in srgb,var(--text-on-accent) 78%,transparent)}
+@media(min-width:761px){
+  .modes{gap:var(--space-3)}
+  .mode-badge{width:76px;height:76px}
+  .mode-ic{width:60px;height:60px}
+  .mode-name{font-size:var(--tf2)}
+  .mode-desc{font-size:var(--text-pc-1)}
+}
+/* télé : choix « Mode de soirée » avec médaillon et description */
+.tv .crow.crow-mode{height:auto;min-height:var(--target-tv);padding:var(--space-2) var(--space-4);gap:var(--space-3);white-space:normal;min-width:0}
+.crow-mic{display:flex;align-items:center;justify-content:center;flex:none;width:var(--target-tv);height:var(--target-tv);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden}
+.crow-mic svg{display:block;width:36px;height:36px}
+.crow-txt{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+.crow-name{font-size:var(--tf2);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text)}
+.crow-desc{font-size:var(--tf1);font-weight:var(--weight-regular);line-height:var(--leading-tight);color:var(--text-muted)}
+.crow-mode.on .crow-mic{background:var(--neutral-700)}
