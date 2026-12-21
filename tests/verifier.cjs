@@ -3425,8 +3425,14 @@ test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartie
       const b = f.getCTM().b;
       if (Math.abs(b) > 0.05) issues.push("face " + j + " tournée (b=" + b.toFixed(3) + ")");
       const lab = f.querySelector(".disco-label"), lb = lab.getBBox();
-      const c = new DOMPoint(lb.x + lb.width / 2, lb.y + lb.height / 2).matrixTransform(lab.getCTM()).matrixTransform(inv);
-      const r = Math.hypot(c.x - 256, c.y - 256), chord = 2 * r * Math.tan(half);
+      // Point du cadre du libellé le plus proche du centre du disque : c'est là que le quartier est le plus étroit.
+      const m = lab.getCTM();
+      const pts = [[lb.x, lb.y], [lb.x + lb.width, lb.y], [lb.x, lb.y + lb.height], [lb.x + lb.width, lb.y + lb.height]]
+        .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m).matrixTransform(inv));
+      const minX = Math.min(...pts.map((q) => q.x)), maxX = Math.max(...pts.map((q) => q.x));
+      const minY = Math.min(...pts.map((q) => q.y)), maxY = Math.max(...pts.map((q) => q.y));
+      const nx = Math.max(minX, Math.min(256, maxX)), ny = Math.max(minY, Math.min(256, maxY));
+      const r = Math.hypot(nx - 256, ny - 256), chord = 2 * r * Math.tan(half);
       if (lb.width > chord * 0.98) issues.push("libellé " + j + " « " + lab.textContent + " » trop large : " + lb.width.toFixed(1) + " > " + chord.toFixed(1));
       const ic = f.querySelector("g"), ib = ic.getBBox();
       const ci = new DOMPoint(ib.x + ib.width / 2, ib.y + ib.height / 2).matrixTransform(ic.getCTM()).matrixTransform(inv);
@@ -3469,6 +3475,22 @@ test("Disco : libellés à l'endroit pendant le tour, contenus dans leur quartie
   check(!moods.same, "ambiances : deux quartiers voisins de même couleur : " + moods.fills.join(", "));
   const moodFill = { "Ça danse": "#d4145a", "Ça envoie": "#34112c", "Émotion": "#8e0e44" };
   check(moods.labels.every((l, i) => moodFill[l] === moods.fills[i]), "couleurs des ambiances attendues : " + moods.labels.map((l, i) => l + "=" + moods.fills[i]).join(", "));
+  // Une seule ambiance disponible : le tableau est répété, les quartiers voisins doivent alterner deux tons (dernier/premier compris)
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("karaoke-songs"));
+    localStorage.setItem("karaoke-songs", JSON.stringify({ s1: s.s1 }));
+    localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Moi" }], round: [], done: [], seen: [], source: "cats", pls: [] }));
+  });
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; });
+  await page.click("#spot");
+  await page.waitForSelector("#screen .wheelbox");
+  await page.waitForTimeout(2000);
+  const soloMood = await inspect();
+  check(!soloMood.missing && soloMood.issues.length === 0, "ambiance seule : " + (soloMood.issues || []).join(" ; "));
+  check(soloMood.labels.every((l) => l === "Ça danse") && soloMood.labels.length === 6, "six quartiers de l'ambiance seule attendus : " + soloMood.labels.join(", "));
+  check(!soloMood.same && new Set(soloMood.fills).size === 2, "une seule ambiance doit alterner deux tons voisins : " + soloMood.fills.join(", "));
   // Roue de la fortune : au repos puis à mi-parcours
   await page.evaluate(() => {
     localStorage.setItem("karaoke-party", JSON.stringify({

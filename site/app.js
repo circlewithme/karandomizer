@@ -189,8 +189,10 @@ function wheelSVG(sec,title){
     const iconBottom=x.person?27.5*scale:23;
     const ty=Math.round((iconBottom+4+0.78*fs)*10)/10;
     const anchorR=256-(x.mood?130:133);
-    // Largeur utile du quartier à hauteur du libellé (cordes du secteur), avec une petite marge.
-    const maxw=Math.round(2*(anchorR+iconBottom+4)*Math.tan(Math.PI/sec.length)*0.92*10)/10;
+    // Le libellé descend vers le centre du disque : distance réelle de la ligne du texte au centre.
+    const rLine=Math.max(1,anchorR-ty);
+    // Largeur utile du quartier à hauteur du libellé (corde du secteur), avec une petite marge.
+    const maxw=Math.round(2*rLine*Math.tan(Math.PI/sec.length)*0.92*10)/10;
     const cls='disco-label'+(x.mood?' disco-mood-label':'')+(x.fortune?' disco-fortune-label':'');
     return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${x.mood?130:133})">
       <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(${scale})">${x.icon}</g><text class="${cls}" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
@@ -228,8 +230,17 @@ function wheelPeople(list){
   });
 }
 function wheelMoods(list){
-  return list.map(m=>{
-    const [art,fill]=WHEEL_MOODS[m];
+  let first='',prev='';
+  return list.map((m,i)=>{
+    const [art,base]=WHEEL_MOODS[m];
+    let fill=base;
+    const last=i===list.length-1;
+    if(fill===prev||(last&&fill===first)){
+      fill=['#34112c','#8e0e44','#d4145a'].find(c=>c!==prev&&!(last&&c===first))
+        ||['#34112c','#8e0e44','#d4145a'].find(c=>c!==prev);
+    }
+    if(!i)first=fill;
+    prev=fill;
     return {mood:true,label:MOODL[m],fill,icon:disco.use(art,'x="-35" y="-47" width="70" height="70"'),
       win:'<span class="wemo">'+MOODE[m]+'</span><b>'+MOODL[m]+'</b>'};
   });
@@ -261,7 +272,7 @@ function spinOn(sc,sec,i,title){
       if(anim){try{anim.cancel()}catch(e){}}
       fAnims.forEach(a=>{try{a.cancel()}catch(e){}});
       w.style.transition='none';w.style.transform='rotate('+(target%360)+'deg)';
-      faces.forEach((face,j)=>face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')'));
+      faces.forEach((face,j)=>{face.style.transition='none';face.style.transform='';face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')')});
       faces[i].classList.add('is-winner');
       w.querySelectorAll('.disco-slice')[i].classList.add('is-winner');
       const trim=w.querySelector('.disco-trim');
@@ -279,7 +290,18 @@ function spinOn(sc,sec,i,title){
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
-      if(!w.animate){w.style.transition='transform 4.5s cubic-bezier(.12,.62,.1,1)';w.style.transform='rotate('+target+'deg)';w.addEventListener('transitionend',()=>finish(false),{once:true});return}
+      if(!w.animate){
+        // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
+        const ease='cubic-bezier(.12,.62,.1,1)';
+        w.style.transition='transform 4.5s '+ease;
+        faces.forEach(face=>{face.style.transition='transform 4.5s '+ease});
+        w.getBoundingClientRect();
+        w.style.transform='rotate('+target+'deg)';
+        faces.forEach((face,j)=>{face.style.transform='rotate('+(-(j*STEP+target))+'deg)'});
+        const onEnd=e=>{if(e.target===w){w.removeEventListener('transitionend',onEnd);finish(false)}};
+        w.addEventListener('transitionend',onEnd);
+        return;
+      }
       anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
       // Les libellés restent toujours à l'endroit : contre-rotation exacte, même durée et même courbe que la roue.
       faces.forEach((face,j)=>{
