@@ -473,7 +473,7 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
       }
       counter.n++;
       const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
-      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson live", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("aaaaaaaaaa1", "Chanson (Karaoke Version)", "Quelqu&#39;un"), v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King"), v("cccccccccc3", "Chanson karaoké", "Autre")] }) });
     });
   };
   // ----- téléphone (écran tactile) : portrait « Tourne ton téléphone », paysage, menu au toucher, lecture/pause, ±10 s -----
@@ -3525,6 +3525,56 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   await page.waitForTimeout(400);
   check(searches.length === 2 && videos === 1, "rouvrir la chanson ne doit relancer aucune recherche : " + searches.length + " recherche(s), " + videos + " appel(s) /videos");
   await ctx.close();
+});
+test("Vidéo karaoké obligatoire : clips et lives refusés, 2e recherche pour un karaoké, sinon « Pas de vidéo »", async ({ base }) => {
+  // (a) aucune recherche ne trouve de karaoké : clips et live seulement → fenêtre « Pas de vidéo pour cette chanson », aucune vidéo lancée
+  {
+    const searches = [];
+    const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (!u.pathname.endsWith("/search")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) });
+      searches.push(u.searchParams.get("q") || "");
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [
+        v("aaaaaaaaaa1", "Chanson (Official Video)", "ArtisteVEVO"),
+        v("bbbbbbbbbb2", "Chanson (Live)", "Artiste"),
+        v("cccccccccc3", "Chanson karaoké (Live)", "Artiste"),
+        v("dddddddddd4", "Chanson - Cover karaoké", "Artiste"),
+      ] }) });
+    });
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#novideo:not([hidden])", { timeout: 6000 });
+    check(/Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()), "fenêtre « Pas de vidéo » attendue quand seuls des clips ou lives existent");
+    check((await page.locator("#player iframe").count()) === 0, "aucune vidéo ne doit être lancée sans vrai karaoké");
+    check(searches.length === 2 && /karaok/i.test(searches[0]) && /karaoke version/i.test(searches[1]), "la 2e recherche « karaoke version » devrait avoir lieu : " + JSON.stringify(searches));
+    await ctx.close();
+  }
+  // (b) la 1re recherche ne donne que des non-karaoké, la 2e donne un karaoké : la vidéo karaoké de la 2e est choisie
+  {
+    const searches = [];
+    const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (!u.pathname.endsWith("/search")) return route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) });
+      searches.push(u.searchParams.get("q") || "");
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      const items = searches.length === 1
+        ? [v("aaaaaaaaaa1", "Chanson (Official Video)", "ArtisteVEVO"), v("bbbbbbbbbb2", "Chanson (Live)", "Artiste")]
+        : [v("kkkkkkkkkk7", "Chanson (Karaoke Version)", "Sing King")];
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items }) });
+    });
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /kkkkkkkkkk7/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "vidéo karaoké de la 2e recherche choisie");
+    check(searches.length === 2 && /karaoke version/i.test(searches[1]), "2e recherche « karaoke version » attendue : " + JSON.stringify(searches));
+    check(!/aaaaaaaaaa1|bbbbbbbbbb2/.test((await page.locator("#player iframe").getAttribute("src")) || ""), "un clip ou un live ne doit jamais être choisi");
+    await ctx.close();
+  }
 });
 test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
