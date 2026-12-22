@@ -152,7 +152,7 @@ Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans 
 ## Sauvegarde de sécurité
 
 Même avec le compte en ligne, garde de temps en temps une copie :
-**Profil** → **Sauvegarde** → **Télécharger la sauvegarde complète**, puis range le fichier dans `sauvegardes/`.
+**Profil** → **Sauvegarde** → **Télécharger la sauvegarde**, puis range le fichier dans `sauvegardes/`.
 Pour la restaurer : **Profil** → **Importer** → **Un fichier** → choisir le fichier.
 
 ## Vérifier que tout marche
