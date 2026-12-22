@@ -2106,7 +2106,7 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   await page.reload();
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
-  const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
+  const rows = (await page.locator("#rank-wrap .rk-row").allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
   check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
   check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
   const rank = await page.locator("#rank-wrap").boundingBox();
