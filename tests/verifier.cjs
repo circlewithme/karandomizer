@@ -75,8 +75,15 @@ async function ytGet(page) {
   const f = await ytFrame(page);
   return f.evaluate(() => window.__ytGet());
 }
-async function ytError(page) {
-  const f = await ytFrame(page);
+async function ytError(page, id) {
+  let f = null;
+  const end = Date.now() + 4000;
+  for (;;) {
+    f = page.frames().find((fr) => /youtube-nocookie\.com/.test(fr.url()) && (!id || fr.url().includes(id)));
+    if (f) break;
+    if (Date.now() > end) throw new Error("faux lecteur YouTube introuvable");
+    await new Promise((r) => setTimeout(r, 100));
+  }
   await f.evaluate(() => parent.postMessage(JSON.stringify({ event: "onError", info: 150 }), "*"));
 }
 const FS = "http://127.0.0.1:8080";
@@ -1170,7 +1177,7 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
     // plus de panneau de choix : « Autre vidéo » reste utilisable en plein écran et affiche son message
     check((await page.locator("#pl-more").count()) === 0, "l'ancien panneau de choix « Autre vidéo » ne doit plus exister");
     await page.click("#pl-bar [data-ytmore]");
-    await until(async () => /Plus d'autre vidéo karaoké, retour à la première/.test(await page.locator("#pl-msg").innerText()), 4000, "message « Plus d'autre vidéo karaoké, retour à la première »");
+    await until(async () => /Plus d'autre vidéo karaoké pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 4000, "message « Plus d'autre vidéo karaoké pour cette chanson »");
     // la barre se referme seule après ~4 s sans mouvement de la souris
     await page.mouse.move(300, 300);
     await page.mouse.move(340, 320);
@@ -1321,7 +1328,7 @@ test("Lecteur : téléphone plein écran, cadre d'ampoules sur tout l'écran et 
   }
   await ctx.close();
 });
-test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton « Chercher sur YouTube » mis en évidence", async ({ base }) => {
+test("Lecteur : recherche YouTube et messages d'erreur selon la réponse", async ({ base }) => {
   const openSearch = async (handler) => {
     const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
     await ctx.route("https://www.googleapis.com/youtube/**", handler);
@@ -1334,7 +1341,7 @@ test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton
   };
   { // quota épuisé (403 quotaExceeded)
     const r = await openSearch((route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "The request cannot be completed because you have exceeded your quota.", errors: [{ reason: "quotaExceeded" }] } }) }));
-    check(/Le quota de recherches du jour est atteint, réessaie demain ou colle un lien/.test(r.msg), "message de quota épuisé attendu : " + r.msg);
+    check(r.msg === "Le quota de recherches du jour est atteint, réessaie demain.", "message de quota épuisé attendu : " + r.msg);
     await r.ctx.close();
   }
   { // clé refusée / adresse non autorisée (403 sans « quota »)
@@ -1354,7 +1361,7 @@ test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton
   }
   { // aucun résultat intégrable : message clair, fenêtre « Pas de vidéo », plus de panneau ni de bouton « Chercher sur YouTube »
     const r = await openSearch((route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-    check(/Aucune vidéo lisible ici/.test(r.msg) && /KaraFun/.test(r.msg), "message d'aucune vidéo intégrable attendu : " + r.msg);
+    check(r.msg === "Aucune vidéo karaoké lisible ici pour cette chanson. Tire une autre chanson, ou mets un lien dans sa fiche.", "message d'aucune vidéo lisible attendu : " + r.msg);
     await r.page.waitForSelector("#novideo:not([hidden])", { timeout: 4000 });
     const more = await r.page.evaluate(() => ({ panel: document.querySelectorAll("#pl-more").length, links: [...document.querySelectorAll("#player a")].map((a) => a.innerText.trim()), paste: !!document.querySelector("#pl-url") }));
     check(more.panel === 0 && more.paste === false && !more.links.some((t) => /Chercher sur YouTube|Ouvrir dans YouTube|Coller/.test(t)), "plus de panneau, de lien à coller ni de lien YouTube dans le lecteur : " + JSON.stringify(more));
@@ -4012,7 +4019,7 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
     return { inPlayer: m.parentElement === document.querySelector("#player"), vis: !m.hidden && getComputedStyle(m).display !== "none", inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
   });
   check(nvFs.inPlayer && nvFs.vis && nvFs.inside, "fenêtre « Pas de vidéo » attendue dans #player et visible en plein écran : " + JSON.stringify(nvFs));
-  check(/Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()) && /Choisis une autre vidéo ou tire une autre chanson\./.test(await page.locator("#novideo .modal-text").innerText()), "textes du message incorrects : " + (await page.locator("#novideo .modal").innerText()));
+  check(/Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()) && /Essaie une autre vidéo ou tire une autre chanson\./.test(await page.locator("#novideo .modal-text").innerText()), "textes du message incorrects : " + (await page.locator("#novideo .modal").innerText()));
   check((await page.locator("#novideo [data-nvother]").innerText()).trim() === "Autre vidéo" && /btn main/.test(await page.locator("#novideo [data-nvother]").getAttribute("class")), "bouton principal « Autre vidéo » attendu");
   check((await page.locator("#novideo [data-nvok]").innerText()).trim() === "Autre chanson" && !/btn main/.test(await page.locator("#novideo [data-nvok]").getAttribute("class")), "bouton secondaire « Autre chanson » attendu");
   const nv = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
@@ -4148,9 +4155,9 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   await page.click('#list button[data-id="s1"]');
   await page.click('#pane-fiche [data-yt="s1"]');
   await page.waitForSelector("#player:not([hidden])");
-  await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 8000, "message d'aucune vidéo lisible");
+  await until(async () => /Aucune vidéo karaoké lisible ici pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 8000, "message d'aucune vidéo lisible");
   const msg = await page.locator("#pl-msg").innerText();
-  check(/Aucune vidéo lisible ici/.test(msg) && /KaraFun/.test(msg) && /Cherche-la sur YouTube et colle son lien/.test(msg), "message attendu avec KaraFun : " + msg);
+  check(msg === "Aucune vidéo karaoké lisible ici pour cette chanson. Tire une autre chanson, ou mets un lien dans sa fiche.", "message attendu : " + msg);
   check(searches.length === 2, "2 recherches attendues (dont la 2e de secours) : " + searches.length);
   check(searches.length === 2 && /karaok/i.test(searches[0]) && !/karaoke version/i.test(searches[0]) && /karaoke version/i.test(searches[1]), "requêtes de recherche inattendues : " + JSON.stringify(searches));
   check(videos === 1, "un seul appel de lisibilité attendu (la 1re recherche était vide) : " + videos);
@@ -4159,7 +4166,7 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   await closePlayerByEscape(page);
   await page.click('#pane-fiche [data-yt="s1"]');
   await page.waitForSelector("#player:not([hidden])");
-  await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 4000, "message mémorisé affiché à la réouverture");
+  await until(async () => /Aucune vidéo karaoké lisible ici pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 4000, "message mémorisé affiché à la réouverture");
   await page.waitForTimeout(400);
   check(searches.length === 2 && videos === 1, "rouvrir la chanson ne doit relancer aucune recherche : " + searches.length + " recherche(s), " + videos + " appel(s) /videos");
   await ctx.close();
@@ -4528,6 +4535,83 @@ test("Lecteur : « Autre vidéo » choisit la suivante (+ message), vidéo illis
     await until(async () => /bbbbbbbbbb2/.test((await srcOf(page)) || ""), 5000, "vidéo suivante à la télé avec OK");
     check(await msgOf(page) === "Autre vidéo karaoké (2 sur 3)", "message « Autre vidéo karaoké (2 sur 3) » attendu à la télé : " + await msgOf(page));
     check((await page.locator("#pl-more").count()) === 0, "plus de panneau à la télé");
+    await ctx.close();
+  }
+});
+test("Lecteur : deux vidéos illisibles ne bouclent pas (fenêtre « Pas de vidéo »), appui manuel sans autre vidéo = simple message", async ({ base }) => {
+  const A = ["aaaaaaaaaa1", "Titre (Karaoke Version)", "KaraFun Karaoke"], B = ["bbbbbbbbbb2", "Titre (Karaoke Version)", "Sing King"];
+  const routeYt = (list, st) => (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/videos")) {
+      const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+      const map = Object.fromEntries([A, B].map(([id, t, c]) => [id, { id, snippet: { title: t, channelTitle: c }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} }]));
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((i) => map[i]).filter(Boolean) }) });
+      return;
+    }
+    if (st) st.searches.push(u.searchParams.get("q") || "");
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: list.map(([id, t, c]) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } })) }) });
+  };
+  const openS1 = async (extra, handler) => {
+    const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ...(extra || {}) }, { viewport: { width: 1280, height: 800 } });
+    if (handler) await ctx.route("https://www.googleapis.com/youtube/**", handler);
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 1500, "plein écran PC").catch(() => {});
+    await exitPlayerFullscreen(page);
+    await until(async () => (await page.locator("#pl-band").isVisible()), 4000, "bande PC visible");
+    return { ctx, page };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  // (a) deux vidéos qui échouent toutes deux : une seule fenêtre « Pas de vidéo », aucune boucle (deux src d'iframe seulement)
+  {
+    const { ctx, page } = await openS1({ ytKey: "cle-test" }, routeYt([A, B]));
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "1re vidéo karaoké choisie");
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { window.__srcs = [document.querySelector("#player iframe").src]; const ob = new MutationObserver(() => { const f = document.querySelector("#player iframe"); if (f && f.src && window.__srcs[window.__srcs.length - 1] !== f.src) window.__srcs.push(f.src); }); ob.observe(document.querySelector("#player .pl-video"), { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] }); });
+    await ytError(page, "aaaaaaaaaa1");
+    await until(async () => /bbbbbbbbbb2/.test((await srcOf(page)) || ""), 4000, "2e vidéo après la 1re erreur");
+    await page.waitForTimeout(400);
+    await ytError(page, "bbbbbbbbbb2");
+    await page.waitForSelector("#novideo:not([hidden])", { timeout: 5000 });
+    await page.waitForTimeout(800); // laisse le temps à une éventuelle boucle
+    const r = await page.evaluate(() => ({ srcs: window.__srcs || [], nv: !document.querySelector("#novideo").hidden, cache: JSON.parse(localStorage.getItem("karaoke-yt2") || "{}") }));
+    check(r.srcs.length === 2 && /aaaaaaaaaa1/.test(r.srcs[0]) && /bbbbbbbbbb2/.test(r.srcs[1]), "deux seules vidéos chargées (pas de retour à la première) : " + JSON.stringify(r.srcs));
+    check(r.nv && /Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()), "fenêtre « Pas de vidéo » attendue après deux échecs");
+    const e = r.cache["dancing queen|abba"] || {};
+    check(JSON.stringify(e.skip) === '["aaaaaaaaaa1","bbbbbbbbbb2"]', "les deux vidéos illisibles doivent rester dans skip : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // (b) sans clé (vidéo de secours des tests), liste vide : appui manuel = message seulement, la vidéo continue, pas de nokar
+  {
+    const { ctx, page } = await openS1({ ytKey: "" });
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 5000, "vidéo de secours lue");
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /Plus d'autre vidéo karaoké pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 3000, "message sans autre vidéo");
+    await page.waitForTimeout(400);
+    check(await page.locator("#novideo").isHidden(), "aucune fenêtre « Pas de vidéo » ne doit s'ouvrir sur un appui manuel");
+    check(/aaaaaaaaaa1/.test((await srcOf(page)) || ""), "la vidéo en cours doit rester lue");
+    check((await songsOf(page)).s1.nokar !== true, "la chanson ne doit pas être marquée « Sans karaoké »");
+    const nv = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
+    check(!nv.includes("dancing queen|abba"), "la chanson ne doit pas être ajoutée à karaoke-novideo : " + JSON.stringify(nv));
+    await ctx.close();
+  }
+  // (c) liste à un seul élément (déjà en cours) : appui manuel = message seulement, pas de fenêtre ni de nokar
+  {
+    const st = { searches: [] };
+    const { ctx, page } = await openS1({ ytKey: "cle-test" }, routeYt([A], st));
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "seule vidéo karaoké choisie");
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /Plus d'autre vidéo karaoké pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 5000, "message sans autre vidéo (liste à 1 élément)");
+    await page.waitForTimeout(400);
+    check(await page.locator("#novideo").isHidden(), "aucune fenêtre « Pas de vidéo » avec une seule vidéo");
+    check(/aaaaaaaaaa1/.test((await srcOf(page)) || ""), "la vidéo en cours doit rester lue");
+    check((await songsOf(page)).s1.nokar !== true, "la chanson ne doit pas être marquée « Sans karaoké »");
+    check(st.searches.length === 2 && /karaoke version/.test(st.searches[1]), "la 2e recherche doit avoir été tentée une fois : " + JSON.stringify(st.searches));
+    await page.click("#pl-band [data-ytmore]");
+    await page.waitForTimeout(400);
+    check(st.searches.length === 2, "la 2e recherche ne doit pas être refaite : " + st.searches.length);
     await ctx.close();
   }
 });

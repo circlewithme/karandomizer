@@ -4044,8 +4044,8 @@ document.addEventListener('keydown',e=>{const m=$('#novideo');if(e.key==='Escape
 /* ===== Vidéos karaoké YouTube, lues dans l'appli =====
    Lecteur intégré (youtube-nocookie, sans clé). La vidéo d'une chanson : le lien retenu (song.link),
    sinon celle trouvée par la recherche YouTube (seulement si YOUTUBE_KEY est remplie : clé gratuite,
-   environ 100 recherches par jour), mémorisée sur cet appareil dans karaoke-yt pour ne pas rechercher deux fois.
-   Sans clé : bouton « Chercher sur YouTube » + coller le lien. Choisir une vidéo la retient pour la chanson du catalogue. */
+   environ 100 recherches par jour), mémorisée sur cet appareil dans karaoke-yt2 pour ne pas rechercher deux fois.
+   Sans clé : la vidéo vient du lien de la chanson (modifiable dans sa fiche) ; « Autre vidéo » prend la suivante de la liste. */
 const YOUTUBE_KEY='AIzaSyD4guLFgb45GiQD7PrR4m2QFlfSFu7Tygs'; // clé « YouTube Data API v3 » (publique, limitée au site dans la console Google) ; vide = pas de recherche automatique
 const ytKey=()=>TEST&&typeof TEST.ytKey==='string'?TEST.ytKey:YOUTUBE_KEY;
 const YT_ID=/^[A-Za-z0-9_-]{11}$/;
@@ -4062,8 +4062,8 @@ const YT_BAD=/(?:[\(\[\-–]\s*live\b|\blive\b\s*(?:version|at|from|performance)
 const YT_NOTKAR=/\b(?:vocal guide|guide vocal|with vocals|with lead vocal|avec voix|backing track|remix|slowed|sped up|nightcore|8d)\b/i;
 const ytTopic=c=>/(?:^|\s)-\s*topic$/i.test(String(c||'').trim());
 const isKaraoke=v=>!!v&&/karaok/i.test(v.t||'')&&!YT_BAD.test(v.t||'')&&!YT_NOTKAR.test(v.t||'')&&!ytTopic(v.c);
-// mémoire des chaînes (cet appareil) : +1 quand une vidéo de la chaîne est lue ou choisie, −1 quand le lecteur la refuse
-const YT_NOMSG='Aucune vidéo lisible ici : les grandes chaînes comme KaraFun interdisent l\'intégration. Cherche-la sur YouTube et colle son lien.';
+// mémoire des chaînes (cet appareil) : +1 quand une vidéo de la chaîne est lue, −1 quand le lecteur la refuse
+const YT_NOMSG='Aucune vidéo karaoké lisible ici pour cette chanson. Tire une autre chanson, ou mets un lien dans sa fiche.';
 let ytChan={};try{const o=JSON.parse(localStorage.getItem('karaoke-ytchan')||'{}');if(o&&typeof o==='object'&&!Array.isArray(o))for(const k of Object.keys(o))if(k&&typeof o[k]==='number'&&o[k])ytChan[k]=o[k]}catch(e){}
 function ytChanSave(){try{const ks=Object.keys(ytChan);if(ks.length>100)ks.sort((a,b)=>Math.abs(ytChan[b])-Math.abs(ytChan[a])).slice(100).forEach(k=>delete ytChan[k]);localStorage.setItem('karaoke-ytchan',JSON.stringify(ytChan))}catch(e){}}
 const ytChanName=c=>String(c||'').trim().slice(0,80);
@@ -4362,7 +4362,7 @@ async function ytFind(){
     ytSave();
     if(!list.length){y.msg=YT_NOMSG;if(!y.vid)ytNoVideo(y)}
   }
-  catch(e){if(yt!==y)return;const c=e&&e.message;y.msg=c==='quota'?'Le quota de recherches du jour est atteint, réessaie demain ou colle un lien':c==='key'?'La clé YouTube refuse cette adresse':c==='net'?'Pas de réponse de YouTube':'La recherche YouTube n\'a pas répondu. Colle un lien, ou ouvre YouTube.'}
+  catch(e){if(yt!==y)return;const c=e&&e.message;y.msg=c==='quota'?'Le quota de recherches du jour est atteint, réessaie demain.':c==='key'?'La clé YouTube refuse cette adresse':c==='net'?'Pas de réponse de YouTube':'La recherche YouTube n\'a pas répondu. Réessaie dans un moment.'}
   y.busy=false;renderPlayer();
 }
 // change la vidéo lue sans toucher au compteur 2/3 ni au défi ; la nouvelle vidéo devient le lien de la chanson
@@ -4383,7 +4383,15 @@ function ytSwitch(y,id,toast){
 // « Autre vidéo » (fromError=false) ou vidéo refusée par le lecteur (fromError=true) : vidéo suivante de la liste,
 // 2e recherche « karaoke version » une fois si la liste est épuisée, sinon retour à la première (vidéos refusées oubliées)
 async function ytNext(fromError){
-  const y=yt;if(!y||y.busy)return;
+  const y=yt;
+  if(!y||y.busy){
+    // erreur pendant une recherche : noter la vidéo refusée pour qu'elle ne soit pas reprise ensuite
+    if(fromError&&y&&y.vid&&YT_ID.test(y.vid)){
+      const skip=ytSkip20([...(y.skip||[]),y.vid]);y.skip=skip;
+      const c=ytCacheFix(ytCache[y.key]||{});c.r=2;c.skip=skip;ytCache[y.key]=c;ytSave();
+    }
+    return;
+  }
   let skip=ytSkip20(y.skip||[]);
   if(fromError&&y.vid){if(skip.includes(y.vid))return;skip=ytSkip20([...skip,y.vid])}
   y.skip=skip;
@@ -4400,6 +4408,7 @@ async function ytNext(fromError){
     try{more=await ytSearchSecond(y.s)}catch(e){more=null}
     if(yt!==y)return;
     y.busy=false;
+    skip=ytSkip20(y.skip||[]);
     if(Array.isArray(more)){
       y.v2=true;
       const have=new Set(list.map(v=>v&&v.id));
@@ -4409,16 +4418,23 @@ async function ytNext(fromError){
       if(cand){ytSwitch(y,cand.id,fromError?errMsg:('Autre vidéo karaoké ('+(ci+1)+' sur '+y.list.length+')'));return}
     }
   }
+  // appel venu d'une erreur de lecture et plus rien à essayer : fenêtre « Pas de vidéo », sans vider skip ni boucler
+  if(fromError){
+    const c=ytCacheFix(ytCache[y.key]||{});c.r=2;c.skip=ytSkip20(skip);delete c.mine;if(y.v2)c.v2=true;if(y.list)c.list=y.list;ytCache[y.key]=c;ytSave();
+    y.skip=skip;renderPlayer();ytNoVideo(y);return;
+  }
+  // appui manuel : sans autre vidéo que celle en cours, simple message et on garde la vidéo (jamais « Pas de vidéo »)
+  const listNow=Array.isArray(y.list)?y.list:[];
+  if(!listNow.some(v=>v&&v.id!==y.vid&&YT_ID.test(v.id||''))){
+    y.msg='Plus d\'autre vidéo karaoké pour cette chanson';renderPlayer();return;
+  }
   // plus rien de nouveau : retour à la première vidéo de la liste, en vidant les vidéos refusées
   y.skip=[];
   const c=ytCacheFix(ytCache[y.key]||{});c.r=2;c.skip=[];delete c.mine;if(y.v2)c.v2=true;if(y.list)c.list=y.list;ytCache[y.key]=c;ytSave();
-  const first=(y.list||[])[0];
-  if(!first||!YT_ID.test(first.id||'')){renderPlayer();ytNoVideo(y);return}
-  if(first.id===y.vid){
-    if(fromError){renderPlayer();ytNoVideo(y);return} // la seule vidéo disponible n'est pas lisible
-    y.msg='Plus d\'autre vidéo karaoké, retour à la première';renderPlayer();return;
-  }
-  ytSwitch(y,first.id,fromError?errMsg:'Plus d\'autre vidéo karaoké, retour à la première');
+  const first=listNow[0];
+  if(!first||!YT_ID.test(first.id||'')){y.msg='Plus d\'autre vidéo karaoké pour cette chanson';renderPlayer();return}
+  if(first.id===y.vid){y.msg='Plus d\'autre vidéo karaoké, retour à la première';renderPlayer();return}
+  ytSwitch(y,first.id,'Plus d\'autre vidéo karaoké, retour à la première');
 }
 /* nos propres commandes : la barre de YouTube est masquée (controls=0) et l'appli pilote le lecteur officiel
    par messages (le même échange que le kit officiel de YouTube, sans charger de script en plus).
