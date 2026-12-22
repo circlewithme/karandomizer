@@ -656,6 +656,41 @@ test("Accueil du Tirage : aucun défilement vertical sur téléphone", async ({ 
   }
 });
 
+test("Accueil du Tirage : classement de la soirée, « Réglages du tirage » visible au-dessus des onglets (téléphone)", async ({ base }) => {
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }, { id: "g3", kind: "guest", name: "Tom", avatar: "chouette", fond: "violet" }],
+    round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 50, g1: 85, g2: 60, g3: 30 }, jokers: { me: ["autre", "choix"], g1: ["bouclier", "autre"], g2: ["autre"], g3: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2 },
+  };
+  for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    for (const preview of [false, true]) {
+      const { ctx, page } = await newPhone(base, SEED, { ytKey: "" }, { viewport });
+      await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+      await page.reload();
+      await page.waitForSelector("#rank-wrap .rk-row");
+      if (preview) await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+      const m = await page.evaluate(() => {
+        const s = document.querySelector("#set-open"), t = document.querySelector("nav.tabs");
+        const sr = s.getBoundingClientRect(), tr = t.getBoundingClientRect();
+        const rows = [...document.querySelectorAll("#rank-wrap .rk-row")];
+        return {
+          bas: Math.round(sr.bottom), h: Math.round(sr.height), hautOnglets: Math.round(tr.top), sh: document.documentElement.scrollHeight, ih: innerHeight,
+          rows: rows.length,
+          complets: rows.every((r) => r.querySelector(".rk-pos") && r.querySelector(".rk-av .av") && r.querySelector(".rk-name") && r.querySelector(".rk-bar") && r.querySelector(".rk-pts")),
+          couronne: !!document.querySelector("#rank-wrap .rk-row.first .rk-crown"),
+          jokers: [...document.querySelectorAll("#rank-wrap .rk-jk")].every((e) => getComputedStyle(e).display === "none"),
+        };
+      });
+      const lbl = viewport.width + "×" + viewport.height + (preview ? ", bandeau d'aperçu" : "");
+      check(m.rows === 4 && m.complets && m.couronne, "classement de 4 personnes incomplet (" + lbl + ") : " + JSON.stringify(m));
+      check(m.jokers, "sur téléphone, la ligne des jokers du classement devrait être masquée (" + lbl + ")");
+      check(m.h >= 48 && m.bas <= m.hautOnglets && m.bas <= m.ih, "« Réglages du tirage » passe sous les onglets (" + lbl + ") : bas=" + m.bas + " onglets=" + m.hautOnglets + " h=" + m.h);
+      check(m.sh <= m.ih, "l'accueil avec classement défile (" + lbl + ") : " + m.sh + " > " + m.ih);
+      await ctx.close();
+    }
+  }
+});
+
 test("Résultat du tirage : pastille, pochette en ampoules, actions (ni Chanté, ni étiquettes)", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.click("#spot");
