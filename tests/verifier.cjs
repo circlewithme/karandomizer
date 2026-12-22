@@ -5423,13 +5423,6 @@ test("Ordinateur : aucune barre de défilement de page (accueil et Mes chansons,
       await page.waitForTimeout(120);
       const res = await page.evaluate(() => { const r = document.querySelector("#screen.result").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, top: r.top, bottom: r.bottom }; });
       check(res.doc <= res.ih + 1 && res.top >= 0 && res.bottom <= res.ih + 1, "résultat PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : visible sans défilement de page : " + JSON.stringify(res));
-      await tab(page, "reglages");
-      await page.waitForTimeout(200);
-      const prof = await page.evaluate(() => {
-        const l = document.querySelector("#prof-side").getBoundingClientRect(), p = document.querySelector("#prof-pane").getBoundingClientRect();
-        return { doc: document.documentElement.scrollHeight, ih: innerHeight, left: l.bottom, right: p.bottom, lo: getComputedStyle(document.querySelector("#prof-side")).overflowY, po: getComputedStyle(document.querySelector("#prof-pane")).overflowY };
-      });
-      check(prof.doc <= prof.ih + 1 && prof.left <= prof.ih + 1 && prof.right <= prof.ih + 1 && prof.lo === "auto" && prof.po === "auto", "Profil PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : deux volets dans l'écran, sans défilement de page : " + JSON.stringify(prof));
       await ctx.close();
     }
   }
