@@ -3713,7 +3713,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   await page.evaluate((name) => {
     const p = JSON.parse(localStorage.getItem("karaoke-party"));
     p.people.push(...Array.from({ length: 11 }, (_, i) => ({
-      id: "g" + i, kind: "guest", name: i === 10 ? name : "Participant " + i, avatar: "etoile"
+      id: "g" + i, kind: "guest", name: i === 10 ? name : "Participant " + i, avatar: "lapine"
     })));
     localStorage.setItem("karaoke-party", JSON.stringify(p));
   }, name);
@@ -3808,7 +3808,7 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   // Roue des participants : 2 à 13 participants, à mi-parcours (~2 s) du tour
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
     await page.evaluate(({ n, names }) => {
-      const people = names.slice(0, n).map((name, i) => i === 0 ? { id: "me", kind: "me", name } : { id: "g" + i, kind: "guest", name, avatar: "etoile" });
+      const people = names.slice(0, n).map((name, i) => i === 0 ? { id: "me", kind: "me", name } : { id: "g" + i, kind: "guest", name, avatar: "lapine" });
       localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
     }, { n, names });
     await page.reload();
@@ -3827,8 +3827,8 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   }
   // Avatars identiques voisins : le fond affiché change pour l'un, sans rien enregistrer
   await page.evaluate(() => {
-    localStorage.setItem("karaoke-profile", JSON.stringify({ pseudo: "Moi", avatar: "etoile", fond: "" }));
-    const people = [{ id: "me", kind: "me", name: "Moi" }, ...["Léa", "Tom", "Zoé"].map((name, i) => ({ id: "g" + (i + 1), kind: "guest", name, avatar: "etoile" }))];
+    localStorage.setItem("karaoke-profile", JSON.stringify({ pseudo: "Moi", avatar: "lapine", fond: "" }));
+    const people = [{ id: "me", kind: "me", name: "Moi" }, ...["Léa", "Tom", "Zoé"].map((name, i) => ({ id: "g" + (i + 1), kind: "guest", name, avatar: "lapine" }))];
     localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
   });
   await page.reload();
@@ -3881,7 +3881,7 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   // Roue de la fortune : au repos puis à mi-parcours, le texte reste
   await page.evaluate(() => {
     localStorage.setItem("karaoke-party", JSON.stringify({
-      people: [{ id: "me", kind: "me", name: "Moi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "etoile" }],
+      people: [{ id: "me", kind: "me", name: "Moi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "lapine" }],
       round: [], done: [], seen: [], source: "cats", pls: [], started: 1,
       game: { mode: "delire", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: null, seenDefis: { scene: [], delire: [] }, nb: 0 },
       cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", mood: "festif", diff: 2, lang: "en", art: "", link: "", from: "Toi", special: "rebond", rebond: { type: "roue", ack: true, result: null } },
