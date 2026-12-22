@@ -726,7 +726,7 @@ function ficheChange(e){
   if(!box||!fiche||box.dataset.kind!=='song')return;
   if(e.target.id==='e-lang'){
     const k=e.target.value;
-    if(fiche.id)ficheSave(fiche.id,{lang:k||undefined,langAuto:!k},{propLang:!!k});
+    if(fiche.id){ficheSave(fiche.id,{lang:k||undefined,langAuto:!k},{propLang:!!k});const s=fq('#e-lang');if(s)s.focus({preventScroll:true})}
     else{fiche.draft.lang=k;renderFiche()}
     return;
   }

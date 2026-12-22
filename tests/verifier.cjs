@@ -1526,6 +1526,7 @@ test("Fiche chanson : enregistrement automatique, Annuler, Exclure du tirage, su
   check(langSel && langSel.tag === "SELECT" && langSel.fs === "16px" && langSel.opts[0] === "Deviner" && langSel.opts.includes("Français") && langSel.opts.includes("Anglais"), "liste déroulante Langue 16 px avec Deviner + langues attendue : " + JSON.stringify(langSel));
   await page.selectOption("#sheet-box #e-lang", "fr");
   check((await song("s1")).lang === "fr" && (await song("s1")).langAuto === false, "langue choisie enregistrée tout de suite");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "e-lang"), "le focus doit rester sur la liste Langue après le choix");
   await page.fill("#e-title", "Dancing Queen (live)");
   await page.locator("#e-title").blur();
   await until(async () => (await song("s1")).title === "Dancing Queen (live)", 2000, "titre enregistré à la fin de la saisie");
@@ -4713,6 +4714,11 @@ test("Ordinateur : aucune barre de défilement de page (accueil et Mes chansons,
       await page.waitForTimeout(80);
       const home = await page.evaluate(() => { const t = document.querySelector(".tirage").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, tirageBottom: t.bottom }; });
       check(home.doc <= home.ih + 1 && home.tirageBottom <= home.ih + 1, "accueil PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : la page ne doit pas défiler : " + JSON.stringify(home));
+      await page.click("#set-open");
+      await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+      const set = await page.evaluate(() => { const f = document.querySelector("#sheet-box .sheet-foot").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, footTop: f.top, footBottom: f.bottom }; });
+      check(set.doc <= set.ih + 1 && set.footTop >= 0 && set.footBottom <= set.ih + 1, "Réglages du tirage PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : pied visible sans défilement de page : " + JSON.stringify(set));
+      await closeSettings(page);
       await tab(page, "catalogue");
       await page.waitForSelector("#list li");
       await page.waitForTimeout(150);
@@ -4723,6 +4729,19 @@ test("Ordinateur : aucune barre de défilement de page (accueil et Mes chansons,
       check(cat.doc <= cat.ih + 1, "Mes chansons PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : la page ne doit pas défiler : " + JSON.stringify(cat));
       check(cat.catBottom <= cat.ih + 1 && cat.paneBottom <= cat.ih + 1 && cat.catTop >= 0, "volets Mes chansons dans l'écran à " + w + "×" + h + (pv ? " avec bandeau" : "") + " : " + JSON.stringify(cat));
       check(cat.catOverflow === "auto" && cat.paneOverflow === "auto", "les deux volets doivent défiler chacun à l'intérieur : " + JSON.stringify(cat));
+      await tab(page, "tirage");
+      await page.click("#spot");
+      await page.waitForSelector("#screen.result");
+      await page.waitForTimeout(120);
+      const res = await page.evaluate(() => { const r = document.querySelector("#screen.result").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, top: r.top, bottom: r.bottom }; });
+      check(res.doc <= res.ih + 1 && res.top >= 0 && res.bottom <= res.ih + 1, "résultat PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : visible sans défilement de page : " + JSON.stringify(res));
+      await tab(page, "reglages");
+      await page.waitForTimeout(200);
+      const prof = await page.evaluate(() => {
+        const l = document.querySelector("#prof-side").getBoundingClientRect(), p = document.querySelector("#prof-pane").getBoundingClientRect();
+        return { doc: document.documentElement.scrollHeight, ih: innerHeight, left: l.bottom, right: p.bottom, lo: getComputedStyle(document.querySelector("#prof-side")).overflowY, po: getComputedStyle(document.querySelector("#prof-pane")).overflowY };
+      });
+      check(prof.doc <= prof.ih + 1 && prof.left <= prof.ih + 1 && prof.right <= prof.ih + 1 && prof.lo === "auto" && prof.po === "auto", "Profil PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : deux volets dans l'écran, sans défilement de page : " + JSON.stringify(prof));
       await ctx.close();
     }
   }
