@@ -2160,7 +2160,11 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
   const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
-  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
+  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /Toi/.test(rows[1]) && /20/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
+  // Depuis #76, le mini-classement compact du téléphone masque volontairement les jokers (.rk-jk en display:none) :
+  // on lit leur texte dans le DOM et on vérifie aussi qu'ils restent bien masqués à l'écran.
+  const jokersCell = await page.locator("#rank-wrap .rk-row").nth(1).locator(".rk-jk").evaluate((el) => ({ text: el.textContent.replace(/\s+/g, " ").trim(), display: getComputedStyle(el).display }));
+  check(jokersCell.text.includes("2 jokers") && jokersCell.display === "none", "jokers du 2e rang attendus dans le DOM et masqués sur téléphone : " + JSON.stringify(jokersCell));
   check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
   const rank = await page.locator("#rank-wrap").boundingBox();
   check(rank && rank.width > 100, "zone classement vide");
