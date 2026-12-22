@@ -58,7 +58,7 @@ Un mot = une chose, partout dans l'interface (télé, téléphone et PC ont les 
 | Autre vidéo | Changer de vidéo | dans le lecteur |
 | Passer son tour | Passer, Suivant | |
 | Chantée | J'ai chanté, Chanté !, Chanté ! Au suivant | état compté automatiquement aux deux tiers |
-| Exclure du tirage / Hors tirage | Sans karaoké, non trouvée, indisponible | interrupteur dans la fiche (« Exclure du tirage ») ; mention « Hors tirage » dans la liste |
+| Exclure du tirage / Hors tirage | Sans karaoké, non trouvée, indisponible | bouton à cocher près de « Supprimer » (« Exclure du tirage ») ; mention « Hors tirage » dans la liste |
 | Playlist | liste, sélection | toujours Deezer |
 | Fiche | édition, fiche d'édition, détail | une seule fiche par chanson |
 | Participants | joueurs, personnes, chanteurs | « Qui chante ? » |
@@ -140,7 +140,7 @@ Inventaire de l'appli **cible** (cahier des charges #26), avec la capture de l'�
 | Lecteur vidéo | écran | Chanter sur la vidéo karaoké (lecture/pause, −10 s, +10 s, Autre vidéo, rappel du défi) | tel-clair-03-lecteur.png | validé | maquettes/lot3-lecteur.html | rideaux de démarrage, pause et fin |
 | Mes chansons | liste | Chercher, retrouver et ajouter des chansons, puis piocher dans « Idées pour vous » | tel-clair-07-catalogue.png, tel-clair-10-ajouter.png, pc-clair-02-catalogue.png | validé | maquettes/lot4-chansons.html | |
 | Filtres et tri | panneau | Filtrer et trier mes chansons (dont « Sans ambiance ») | tel-clair-04-filtres.png | validé | maquettes/lot4-chansons.html | |
-| Fiche chanson | formulaire | Voir et modifier une chanson au même endroit | tel-clair-08-fiche.png, tel-clair-09-edition.png | validé | maquettes/lot4-chansons.html ; refonte #84 | en-tête pochette + titre + style · chantée + cœur Favori ; Ambiance 3 tuiles ; Difficulté 3 micros ; Paramètres avancés (Langue, Exclure du tirage, Titre, Artiste, Année, Style, Remplir avec iTunes) ; Supprimer ; télé en deux colonnes |
+| Fiche chanson | formulaire | Voir et modifier une chanson au même endroit | tel-clair-08-fiche.png, tel-clair-09-edition.png | validé | maquettes/lot4-chansons.html ; refonte #84 | en-tête pochette + titre + style · chantée + cœur Favori ; Ambiance 3 tuiles ; Difficulté 3 micros ; Exclure du tirage et Supprimer ; Paramètres avancés (mode développeur : Langue, Titre, Artiste, Année, Style, Remplir avec iTunes) ; télé en deux colonnes |
 | Message « Ajoutée · Modifier » | message | Confirmer un ajout et ouvrir la fiche d'un appui | aucune | validé | maquettes/lot4-chansons.html | |
 | Saisie télé (Dicter) | fenêtre | Écrire à la télécommande : dictée d'abord, clavier en secours | aucune | validé | maquettes/lot3-lecteur.html | |
 | Profil | écran | Retrouver compte, pseudo, avatar, amis, import, réglages, sauvegarde, À propos | tel-clair-11-reglages.png | validé | maquettes/lot5-profil.html | |
@@ -211,7 +211,6 @@ Sans objet (mode Refondre).
 | Autre vidéo | rare | secondaire | lien discret du lecteur |
 | Chercher ou ajouter une chanson | fréquente | importante | champ en haut de Mes chansons |
 | Ajouter (+) | fréquente | importante | au bout de chaque ligne « à ajouter » |
-| Ajouter à la main | rare | secondaire | petit lien sous la recherche |
 | Filtres et tri de Mes chansons | rare | secondaire | une rangée sous la recherche |
 | Modifier une chanson | fréquente | secondaire | directement dans la fiche |
 | Supprimer une chanson | rare | secondaire (dangereuse) | lien en bas de la fiche, avec confirmation |
