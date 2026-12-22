@@ -175,9 +175,11 @@
   <div class="profwrap">
     <div class="prof-side" id="prof-side"></div>
     <div class="prof-pane" id="prof-pane">
+      <div class="prof-hero">
       <div class="prof-sec" id="prof-sec-profil" data-sec="profil" hidden><div id="prof-pchead"></div></div>
 
       <div class="prof-sec" id="prof-sec-login" data-sec="login" hidden>
+        <h2 class="pc-card-title pc-only">Connecte-toi</h2>
         <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Connexion</h2></div>
         <div class="loginbody" id="acc-off">
           <div class="seg2" role="group" aria-label="Se connecter ou créer un compte">
@@ -200,9 +202,11 @@
           <p class="msg" id="acc-msg" data-sync-msg role="status"></p>
         </div>
       </div>
+      </div>
 
+      <div class="prof-cols">
       <div class="prof-sec" id="prof-amis" data-sec="amis" hidden>
-        <div class="viewhead"><button class="iconbtn" type="button" id="am-back" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Amis</h2></div>
+        <div class="viewhead"><button class="iconbtn" type="button" id="am-back" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2><svg class="ic pc-only" aria-hidden="true"><use href="#i-users"></use></svg>Amis</h2></div>
         <div class="amwrap">
           <label class="search"><span class="sr">Chercher un ami par pseudo</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="am-q" placeholder="Chercher un ami par pseudo" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
           <p class="msg" id="am-msg" role="status"></p>
@@ -211,13 +215,19 @@
         </div>
       </div>
 
+      <div class="prof-col">
+      <div class="prof-grp-data">
+        <div class="prof-grp-head pc-only">
+          <h2 class="pc-card-title"><svg class="ic" aria-hidden="true"><use href="#i-upload-simple"></use></svg>Importer et sauvegarder</h2>
+          <p class="hint">Ajoute des chansons d'un coup, ou garde une copie de toutes tes chansons.</p>
+        </div>
       <div class="prof-sec" id="prof-sec-importer" data-sec="importer" hidden>
         <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Importer</h2></div>
         <div class="impwrap">
           <div class="sects">
-            <label class="sect" for="imp-file" tabindex="0" role="button"><svg class="ic" aria-hidden="true"><use href="#i-upload-simple"></use></svg><span class="stxt">Un fichier</span><svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></label>
+            <label class="sect" for="imp-file" tabindex="0" role="button"><svg class="ic" aria-hidden="true"><use href="#i-upload-simple"></use></svg><span class="stxt">Un fichier</span><span class="ssub pc-only">Tableur, texte ou sauvegarde</span><svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></label>
             <input type="file" id="imp-file" accept=".csv,.txt,.json,text/csv,text/plain,application/json" hidden>
-            <button class="sect" type="button" id="imp-yt"><svg class="ytlogo" viewBox="0 0 28 20" aria-hidden="true"><rect class="ytbg" width="28" height="20" rx="5"/><path class="ytplay" d="M11 5.5v9l8-4.5z"/></svg><span class="stxt">Une playlist YouTube</span><svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>
+            <button class="sect" type="button" id="imp-yt"><svg class="ytlogo" viewBox="0 0 28 20" aria-hidden="true"><rect class="ytbg" width="28" height="20" rx="5"/><path class="ytplay" d="M11 5.5v9l8-4.5z"/></svg><span class="stxt">Une playlist YouTube</span><span class="ssub pc-only">Chaque vidéo devient une chanson</span><svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>
           </div>
           <p class="hint" id="imp-yt-hint">Avec ton compte Google : chaque vidéo s'ajoute à tes chansons, avec cette vidéo pour chanter.</p>
           <div class="ytsaved-box" id="yt-saved" hidden></div>
@@ -239,9 +249,10 @@
           <p class="msg" id="bk-msg" role="status"></p>
         </div>
       </div>
+      </div>
 
       <div class="prof-sec" id="prof-sec-apropos" data-sec="apropos" hidden>
-        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>À propos</h2></div>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2><svg class="ic pc-only" aria-hidden="true"><use href="#i-info"></use></svg>À propos</h2></div>
         <div class="aboutwrap">
           <div class="secblock">
             <div class="seclab">Version</div>
@@ -262,9 +273,11 @@
           </div>
         </div>
       </div>
+      </div>
+      </div>
 
       <div class="prof-sec" id="prof-sec-dev" data-sec="dev" hidden>
-        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2>Options développeur</h2></div>
+        <div class="viewhead"><button class="iconbtn" type="button" data-pback aria-label="Retour"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left"></use></svg></button><h2><svg class="ic pc-only" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Options développeur</h2></div>
         <div class="devwrap">
           <div class="secblock">
             <div class="seclab">Tester une version</div>
@@ -293,6 +306,7 @@
           <button class="btn-quiet-danger devhide" type="button" id="dev-hide">Masquer les options développeur</button>
         </div>
       </div>
+      <div class="prof-out pc-only"></div>
     </div>
   </div>
 </section>

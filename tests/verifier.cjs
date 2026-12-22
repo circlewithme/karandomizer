@@ -4895,8 +4895,8 @@ const waitOff = (page, ms, label) => until(async () => (await page.locator("#v-r
 // déconnexion par la fenêtre Oui / Non (Oui = déconnecter, Non = rester connecté)
 async function signOut(page, yes) {
   if (await page.locator("#v-reglages").isHidden()) await tab(page, "reglages");
-  const link = page.locator("#prof-side [data-plogout]");
-  if (await link.count()) await link.click(); else await page.click("#tvprof [data-tvplogout]");
+  const link = page.locator("#prof-side [data-plogout], #prof-pane .prof-out [data-plogout]");
+  if (await link.count()) await link.first().click(); else await page.click("#tvprof [data-tvplogout]");
   await page.waitForSelector(".ask");
   await page.click(`.ask [data-ask="${yes ? "1" : "0"}"]`);
 }
@@ -5561,7 +5561,7 @@ test("Compte : accueil du Profil connecté et déconnexion Oui / Non", async ({ 
   await A.ctx.close();
 });
 
-test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ base }) => {
+test("Compte : PC 1280×800, Profil en une page en cartes, Amis en grille", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, "pc-a@exemple.fr", PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
@@ -5583,39 +5583,126 @@ test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ ba
   const PC = await newPhone(base, null, null, { viewport: { width: 1280, height: 800 } });
   await signUp(PC.page, "pc-a@exemple.fr", PASS, false);
   await waitOn(PC.page, 15000, "compte A connecté sur PC");
-  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 8000, "profil à droite sur PC");
+  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 8000, "profil dans la carte du haut sur PC");
+  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-amis").innerText()), 8000, "ami affiché dans la carte Amis");
   const m = await PC.page.evaluate(() => {
-    const l = document.querySelector("#prof-side").getBoundingClientRect(), r = document.querySelector("#prof-pane").getBoundingClientRect();
-    return { lr: l.right, rl: r.left, rr: r.right, ll: l.left, rows: [...document.querySelectorAll("#prof-side .pcrow .srow-title")].map((e) => e.textContent), av: document.querySelectorAll("#prof-pchead .av96 svg").length, sw: document.documentElement.scrollWidth, iw: innerWidth };
+    const side = document.querySelector("#prof-side");
+    const out = document.querySelector(".prof-out [data-plogout]");
+    const im = document.querySelector(".prof-grp-data");
+    const vis = (sel) => { const e = document.querySelector(sel); return !!e && !e.hidden && e.offsetParent !== null; };
+    return {
+      sideHidden: side.hidden && getComputedStyle(side).display === "none",
+      labels: [...document.querySelectorAll(".pstats .pstat-l")].map((e) => e.textContent),
+      cards: ["#prof-sec-profil", "#prof-amis", ".prof-grp-data", "#prof-sec-apropos"].map(vis),
+      amQ: vis("#prof-amis #am-q"),
+      amGrid: document.querySelectorAll(".amfgrid .amfr").length,
+      amTxt: (document.querySelector("#prof-amis") || {}).innerText || "",
+      imTxt: im ? im.innerText : "",
+      tiles: [...document.querySelectorAll("#prof-sec-importer .sects .sect")].filter((e) => e.offsetParent !== null).length,
+      apropos: (document.querySelector("#prof-sec-apropos") || {}).innerText || "",
+      out: out ? out.textContent : "",
+      outVis: !!out && out.offsetParent !== null,
+      av: document.querySelectorAll("#prof-pchead .av112 svg").length,
+      sw: document.documentElement.scrollWidth, iw: innerWidth,
+    };
   });
-  check(m.lr <= m.rl + 1 && m.rr - m.ll <= 1200.5 && m.sw <= m.iw, "deux volets côte à côte, largeur totale ≤ 1200 px : " + JSON.stringify(m));
-  check(m.rows.join("|") === "Mon profil|Amis|Importer|Sauvegarde|À propos" && m.av === 1, "lignes et grand avatar attendus : " + JSON.stringify(m));
-  check(await PC.page.locator("#prof-side [data-plogout]").isVisible(), "« Se déconnecter » en pied de liste PC");
-  await PC.page.click('#prof-side [data-psec="amis"]');
-  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "ami affiché dans le volet de droite");
-  check((await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1 && (await PC.page.locator("#prof-pane #am-q").isVisible()), "section Amis active à droite");
-  await PC.page.click('#prof-side [data-psec="profil"]');
-  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 5000, "retour à Mon profil");
-  // redimensionnement 1280 → 900 → 1280 : la même section reste ouverte, sans volet caché ni contenu décalé
-  await PC.page.click('#prof-side [data-psec="amis"]');
-  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis ouvert avant redimensionnement");
+  check(m.sideHidden && m.av === 1, "pas de menu à gauche, grand avatar dans la carte du haut : " + JSON.stringify(m));
+  check(m.labels.join("|") === "Nombre de chansons|Nombre de chansons chantées|Chansons favorites|Chanson la plus chantée", "les 4 libellés des chiffres attendus : " + JSON.stringify(m.labels));
+  check(m.cards.every(Boolean) && m.amQ && m.amGrid >= 1 && /Marco_PC/.test(m.amTxt), "toutes les cartes visibles, Amis avec recherche et Marco_PC en grille : " + JSON.stringify(m));
+  check(/Importer et sauvegarder/.test(m.imTxt) && m.tiles === 2 && /À propos/.test(m.apropos), "carte Importer et sauvegarder (2 tuiles) et À propos visibles : " + JSON.stringify(m));
+  check(m.out === "Se déconnecter" && m.outVis, "« Se déconnecter » visible dans .prof-out");
+  check(m.sw <= m.iw, "pas de défilement horizontal : " + JSON.stringify({ sw: m.sw, iw: m.iw }));
+  // 1280 → 900 : retour à l'accueil téléphone (Amis n'était pas la dernière section visée)
+  await PC.page.evaluate(() => openProfSection("sauvegarde"));
+  await PC.page.setViewportSize({ width: 900, height: 800 });
+  await until(async () => await PC.page.locator("#prof-side .sect").first().isVisible() && await PC.page.locator("#prof-pane .prof-sec:not([hidden])").count() === 0, 3000, "étroit : retour à l'accueil du Profil");
+  await PC.page.setViewportSize({ width: 1280, height: 800 });
+  await until(async () => await PC.page.locator("#prof-pchead #acc-name").isVisible() && await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator(".prof-grp-data").isVisible() && await PC.page.locator("#prof-sec-apropos").isVisible(), 3000, "retour en PC : toutes les cartes visibles");
+  // dernière section visée = Amis : en étroit, Amis s'ouvre avec le bouton retour
+  await PC.page.evaluate(() => openProfSection("amis"));
   await PC.page.setViewportSize({ width: 900, height: 800 });
   await until(async () => await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis ouvert avec bouton retour, pas de volet gauche");
   await PC.page.click("#prof-amis #am-back");
   await until(async () => await PC.page.locator("#prof-side .sect").first().isVisible() && await PC.page.locator("#prof-pane .prof-sec:not([hidden])").count() === 0, 3000, "étroit : retour à l'accueil du Profil");
-  await PC.page.click('#prof-side [data-psec="sauvegarde"]');
-  await until(async () => await PC.page.locator("#prof-sec-sauvegarde").isVisible(), 3000, "étroit : Sauvegarde ouverte");
   await PC.page.setViewportSize({ width: 1280, height: 800 });
-  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-sec-sauvegarde").isVisible() && (await PC.page.locator("#prof-side [data-psec='sauvegarde'][aria-current='true']").count()) === 1, 3000, "PC : Sauvegarde affichée dans le volet droit, liste visible");
-  await PC.page.click('#prof-side [data-psec="amis"]');
-  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis rouvert dans le volet");
-  await PC.page.setViewportSize({ width: 900, height: 800 });
-  await until(async () => await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis toujours ouvert");
-  await PC.page.setViewportSize({ width: 1280, height: 800 });
-  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-amis").isVisible() && (await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1, 3000, "retour en PC : Amis dans le volet droit");
+  await until(async () => await PC.page.locator("#prof-pchead #acc-name").isVisible() && await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator(".prof-out [data-plogout]").isVisible(), 3000, "retour en PC : toutes les cartes réaffichées");
   await A.ctx.close();
   await C.ctx.close();
   await PC.ctx.close();
+});
+
+test("Profil PC : chiffres et non connecté", async ({ base }) => {
+  const seed = {
+    s1: { title: "Jamais chantée", artist: "Artiste A", year: 2000, style: "Pop", diff: 2, lang: "fr", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01" },
+    s2: { title: "Deux fois", artist: "Artiste B", year: 2001, style: "Pop", diff: 2, lang: "fr", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: true, sung: 2, lastSung: "2026-01-02", added: "2026-01-02" },
+    s3: { title: "Cinq fois", artist: "Artiste C", year: 2002, style: "Pop", diff: 2, lang: "fr", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 5, lastSung: "2026-01-03", added: "2026-01-03" },
+  };
+  // comptes impossibles (comme en fichier local) : la carte du haut montre les chiffres
+  const { ctx, page } = await newPhone(base, seed, { config: {} }, { viewport: { width: 1280, height: 800 } });
+  await tab(page, "reglages");
+  await page.waitForSelector(".pstats");
+  const readStats = () => page.evaluate(() => ({
+    nums: [...document.querySelectorAll(".pstats .pstat-n")].map((e) => e.textContent),
+    labels: [...document.querySelectorAll(".pstats .pstat-l")].map((e) => e.textContent),
+    top: (document.querySelector(".pstat-wide .pstat-t") || {}).textContent || "",
+    sub: (document.querySelector(".pstat-wide .pstat-s") || {}).textContent || "",
+    sw: document.documentElement.scrollWidth, iw: innerWidth,
+  }));
+  let st = await readStats();
+  check(st.nums.join("|") === "3|2|1" && st.labels.join("|") === "Nombre de chansons|Nombre de chansons chantées|Chansons favorites|Chanson la plus chantée", "chiffres 3, 2, 1 et libellés attendus : " + JSON.stringify(st));
+  check(st.top === "Cinq fois – Artiste C" && st.sub === "Chantée 5 fois", "chanson la plus chantée attendue : " + JSON.stringify(st));
+  const noacc = await page.evaluate(() => ({
+    title: (document.querySelector("#prof-pchead .f-title") || {}).textContent || "",
+    intro: (document.querySelector("#prof-pchead .f-artist") || {}).textContent || "",
+    imTxt: (document.querySelector(".prof-grp-data") || {}).innerText || "",
+    tiles: document.querySelectorAll("#prof-sec-importer .sects .sect").length,
+    login: document.querySelector("#prof-sec-login").hidden,
+    amisHidden: document.querySelector("#prof-amis").hidden,
+    solo: document.querySelector(".prof-cols").classList.contains("solo"),
+  }));
+  check(/Profil/.test(noacc.title) && /Les comptes/.test(noacc.intro), "sans comptes : titre Profil et explication attendus : " + JSON.stringify(noacc));
+  check(/Importer et sauvegarder/.test(noacc.imTxt) && noacc.tiles === 2 && noacc.login && noacc.amisHidden && noacc.solo, "carte Importer et sauvegarder avec les 2 tuiles, à gauche, À propos à droite : " + JSON.stringify(noacc));
+  // ajouter une favorite met le chiffre à jour
+  await tab(page, "catalogue");
+  await page.locator('#list .favb[data-lfav="s1"]').click();
+  await tab(page, "reglages");
+  await until(async () => (await page.evaluate(() => [...document.querySelectorAll(".pstats .pstat-n")].map((e) => e.textContent).join("|"))) === "3|2|2", 3000, "chiffre des favorites mis à jour");
+  // aucune chanson chantée : « Aucune pour l'instant »
+  await page.evaluate((s) => { localStorage.setItem("karaoke-songs", JSON.stringify(s)); }, { s1: { ...seed.s1, fav: false } });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector(".pstats");
+  st = await readStats();
+  check(st.nums.join("|") === "1|0|0" && st.top === "Aucune pour l'instant" && !st.sub, "aucune chanson chantée : « Aucune pour l'instant » attendu : " + JSON.stringify(st));
+  await ctx.close();
+  // comptes possibles mais sans connexion : formulaire dans la carte du haut, 3 avantages à droite
+  const P = await newPhone(base, seed, null, { viewport: { width: 1280, height: 800 } });
+  await tab(P.page, "reglages");
+  await P.page.waitForSelector(".pperks");
+  const nc = await P.page.evaluate(() => {
+    const vis = (sel) => { const e = document.querySelector(sel); return !!e && !e.hidden && e.offsetParent !== null; };
+    const hero = document.querySelector(".prof-hero"), cols = document.querySelector(".prof-cols");
+    const login = document.querySelector(".prof-hero #prof-sec-login");
+    const prof = document.querySelector(".prof-hero #prof-sec-profil");
+    return {
+      login: hero.classList.contains("login"),
+      email: vis(".prof-hero #prof-sec-login #acc-email"),
+      loginLeft: login ? login.getBoundingClientRect().left : 0,
+      perksLeft: prof ? prof.getBoundingClientRect().left : 0,
+      perks: [...document.querySelectorAll(".prof-hero .pperk")].map((e) => e.innerText.replace(/\n/g, " | ")),
+      amisHidden: document.querySelector("#prof-amis").hidden && !vis("#prof-amis"),
+      solo: cols.classList.contains("solo"),
+      imTxt: (document.querySelector(".prof-grp-data") || {}).innerText || "",
+      tiles: [...document.querySelectorAll("#prof-sec-importer .sects .sect")].filter((e) => e.offsetParent !== null).length,
+      ap: vis("#prof-sec-apropos"),
+      sw: document.documentElement.scrollWidth, iw: innerWidth,
+    };
+  });
+  check(nc.login && nc.email && nc.perks.length === 3 && nc.loginLeft < nc.perksLeft, "formulaire de connexion à gauche et 3 avantages à droite attendus : " + JSON.stringify(nc));
+  check(/Tes chansons sur tous tes appareils/.test(nc.perks[0]) && /Ajoute tes amis/.test(nc.perks[1]) && /Tire au sort avec tes amis/.test(nc.perks[2]), "textes des 3 avantages attendus : " + JSON.stringify(nc.perks));
+  check(nc.amisHidden && nc.solo && /Importer et sauvegarder/.test(nc.imTxt) && nc.tiles === 2 && nc.ap && nc.sw <= nc.iw, "sans compte : Importer et sauvegarder à gauche, À propos à droite, pas d'Amis : " + JSON.stringify(nc));
+  await P.ctx.close();
 });
 
 test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
@@ -5831,7 +5918,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
     await shot(S.page, `modifier-profil-${suffix}.png`);
     await S.page.click('#sheet-box .shead2 [data-close]');
     await until(() => S.page.locator("#sheet").isHidden(), 4000, "feuille profil fermée");
-    await S.page.click('#prof-side [data-psec="amis"]');
+    if (w < 1024) await S.page.click('#prof-side [data-psec="amis"]');
     await until(async () => (await S.page.locator("#am-body [data-amref]").count()) === 1 && (await S.page.locator("#am-body [data-amopen]").count()) === 1 && (await S.page.locator("#am-body [data-amcancel]").count()) === 1, 12000, "Amis complets " + suffix);
     await S.page.evaluate(() => { const m = document.querySelector("#am-msg"); if (m) m.textContent = ""; });
     await shot(S.page, `amis-${suffix}.png`);
@@ -5851,7 +5938,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
       await until(() => S.page.locator("#prof-side .sect").first().isVisible(), 4000, "retour accueil Profil");
     }
     // Importer
-    await S.page.click('#prof-side [data-psec="importer"]');
+    if (w < 1024) await S.page.click('#prof-side [data-psec="importer"]');
     await S.page.waitForSelector("#prof-sec-importer:not([hidden])");
     await until(async () => /Karaoké 80/.test(await S.page.locator("#yt-saved").innerText()), 5000, "playlists importées visibles");
     await shot(S.page, `importer-${suffix}.png`);
@@ -5867,15 +5954,19 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
       await until(() => S.page.locator("#prof-side .sect").first().isVisible(), 4000, "retour accueil Profil après Importer");
     }
     // À propos
-    await S.page.click('#prof-side [data-psec="apropos"]');
+    if (w < 1024) await S.page.click('#prof-side [data-psec="apropos"]');
     await S.page.waitForSelector("#prof-sec-apropos:not([hidden])");
     await S.page.waitForTimeout(300);
     await shot(S.page, `a-propos-${suffix}.png`);
     // Options développeur : 7 appuis sur la ligne Version
     for (let i = 0; i < 7; i++) await S.page.click("#ver-line");
-    await until(async () => (await S.page.locator('#prof-side [data-psec="dev"]').count()) === 1, 3000, "options développeur révélées " + suffix);
-    if (w < 1024) await S.page.click("#prof-sec-apropos [data-pback]");
-    await S.page.click('#prof-side [data-psec="dev"]');
+    if (w < 1024) {
+      await until(async () => (await S.page.locator('#prof-side [data-psec="dev"]').count()) === 1, 3000, "options développeur révélées " + suffix);
+      await S.page.click("#prof-sec-apropos [data-pback]");
+      await S.page.click('#prof-side [data-psec="dev"]');
+    } else {
+      await until(async () => await S.page.locator("#prof-sec-dev").isVisible(), 3000, "options développeur révélées " + suffix);
+    }
     await S.page.waitForSelector("#prof-sec-dev:not([hidden])");
     await S.page.waitForTimeout(300);
     await shot(S.page, `options-developpeur-${suffix}.png`);

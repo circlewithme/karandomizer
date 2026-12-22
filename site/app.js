@@ -159,6 +159,7 @@ function render(){
   const fc=$('#tv-fcount');if(fc)fc.textContent=k?String(k):'';
   const qc=$('#tv-qclear');if(qc){qc.hidden=!(tv&&total>0&&!loading&&q);const qt=$('#tv-qtext');if(qt)qt.textContent=q;}
   try{paneSync()}catch(e){}
+  if(typeof renderProf==='function'&&!$('#v-reglages').hidden&&pcTwo()&&!tvUi()){try{renderProf()}catch(e){}}
   showScreen();
 }
 
@@ -577,8 +578,9 @@ function closeSheet(){
 
 function setView(v){
   stopAudio();
+  let goAmis=false;
   if(v==='ajouter')v='catalogue';
-  if(v==='amis'){profState.sec='amis';profState.pcSec='amis';v='reglages'}
+  if(v==='amis'){profState.sec='amis';profState.pcSec='amis';v='reglages';goAmis=true}
   else if(v==='reglages'&&!tvUi()){profState.sec='';profState.pcSec='profil'}
   if(tvUi()&&v!=='reglages'&&typeof tvProf!=='undefined'&&tvProf.open)closeTvProf();
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.v===v)));
@@ -586,7 +588,7 @@ function setView(v){
   if(v==='reglages'){if(tvUi())openTvProf();else renderProf()}
   if(v==='tirage'){try{showScreen();renderParty()}catch(e){}}
   if(v==='catalogue'){try{renderSugg()}catch(e){};try{paneSync()}catch(e){}}
-  scrollTo(0,0);
+  if(goAmis&&pcTwo()&&!tvUi())openProfSection('amis');else scrollTo(0,0);
   if(tvFocus)tvFocus();
   if(tvUi()&&v==='catalogue'){const b=$('#empty-state:not([hidden]) .btn.main')||$('#list .card');if(b)try{b.focus({preventScroll:true})}catch(e){}}
 }
@@ -1702,7 +1704,7 @@ const profVerifyHTML=()=>'<p class="hint acc-verify" id="acc-verify" hidden>Pens
 const profEmptyAv=cls=>'<span class="av-empty'+(cls?' '+cls:'')+'" aria-hidden="true"><svg class="ic"><use href="#i-user-circle"></use></svg></span>';
 function syncProfMode(toPc){
   if(toPc){profState.pcSec=profState.sec||'profil';profState.sec='';}
-  else{profState.sec=profState.pcSec==='profil'?'':profState.pcSec;}
+  else{profState.sec=profState.pcSec==='amis'?'amis':'';}
 }
 function renderLogin(){
   const create=loginMode==='create',t1=$('#acc-tab-login'),t2=$('#acc-tab-create'),sub=$('#acc-submit'),hint=$('#acc-pass-hint'),rst=$('#acc-reset-wrap');
@@ -1713,6 +1715,25 @@ function renderLogin(){
   $('#acc-email').setAttribute('autocomplete',create?'email':'username');
   $('#acc-pass').setAttribute('autocomplete',create?'new-password':'current-password');
   hint.hidden=!create;rst.hidden=create;
+}
+const PROF_PERKS=[['music-notes','Tes chansons sur tous tes appareils','Téléphone, ordinateur et télé, toujours à jour.'],['users','Ajoute tes amis','Retrouve-les par leur pseudo.'],['shuffle','Tire au sort avec tes amis','En soirée, chacun chante ses propres chansons.']];
+function profStatsHTML(){
+  const list=all();
+  const n=list.length;
+  const chantees=list.filter(s=>(s.sung||0)>0).length;
+  const fav=list.filter(s=>s.fav).length;
+  let top=null;
+  for(const s of list){
+    const sg=s.sung||0;if(sg<=0)continue;
+    if(!top||sg>(top.sung||0)||(sg===(top.sung||0)&&String(s.lastSung||'')>String(top.lastSung||'')))top=s;
+  }
+  const wide=top?'<b class="pstat-t">'+esc(top.title)+(top.artist?' – '+esc(top.artist):'')+'</b><span class="pstat-s">Chantée '+(top.sung||0)+' fois</span>':'<b class="pstat-t">Aucune pour l\'instant</b>';
+  return '<div class="pstats">'
+   +'<div class="pstat"><b class="pstat-n">'+n+'</b><span class="pstat-l">Nombre de chansons</span></div>'
+   +'<div class="pstat"><b class="pstat-n">'+chantees+'</b><span class="pstat-l">Nombre de chansons chantées</span></div>'
+   +'<div class="pstat"><b class="pstat-n">'+fav+'</b><span class="pstat-l">Chansons favorites</span></div>'
+   +'<div class="pstat pstat-wide"><span class="pstat-l">Chanson la plus chantée</span>'+wide+'</div>'
+   +'</div>';
 }
 function renderProf(){
   const on=!!fbUser,pc=pcTwo()&&!tvUi(),view=$('#v-reglages'),side=$('#prof-side');
@@ -1726,48 +1747,73 @@ function renderProf(){
   if(!devOn&&profState.sec==='dev')profState.sec='apropos';
   if(!devOn&&profState.pcSec==='dev')profState.pcSec='apropos';
   if(typeof tvProf!=='undefined'&&tvProf.open&&tvProf.kind==='login'&&on){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf()}
-  const secs=profSecs().filter(s=>on||s[0]!=='amis'),cnt=reqIn.length;
-  const rowsHTML=secs.map(([k,lab,ico])=>'<button class="sect" type="button" data-psec="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+ico+'"></use></svg><span class="stxt">'+lab+'</span>'+(k==='amis'&&cnt?'<span class="count">'+cnt+'</span>':'')+'<svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>').join('');
+  const hero=$('.prof-hero'),cols=$('.prof-cols'),out=$('.prof-out');
+  if(hero)hero.classList.toggle('login',!on&&!!canSync);
+  if(cols)cols.classList.toggle('solo',!on);
   if(pc){
-    const pcRows=[['profil','Mon profil','user-circle']].concat(secs).map(([k,lab,ico])=>'<button class="srow pcrow" type="button" data-psec="'+k+'"'+(profState.pcSec===k?' aria-current="true"':'')+'><svg class="ic" aria-hidden="true"><use href="#i-'+ico+'"></use></svg><span class="srow-t"><span class="srow-title">'+lab+'</span></span>'+(k==='amis'&&cnt?'<span class="count">'+cnt+'</span>':'')+'</button>').join('');
-    side.innerHTML='<div class="srows">'+pcRows+'</div>'+(on?'<div class="qfoot"><button class="btn-quiet-danger" type="button" data-plogout>Se déconnecter</button></div>':'');
-    side.hidden=false;
+    side.innerHTML='';side.hidden=true;
+    if(out)out.innerHTML=on?'<button class="btn-quiet-danger" type="button" data-plogout>Se déconnecter</button>':'';
   }else{
+    const secs=profSecs().filter(s=>on||s[0]!=='amis'),cnt=reqIn.length;
+    const rowsHTML=secs.map(([k,lab,ico])=>'<button class="sect" type="button" data-psec="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+ico+'"></use></svg><span class="stxt">'+lab+'</span>'+(k==='amis'&&cnt?'<span class="count">'+cnt+'</span>':'')+'<svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>').join('');
     let head='';
     if(on)head='<div class="phead">'+avatarHTML(profile||{pseudo:profPseudo()},'av72')+'<div class="pname" id="acc-name">'+esc(profPseudo())+'</div><div class="pmail">'+esc(profEmail())+'</div><button class="btn-link" type="button" id="acc-prof">Modifier le profil</button>'+profVerifyHTML()+'</div>';
     else if(canSync)head='<div class="phead">'+profEmptyAv()+'<p class="pnote">Connecte-toi pour retrouver tes chansons partout</p><button class="btn main" type="button" data-popenlogin>Se connecter</button></div>';
     else head='<div class="phead">'+profEmptyAv()+'<p class="pnote" id="acc-intro">'+esc(accIntroText())+'</p></div>';
     side.innerHTML=head+'<div class="pbody"><div class="sects">'+rowsHTML+'</div>'+(on?'<div class="quiet-end"><button class="btn-quiet-danger" type="button" data-plogout>Se déconnecter</button></div>':'')+'</div>';
     side.hidden=!!profState.sec;
+    if(out)out.innerHTML='';
   }
-  const cur=pc?profState.pcSec:profState.sec;
-  document.querySelectorAll('#prof-pane .prof-sec').forEach(s=>{s.hidden=s.dataset.sec!==cur});
+  const secsEl=[...document.querySelectorAll('#prof-pane .prof-sec')];
+  if(pc){
+    const vis={profil:true,login:!on&&!!canSync,amis:on,importer:true,sauvegarde:true,apropos:true,dev:devOn};
+    secsEl.forEach(s=>{s.hidden=!vis[s.dataset.sec]});
+  }else{
+    secsEl.forEach(s=>{s.hidden=s.dataset.sec!==profState.sec});
+  }
   const pch=$('#prof-pchead');
-  if(pc&&cur==='profil'){
-    if(on)pch.innerHTML='<div class="pchead">'+avatarHTML(profile||{pseudo:profPseudo()},'av96')+'<div class="fhead-txt"><div class="f-title" id="acc-name">'+esc(profPseudo())+'</div><div class="f-artist">'+esc(profEmail())+'</div></div><button class="btn" type="button" id="acc-prof">Modifier le profil</button></div>'+profVerifyHTML();
-    else if(canSync)pch.innerHTML='<div class="pchead">'+profEmptyAv('av96')+'<div class="fhead-txt"><div class="f-title">Se connecter</div><div class="f-artist">Connecte-toi pour retrouver tes chansons partout</div></div><button class="btn main" type="button" data-popenlogin>Se connecter</button></div>';
-    else pch.innerHTML='<div class="pchead">'+profEmptyAv('av96')+'<div class="fhead-txt"><div class="f-title">Profil</div><div class="f-artist">'+esc(accIntroText())+'</div></div></div>';
+  if(pch){
+    if(pc){
+      if(on)pch.innerHTML='<div class="pchead">'+avatarHTML(profile||{pseudo:profPseudo()},'av112')+'<div class="fhead-txt"><div class="f-title" id="acc-name">'+esc(profPseudo())+'</div><div class="f-artist">'+esc(profEmail())+'</div><button class="btn" type="button" id="acc-prof">Modifier le profil</button>'+profVerifyHTML()+'</div>'+profStatsHTML()+'</div>';
+      else if(canSync)pch.innerHTML='<div class="pperks">'+PROF_PERKS.map(([ico,t,d])=>'<div class="pperk">'+ic(ico)+'<div><b class="pperk-t">'+t+'</b><span class="pperk-d">'+d+'</span></div></div>').join('')+'</div>';
+      else pch.innerHTML='<div class="pchead">'+profEmptyAv('av96')+'<div class="fhead-txt"><div class="f-title">Profil</div><div class="f-artist">'+esc(accIntroText())+'</div></div>'+profStatsHTML()+'</div>';
+    }else pch.innerHTML='';
   }
   const sync=$('#acc-sync');if(sync)sync.hidden=!on;
   const ver=$('#acc-verify');if(ver)ver.hidden=!(on&&!fbUser.emailVerified&&(fbUser.providerData||[]).some(p=>p.providerId==='password'));
   view.dataset.on=on?'1':'0';
   renderLogin();
-  if(cur==='amis'&&!$('#prof-amis').hidden)renderAmis();
+  if(!$('#prof-amis').hidden)renderAmis();
   if(typeof tvProf!=='undefined'&&tvProf.open)renderTvProf();
 }
 function openProfSection(sec){
   if(tvUi()){if(!tvProf.open)openTvProf();return}
-  if(pcTwo()){profState.pcSec=sec;if(sec==='dev')renderJeuCfg();renderProf();scrollTo(0,0);return}
+  if(pcTwo()&&!tvUi()){
+    profState.pcSec=sec;
+    if(sec==='dev')renderJeuCfg();
+    renderProf();
+    const map={profil:'#prof-sec-profil',login:'#prof-sec-login',amis:'#prof-amis',importer:'.prof-grp-data',sauvegarde:'.prof-grp-data',apropos:'#prof-sec-apropos',dev:'#prof-sec-dev'};
+    const card=$(map[sec]||'#prof-sec-profil');
+    if(card)card.scrollIntoView({block:'start',behavior:prefersReduced()?'auto':'smooth'});
+    let f=null;
+    if(sec==='login')f=$('#acc-email');
+    else{
+      const scope=sec==='sauvegarde'?$('#prof-sec-sauvegarde'):card;
+      if(scope)f=[...scope.querySelectorAll('button,[href],input,select,textarea,[tabindex="0"]')].find(x=>!x.hidden&&x.offsetParent!==null)||null;
+    }
+    if(f)try{f.focus({preventScroll:true})}catch(e){}
+    return;
+  }
   profState.sec=sec;if(sec==='dev')renderJeuCfg();renderProf();scrollTo(0,0);
   const b=$('#prof-pane .prof-sec:not([hidden]) [data-pback]');if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
 function profBack(){
   if(tvUi())return;
-  if(pcTwo()){profState.pcSec='profil';renderProf();return}
+  if(pcTwo()&&!tvUi())return;
   const was=profState.sec;profState.sec='';renderProf();
   const b=$('#prof-side [data-psec="'+(was==='login'?'':was)+'"]')||$('#prof-side [data-psec]');if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
-const profSectionOpen=()=>!$('#v-reglages').hidden&&!tvUi()&&(pcTwo()?profState.pcSec!=='profil':!!profState.sec);
+const profSectionOpen=()=>!$('#v-reglages').hidden&&!tvUi()&&!pcTwo()&&!!profState.sec;
 /* --- Options développeur : 7 appuis rapides sur la ligne Version de « À propos » --- */
 let devTaps=0,devTapT=null;
 function enableDev(){try{localStorage.setItem('karaoke-dev','1')}catch(e){}devOn=true;showToast('Options développeur activées',null,null);renderProf();}
@@ -1925,14 +1971,23 @@ function amBlock(cls,title,inside,hint){return '<div class="secblock amblock am-
 function renderAmis(){
   const box=$('#am-body');if(!box)return;
   if(!fbUser){box.innerHTML='<p class="hint">Connecte-toi pour ajouter des amis.</p>';return}
+  const pcGrid=pcTwo()&&!tvUi();
   let h='';
   if(!profile)h+='<div class="panel"><p>Pour que tes amis te trouvent, choisis d\'abord ton pseudo.</p><button class="btn main" type="button" data-amprof>Choisir mon pseudo</button></div>';
   const inRows=reqIn.map(u=>amRow(u,'<button class="btn main small" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn-link amlink" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('');
-  const frRows=[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr')).map(u=>amRow(u,'<button class="btn small" type="button" data-amopen="'+esc(u)+'">Ses chansons</button>')).join('');
+  const frSorted=[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr'));
+  let frBlock;
+  if(pcGrid){
+    const frBtns=frSorted.map(u=>{const p=people[u]||{},nm=p.pseudo||'Profil sans pseudo';return '<button class="amfr" type="button" data-amopen="'+esc(u)+'" aria-label="Voir les chansons de '+esc(nm)+'">'+avatarHTML(p,'av64')+'<span>'+esc(nm)+'</span></button>'}).join('');
+    frBlock='<div class="secblock amblock am-fr"><div class="seclab">Mes amis</div>'+(frBtns?'<div class="amfgrid">'+frBtns+'</div>':'<p class="hint">Tu n\'as pas encore d\'amis. Cherche un pseudo pour envoyer une demande.</p>')+'</div>';
+  }else{
+    const frRows=frSorted.map(u=>amRow(u,'<button class="btn small" type="button" data-amopen="'+esc(u)+'">Ses chansons</button>')).join('');
+    frBlock=amBlock('fr','Mes amis',frRows,'Tu n\'as pas encore d\'amis. Cherche un pseudo pour envoyer une demande.');
+  }
   const outRows=reqOut.map(u=>amRow(u,'<button class="btn-link amlink" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('');
   h+='<div class="amgrid">'
    +(inRows?amBlock('in','Demandes reçues',inRows):'')
-   +amBlock('fr','Mes amis',frRows,'Tu n\'as pas encore d\'amis. Cherche un pseudo pour envoyer une demande.')
+   +frBlock
    +(outRows?amBlock('out','Demandes envoyées',outRows):'')
    +'</div>';
   box.innerHTML=h;renderAmSearch();

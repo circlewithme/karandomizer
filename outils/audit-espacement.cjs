@@ -267,21 +267,26 @@ const SCREENS = [
   },
   { name: "Profil · accueil", fn: async (page) => { await reset(page); await tab(page, "reglages"); await wait(page, 200); await hideToast(page); } },
   {
-    name: "Profil · connexion", skip: (fmt) => fmt.tv,
+    name: "Profil · connexion", skip: (fmt) => fmt.tv || fmt.kind === "pc",
     fn: async (page) => { await reset(page); await tab(page, "reglages"); await page.locator("[data-popenlogin]:visible").first().click(); await wait(page, 250); },
   },
   // NOTE : « Profil · amis » n'est pas audité ici : cet écran n'existe qu'avec un compte Firebase connecté
   // (la section Amis est masquée sans compte). Il est couvert par les vérifications « Compte / Amis » de tests/verifier.cjs.
   {
     name: "Profil · importer", skip: (fmt) => fmt.tv,
-    fn: async (page) => { await reset(page); await tab(page, "reglages"); await page.click('#prof-side [data-psec="importer"]'); await wait(page, 250); },
+    fn: async (page) => {
+      await reset(page); await tab(page, "reglages");
+      const row = page.locator('#prof-side [data-psec="importer"]');
+      if (await row.count()) await row.click();
+      await wait(page, 250);
+    },
   },
   {
     name: "Profil · options développeur", skip: (fmt) => fmt.tv,
     fn: async (page) => {
       await reset(page, { dev: true }); await tab(page, "reglages");
-      await page.click('#prof-side [data-psec="apropos"]'); await wait(page, 200);
-      await page.click('#prof-side [data-psec="dev"]').catch(() => {});
+      const dev = page.locator('#prof-side [data-psec="dev"]');
+      if (await dev.count()) await dev.click();
       await wait(page, 250);
     },
   },
