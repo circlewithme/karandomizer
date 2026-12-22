@@ -361,7 +361,7 @@ Nouvelle maquette : copier `ui-ux-kararoulette/gabarit-maquette.html` (couleurs,
 
 - **Or satiné** (action principale et choix actif : `.btn.main`, `.btn[aria-pressed=true]`, `.seg` / `.tile` / `.mode-card` actifs, onglet actif, bouton rond « + ») : dégradé or avec reflet, relief de 4 px, texte prune `#2a0b22` ; pilule (999 px), tuiles 20 px, boutons ronds 50 %.
 - **Verre prune** (boutons secondaires à contour : `.btn`, `.fbtn`, `.tgt`, `.grow`, « Réglages du tirage », fermer / retour, « ✕ ») : fond prune vitré, contour dégradé rose (`#ffa6cf` → `#ff3f8e` → `#e0206f`), halo discret, texte `#fff0f7` ; pilule pour les boutons, rayon 16 px conservé pour les lignes.
-- **Prune sombre** (choix non sélectionnés des groupes `.seg`, `.tiles3`, `.tiles4`) : fond prune sombre, contour dégradé discret (`#7a3f69` → `#4a1a41`), texte courant, sans halo rose.
+- **Prune sombre** (choix non sélectionnés des groupes `.seg`, `.tiles3`, `.tiles4`) : fond prune sombre, contour dégradé discret (`#a0618c` → `#965481`, ≥ 3:1 sur le fond prune et sur les feuilles), texte courant, sans halo rose.
 - **États** : désactivé à opacité .42 (forme gardée) ; appui = déplacement de 2 px vers le bas et relief réduit ; focus clavier jaune inchangé, focus télé = ombre de repos + double anneau prune/jaune + ×1,05. Le bouton rond « Tirer au sort » (`.roulette`), `.btn.danger`, le bouton Google, la barre du lecteur et les liens soulignés ne changent pas.
 
 ---

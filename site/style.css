@@ -42,21 +42,24 @@
   --glass-halo:rgba(255,79,154,.6);
   --dark-1:#2c0d25;
   --dark-2:#1f0719;
-  --dark-edge-1:#7a3f69;
-  --dark-edge-2:#4a1a41;
+  --dark-edge-1:#a0618c;
+  --dark-edge-2:#965481;
   --dark-hi:rgba(255,255,255,.08);
   --neon-pink:#ff6fae;
+  --btn-shadow-ink-1:rgba(0,0,0,.6);
+  --btn-shadow-ink-2:rgba(0,0,0,.65);
   --btn-tile-radius:20px;
-  --btn-gold-bg:linear-gradient(180deg,rgba(255,255,255,.55) 0,rgba(255,255,255,0) 48%),linear-gradient(180deg,var(--gold-1) 0%,var(--gold-2) 38%,var(--gold-3) 72%,var(--gold-4) 100%);
+  --btn-multiline-radius:24px;
+  --btn-gold-bg:linear-gradient(180deg,var(--gold-shine) 0,transparent 48%),linear-gradient(180deg,var(--gold-1) 0%,var(--gold-2) 38%,var(--gold-3) 72%,var(--gold-4) 100%);
   --btn-gold-text-shadow:0 1px 0 var(--gold-shine);
-  --btn-gold-shadow:inset 0 1px 0 var(--gold-gloss),inset 0 -2px 3px var(--gold-shade),0 1px 0 var(--gold-edge-1),0 4px 0 var(--gold-edge-2),0 10px 18px -4px var(--gold-halo),0 14px 28px -8px rgba(0,0,0,.6);
-  --btn-gold-shadow-down:inset 0 1px 0 var(--gold-gloss),inset 0 -2px 3px var(--gold-shade),0 1px 0 var(--gold-edge-1),0 2px 0 var(--gold-edge-2),0 6px 12px -4px var(--gold-halo),0 8px 18px -8px rgba(0,0,0,.6);
+  --btn-gold-shadow:inset 0 1px 0 var(--gold-gloss),inset 0 -2px 3px var(--gold-shade),0 1px 0 var(--gold-edge-1),0 4px 0 var(--gold-edge-2),0 10px 18px -4px var(--gold-halo),0 14px 28px -8px var(--btn-shadow-ink-1);
+  --btn-gold-shadow-down:inset 0 1px 0 var(--gold-gloss),inset 0 -2px 3px var(--gold-shade),0 1px 0 var(--gold-edge-1),0 2px 0 var(--gold-edge-2),0 6px 12px -4px var(--gold-halo),0 8px 18px -8px var(--btn-shadow-ink-1);
   --btn-glass-bg:linear-gradient(180deg,var(--glass-1),var(--glass-2)) padding-box,linear-gradient(180deg,var(--glass-edge-1),var(--glass-edge-2) 55%,var(--glass-edge-3)) border-box;
-  --btn-glass-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -8px 14px -8px var(--glass-inner),0 0 14px -3px var(--glass-halo),0 8px 16px -6px rgba(0,0,0,.65);
-  --btn-glass-shadow-down:inset 0 1px 0 var(--glass-hi),inset 0 -8px 14px -8px var(--glass-inner),0 0 14px -3px var(--glass-halo),0 5px 10px -6px rgba(0,0,0,.65);
+  --btn-glass-shadow:inset 0 1px 0 var(--glass-hi),inset 0 -8px 14px -8px var(--glass-inner),0 0 14px -3px var(--glass-halo),0 8px 16px -6px var(--btn-shadow-ink-2);
+  --btn-glass-shadow-down:inset 0 1px 0 var(--glass-hi),inset 0 -8px 14px -8px var(--glass-inner),0 0 14px -3px var(--glass-halo),0 5px 10px -6px var(--btn-shadow-ink-2);
   --btn-dark-bg:linear-gradient(180deg,var(--dark-1),var(--dark-2)) padding-box,linear-gradient(180deg,var(--dark-edge-1),var(--dark-edge-2)) border-box;
-  --btn-dark-shadow:inset 0 1px 0 var(--dark-hi),0 6px 12px -6px rgba(0,0,0,.6);
-  --btn-dark-shadow-down:inset 0 1px 0 var(--dark-hi),0 4px 8px -6px rgba(0,0,0,.6);
+  --btn-dark-shadow:inset 0 1px 0 var(--dark-hi),0 6px 12px -6px var(--btn-shadow-ink-1);
+  --btn-dark-shadow-down:inset 0 1px 0 var(--dark-hi),0 4px 8px -6px var(--btn-shadow-ink-1);
   --btn-neon-border:2px dashed var(--neon-pink);
   --btn-neon-halo:0 0 12px -3px var(--glass-halo);
   --festif:var(--accent);
@@ -142,13 +145,14 @@ textarea{min-height:120px;resize:vertical}
 .msg{font-size:14px;font-weight:600;margin:0}.msg:empty{display:none}
 .actions{display:flex;flex-wrap:wrap;gap:8px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control-height);padding:0 var(--space-4);border-radius:var(--radius-full);border:1.5px solid transparent;background:var(--btn-glass-bg);color:var(--glass-ink);font:var(--weight-strong) var(--text-size-2)/var(--leading-normal) var(--font-body);text-decoration:none;cursor:pointer;text-align:center;box-shadow:var(--btn-glass-shadow)}
-.btn.main{background:var(--btn-gold-bg);border:0;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
+.btn.main{background:var(--btn-gold-bg);background-origin:border-box;border:1.5px solid transparent;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
 .btn.big{min-height:var(--space-8);font-size:var(--text-size-4);width:100%}
 .btn.small{min-height:var(--control-height);padding:0 var(--space-4);font-size:var(--text-size-1)}
 .btn.icon{width:var(--control-height);padding:0}
 .btn-quiet-danger{background:transparent;border:0;box-shadow:none;color:var(--text-muted);font-size:var(--text-size-1);font-weight:var(--weight-regular);text-decoration:underline;text-underline-offset:4px;white-space:nowrap;min-height:var(--control-height);padding:0 var(--space-2);cursor:pointer;justify-self:start}
 .btn[disabled]{opacity:.42;cursor:default}
-.btn[aria-pressed=true]{background:var(--btn-gold-bg);border:0;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
+.btn.pl-play[disabled],.btn.pcp-play[disabled],.btn.danger[disabled]{opacity:.55;cursor:default}
+.btn[aria-pressed=true]{background:var(--btn-gold-bg);background-origin:border-box;border:1.5px solid transparent;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
 .iconbtn{width:var(--control-height);height:var(--control-height);display:grid;place-items:center;flex:none;border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:transparent;color:var(--text);cursor:pointer;padding:0}
 .shead2 .iconbtn,.viewhead .iconbtn,.fhead .iconbtn{border-radius:var(--radius-full);border:1.5px solid transparent;background:var(--btn-glass-bg);color:var(--glass-ink);box-shadow:var(--btn-glass-shadow)}
 .linkbtn{justify-self:start;border:0;background:none;padding:var(--space-2) var(--space-3);min-height:var(--control-height);color:var(--text-accent);font-size:var(--text-size-1);font-weight:var(--weight-strong);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
@@ -547,13 +551,13 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .add-circle .ic{width:var(--tf4);height:var(--tf4)}
 .seg2{display:flex;gap:var(--space-2)}
 .seg{flex:1;display:flex;align-items:center;justify-content:center;min-height:var(--tbtn);padding:0 var(--space-3);border-radius:var(--radius-full);background:var(--btn-dark-bg);border:1.5px solid transparent;color:var(--text);font-size:var(--tf2);font-weight:600;text-align:center;line-height:var(--leading-normal);cursor:pointer;font-family:inherit;box-shadow:var(--btn-dark-shadow)}
-.seg.on,.seg[aria-pressed=true]{background:var(--btn-gold-bg);border:0;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
+.seg.on,.seg[aria-pressed=true]{background:var(--btn-gold-bg);background-origin:border-box;border:1.5px solid transparent;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
 .tiles4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2)}
 .tiles3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-2)}
 .tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--space-8);padding:var(--space-4);border-radius:var(--btn-tile-radius);background:var(--btn-dark-bg);border:1.5px solid transparent;color:var(--text);font-family:var(--font-body);font-size:var(--tf1);font-weight:600;line-height:var(--leading-tight);text-align:center;cursor:pointer;min-width:0;box-shadow:var(--btn-dark-shadow)}
 .tile .ic{width:var(--tic);height:var(--tic)}
 .tile .emoji{font-size:var(--tf3);line-height:1}
-.tile[aria-pressed=true]{background:var(--btn-gold-bg);border:0;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
+.tile[aria-pressed=true]{background:var(--btn-gold-bg);background-origin:border-box;border:1.5px solid transparent;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
 .tiles3 .tile{min-height:var(--target-touch);padding:var(--space-5) var(--space-2)}
 .help{font-size:var(--tf1);color:var(--text-muted);margin:0}
 .filtres-btn{display:flex;align-items:center;gap:var(--space-2);width:100%;min-height:var(--tbtn);padding:0;border:0;border-top:var(--border-width) solid var(--border-subtle);border-bottom:var(--border-width) solid var(--border-subtle);background:none;color:var(--text);font-family:inherit;font-size:var(--tf2);font-weight:600;text-align:left;cursor:pointer}
@@ -1667,7 +1671,7 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
 .mode-ic{display:block;width:var(--mode-ic);height:var(--mode-ic)}
 .mode-name{min-width:0;overflow-wrap:anywhere;font-family:var(--font-heading);font-weight:400;font-size:var(--mode-name-phone);line-height:var(--leading-tight);color:inherit}
 .mode-desc{font-size:var(--text-size-1);font-weight:var(--weight-regular);line-height:var(--leading-tight);color:var(--text-muted)}
-.modes .mode-card[aria-pressed="true"]{background:var(--btn-gold-bg);border:0;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
+.modes .mode-card[aria-pressed="true"]{background:var(--btn-gold-bg);background-origin:border-box;border:1.5px solid transparent;color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
 .mode-card[aria-pressed="true"] .mode-badge{background:var(--bg)}
 .mode-card[aria-pressed="true"] .mode-desc{color:color-mix(in srgb,var(--text-on-accent) 78%,transparent)}
 @media(max-width:389px){.modes .mode-card{padding:var(--space-4) var(--space-2)}}
@@ -1687,6 +1691,11 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
 .crow-desc{font-size:var(--tf1);font-weight:var(--weight-regular);line-height:var(--leading-tight);color:var(--text-muted)}
 .crow-mode.on .crow-mic{background:var(--neutral-700)}
 
+/* #72 : boutons à texte multiligne (hauteur auto ou texte qui peut passer à la ligne) :
+   arrondi 24 px au lieu de la pilule, pour que le texte ne frôle pas les bords arrondis */
+.gcard .ask-row .btn,.ask-row.col .btn,.gchoices .btn,.gcard-inline>.btn,.screen .actions .btn,
+.tv .tvjrows>.btn,.tv .tvjfoot .btn.main{border-radius:var(--btn-multiline-radius)}
+
 /* ======================================================================
    #72 : état appuyé des boutons « HD » (sans transition : rien à couper en
    mouvement réduit) : 2 px vers le bas, relief/drop-shadow réduits.
@@ -1699,7 +1708,15 @@ button.g-pill.g-play{cursor:pointer;font-family:var(--font-body)}
 .seg:not(.on):not([aria-pressed=true]):active:not([disabled]),
 .tile:not([aria-pressed=true]):active:not([disabled]),
 .modes .mode-card:not([aria-pressed=true]):active:not([disabled]){transform:translateY(2px);box-shadow:var(--btn-dark-shadow-down)}
-.btn.main:active:not([disabled]),.btn[aria-pressed=true]:active:not([disabled]),
+.btn.main:not(.pl-play):not(.pcp-play):active:not([disabled]),.btn[aria-pressed=true]:active:not([disabled]),
 .seg.on:active:not([disabled]),.seg[aria-pressed=true]:active:not([disabled]),
 .tile[aria-pressed=true]:active:not([disabled]),
 .modes .mode-card[aria-pressed=true]:active:not([disabled]){transform:translateY(2px);box-shadow:var(--btn-gold-shadow-down)}
+
+/* #72 : sur la télé, l'appui (OK) garde l'anneau de focus et l'échelle ×1,05
+   (ombre appuyée + anneau, sans le déplacement vertical) */
+.tv .btn:not(.main):not([aria-pressed=true]):not(.pl-play):not(.pcp-play):not(.danger):not(.gbtn):active:focus{box-shadow:var(--btn-glass-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .btn.main:not(.pl-play):not(.pcp-play):active:focus,.tv .btn[aria-pressed=true]:active:focus{box-shadow:var(--btn-gold-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .fbtn:active:focus,.tv .tgt:active:focus,.tv .grow:active:focus,.tv .setbtn:active:focus,.tv .shead2 .iconbtn:active:focus,.tv .viewhead .iconbtn:active:focus,.tv .fhead .iconbtn:active:focus{box-shadow:var(--btn-glass-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .seg:not(.on):not([aria-pressed=true]):active:focus,.tv .tile:not([aria-pressed=true]):active:focus,.tv .modes .mode-card:not([aria-pressed=true]):active:focus{box-shadow:var(--btn-dark-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .seg.on:active:focus,.tv .seg[aria-pressed=true]:active:focus,.tv .tile[aria-pressed=true]:active:focus,.tv .modes .mode-card[aria-pressed=true]:active:focus{box-shadow:var(--btn-gold-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
