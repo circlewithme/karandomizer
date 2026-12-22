@@ -366,7 +366,7 @@ async function openDefiForClock(page) {
   const party = {
     people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
     round: [], done: [],
-    cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", from: "draw", special: "defi", defi: "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.", defiList: "scene", defiIdx: 4 },
+    cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", linkMine: true, from: "draw", special: "defi", defi: "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.", defiList: "scene", defiIdx: 4 },
     seen: [], source: "cats", pls: [], started: new Date().toISOString(),
     game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [4], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 0 },
   };
@@ -1495,6 +1495,7 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   await page.fill("#e-link", "https://www.youtube.com/watch?v=exemple");
   await page.locator("#e-link").blur();
   await until(async () => (await song("s1")).link === "https://www.youtube.com/watch?v=exemple", 2000, "lien enregistré à la fin de la saisie");
+  check((await song("s1")).linkMine === true, "un lien modifié à la main doit être marqué linkMine");
   // titre vidé : message clair, l'ancien titre est gardé et la fiche ne se ferme pas
   await page.fill("#e-title", "");
   await page.locator("#e-title").blur();
@@ -4237,6 +4238,201 @@ test("Vidéo karaoké obligatoire : clips et lives refusés, 2e recherche pour u
     check(entries.every((e) => (e.list || []).every((v) => /karaok/i.test(v.t || "") || /sing king/i.test(v.c || "")) && !/aaaaaaaaaa1|bbbbbbbbbb2/.test((e.list || []).map((v) => v.id).join(",") + "," + e.pick)), "le cache karaoke-yt2 ne doit contenir aucune vidéo non karaoké : " + JSON.stringify(cache));
     await ctx.close();
   }
+});
+test("Vidéos karaoké (#87) : exemple Good Charlotte — « - Topic », Vocal Guide et Instrumental sans karaoké écartés, secours Funbox/Easy", async ({ base }) => {
+  const GC = [
+    ["xaJ6CAyvntE", "Lifestyles of the Rich and Famous - Good Charlotte | Karaoke Version", "KaraFun Karaoke"],
+    ["3fCPRfpEpn4", "Good Charlotte - Lifestyles of the Rich & Famous (Funbox Karaoke, 2002)", "Funbox Karaoke"],
+    ["t72R3UcNRhY", "Good Charlotte • Lifestyles Of The Rich And Famous (CC Karaoke / Instrumental)", "CC Karaoke"],
+    ["RVapFC82sY4", "Good Charlotte - Lifestyles Of The Rich & Famous (Karaoke Vocal Guide)", "KaraokeOnVEVO"],
+    ["y-jC3H_8Dk4", "Good Charlotte - Lifestyles of the Rich & Famous (Official Video)", "goodcharlotte"],
+    ["mlAFMaSwmFI", "Good Charlotte - Lifestyles of the Rich And Famous (Karaoke Version)", "PARTY TYME KARAOKE CHANNEL"],
+    ["8BvNV6B4G5w", "Good Charlotte - Lifestyles Of The Rich And Famous (Easy Karaoke Version)", "Easy Karaoke"],
+    ["0nLtSshbb24", "Good Charlotte - Lifestyles of the Rich & Famous | Instrumental | FinalStem Instrumental", "FinalStem Instrumental"],
+    ["l-nxwC5O2VQ", "Lifestyles of the Rich & Famous (In the Style of Good Charlotte) (Karaoke Version)", "Ameritz Countdown Karaoke - Topic"],
+    ["XI7ys-qATbY", "Lifestyles Of The Rich & Famous (karaoke-Version) As Made Famous By: Good Charlotte", "Studio Group - Topic"],
+    ["nYKoKt1YAhU", "Lifestyles of the Rich And Famous (Made Popular By Good Charlotte) [Instrumental Version]", "PARTY TYME KARAOKE CHANNEL"],
+  ];
+  const core = async (notEmbeddable) => {
+    const searches = [];
+    const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        const map = Object.fromEntries(GC.map(([id, t, c]) => [id, { id, snippet: { title: t, channelTitle: c }, status: { embeddable: !notEmbeddable.includes(id), privacyStatus: "public" }, contentDetails: {} }]));
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => map[id]).filter(Boolean) }) });
+        return;
+      }
+      searches.push(u.searchParams.get("q") || "");
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: GC.map(([id, t, c]) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } })) }) });
+    });
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page, searches };
+  };
+  // (a) KaraFun non intégrable : la version PARTY TYME est choisie, avant Funbox/Easy (instrumental en dernier)
+  {
+    const { ctx, page, searches } = await core(["xaJ6CAyvntE"]);
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "Karaoke Version de PARTY TYME choisie");
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = Object.values(cache)[0] || {};
+    check(searches.length === 1, "une seule recherche attendue (des karaokés lisibles existent) : " + searches.length);
+    check(e.pick === "mlAFMaSwmFI" && Array.isArray(e.list) && e.list.length === 4 && e.list[0].id === "mlAFMaSwmFI", "choix et ordre attendus (PARTY TYME en tête, 4 karaokés) : " + JSON.stringify(e));
+    check(!/l-nxwC5O2VQ|XI7ys-qATbY|nYKoKt1YAhU|y-jC3H_8Dk4|RVapFC82sY4|0nLtSshbb24/.test(JSON.stringify(e.list) + "," + e.pick), "aucune vidéo Topic / Vocal Guide / Instrumental sans karaoké / clip ne doit rester : " + JSON.stringify(e));
+    check((e.list || []).every((v) => /karaok/i.test(v.t || "")) && !/- Topic$/i.test((e.list || []).map((v) => v.c || "").join("|")), "la liste ne doit contenir que des vrais karaokés : " + JSON.stringify(e.list));
+    check(e.list && e.list[e.list.length - 1].id === "t72R3UcNRhY", "« (CC Karaoke / Instrumental) » doit passer après les autres karaokés : " + JSON.stringify((e.list || []).map((v) => v.id)));
+    await ctx.close();
+  }
+  // (b) PARTY TYME aussi non intégrable : Funbox ou Easy Karaoke, jamais une vidéo « - Topic »
+  {
+    const { ctx, page } = await core(["xaJ6CAyvntE", "mlAFMaSwmFI"]);
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /3fCPRfpEpn4|8BvNV6B4G5w/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "Funbox ou Easy Karaoke choisie");
+    const src = (await page.locator("#player iframe").getAttribute("src")) || "";
+    check(/3fCPRfpEpn4|8BvNV6B4G5w/.test(src) && !/l-nxwC5O2VQ|XI7ys-qATbY|t72R3UcNRhY/.test(src), "Funbox ou Easy Karaoke attendue, jamais Topic ni l'instrumental seul : " + src);
+    await ctx.close();
+  }
+});
+test("Vidéos karaoké (#87) : lien d'une chanson non choisi vérifié (clip ignoré, karaoké joué), linkMine respecté, résultat gardé", async ({ base }) => {
+  const CLIP = "y-jC3H_8Dk4";
+  const KARA = { id: "mlAFMaSwmFI", snippet: { title: "Good Charlotte - Lifestyles of the Rich And Famous (Karaoke Version)", channelTitle: "PARTY TYME KARAOKE CHANNEL" }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} };
+  const CLIPV = { id: CLIP, snippet: { title: "Good Charlotte - Lifestyles of the Rich & Famous (Official Video)", channelTitle: "goodcharlotte" }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} };
+  const open = async (link, extra, options) => {
+    const seed = { s1: { ...SEED.s1, link, ...(extra || {}) } };
+    const st = { searches: [], videoCalls: [], linkChecks: 0, videoError: !!(options && options.videoError) };
+    const { ctx, page } = await newPhone(base, seed, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        st.videoCalls.push({ ids, part: u.searchParams.get("part") || "" });
+        if (ids.includes(CLIP)) st.linkChecks++;
+        if (st.videoError) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "Quota exceeded", errors: [{ reason: "quotaExceeded" }] } }) });
+        const items = [];
+        if (ids.includes(CLIP)) items.push(CLIPV);
+        if (ids.includes(KARA.id)) items.push(KARA);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items }) });
+        return;
+      }
+      st.searches.push(u.searchParams.get("q") || "");
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ id: { videoId: KARA.id }, snippet: KARA.snippet }] }) });
+    });
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page, st };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  // (a) lien vers le clip sans linkMine : vérifié, ignoré, recherche lancée, karaoké joué ; résultat gardé au 2e essai
+  {
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP);
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 8000, "karaoké joué après vérification du clip");
+    check(st.linkChecks === 1 && st.videoCalls.some((v) => v.ids.includes(CLIP) && /snippet/.test(v.part)), "la vidéo du lien doit être vérifiée avec snippet : " + JSON.stringify(st.videoCalls));
+    check(st.searches.length === 1, "la recherche normale doit remplacer le lien non karaoké : " + st.searches.length);
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = Object.values(cache)[0] || {};
+    check(e.vc && e.vc.id === CLIP && e.vc.ok === false, "le refus du lien doit être gardé dans karaoke-yt2 : " + JSON.stringify(cache));
+    await closePlayerByEscape(page);
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 5000, "karaoké gardé relu");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 1 && st.searches.length === 1, "rouvrir la chanson ne doit ni revérifier ni relancer la recherche : " + JSON.stringify({ v: st.linkChecks, s: st.searches.length }));
+    await ctx.close();
+  }
+  // (b) linkMine:true : le lien choisi est joué tel quel, sans vérification
+  {
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP, { linkMine: true });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && new RegExp(CLIP).test((await srcOf(page)) || ""), 5000, "lien choisi à la main joué");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 0 && !st.videoCalls.some((v) => v.ids.includes(CLIP)), "un lien choisi à la main ne doit pas être vérifié : " + JSON.stringify(st.videoCalls));
+    await ctx.close();
+  }
+  // (c) /videos en erreur (quota) : on joue le lien comme avant, sans bloquer
+  {
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP, null, { videoError: true });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && new RegExp(CLIP).test((await srcOf(page)) || ""), 5000, "lien joué malgré l'échec de /videos");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 1 && !/quota/i.test(await page.locator("#pl-msg").innerText()), "échec de /videos : le lien doit être joué sans message de quota");
+    await ctx.close();
+  }
+});
+test("Vidéos karaoké (#87) : anciennes entrées de karaoke-yt2 refiltrées (pick Topic remplacé, choix à la main gardé, liste vide = recherche)", async ({ base }) => {
+  const T = "Lifestyles of the Rich & Famous (In the Style of Good Charlotte) (Karaoke Version)";
+  const F = { id: "3fCPRfpEpn4", t: "Good Charlotte - Lifestyles of the Rich & Famous (Funbox Karaoke, 2002)", c: "Funbox Karaoke" };
+  const TOPIC = { id: "l-nxwC5O2VQ", t: T, c: "Ameritz Countdown Karaoke - Topic" };
+  const CLIP = { id: "y-jC3H_8Dk4", t: "Good Charlotte - Lifestyles of the Rich & Famous (Official Video)", c: "goodcharlotte" };
+  const run = async (entry) => {
+    const st = { searches: 0 };
+    const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ytKey: "cle-test" });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => ({ id, snippet: { title: id === "mlAFMaSwmFI" ? "Lifestyles of the Rich & Famous (Karaoke Version)" : T, channelTitle: id === "mlAFMaSwmFI" ? "PARTY TYME KARAOKE CHANNEL" : "Funbox Karaoke" }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} })) }) });
+        return;
+      }
+      st.searches++;
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ id: { videoId: "mlAFMaSwmFI" }, snippet: { title: "Lifestyles of the Rich & Famous (Karaoke Version)", channelTitle: "PARTY TYME KARAOKE CHANNEL" } }] }) });
+    });
+    await page.evaluate((e) => localStorage.setItem("karaoke-yt2", JSON.stringify({ "dancing queen|abba": e })), entry);
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page, st };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  // (a) pick = vidéo Topic, liste contient encore Funbox : Funbox prise, aucune recherche
+  {
+    const { ctx, page, st } = await run({ at: Date.now(), pick: TOPIC.id, list: [TOPIC, F] });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /3fCPRfpEpn4/.test((await srcOf(page)) || ""), 5000, "Funbox choisie à la place de la vidéo Topic");
+    await page.waitForTimeout(300);
+    check(st.searches === 0, "une entrée refiltrée non vide ne doit pas relancer de recherche : " + st.searches);
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = cache["dancing queen|abba"] || {};
+    check(e.r === 2 && e.pick === "3fCPRfpEpn4" && e.mine !== true && (e.list || []).every((v) => v.id === "3fCPRfpEpn4"), "cache refiltré inattendu : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // (b) choix à la main (mine:true) sur la vidéo Topic : gardé tel quel
+  {
+    const { ctx, page, st } = await run({ at: Date.now(), pick: TOPIC.id, list: [TOPIC, F], mine: true });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /l-nxwC5O2VQ/.test((await srcOf(page)) || ""), 5000, "choix à la main gardé");
+    await page.waitForTimeout(300);
+    check(st.searches === 0, "un choix à la main ne doit pas relancer de recherche : " + st.searches);
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = cache["dancing queen|abba"] || {};
+    check(e.r === 2 && e.pick === "l-nxwC5O2VQ" && e.mine === true && (e.list || []).every((v) => v.id !== "l-nxwC5O2VQ"), "cache avec choix à la main inattendu : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // (c) liste vide après refiltrage (clip + instrumental sans karaoké seuls) : recherche relancée
+  {
+    const { ctx, page, st } = await run({ at: Date.now(), pick: CLIP.id, list: [CLIP, { id: "nYKoKt1YAhU", t: "Lifestyles (Made Popular By Good Charlotte) [Instrumental Version]", c: "PARTY TYME KARAOKE CHANNEL" }] });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 5000, "recherche relancée quand la liste refiltrée est vide");
+    check(st.searches === 1, "une recherche attendue quand la liste refiltrée devient vide : " + st.searches);
+    await ctx.close();
+  }
+});
+test("Sauvegarde : le champ linkMine (lien choisi à la main) est gardé", async ({ base }) => {
+  const seed = { ...SEED, s1: { ...SEED.s1, link: "https://www.youtube.com/watch?v=aaaaaaaaaa1", linkMine: true } };
+  const { ctx, page } = await newPhone(base, seed);
+  await openProfSec(page, "sauvegarde");
+  const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
+  const a = JSON.parse(fs.readFileSync(await d.path(), "utf8"));
+  check(a.songs.find((s) => s.title === "Dancing Queen").linkMine === true, "linkMine absent de la sauvegarde");
+  await page.evaluate(() => localStorage.setItem("karaoke-songs", "{}"));
+  await page.reload();
+  await openProfSec(page, "importer");
+  await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
+  await page.waitForSelector(".ask");
+  await page.click('.ask [data-ask="1"]');
+  await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration des 6 chansons");
+  check(Object.values(await songsOf(page)).find((s) => s.title === "Dancing Queen").linkMine === true, "linkMine perdu à la restauration");
+  await ctx.close();
 });
 test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
