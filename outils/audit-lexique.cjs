@@ -48,8 +48,8 @@ const RULES = [
   { name: "Import (au lieu d'Importer)", re: /^import$/i },
   { name: "export / backup", re: /\b(export|backup)\b/i },
   { name: "Mode expert", re: /mode expert/i },
-  // « non trouvée » / « indisponible » interdits pour l'état « Sans karaoké » ; admis pour l'extrait audio ou les idées indisponibles
-  { name: "non trouvée / indisponible (état Sans karaoké)", re: /\b(non trouvée|indisponible)\b/i, allow: (s) => /extrait|idées|connexion|itunes|reclass|ambiance/i.test(s.text + " " + s.where) && s.text.length > 24 },
+  // « non trouvée » / « indisponible » interdits pour l'état « Exclure du tirage / Hors tirage » ; admis pour l'extrait audio ou les idées indisponibles
+  { name: "non trouvée / indisponible (état Exclure du tirage / Hors tirage)", re: /\b(non trouvée|indisponible)\b/i, allow: (s) => /extrait|idées|connexion|itunes|reclass|ambiance/i.test(s.text + " " + s.where) && s.text.length > 24 },
   // tutoiement (DESIGN.md, Ton) : pas de vouvoiement
   // Exception explicite : le libellé « Idées pour vous » est le nom retenu par le tableau « Lexique du projet » (DESIGN.md).
   { name: "vouvoiement (vous / votre / vos)", re: /\b(vous|votre|vos)\b|\bvoulez-vous\b/i, allow: (s) => /idées pour vous/i.test(s.text) && s.text.replace(/idées pour vous/gi, "").trim() === "" },
