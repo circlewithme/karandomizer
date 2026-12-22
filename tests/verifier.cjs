@@ -2859,6 +2859,43 @@ test("Jeu : règle « pas deux spéciales d'affilée » en Show, désactivable ;
   }
 });
 
+test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans animation", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await addGuests(page, ["Léa"]);
+  await page.addInitScript(() => {
+    const active = new Set();
+    window.podiumAudio = { plays: [], active };
+    HTMLMediaElement.prototype.play = function () {
+      window.podiumAudio.plays.push(this.src);
+      active.add(this);
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () { active.delete(this); };
+  });
+  await page.reload();
+  await openSettings(page);
+  await page.click("#sheet-box [data-pend]");
+  await page.click('.ask [data-ask="1"]');
+  await page.waitForSelector("#gpodium.pod-playing");
+  const next = page.locator("#gpodium [data-gpnew]");
+  const sound = page.locator("#gpodium .pod-sound");
+  check(await next.isHidden(), "Nouvelle soirée doit rester caché pendant la cérémonie");
+  await sound.click();
+  check(await sound.getAttribute("aria-label") === "Remettre le son" && await page.evaluate(() => localStorage.getItem("karaoke-son") === "0"), "son coupé mémorisé");
+  await sound.click();
+  check(await next.isHidden() && await page.evaluate(() => localStorage.getItem("karaoke-son") === "1"), "remettre le son ne doit pas passer le podium");
+  await until(() => page.evaluate(() => podiumAudio.plays.some(s => s.endsWith("/sons/tambour.mp3")) && podiumAudio.active.size === 1), 9000, "roulement du podium à deux");
+  await page.click("#gpodium .pod-title");
+  check(await next.isVisible() && await next.evaluate(b => b === document.activeElement), "un clic affiche et focalise Nouvelle soirée sans l'activer");
+  check(await page.evaluate(() => podiumAudio.active.size === 0), "le clic doit couper le tambour");
+  await page.keyboard.press("Escape");
+  check(await next.isVisible(), "Échap ne ferme pas le podium");
+  await page.reload();
+  await next.waitFor({ state: "visible", timeout: 3000 });
+  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans animation ni son");
+  await ctx.close();
+});
+
 test("Jeu : Terminer la soirée — podium avec bonus courage, puis tout repart à zéro", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await addGuests(page, ["Léa", "Tom"]);

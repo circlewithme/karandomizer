@@ -82,7 +82,7 @@ function ytUrl(s){return s.link&&/^https:\/\//.test(s.link)?s.link:'https://www.
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.12.22';
+const APP_VERSION='2026.12.22-2';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -2799,7 +2799,7 @@ function partyScreen(sc){
   const c=party.cur,p=c&&party.people.find(x=>x.id===c.p),many=party.people.length>1,pl=plSource();
   if(!c||!p){
     // relance après rechargement avec le podium ouvert : on rouvre le podium (les points ne sont pas modifiés)
-    if(gameOn()&&(party.game.mode||'show')!=='tranquille'&&party.game.podiumShown&&!$('#gpodium'))showPodium(gameScores()||[]);
+    if(gameOn()&&(party.game.mode||'show')!=='tranquille'&&party.game.podiumShown&&!$('#gpodium'))showPodium(gameScores()||[],{instant:true});
     const n=poolFor(many?party.people[1]:party.people[0]).length,tv=document.documentElement.classList.contains('tv');
     if(party.source==='pl'&&!plIds().length){setScreen(sc,'screen idle','<p class="lab">Playlists</p><h2>Choisis tes playlists</h2><p class="empty'+(tv?' tv-line':'')+'">'+(tv?'Choisis une ou plusieurs playlists Deezer.':'Une ou plusieurs playlists Deezer : leurs chansons sont mises en commun.')+'</p><div class="actions"><button class="btn main" type="button" data-psheet="songs">Choisir des playlists</button></div>');return}
     if(!many&&!pl&&!all().length){setScreen(sc,'screen idle','<h2>'+(tv?'Rien à chanter pour l\'instant':'Rien à chanter… pour l\'instant')+'</h2><p class="empty'+(tv?' tv-line':'')+'">'+(tv?'Ajoute des chansons ou choisis une playlist Deezer.':'Ajoute quelques titres, importe ta sauvegarde, ou tire dans une playlist Deezer.')+'</p><div class="actions"><button class="btn main" type="button" data-go="catalogue">Ajouter des chansons</button><button class="btn" type="button" data-pplay>Une playlist Deezer</button></div>');return}
@@ -3185,38 +3185,172 @@ async function startDrawVideo(){
   openPlayer(c,true);
 }
 /* écran PODIUM (#33) : marches, couronne, confettis statiques ; « Nouvelle soirée » remet tout à zéro */
-var podiumAsk=null;
+var podiumAsk=null,disposePodium=null;
+function podRepeat(n,draw){return Array.from({length:n},(_,i)=>draw(i)).join('')}
 function podiumColHTML(r,pos){
   if(!r)return '';
-  const step='<div class="step s'+pos+'"><span class="step-medal">'+pos+'</span></div>';
-  return '<div class="pod-col p'+pos+'"><span class="pod-av">'+avatarHTML(personOf(r.p),'av')+(pos===1?'<svg class="ic pod-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="step-name">'+esc(whoName(r.p))+'</div><div class="step-pts">'+r.pts+'</div>'+(pos===1?'<div class="bulbs sm">'+step+'</div>':step)+'</div>';
+  const first=pos===1,n=first?48:pos===2?38:14;
+  const rays=podRepeat(n,i=>`<i class="${!first&&(pos===3||i%4===0)?'pod-star':''}" style="--angle:${first?i*360/n:-112+i*224/(n-1)}deg;--length:${5+i*11%13}%"></i>`);
+  const gold=first?`<div class="pod-lights">${podRepeat(28,i=>`<i class="bulb" style="--i:${i}"></i>`)}</div>
+    <svg class="pod-crown" viewBox="0 0 100 68"><path fill="var(--podium-gold)" d="M5 13L30 28 50 4 70 28 95 13 83 63H17Z"/><path fill="currentColor" d="M5 13L30 28 50 4 70 28 95 13 80 50H20Z"/><path d="M20 59H80" stroke="currentColor" stroke-width="8" stroke-linecap="round"/><g fill="var(--podium-light)"><circle cx="7" cy="13" r="6"/><circle cx="50" cy="7" r="6"/><circle cx="93" cy="13" r="6"/></g><path fill="var(--brand)" d="M50 23l8 10-8 10-8-10Z"/></svg>
+    <svg class="pod-arm" viewBox="0 0 100 200"><circle cx="77" cy="25" r="21" fill="var(--bg)" stroke="currentColor" stroke-width="4"/><path stroke="var(--bg)" stroke-width="15" fill="none" d="M77 25V112L30 165"/><path stroke="var(--text)" stroke-width="8" fill="none" d="M77 25V112L30 165"/><circle cx="77" cy="25" r="10" fill="currentColor"/><path stroke="var(--bg)" stroke-width="28" d="M38 155L12 184"/><path stroke="var(--podium-pink)" stroke-width="19" d="M38 155L12 184"/></svg>`:'';
+  return `<div class="pod-col p${pos}">
+    <div class="pod-av${first?' bulbs':''}">
+      <div class="pod-rays" aria-hidden="true">${rays}</div><div class="pod-record"></div>${avatarHTML(personOf(r.p))}${gold}
+      <div class="step s${pos}"><span class="step-medal">${pos}</span></div>
+    </div>
+    <div class="step-name">${esc(whoName(r.p))}</div>
+    <div class="pod-score"><span class="step-pts">${r.pts}</span> pts</div>
+  </div>`;
 }
 function podiumHTML(rows){
-  const top=rows.slice(0,3),more=rows.slice(3);
-  const colFor=pos=>top[pos-1]||null;
-  const order=[colFor(2),colFor(1),colFor(3)].filter(Boolean).map(r=>podiumColHTML(r,rows.indexOf(r)+1)).join('');
+  const order=[2,1,3].map(pos=>podiumColHTML(rows[pos-1],pos)).join(''),more=rows.slice(3);
   const moreHTML=more.length?'<ol class="pod-more">'+more.map((r,i)=>'<li><span class="pz-pos">'+(i+4)+'e</span>'+avatarHTML(personOf(r.p),'av32')+'<span class="pz-name">'+esc(whoName(r.p))+'</span><span class="pz-pts">'+r.pts+'</span></li>').join('')+'</ol>':'';
-  return PARTY_CONFETTI+'<div class="pod-center"><h2 class="pod-title">PODIUM</h2><div class="pod-row">'+order+'</div>'+moreHTML+'</div><button class="btn main" type="button" data-gpnew>Nouvelle soirée</button>';
+  const tv=isTvUi();
+  return `<div class="podium${rows.length===2?' pod-duo':''}${more.length?' pod-long':''}">
+    <div class="pod-decor" aria-hidden="true">
+      <div class="pod-shade"></div><div class="pod-beam"></div><div class="pod-beam right"></div>
+      <div class="pod-eq">${podRepeat(tv?24:90,i=>`<i style="height:${12+Math.sin(i*.35)**2*44+(i*23%37)}%"></i>`)}</div>
+      <div class="pod-notes">${podRepeat(2,j=>podRepeat(9,i=>`<i data-note="${i%5===0?'♫':i%4===0?'♪':'✦'}" style="${j?'right':'left'}:${3+i*11%25}%;top:${14+(i*37+j*11)%24}%;rotate:${i*41%54-27}deg"></i>`))}</div>
+      <div class="pod-flash"></div>${podRepeat(tv?36:125,()=>'<i class="confetti"></i>')}
+    </div>
+    <h2 class="pod-title" id="pod-title">PODIUM</h2>
+    <div class="pod-question" aria-hidden="true"></div>
+    <div class="pod-row">${order}</div>${moreHTML}
+    <button class="btn main" type="button" data-gpnew>Nouvelle soirée</button>
+    <button class="pod-sound" type="button"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 9H7L12 5V19L7 15H3Z"/><path class="waves" d="M16 8Q20 12 16 16M19 5Q26 12 19 19"/><path class="mute" d="M16 9L22 15M16 15L22 9"/></svg></button>
+  </div>`;
 }
-function placePodBulbs(root){
-  root.querySelectorAll('.bulbs').forEach(b=>{
-    const inner=b.firstElementChild;if(!inner)return;
-    const pad=parseFloat(getComputedStyle(b).paddingLeft)||24;
-    const W=inner.offsetWidth+pad,H=inner.offsetHeight+pad;
-    b.insertAdjacentHTML('beforeend',bulbsRing(W,H,12,pad/2));
+// Les cadres de départ sont calculés depuis les places finales, sans déplacer la grille.
+function animatePodium(d,tracks,finish){
+  const find=s=>d.querySelector(s),third=find('.p3'),drum=third?12000:6500,reveal=drum+5000;
+  const animations=[],scores=[],start=performance.now();
+  function animate(el,frames,duration,delay,fill='backwards',easing='ease-in-out'){
+    animations.push(el.animate(frames,{duration,delay,fill,easing}));
+  }
+  function count(col,delay){
+    const el=col.querySelector('.step-pts');
+    scores.push({el,value:Number(el.textContent),delay});
+  }
+  function present(col,delay,length){
+    const r=col.getBoundingClientRect(),portrait=d.clientWidth<d.clientHeight;
+    const scale=Math.min(d.clientWidth*.93/r.width,d.clientHeight*(portrait ? .395 : .59)/r.height);
+    const x=d.clientWidth/2-r.left-r.width/2,y=d.offsetTop+d.clientHeight*(portrait ? .437 : .54)-r.top-r.height/2;
+    const pos=s=>`translate(${x}px,${y}px) scale(${scale*s})`;
+    animate(col,[{opacity:0,transform:pos(.52)},{opacity:1,transform:pos(1.05),offset:.19},
+      {transform:pos(1),offset:.27},{transform:pos(1),offset:1-1450/length},{transform:'translate(0,0) scale(1)'}],length,delay);
+    animate(col.querySelector('.pod-av'),[{rotate:'-55deg'},{rotate:'0deg'}],1320,delay);
+    animate(col.querySelector('.pod-rays'),[{opacity:0,scale:.4},{opacity:1,scale:1,offset:.21},
+      {opacity:.88,scale:1.04,offset:.84},{opacity:0,scale:1.15}],length-1450,delay+150,'none');
+    count(col,delay+(col===third?680:800));
+  }
+  if(third){
+    present(third,0,5500);
+    animate(third,[{opacity:1},{opacity:.26,offset:.1},{opacity:.26,offset:.84},{opacity:1}],6500,5500,'none');
+  }
+  present(find('.p2'),drum-6500,6500);
+  const suspense=(el,frames)=>animate(el,frames,5000,drum,'none','linear');
+  suspense(find('.pod-shade'),[{opacity:0},{opacity:.82,offset:.18},{opacity:.94,offset:.99},{opacity:0}]);
+  d.querySelectorAll('.pod-beam').forEach((el,i)=>suspense(el,[20,47,-6,39,7,50,5,42,22].map(deg=>({rotate:`${(i?1:-1)*deg}deg` }))));
+  const beats=Array.from({length:31},(_,i)=>({offset:1-(1-i/30)**1.65,scale:i%2?1.13:.8,opacity:i===0?0:i%2?1:.66}));
+  suspense(find('.pod-question'),beats);
+  suspense(find('.pod-eq'),[{opacity:.25},{opacity:.85},{opacity:1}]);
+  d.querySelectorAll('.pod-eq i').forEach((el,i)=>suspense(el,beats.map(({offset},k)=>({offset,scale:`1 ${.25+((i*37+k*17)%23)/12}`}))));
+  animate(find('.p1'),[{opacity:0,transform:'scale(.25)'},{opacity:1,transform:'scale(1.1)',offset:.7},{transform:'scale(1)'}],1350,reveal);
+  animate(find('.pod-flash'),[{opacity:0},{opacity:.75,offset:.14},{opacity:0}],860,reveal-120,'none','ease-out');
+  animate(find('.pod-crown'),[{opacity:0,translate:'0 -55vh',rotate:'-35deg'},{opacity:1,translate:'0 0',offset:.72},
+    {translate:'0 -22%',offset:.88},{translate:'0 0'}],1400,reveal+520);
+  animate(find('.p1 .step-name'),[{clipPath:'inset(0 50%)'},{clipPath:'inset(0 0%)'}],1420,reveal+1030);
+  animate(find('.p1 .pod-score'),[{opacity:0},{opacity:1}],590,reveal+1670);
+  count(find('.p1'),reveal+1820);
+  d.querySelectorAll('.confetti').forEach((el,i)=>{
+    const x=(i%2?1:-1)*(20+i*19%45),y=18+i*13%36;
+    animate(el,[{opacity:0,transform:'none'},{opacity:1,transform:`translate(${x*.65}vw,-${y}vh) rotate(195deg)`,offset:.3},
+      {opacity:1,transform:`translate(${x*.92}vw,5vh) rotateX(370deg) rotate(405deg)`,offset:.66},
+      {opacity:0,transform:`translate(${x}vw,63vh) rotateX(720deg) rotate(665deg)`}],3300+i*19%980,reveal+360+i%9*32,'none','linear');
   });
+  let frame,next=0;
+  function tick(now){
+    const t=now-start;
+    if(t>=reveal+5000){finish();return}
+    // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan.
+    if(next===0&&t>=reveal)next=1;
+    if(next<2&&t>=(next?reveal:drum))tracks[next++].play().catch(()=>{});
+    for(const {el,value,delay} of scores){
+      const progress=Math.min(1,Math.max(0,(t-delay)/2480));
+      const text=String(Math.floor(value*(1-(1-progress)**2)));
+      if(el.textContent!==text)el.textContent=text;
+    }
+    frame=requestAnimationFrame(tick);
+  }
+  frame=requestAnimationFrame(tick);
+  return ()=>{
+    cancelAnimationFrame(frame);
+    animations.forEach(a=>a.cancel());
+    scores.forEach(({el,value})=>el.textContent=value);
+  };
 }
-function closePodium(){const g=$('#gpodium');if(g)g.remove();if(podiumAsk&&askNo===podiumAsk)askNo=null}
-function showPodium(rows){
+function closePodium(){
+  if(disposePodium){disposePodium();disposePodium=null}
+  if(askNo===podiumAsk)askNo=null;
+  podiumAsk=null;
+}
+function showPodium(rows,{instant=false}={}){
   closePodium();
   if(party&&party.game){party.game.podiumShown=true;partySave()}
   const d=document.createElement('div');d.id='gpodium';d.className='ask gpodium';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
-  d.innerHTML='<div class="podium">'+podiumHTML(rows)+'</div>';
+  d.tabIndex=-1;d.setAttribute('aria-labelledby','pod-title');d.innerHTML=podiumHTML(rows);
   document.body.appendChild(d);
-  placePodBulbs(d);
   podiumAsk=()=>{};askNo=podiumAsk; // Retour ne ferme pas le podium : seul « Nouvelle soirée » remet la soirée à zéro
-  d.addEventListener('click',e=>{if(e.target.closest('[data-gpnew]')){if(askNo===podiumAsk)askNo=null;partyReset()}});
-  const b=d.querySelector('[data-gpnew]');if(b)try{b.focus({preventScroll:true})}catch(e){}
+  const sound=d.querySelector('.pod-sound'),button=d.querySelector('[data-gpnew]'),more=d.querySelector('.pod-more');
+  const playing=!instant&&!prefersReduced()&&rows.length>=2;
+  const tracks=playing?['tambour','victoire'].map(name=>new Audio('sons/'+name+'.mp3')):[];
+  let muted=false,stop=null;
+  try{muted=localStorage.getItem('karaoke-son')==='0'}catch(e){}
+  function volume(){
+    sound.setAttribute('aria-label',muted?'Remettre le son':'Couper le son');
+    sound.classList.toggle('muted',muted);
+    tracks.forEach(a=>{a.volume=.42;a.muted=muted});
+  }
+  function halt(){
+    if(stop){stop();stop=null}
+    tracks.forEach(a=>a.pause());
+  }
+  function finish(){
+    halt();d.classList.remove('pod-playing');
+    button.focus({preventScroll:true});
+  }
+  d.addEventListener('click',e=>{
+    if(e.target.closest('.pod-sound')){
+      muted=!muted;volume();
+      try{localStorage.setItem('karaoke-son',muted?'0':'1')}catch(err){}
+      if(stop)d.focus({preventScroll:true});
+    }else if(stop)finish();
+    else if(e.target.closest('[data-gpnew]'))partyReset();
+  });
+  function key(e){
+    const remote=e.keyCode===23||e.key==='OK'||e.key==='Select';
+    const ok=remote||e.key==='Enter'||e.key===' '||e.key==='Spacebar';
+    if(ok&&(stop||e.repeat)){
+      e.preventDefault();e.stopPropagation();
+      if(!e.repeat&&stop){if(e.target===sound)sound.click();else finish()}
+    }else if(remote){
+      e.preventDefault();e.stopPropagation();
+      if(e.target===sound||e.target===button)e.target.click();
+    }else if(e.key==='Escape'){e.preventDefault();e.stopPropagation()}
+    else if(e.key==='Tab'||(isTvUi()&&e.key.startsWith('Arrow'))){
+      e.preventDefault();e.stopPropagation();
+      if(more&&!stop&&e.key==='ArrowDown'&&more.scrollTop+more.clientHeight<more.scrollHeight){more.scrollTop+=more.clientHeight;return}
+      if(more&&!stop&&e.key==='ArrowUp'&&more.scrollTop>0){more.scrollTop-=more.clientHeight;return}
+      (document.activeElement===sound?(stop?d:button):sound).focus({preventScroll:true});
+    }
+  }
+  document.addEventListener('keydown',key,true);
+  disposePodium=()=>{halt();document.removeEventListener('keydown',key,true);d.remove()};
+  volume();
+  if(!playing){finish();return}
+  d.classList.add('pod-playing');d.focus({preventScroll:true});
+  stop=animatePodium(d,tracks,finish);
 }
 function finishSoiree(){
   clearTimeout(gBtTimer);gBtTimer=null;
