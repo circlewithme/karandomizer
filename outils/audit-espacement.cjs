@@ -72,12 +72,12 @@ const SEED = {
   s5: { title: "Hallelujah", artist: "Leonard Cohen", year: 1984, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-05" },
   s6: { title: "Ne me quitte pas", artist: "Jacques Brel", year: 1959, style: "Variété française", diff: 3, lang: "fr", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", fav: true, sung: 2, added: "2026-01-06" },
 };
-const PROFILE = { pseudo: "Alex", cle: "alex", avatar: "micro", fond: "magenta", photo: "" };
+const PROFILE = { pseudo: "Alex", cle: "alex", avatar: "renard", fond: "magenta", photo: "" };
 const PEOPLE = [
   { id: "me", kind: "me", name: "Alex" },
   { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" },
-  { id: "g2", kind: "guest", name: "Karim", avatar: "guitare", fond: "orange" },
-  { id: "g3", kind: "guest", name: "Tom", avatar: "disco", fond: "violet" },
+  { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" },
+  { id: "g3", kind: "guest", name: "Tom", avatar: "chouette", fond: "violet" },
 ];
 const SCORES = { me: 50, g1: 85, g2: 60, g3: 30 };
 const JOKERS = { me: ["autre", "choix"], g1: ["bouclier", "autre"], g2: ["autre"], g3: ["autre"] };
