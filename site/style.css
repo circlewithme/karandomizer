@@ -769,7 +769,10 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
   html:not(.tv) main>.wrap:has(.disco-home){width:100%}
   html:not(.tv) #v-tirage:not([hidden]){flex:1 0 auto;display:flex;flex-direction:column;min-height:0}
   html:not(.tv) #v-tirage .tirage{flex:1 0 auto;min-height:0}
-  html:not(.tv) .tirage.has-rank .disco-home{max-width:clamp(224px,calc(100dvh - 520px),300px)}
+  /* #76 : avec le classement de la soirée, l'accueil tient dans 100dvh (bouton « Réglages du tirage » au-dessus des onglets) */
+  html:not(.tv) .tirage.has-rank .disco-home{max-width:calc(clamp(224px,calc(100dvh - 520px),300px) * .8)}
+  html:not(.tv) .tirage.has-rank .rank-title{font-size:var(--text-pc-2);margin:0 0 var(--space-1)}
+  html:not(.tv) .tirage.has-rank .rk-jk{display:none}
 }
 
 /* ===== Télé (essai sur vraie télé) : titres d'accueil sur une ligne, texte courant ≤ 28 px ===== */
