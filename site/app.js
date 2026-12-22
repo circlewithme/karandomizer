@@ -4028,8 +4028,8 @@ $('#novideo').addEventListener('click',e=>{
   if(e.target.closest('[data-nvother]')){
     closeNoVideo();
     if(yt){
-      const y=yt;y.list=null;y.skip=[];y.v2=false;y.busy=false;y.msg='';
-      const c=ytCacheFix(ytCache[y.key]||{});delete c.list;delete c.pick;delete c.v2;delete c.mine;c.skip=[];c.r=2;ytCache[y.key]=c;ytSave();
+      const y=yt,oldSkip=ytSkip20(y.skip||[]);y.list=null;y.skip=[];y.v2=false;y.busy=false;y.msg='';y.vid='';
+      const c=ytCacheFix(ytCache[y.key]||{});const oldPick=c.pick;delete c.list;delete c.v2;delete c.mine;if(oldSkip.includes(oldPick))delete c.pick;c.skip=[];c.r=2;ytCache[y.key]=c;ytSave();
       if(ytKey())ytFind();
       else{renderPlayer();ytNoVideo(y)} // sans clé : rien à rechercher, la fenêtre revient
     }
@@ -4045,7 +4045,8 @@ document.addEventListener('keydown',e=>{const m=$('#novideo');if(e.key==='Escape
    Lecteur intégré (youtube-nocookie, sans clé). La vidéo d'une chanson : le lien retenu (song.link),
    sinon celle trouvée par la recherche YouTube (seulement si YOUTUBE_KEY est remplie : clé gratuite,
    environ 100 recherches par jour), mémorisée sur cet appareil dans karaoke-yt2 pour ne pas rechercher deux fois.
-   Sans clé : la vidéo vient du lien de la chanson (modifiable dans sa fiche) ; « Autre vidéo » prend la suivante de la liste. */
+   Avec la clé : un lien non choisi à la main est vérifié, puis la liste karaoké sert à « Autre vidéo » et saute une
+   vidéo illisible (onError). Sans clé : seule la vidéo du lien de la chanson (modifiable dans sa fiche) est lue. */
 const YOUTUBE_KEY='AIzaSyD4guLFgb45GiQD7PrR4m2QFlfSFu7Tygs'; // clé « YouTube Data API v3 » (publique, limitée au site dans la console Google) ; vide = pas de recherche automatique
 const ytKey=()=>TEST&&typeof TEST.ytKey==='string'?TEST.ytKey:YOUTUBE_KEY;
 const YT_ID=/^[A-Za-z0-9_-]{11}$/;
@@ -4396,7 +4397,6 @@ async function ytNext(fromError){
   if(fromError&&y.vid){if(skip.includes(y.vid))return;skip=ytSkip20([...skip,y.vid])}
   y.skip=skip;
   const list=Array.isArray(y.list)?y.list:[];
-  const curIdx=list.findIndex(v=>v&&v.id===y.vid);
   const findNext=(arr)=>{const ci=arr.findIndex(v=>v&&v.id===y.vid);for(let i=(ci<0?0:ci+1);i<arr.length;i++){const v=arr[i];if(v&&v.id!==y.vid&&!skip.includes(v.id)&&YT_ID.test(v.id||''))return [v,i]}return [null,-1]};
   let [cand,ci]=findNext(list);
   const errMsg='Cette vidéo ne peut pas être lue ici, on passe à la suivante';
