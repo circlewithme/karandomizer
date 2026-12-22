@@ -2904,6 +2904,74 @@ test("Jeu : règle « pas deux spéciales d'affilée » en Show, désactivable ;
   }
 });
 
+test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans animation", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await addGuests(page, ["Léa"]);
+  await page.addInitScript(() => {
+    const active = new Set();
+    window.podiumAudio = { plays: [], active };
+    HTMLMediaElement.prototype.play = function () {
+      window.podiumAudio.plays.push(this.src);
+      active.add(this);
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () { active.delete(this); };
+  });
+  async function openPodium() {
+    await page.reload();
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium.pod-playing");
+  }
+  await openPodium();
+  const next = page.locator("#gpodium [data-gpnew]");
+  const sound = page.locator("#gpodium .pod-sound");
+  check(await next.isHidden(), "Nouvelle soirée doit rester caché pendant la cérémonie");
+  await sound.click();
+  check(await sound.getAttribute("aria-label") === "Remettre le son" && await page.evaluate(() => localStorage.getItem("karaoke-son") === "0"), "son coupé mémorisé");
+  await sound.click();
+  check(await next.isHidden() && await page.evaluate(() => localStorage.getItem("karaoke-son") === "1"), "remettre le son ne doit pas passer le podium");
+  await until(() => page.evaluate(() => podiumAudio.plays.some(s => s.endsWith("/sons/tambour.mp3")) && podiumAudio.active.size === 1), 9000, "roulement du podium à deux");
+  await page.click("#gpodium .pod-title");
+  check(await next.isVisible() && await next.evaluate(b => b === document.activeElement), "un clic affiche et focalise Nouvelle soirée sans l'activer");
+  check(await page.evaluate(() => podiumAudio.active.size === 0), "le clic doit couper le tambour");
+  await page.keyboard.press("Escape");
+  check(await next.isVisible(), "Échap ne ferme pas le podium");
+  await page.reload();
+  await next.waitFor({ state: "visible", timeout: 3000 });
+  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans animation ni son");
+
+  await page.clock.install();
+  for (const key of ["Space", "Enter"]) {
+    await next.click();
+    await addGuests(page, ["Léa", "Tom"]);
+    await openPodium();
+    await until(() => page.evaluate(() => {
+      const third = document.querySelector("#gpodium .p3");
+      const r = third.getBoundingClientRect();
+      return Number(getComputedStyle(third).opacity) > 0.95 && r.height > innerHeight / 3 &&
+        Math.abs(r.left + r.width / 2 - innerWidth / 2) < 5 &&
+        [".p1", ".p2"].every(s => getComputedStyle(document.querySelector("#gpodium " + s)).opacity === "0");
+    }), 4000, "le troisième apparaît seul en gros plan au centre");
+    if (key === "Enter") {
+      // Franchir séparément le début du roulement puis la révélation.
+      await page.clock.fastForward(11500);
+      await page.clock.fastForward(5000);
+      check(await page.evaluate(() => {
+        const active = [...podiumAudio.active].map(a => a.src);
+        return ["tambour", "victoire"].every(name => active.some(s => s.endsWith(`/sons/${name}.mp3`)));
+      }), "tambour et victoire doivent jouer ensemble lors de la révélation");
+    }
+    await page.keyboard.press(key);
+    const party = await partyOf(page);
+    check(party.people.length === 3 && party.game.podiumShown && await next.isVisible() &&
+      await next.evaluate(b => b === document.activeElement), key + " doit passer la cérémonie sans lancer une nouvelle soirée");
+    check(await page.evaluate(() => podiumAudio.active.size === 0), key + " doit mettre tous les sons du podium en pause");
+  }
+  await ctx.close();
+});
+
 test("Jeu : Terminer la soirée — podium avec bonus courage, puis tout repart à zéro", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await addGuests(page, ["Léa", "Tom"]);
