@@ -247,6 +247,28 @@ const SCREENS = [
   { name: "Tirage · résultat", fn: async (page) => { await reset(page); await page.click("#spot"); await page.waitForSelector("#screen.result", { timeout: 5000 }); await wait(page, 120); await hideToast(page); } },
   { name: "Tirage · résultat (soirée, jokers)", fn: async (page) => { await reset(page, { party: makeParty({ cur: curOf({ special: "normal" }), jokers: JOKERS4 }) }); await page.waitForSelector("#screen.result"); await wait(page, 120); await hideToast(page); } },
   { name: "Réglages du tirage", fn: async (page, fmt) => { await reset(page); await openSettings(page, fmt.tv); await hideToast(page); } },
+  { name: "Filtres du tirage", fn: async (page, fmt) => {
+    await reset(page);
+    if (fmt.tv) {
+      await openSettings(page, true);
+      await page.locator('#tvset [data-tvrow="filters"]').click();
+      await wait(page, 120);
+      await page.locator('#tvset [data-tvchoice="openfilters"]').click();
+    } else {
+      await openSettings(page, false);
+      await page.click("#sheet-box [data-pfilters]");
+    }
+    await page.waitForSelector('#sheet-box[data-kind="filters"]');
+    await wait(page, 220); await hideToast(page);
+  } },
+  { name: "Filtres · Mes chansons", fn: async (page, fmt) => {
+    await reset(page);
+    await tab(page, "catalogue");
+    await page.waitForSelector("#list li");
+    if (fmt.tv) { await page.click("#tv-filters"); await page.waitForSelector("#tvcat:not([hidden])"); }
+    else { await page.click("#c-toggle"); await page.waitForSelector('#sheet-box[data-kind="filters"]'); }
+    await wait(page, 250); await hideToast(page);
+  } },
   { name: "Participants", skip: (fmt) => fmt.tv, fn: async (page) => { await reset(page); await openSettings(page, false); await page.click('#sheet-box [data-psheet="people"]'); await page.waitForSelector('#sheet-box[data-kind="party-people"]'); await wait(page, 150); } },
   {
     name: "Playlists", skip: (fmt) => fmt.tv,

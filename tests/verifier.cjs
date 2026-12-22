@@ -1418,9 +1418,13 @@ test("Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; d
   await page.click('#sheet-box [data-fmood="festif"]');
   await page.click('#sheet-box [data-pfilters]');
   await page.waitForSelector('#sheet-box[data-kind="filters"]');
-  check((await page.locator('#sheet-box [data-fopen="diff"]').count()) === 1, "la difficulté devrait être dans les filtres avancés");
-  check((await page.locator('#sheet-box [data-fopen="diff"]').innerText()).includes("Difficulté"), "libellé « Difficulté » attendu");
-  await page.click('#sheet-box [data-fopen="diff"]');
+  check((await page.locator('#sheet-box .tiles3 [data-fk="diff"]').count()) === 3, "les 3 tuiles de difficulté devraient être dans les filtres avancés");
+  check(/Difficulté/.test(await page.locator('#sheet-box').innerText()), "libellé « Difficulté » attendu");
+  check((await page.locator('#sheet-box [data-fopen="diff"]').count()) === 0, "la difficulté ne doit plus être une ligne repliable");
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box [data-fk="diff"][data-fv="1"]').getAttribute("aria-pressed")) === "true", "la tuile Facile devrait être sélectionnée");
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box .tiles3 [aria-pressed="true"]').count()) === 0, "retoucher la tuile de difficulté choisie devrait revenir à toutes");
   await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
   await page.click('#sheet-box .ffoot [data-close]');
   await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
@@ -1703,22 +1707,45 @@ test("Mes chansons : recherche unifiée, « Déjà là » et ajout depuis la rec
   await ctx.close();
 });
 
-test("Mes chansons : filtre « Sans ambiance »", async ({ base }) => {
-  const seed = { ...SEED, s7: { title: "Sans humeur", artist: "Test", year: 2000, style: "Pop", diff: 2, lang: "fr", added: "2026-01-07" } };
-  const { ctx, page } = await newPhone(base, seed);
+test("Mes chansons : filtres en tuiles Ambiance / Difficulté ; retoucher une tuile choisie revient à Au hasard / toutes", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "catalogue");
   await page.click("#c-toggle");
   await page.waitForSelector('#sheet-box[data-kind="filters"]');
   check((await page.locator("#sheet-box #s-title").innerText()) === "Filtres", "titre du panneau « Filtres » attendu");
-  check((await page.locator('#sheet-box [data-fopen="mood"]').count()) === 1, "ligne Ambiance attendue dans les filtres");
-  await page.click('#sheet-box [data-fopen="mood"]');
-  const chip = page.locator('#sheet-box [data-fk="mood"][data-fv="none"]');
-  check((await chip.count()) === 1 && /Sans ambiance/.test(await chip.innerText()), "option « Sans ambiance » attendue dans Ambiance");
-  await chip.click();
+  const txt = await page.locator("#sheet-box").innerText();
+  check(!/Sans ambiance/i.test(txt) && (await page.locator('#sheet-box [data-fk="mood"][data-fv="none"]').count()) === 0, "l'option « Sans ambiance » ne doit plus exister");
+  check(!/Infos à vérifier/i.test(txt) && (await page.locator("#sheet-box .fswitch").count()) === 0, "ni « Infos à vérifier » ni interrupteur dans les filtres de Mes chansons");
+  check((await page.locator('#sheet-box [data-fopen="mood"], #sheet-box [data-fopen="diff"]').count()) === 0, "Ambiance et Difficulté ne sont plus des lignes repliables");
+  const rows = (await page.locator("#sheet-box [data-fopen]").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(rows.length === 3 && /^Langue/.test(rows[0]) && /^Époque/.test(rows[1]) && /^Style/.test(rows[2]), "lignes repliables attendues dans l'ordre Langue, Époque, Style : " + JSON.stringify(rows));
+  check((await page.locator('#sheet-box .tiles4 [data-fk="mood"]').count()) === 4, "4 tuiles d'Ambiance attendues");
+  const labels = (await page.locator('#sheet-box .tiles4 [data-fk="mood"]').allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(labels.join("|") === "Au hasard|Ça danse|Ça envoie|Émotion", "noms des 4 tuiles d'Ambiance : " + labels.join("|"));
+  const icons = await page.evaluate(() => [...document.querySelectorAll('#sheet-box .tiles4 [data-fk="mood"]')].map((b) => { const u = b.querySelector("svg.mood-ico use"); return u ? u.getAttribute("href") : ""; }));
+  check(icons.join(",") === "#disco-hasard,#disco-danse,#disco-rock,#disco-emotion", "icônes disco des tuiles d'Ambiance : " + icons.join(","));
+  check((await page.locator('#sheet-box .tiles4 [data-fk="mood"][data-fv=""]').getAttribute("aria-pressed")) === "true", "« Au hasard » doit être choisie par défaut");
+  check((await page.locator('#sheet-box [data-fk="mood"] small, #sheet-box [data-fk="diff"] small').count()) === 0, "aucun compteur dans les tuiles");
+  check((await page.locator('#sheet-box .tiles3 [data-fk="diff"]').count()) === 3, "3 tuiles de Difficulté attendues");
+  const diffLabels = (await page.locator('#sheet-box .tiles3 [data-fk="diff"]').allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(diffLabels.join("|") === "Facile|Moyen|Difficile", "noms des tuiles de Difficulté : " + diffLabels.join("|"));
+  const mics = await page.evaluate(() => [...document.querySelectorAll('#sheet-box .tiles3 [data-fk="diff"]')].map((b) => ({ v: b.dataset.fv, on: b.querySelectorAll(".dmic:not(.off)").length, off: b.querySelectorAll(".dmic.off").length })));
+  check(mics.every((m) => m.on === +m.v && m.off === 3 - +m.v), "3 micros par tuile de Difficulté (pleins selon le niveau) : " + JSON.stringify(mics));
+  check((await page.locator('#sheet-box .tiles3 [aria-pressed="true"]').count()) === 0, "aucune difficulté choisie par défaut");
+  // choisir Ça danse filtre la liste, retoucher la tuile revient à Au hasard
+  await page.click('#sheet-box [data-fk="mood"][data-fv="festif"]');
+  check((await page.locator('#sheet-box [data-fk="mood"][data-fv="festif"]').getAttribute("aria-pressed")) === "true" && (await page.locator('#sheet-box [data-fk="mood"][data-fv=""]').getAttribute("aria-pressed")) === "false", "la tuile Ça danse doit être choisie");
+  check((await page.locator("#list > li").count()) === 2, "2 chansons Ça danse attendues dans la liste : " + (await page.locator("#list").innerText()));
+  await page.click('#sheet-box [data-fk="mood"][data-fv="festif"]');
+  check((await page.locator('#sheet-box [data-fk="mood"][data-fv=""]').getAttribute("aria-pressed")) === "true" && (await page.locator('#sheet-box [data-fk="mood"][data-fv="festif"]').getAttribute("aria-pressed")) === "false", "retoucher Ça danse doit revenir à Au hasard");
+  check((await page.locator("#list > li").count()) === 6, "les 6 chansons doivent revenir après avoir retouché la tuile");
+  // Difficulté : choisir Facile puis retoucher la tuile revient à toutes
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box [data-fk="diff"][data-fv="1"]').getAttribute("aria-pressed")) === "true" && (await page.locator("#list > li").count()) === 1 && /Le Lion est mort ce soir/.test(await page.locator("#list").innerText()), "la tuile Facile doit filtrer la liste");
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box .tiles3 [aria-pressed="true"]').count()) === 0 && (await page.locator("#list > li").count()) === 6, "retoucher la tuile Difficulté choisie doit revenir à toutes les difficultés");
   await page.click("#sheet-box .ffoot [data-close]");
   await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "panneau des filtres fermé");
-  check((await page.locator("#list > li").count()) === 1 && /Sans humeur/.test(await page.locator("#list").innerText()), "seule la chanson sans ambiance doit rester");
-  check((await page.locator("#c-active").innerText()) === "1", "pastille du nombre de filtres actifs attendue");
   await ctx.close();
 });
 
@@ -5006,9 +5033,13 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   // Filtres sur télé : liste + choix, Tout effacer
   await page.click("#tv-filters");
   await page.waitForSelector("#tvcat:not([hidden])");
-  check((await page.locator("#tvcat [data-tvcatrow]").count()) === 8 && /Filtres/.test(await page.locator("#tvcat").innerText()), "panneau Filtres en liste + choix attendu");
+  check((await page.locator("#tvcat [data-tvcatrow]").count()) === 7 && /Filtres/.test(await page.locator("#tvcat").innerText()), "panneau Filtres en liste + choix attendu");
+  const tvRows = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => b.querySelector(".ltxt").textContent));
+  check(tvRows.join("|") === "Ambiance|Difficulté|Langue|Époque|Style|Favoris|Tri", "ordre des filtres télé (ni Infos à vérifier) : " + tvRows.join("|"));
   await page.keyboard.press("ArrowRight");
   await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 4, 2000, "choix d'ambiance des filtres");
+  const tvMood = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.textContent.trim(), ico: b.querySelector(".crow-ico use")?.getAttribute("href") || "" })));
+  check(tvMood.length === 4 && tvMood.map((x) => x.l).join("|") === "Au hasard|Ça danse|Ça envoie|Émotion" && tvMood.map((x) => x.ico).join(",") === "#disco-hasard,#disco-danse,#disco-rock,#disco-emotion", "4 choix d'ambiance télé avec icônes disco : " + JSON.stringify(tvMood));
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await until(async () => (await page.locator("#list > li").count()) === 2 && /Dancing Queen/.test(await page.locator("#list").innerText()), 3000, "liste filtrée sur une ambiance");

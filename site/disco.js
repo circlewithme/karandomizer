@@ -51,6 +51,14 @@ window.KARA_DISCO=(()=>{
       <path d="M14 30q2-9 11-10m27 1q8-6 14 2" fill="none" stroke="#ffead5" stroke-width="3" stroke-linecap="round"/>
       ${use('spark','transform="translate(17 60) scale(.54)" fill="#ffd978"')}${use('spark','transform="translate(67 10) scale(.5)" fill="#ffe2c6"')}
     </symbol>
+    <symbol id="disco-hasard" viewBox="0 0 80 80">
+      <g transform="rotate(-14 40 42)">
+        <rect x="17" y="19" width="46" height="46" rx="11" fill="${paint('gold')}" stroke="#8f5f00" stroke-width="2.5"/>
+        <path d="M24 25q6-3 14-2" fill="none" stroke="#fff6c8" stroke-width="3" stroke-linecap="round"/>
+        <g fill="#9c164e"><circle cx="29" cy="31" r="4.5"/><circle cx="51" cy="31" r="4.5"/><circle cx="40" cy="42" r="4.5"/><circle cx="29" cy="53" r="4.5"/><circle cx="51" cy="53" r="4.5"/></g>
+      </g>
+      ${use('spark','transform="translate(13 15) scale(.6)" fill="#ffde7d"')}${use('spark','transform="translate(68 63) scale(.55)" fill="#ffaad5"')}
+    </symbol>
     <path id="disco-star" d="M0-24 7-8 24-7 11 4 15 21 0 12-15 21-11 4-24-7-7-8Z"/>
     <symbol id="disco-five" viewBox="0 0 80 80">
       ${use('star','transform="translate(40 43) scale(1.03)" fill="#ffd23f" stroke="#fff0ad" stroke-width="1.5"')}

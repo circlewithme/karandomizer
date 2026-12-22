@@ -91,9 +91,9 @@ Les **Réglages du tirage** s'ouvrent dans un panneau (sur téléphone et ordina
 
 - **Qui chante ?** : toi seul par défaut. **Ajouter** ouvre la fenêtre **Participants** : ajoute des **invités** (juste un prénom) ou tes **amis** (ils chantent dans leur propre catalogue ; les invités piochent dans tous les catalogues). À partir de deux participants, la roue des participants choisit qui chante (chacun passe une fois avant que le tour recommence).
 - **Chansons** : **Mes chansons** (ton catalogue filtré) ou **Playlists** (une ou plusieurs playlists Deezer : 17 playlists proposées — karaoké, variété française, duos, années 80 à 2020, slows, Disney… — ou une recherche ; il faut une connexion).
-- **Ambiance** : **Au hasard** (la roue des ambiances choisit 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion), ou une ambiance précise.
+- **Ambiance** : **Au hasard** (la roue des ambiances choisit Ça danse, Ça envoie ou Émotion), ou une ambiance précise (4 tuiles illustrées : dé doré, boule à facettes, guitare, cœur brisé).
 - **Mode de soirée** (à partir de deux participants) : **Tranquille**, **Show** ou **Délire** (voir « Le jeu de soirée » plus bas).
-- **Filtres avancés** : époque, difficulté, langue, style, favoris seulement (et infos à vérifier dans Mes chansons).
+- **Filtres avancés** : difficulté (3 tuiles avec micros, retoucher la tuile choisie revient à toutes), langue, époque, style, favoris seulement. Dans **Mes chansons**, les mêmes filtres commencent par 4 tuiles d'ambiance (Au hasard, Ça danse, Ça envoie, Émotion) ; il n'y a plus d'option « Sans ambiance » ni d'« Infos à vérifier ».
 - **Terminer la soirée** (en bas) : demande **Oui / Non**, ajoute le bonus courage, affiche le **podium**, puis remet tout à zéro.
 
 Sur la chanson tirée : la pochette s'affiche dans son cadre d'ampoules (un extrait de 30 secondes se lance tout seul), puis **Lancer la vidéo** (bouton principal), **Autre chanson** (seul) ou **Jokers** + **Passer son tour** (à plusieurs), et **Ajouter à mes chansons** si la chanson ne vient pas de ton catalogue.
