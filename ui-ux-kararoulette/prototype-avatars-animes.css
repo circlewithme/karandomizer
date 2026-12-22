@@ -12,22 +12,22 @@ nav { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); width:m
 #examples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,264px),1fr)); gap:12px; }
 section { background:var(--bg-elevated); border-radius:24px; padding:8px; }
 section button,figcaption { font-size:14px; }
-figure { margin:36px 0 12px; }
+figure { margin:52px 0 12px; }
+figure:last-child { margin-top:64px; }
 figcaption { margin-top:8px; color:var(--neutral-200); }
 .avatar { position:relative; margin:auto; }
-.avatar > :is(svg,img) { display:block; width:100%; border-radius:50%; transform-origin:50% 90%; }
-.kav-soft { --tilt:4deg; --raise:-6%; --jump:-8%; --shake:7deg; --scratch:18%; --close:.48; }
-.kav-strong { --tilt:9deg; --raise:-12%; --jump:-16%; --shake:15deg; --scratch:38%; --close:.18; }
-.avatar :is(.kav-head,.kav-mouth,.kav-acc,.kav-eye) { transform-box:fill-box; transform-origin:center; }
+.avatar > :is(svg,img) { display:block; width:100%; }
+.avatar > img { border-radius:50%; transform-origin:50% 90%; }
+.avatar > svg { overflow:visible; }
+.kav-soft { --tilt:4deg; --jump:-8%; --close:.48; }
+.kav-strong { --tilt:9deg; --jump:-16%; --close:.18; }
+.avatar :is(.kav-head,.kav-mouth,.kav-eye) { transform-box:fill-box; transform-origin:center; }
 .avatar .kav-head { transform-origin:50% 78%; }
 .avatar .kav-mouth { transform-origin:50% 0; }
-.avatar .kav-acc { transform-origin:60% 78%; }
-.kav-ours .kav-acc { transform-origin:65% 77%; --move:shake; }
-.kav-raton .kav-acc { --move:scratch; }
 
 /* Six temps ou dix temps, puis un balancement discret pour la fête. */
-.kav-sing { --beats:6; --phrases:3; --fast:12; }
-.kav-party { --beats:10; --phrases:5; --fast:20; }
+.kav-sing { --beats:6; --phrases:3; }
+.kav-party { --beats:10; --phrases:5; }
 :is(.kav-sing,.kav-party) .kav-head { animation:sway 1s ease-in-out var(--phrases); }
 :is(.kav-sing,.kav-party) .kav-eye { animation:blink 1s var(--phrases); }
 .kav-renard:is(.kav-sing,.kav-party) .kav-mouth { animation:sing .5s var(--beats); }
@@ -36,27 +36,64 @@ figcaption { margin-top:8px; color:var(--neutral-200); }
   transform-origin:50% 0;
   animation:open .5s var(--beats), sing .5s var(--beats);
 }
-:is(.kav-sing,.kav-party) .kav-acc { animation:var(--move,lift) .5s ease-in-out var(--beats); }
-.kav-sing.kav-ours .kav-acc { animation-duration:.25s; animation-iteration-count:var(--fast); }
 .kav-sing.kav-photo img { animation:jump .5s var(--beats); }
-.kav-party > :is(svg,img) { animation:jump .5s 10, gentle 1.6s ease-in-out 5s infinite; }
-.kav-party .kav-eye + .kav-eye { animation:none; }
-.kav-party .kav-eye { animation-name:wink; }
-.kav-party.kav-ours .kav-acc { --move:celebrate; }
-.kav-party.kav-raton .kav-acc { --move:dj; }
+.kav-party > img { animation:jump .5s 10, gentle 1.6s ease-in-out 5s infinite; }
+/* Le cadre ne bouge pas. Seul l'animal monte, en unités du dessin (100 × 100). */
+@media (prefers-reduced-motion:no-preference) {
+  #examples:not(.kav-reduce) :is(.kav-sing,.kav-party) .kav-frame { clip-path:var(--opening); }
+  #examples:not(.kav-reduce) :is(.kav-sing,.kav-party) .kav-below { opacity:1; }
+  #examples:not(.kav-reduce) :is(.kav-sing,.kav-party) .kav-rest { opacity:0; }
+}
+.kav-soft { --chant:-20%; --party:-36%; --v:38deg; }
+.kav-strong { --chant:-24%; --party:-41%; --v:48deg; }
+.kav-animal { transform-origin:50px 100px; }
+.kav-lower { transform-origin:50px 74px; }
+.kav-leg { transform-origin:38px 108px; }
+.kav-arm { transform-origin:32px 85px; }
+.kav-wrist { transform-origin:0 0; }
+.kav-sing .kav-lower { transform:scaleY(.75); }
+.kav-sing .kav-arm { animation:wave .5s ease-in-out 6; }
+.kav-sing .kav-right { --swing:34deg; }
+.kav-sing .kav-wrist { animation:shake .5s ease-in-out 6; }
+.kav-sing .kav-leg { animation:kick .5s ease-in-out 6; }
+.kav-party .kav-arm { animation:raise calc(5s / 3) ease-in-out 3, wave 1.8s ease-in-out 5s infinite; }
+.kav-party .kav-wrist { animation:shake calc(5s / 3) ease-in-out 3, shake 1.8s ease-in-out 5s infinite; }
+.kav-party .kav-leg { animation:kick calc(5s / 3) ease-in-out 3, kick 1.8s ease-in-out 5s infinite; }
+.kav-sing .kav-animal { animation:chant .5s ease-in-out 6; }
+.kav-party .kav-animal { animation:celebration calc(5s / 3) ease-in-out 3, encore 1.8s ease-in-out 5s infinite; }
+@keyframes wave {
+  0%,100% { transform:rotate(-60deg); }
+  50% { transform:rotate(var(--swing,22deg)); }
+}
+@keyframes raise {
+  0%,100% { transform:rotate(-60deg); }
+  40%,52% { transform:rotate(var(--v)); }
+}
+@keyframes shake {
+  0%,100% { transform:rotate(38deg); }
+  45%,50% { transform:rotate(-55deg); }
+}
+@keyframes kick {
+  12% { transform:scaleY(.72) rotate(8deg); }
+  42%,52% { transform:rotate(25deg); }
+  80% { transform:rotate(-3deg) scaleY(1.05); }
+}
+@keyframes chant {
+  50% { transform:translateY(var(--chant)); }
+  90% { transform:scale(1.02,.96); }
+}
+@keyframes celebration {
+  45% { transform:translateY(var(--party)); }
+  90% { transform:scale(1.04,.94); }
+}
+@keyframes encore { 50% { transform:translateY(-18%); } }
 @keyframes sway {
   25% { transform:rotate(var(--tilt)); }
   75% { transform:rotate(calc(-1 * var(--tilt))); }
 }
 @keyframes blink { 32%,52% { transform:none; } 42% { transform:scaleY(.08); } }
-@keyframes wink { 15%,65% { transform:none; } 30%,50% { transform:scaleY(.07); } }
 @keyframes sing { 50% { transform:scaleY(var(--close)); } }
 @keyframes open { 0%,100% { opacity:1; } 40%,60% { opacity:0; } }
-@keyframes lift { 50% { transform:translateY(var(--raise)) rotate(calc(-1 * var(--tilt))); } }
-@keyframes shake { 50% { transform:rotate(var(--shake)); } }
-@keyframes celebrate { 50% { transform:translateY(var(--raise)) rotate(calc(var(--shake) / 3)); } }
-@keyframes scratch { 50% { transform:translate(var(--scratch),20%) rotate(var(--shake)); } }
-@keyframes dj { 50% { transform:translate(var(--scratch),-45%) rotate(calc(-1 * var(--shake))); } }
 @keyframes jump {
   20% { transform:scale(1.03,.96); }
   55% { transform:translateY(var(--jump)) rotate(var(--tilt)); }
@@ -65,8 +102,8 @@ figcaption { margin-top:8px; color:var(--neutral-200); }
   25% { transform:translateY(-3%) rotate(-3deg); }
   75% { transform:translateY(-3%) rotate(3deg); }
 }
-.avatar i { position:absolute; top:12%; left:-10%; font:bold 24px/1 system-ui; color:var(--accent); opacity:0; }
-.avatar i:nth-of-type(2) { left:92%; top:28%; }
+.avatar i { position:absolute; top:4%; left:calc(-12% - 24px); font:bold 24px/1 system-ui; color:var(--accent); opacity:0; }
+.avatar i:nth-of-type(2) { left:114%; top:14%; }
 .avatar i:nth-of-type(3) { left:70%; top:-8%; }
 .kav-sing i::before { content:'♫'; }
 .kav-party i::before { content:'★'; }

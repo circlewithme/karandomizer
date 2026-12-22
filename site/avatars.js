@@ -103,6 +103,27 @@
 
   // Essai #92 : groupes sans transformation au repos.
   const part = (name, drawing) => `<g class="kav-${name}">${drawing}</g>`;
+  const below = drawing => `<g class="kav-below" opacity="0">${drawing}</g>`;
+  // Silhouette dépliée : les deux côtés partagent les mêmes articulations.
+  const mirror = drawing => at('translate(100 0) scale(-1 1)',drawing);
+  function lowerBody(fur,paw,milk,tail='') {
+    const leg = part('leg',
+      shape('M33 99Q25 109 29 123L43 123Q48 110 43 99Z',fur)+
+      oval(34,125,11,8,paw,2.6)+oval(33,127,5,3,milk)+
+      dot(27.5,123,1.7,milk)+dot(32,121.5,1.8,milk)+dot(37,122,1.7,milk));
+    const belly = shape('M27 72Q20 78 26 91C17 106 33 111 50 111S83 106 74 91Q80 78 73 72Z',fur)+
+      oval(50,91,17,16,milk);
+    return below(part('lower',tail+pair(leg)+belly));
+  }
+  function arm(fur,paw,item='',side='left') {
+    // Épaule (32,85), poignet (4,85) dans le repère du bras gauche.
+    const drawing = part('arm kav-'+side,
+      shape('M33 78Q20 75 4 80L4 91Q22 97 33 92Q40 85 33 78Z',fur)+
+      at('translate(4 85)',part('wrist',item+
+        oval(0,0,9,8,paw,2.5)+line('M-3 -6L-3 -2M1 -7L1 -3',ink,1.6)+
+        line('M-6 2Q-5 5 -2 5','#ffe6ab',1.6))));
+    return below(side==='left' ? drawing : mirror(drawing));
+  }
   const singingMouth = (smile,y) => part('mouth', smile+
     `<g class="kav-open" opacity="0">${oval(50,y,5,4,'#540e30',1.5)+oval(50,y+2,3,1.3,'#ff6580')}</g>`);
 
@@ -140,10 +161,15 @@
         oval(67,68,11.3,11.3,mic,2.6)+
         line('M58 66Q64 63 69 59M60 75Q71 72 76 66M61 62Q60 69 68 77M65 59Q65 67 73 74M70 60Q70 64 76 70','#ae4d19',1.2)+
         line('M57 72Q69 69 76 61',ink,3.8)+line('M57 72Q69 69 76 61','#ffe254',1.65)+
-        line('M60 64Q62 60 66 60','#fffac2',2)+
-        shape('M64 104Q56 92 62 88Q64 86 67 87Q68 83 72 84Q76 81 79 85Q84 92 76 99L75 104',black)+
+        line('M60 64Q62 60 66 60','#fffac2',2);
+      const grip = shape('M64 104Q56 92 62 88Q64 86 67 87Q68 83 72 84Q76 81 79 85Q84 92 76 99L75 104',black)+
         line('M67 87L69 91M72 84L74 88',ink,1.6)+line('M77 84Q83 91 76 98','#ff427a',2);
-      return coat+at('rotate(-6 50 50)',part('head',face))+at('translate(2 0)',part('acc',microphone))+star(12,39,5)+star(86,39,3.7);
+      const tail = shape('M42 110C23 129 -4 112 4 80Q10 93 23 92Q38 92 42 110Z',fur)+
+        path('M5 84Q10 92 20 93L13 96 16 101 9 99 5 105Q2 96 5 84Z',milk);
+      const held = at('scale(-.85 .85) translate(-71 -92)',microphone);
+      return part('rest',coat)+lowerBody(fur,black,milk,tail)+at('rotate(-6 50 50)',part('head',face))+
+        part('rest',at('translate(2 0)',microphone+grip))+arm(fur,black)+arm(fur,black,held,'right')+
+        star(12,39,5)+star(86,39,3.7);
     });
   }
 
@@ -348,7 +374,9 @@
         oval(50,91,11,4.8,gold,1.8)+oval(50,91,2.2,1.25,ink);
       const paw = shape('M20 88Q18 79 27 76Q37 74 40 82Q40 86 36 86Q34 90 30 88Q27 91 24 89Z',silver)+
         line('M36 86L34 82M30 88L28 84',ink,1.6);
-      return body+at('rotate(-4 50 50)',part('head',head))+record+part('acc',paw)+star(87,69,4.7);
+      const held = at('rotate(-45) scale(.57 1.05) translate(-50 -104)',record);
+      return part('rest',body)+lowerBody(silver,black,milk)+at('rotate(-4 50 50)',part('head',head))+
+        part('rest',record+paw)+arm(silver,silver,held)+arm(silver,silver,'','right')+star(87,69,4.7);
     });
   }
 
@@ -434,10 +462,13 @@
         path('M10 53Q19 50 28 53L29 60Q19 57 9 60Z',gold,1.55)+
         line('M12 57L15 54 19 57 23 54 26 57','#c43447',1.6)+
         line('M14 50Q15 47 18 46.5','#fffcdc',1.9));
-      return body+part('head',head)+part('acc',shake(pink))+at('translate(100 0) scale(-1 1)',part('acc',shake(jade)))+
+      const held = color => at('scale(.82) translate(-23 -82)',shake(color));
+      return part('rest',body)+lowerBody(fur,fur,milk)+part('head',head)+
+        part('rest',shake(pink)+mirror(shake(jade))+
         pair(shape('M34 99Q39 89 31 82Q33 77 28 75Q19 72 17 79Q15 84 20 90Z',fur)+
           line('M30 81Q28 79 24 80M28 86Q26 84 21 85','#57182e',1.7))+
-        line('M25 76Q17 76 19 83','#ffde64',2.2)+line('M75 76Q83 76 81 83','#ff6796',2.2)+
+        line('M25 76Q17 76 19 83','#ffde64',2.2)+line('M75 76Q83 76 81 83','#ff6796',2.2))+
+        arm(fur,fur,held(pink))+arm(fur,fur,held(jade),'right')+
         star(10,36,4.5)+star(90,36,4.5);
     });
   }
@@ -636,7 +667,11 @@
     if (!id) return "";
     const c = COLORS[color] || COLORS[DEF[id][1]];
     const k = "av-" + id + "-" + (n === undefined || n === null || n === "" ? "x" + (++seq) : n);
-    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="${k}" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="${c.c1}"/><stop offset="1" stop-color="${c.c2}"/></radialGradient><clipPath id="${k}c"><circle cx="50" cy="50" r="50"/></clipPath></defs><circle cx="50" cy="50" r="50" fill="url(#${k})"/><g clip-path="url(#${k}c)">${ANIM[id](k)}</g></svg>`;
+    const animated = ['renard','ours','raton'].includes(id);
+    const opening = animated ? `<clipPath id="${k}top"><path d="M-45 -60H145V74H93.86A50 50 0 0 1 6.14 74H-45Z"/></clipPath>` : '';
+    const frame = animated ? ` class="kav-frame" style="--opening:url(#${k}top)"` : '';
+    const drawing = ANIM[id](k);
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="${k}" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="${c.c1}"/><stop offset="1" stop-color="${c.c2}"/></radialGradient><clipPath id="${k}c"><circle cx="50" cy="50" r="50"/></clipPath>${opening}</defs><circle cx="50" cy="50" r="50" fill="url(#${k})"/><g clip-path="url(#${k}c)"${frame}>${animated ? part('animal',drawing) : drawing}</g></svg>`;
   }
   window.KARA_AVATARS = { list, colors: COLORS, svg, resolve };
 })();

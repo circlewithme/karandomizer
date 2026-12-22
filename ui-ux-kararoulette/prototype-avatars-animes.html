@@ -53,7 +53,10 @@ function variant(value) {
   url.searchParams.set('variant',value);
   history.replaceState(null,'',url);
 }
-variant(new URL(location.href).searchParams.get('variant') === 'energique' ? 'energique' : 'douce');
+variant(new URL(location.href).searchParams.get('variant') === 'douce' ? 'douce' : 'energique');
+examples.addEventListener('animationend',e => {
+  if (e.animationName === 'chant') e.target.closest('.avatar').classList.remove('kav-sing');
+});
 document.addEventListener('keydown',e => {
   if (!['ArrowLeft','ArrowRight'].includes(e.key) || e.target.matches('input')) return;
   e.preventDefault();
