@@ -69,6 +69,8 @@ Un mot = une chose, partout dans l'interface (télé, téléphone et PC ont les 
 | Réussi / Raté | — | réponse des participants à la carte « Défi réussi ? » : « Réussi » donne +20 points et un joker, « Raté » rien de plus |
 | Joker | bonus, carte | Autre chanson, Au choix, Appel à un ami, Bouclier |
 | Rebondissement | événement, surprise, twist | 7 types |
+| Tour | manche, round | « Tour 2 sur 3 », « Dernier tour » ; un tour = chaque participant a chanté ou passé son tour |
+| Durée de la soirée | nombre de tours, limite | 3 tours (par défaut) ou 5 tours ; après le dernier tour, place au podium |
 | Points | score | valables pour la soirée seulement |
 | Idées pour vous | Idées de chansons, Suggestions, Tubes, Classiques, Vos artistes | une seule liste mélangée |
 | Importer | Import | « Un fichier » ou « Une playlist YouTube » |

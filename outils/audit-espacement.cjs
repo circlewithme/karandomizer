@@ -242,6 +242,14 @@ async function reachDefiResult(page) {
 const SCREENS = [
   { name: "Tirage · accueil", fn: async (page) => { await reset(page); await page.waitForSelector("#spot"); await hideToast(page); } },
   { name: "Tirage · accueil (soirée, classement)", fn: async (page) => { await reset(page, { party: makeParty({ people: PEOPLE }) }); await page.waitForSelector("#spot"); await hideToast(page); } },
+  { name: "Tirage · accueil (soirée, premier tour)", fn: async (page) => { await reset(page, { party: makeParty({ people: PEOPLE.slice(0, 3), scores: { me: 0, g1: 0, g2: 0 } }) }); await page.waitForSelector("#spot"); await hideToast(page); } },
+  {
+    name: "Tirage · accueil (soirée, dernier tour)", fn: async (page) => {
+      const p = makeParty({ people: PEOPLE.slice(0, 3) });
+      p.game.tour = 3; p.game.tours = 3; p.game.lastSaid = true;
+      await reset(page, { party: p }); await page.waitForSelector("#spot"); await hideToast(page);
+    },
+  },
   { name: "Tirage · résultat", fn: async (page) => { await reset(page); await page.click("#spot"); await page.waitForSelector("#screen.result", { timeout: 5000 }); await wait(page, 120); await hideToast(page); } },
   { name: "Tirage · résultat (soirée, jokers)", fn: async (page) => { await reset(page, { party: makeParty({ cur: curOf({ special: "normal" }), jokers: JOKERS4 }) }); await page.waitForSelector("#screen.result"); await wait(page, 120); await hideToast(page); } },
   { name: "Réglages du tirage", fn: async (page, fmt) => { await reset(page); await openSettings(page, fmt.tv); await hideToast(page); } },
@@ -267,6 +275,12 @@ const SCREENS = [
     else { await page.click("#c-toggle"); await page.waitForSelector('#sheet-box[data-kind="filters"]'); }
     await wait(page, 250); await hideToast(page);
   } },
+  {
+    name: "Réglages du tirage (soirée, durée)", fn: async (page, fmt) => {
+      await reset(page, { party: makeParty({ people: PEOPLE.slice(0, 3), scores: { me: 0, g1: 0, g2: 0 } }) });
+      await page.waitForSelector("#spot"); await openSettings(page, fmt.tv); await hideToast(page);
+    },
+  },
   { name: "Participants", skip: (fmt) => fmt.tv, fn: async (page) => { await reset(page); await openSettings(page, false); await page.click('#sheet-box [data-psheet="people"]'); await page.waitForSelector('#sheet-box[data-kind="party-people"]'); await wait(page, 150); } },
   {
     name: "Playlists", skip: (fmt) => fmt.tv,
