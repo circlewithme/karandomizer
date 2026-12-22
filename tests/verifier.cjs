@@ -4319,6 +4319,7 @@ test("Vidéos karaoké (#87) : lien d'une chanson non choisi vérifié (clip ign
       st.searches.push(u.searchParams.get("q") || "");
       route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ id: { videoId: KARA.id }, snippet: KARA.snippet }] }) });
     });
+    if (options && options.cache) { await page.evaluate((e) => localStorage.setItem("karaoke-yt2", JSON.stringify(e)), options.cache); await page.reload(); await page.waitForSelector("#screen"); }
     await tab(page, "catalogue");
     await page.click('#list button[data-id="s1"]');
     await page.click('#pane-fiche [data-yt="s1"]');
@@ -4356,6 +4357,15 @@ test("Vidéos karaoké (#87) : lien d'une chanson non choisi vérifié (clip ign
     await until(async () => (await page.locator("#player iframe").count()) > 0 && new RegExp(CLIP).test((await srcOf(page)) || ""), 5000, "lien joué malgré l'échec de /videos");
     await page.waitForTimeout(300);
     check(st.linkChecks === 1 && !/quota/i.test(await page.locator("#pl-msg").innerText()), "échec de /videos : le lien doit être joué sans message de quota");
+    await ctx.close();
+  }
+  // (d) lien refusé, liste récente non vide mais sans pick : la 1re vidéo de la liste est prise, sans nouvelle recherche
+  {
+    const cache0 = { "dancing queen|abba": { at: Date.now(), pick: "", list: [{ id: KARA.id, t: KARA.snippet.title, c: KARA.snippet.channelTitle }], r: 2 } };
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP, null, { cache: cache0 });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 5000, "1re vidéo de la liste prise sans recherche");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 1 && st.searches.length === 0, "lien refusé + liste récente : aucune recherche attendue (quota économisé) : " + JSON.stringify({ v: st.linkChecks, s: st.searches.length }));
     await ctx.close();
   }
 });

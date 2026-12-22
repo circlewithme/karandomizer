@@ -4308,12 +4308,16 @@ function openPlayer(s,fromDraw){
 async function ytVerify(y){
   const id=y&&y.pending;if(!id)return;
   const res=await ytCheckLink(id);if(yt!==y)return;
+  // une vidéo a été choisie à la main pendant la vérification : ne rien écraser
+  if(y.vid){y.pending='';y.busy=false;renderPlayer();return}
   y.pending='';
   const c=ytCacheFix(ytCache[y.key]||{});
   if(res===false){
     c.vc={id,ok:false,at:Date.now()};ytCache[y.key]=c;ytSave();
     y.own=false;y.busy=false;
-    const pick=YT_ID.test(c.pick||'')?c.pick:'',fresh=Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5;
+    const fresh=Array.isArray(c.list)&&Date.now()-(c.at||0)<30*864e5;
+    const first=fresh&&c.list.length&&YT_ID.test((c.list[0]||{}).id||'')?c.list[0].id:'';
+    const pick=(YT_ID.test(c.pick||'')?c.pick:'')||first;
     y.list=fresh?c.list:null;
     if(pick){y.vid=pick;if(playerLay()==='phone')lockLand(true);renderPlayer()}
     else if(y.list&&!y.list.length){y.msg=YT_NOMSG;renderPlayer();if(y.fromDraw&&!y.vid&&ytKey())noVideo(y.key)}
