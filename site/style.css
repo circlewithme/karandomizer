@@ -1213,7 +1213,7 @@ html.pc2:not(.tv) #prof-pane{display:flex;flex-direction:column;gap:var(--space-
 html.pc2:not(.tv) .prof-hero,html.pc2:not(.tv) #prof-amis,html.pc2:not(.tv) .prof-grp-data,html.pc2:not(.tv) #prof-sec-apropos,html.pc2:not(.tv) #prof-sec-dev{display:flex;flex-direction:column;gap:var(--space-4);min-width:0;padding:var(--space-5);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);border-radius:var(--radius-md)}
 html.pc2:not(.tv) .prof-hero.login{display:grid;grid-template-columns:400px minmax(0,1fr);gap:var(--space-5);align-items:start}
 html.pc2:not(.tv) .prof-hero.login #prof-sec-login{grid-column:1;grid-row:1}
-html.pc2:not(.tv) .prof-hero.login #prof-sec-profil{grid-column:2;grid-row:1}
+html.pc2:not(.tv) .prof-hero.login #prof-sec-profil{grid-column:2;grid-row:1;align-self:center}
 html.pc2:not(.tv) #prof-sec-login{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
 html.pc2:not(.tv) .loginbody{max-width:none}
 html.pc2:not(.tv) .prof-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:var(--space-5);align-items:start}
@@ -1256,7 +1256,7 @@ html.pc2:not(.tv) .amfr{display:flex;flex-direction:column;align-items:center;ga
 html.pc2:not(.tv) .amfr>span:not(.av){max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* --- tuiles d'import (PC) --- */
 html.pc2:not(.tv) #prof-sec-importer .sects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-3)}
-html.pc2:not(.tv) #prof-sec-importer .sect{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--space-2);width:100%;min-height:0;height:100%;padding:var(--space-4);border:1.5px solid transparent;border-radius:var(--btn-tile-radius);background:var(--btn-glass-bg);color:var(--glass-ink);font:var(--weight-strong) var(--text-pc-2)/var(--leading-normal) var(--font-body);text-align:left;white-space:normal;box-shadow:var(--btn-glass-shadow)}
+html.pc2:not(.tv) #prof-sec-importer .sect{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--space-2);width:100%;min-height:0;height:100%;padding:var(--space-4);border:var(--border-width) solid transparent;border-radius:var(--btn-tile-radius);background:var(--btn-glass-bg);color:var(--glass-ink);font:var(--weight-strong) var(--text-pc-2)/var(--leading-normal) var(--font-body);text-align:left;white-space:normal;box-shadow:var(--btn-glass-shadow)}
 html.pc2:not(.tv) #prof-sec-importer .sect:hover{background:var(--btn-glass-bg)}
 html.pc2:not(.tv) #prof-sec-importer .sect>.ic:not(.caret){width:var(--space-6);height:var(--space-6);color:var(--glass-ink)}
 html.pc2:not(.tv) #prof-sec-importer .sect .ytlogo{width:var(--space-6);height:auto}

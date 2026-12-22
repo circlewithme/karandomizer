@@ -159,7 +159,12 @@ function render(){
   const fc=$('#tv-fcount');if(fc)fc.textContent=k?String(k):'';
   const qc=$('#tv-qclear');if(qc){qc.hidden=!(tv&&total>0&&!loading&&q);const qt=$('#tv-qtext');if(qt)qt.textContent=q;}
   try{paneSync()}catch(e){}
-  if(typeof renderProf==='function'&&!$('#v-reglages').hidden&&pcTwo()&&!tvUi()){try{renderProf()}catch(e){}}
+  if(!$('#v-reglages').hidden&&pcTwo()&&!tvUi()){
+    try{
+      const ps=document.querySelector('#prof-pchead .pstats');
+      if(ps){const t=document.createElement('div');t.innerHTML=profStatsHTML();const nu=t.firstElementChild;if(nu&&ps.innerHTML!==nu.innerHTML)ps.innerHTML=nu.innerHTML}
+    }catch(e){}
+  }
   showScreen();
 }
 
