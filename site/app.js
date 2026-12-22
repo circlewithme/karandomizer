@@ -510,9 +510,9 @@ function ficheCreate(){
   saveBlock();
   const c=fiche.draft,msg=fq('#e-msg');
   if(!c.title){if(msg)msg.textContent='Indique au moins le titre.';const t=fq('#e-title');if(t)t.focus();return}
-  if(c.link&&!/^https:\/\//.test(c.link)){if(msg)msg.textContent='Le lien doit commencer par https://';const t=fq('#e-title');if(t)t.focus();return}
+  const link=c.link&&/^https:\/\//.test(c.link)?c.link:'';
   const y=parseInt(c.year,10),year=y>1800&&y<2200?y:null,id=newId(),fromAdd=fiche.fromAdd,art=fiche.draft.art||'',paneMode=!!fiche.pane;
-  const s={title:c.title,artist:c.artist,year,style:c.style,diff:+c.diff||2,link:c.link,fav:!!c.fav,nokar:!!c.nokar,sung:0,added:today()};
+  const s={title:c.title,artist:c.artist,year,style:c.style,diff:+c.diff||2,link,fav:!!c.fav,nokar:!!c.nokar,sung:0,added:today()};
   if(c.lang){s.lang=c.lang;s.langAuto=false}
   if(c.mood){s.mood=c.mood;s.moodAuto=false;s.moodMine=true}
   if(art){s.art=art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
@@ -3886,7 +3886,7 @@ function tvfDmics(n){return '<span class="tvf-dmics" aria-hidden="true">'+[0,1,2
 function tvCatFicheHTML(s){
   const meta=[s.style||'',s.sung?'Chantée '+s.sung+' fois':''].filter(Boolean);
   const left='<div class="tvf-l"><div class="tvf-cov">'+pic(s)+'</div>'
-    +'<div class="tvf-id"><h2 class="tvf-t">'+esc(s.title)+'</h2><p class="tvf-a">'+esc(s.artist||'Artiste inconnu')+'</p>'+(meta.length?'<p class="tvf-m">'+esc(meta.join(' · '))+'</p>':'')+'</div>'
+    +'<div class="tvf-id"><h2 class="tvf-title">'+esc(s.title)+'</h2><p class="tvf-artist">'+esc(s.artist||'Artiste inconnu')+'</p>'+(meta.length?'<p class="tvf-m">'+esc(meta.join(' · '))+'</p>':'')+'</div>'
     +'<div class="tvf-act"><button class="btn main tvf-play" type="button" data-tvcatplay><svg class="ic" aria-hidden="true"><use href="#i-play"></use></svg>Lancer la vidéo</button>'
     +'<button class="btn tvf-heart'+(s.fav?' on':'')+'" type="button" data-ffav aria-pressed="'+!!s.fav+'" aria-label="Favori"><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg></button></div></div>';
   let right='';
@@ -3917,7 +3917,14 @@ function tvCatFicheHTML(s){
 function renderTvCat(keep){
   const el=$('#tvcat');if(!el||!tvCat.open)return;
   const fiche=tvCat.kind==='fiche';
-  if(fiche&&!songs[tvCat.id]){tvCat.open=false;tvCatInert(false);el.hidden=true;el.innerHTML='';return}
+  if(fiche&&!songs[tvCat.id]){
+    const ret=tvCat.returnId;
+    tvCat.open=false;tvCat.choices=false;tvCat.view='main';tvCatInert(false);el.hidden=true;el.innerHTML='';
+    if(typeof tvProf!=='undefined'&&tvProf.open){renderTvProf(true);return}
+    const target=[...document.querySelectorAll('#list button[data-id]')].find(b=>b.dataset.id===ret)||$('#list button[data-id]')||$('#empty-state .btn.main');
+    if(target)try{target.focus({preventScroll:true})}catch(e){}
+    return;
+  }
   const prevKey=keep!==undefined?keep:(el.contains(document.activeElement)?tvCatKey(document.activeElement):null);
   el.className='tvset tvcat '+(fiche?'tvcat-fiche':'tvcat-filt');
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';

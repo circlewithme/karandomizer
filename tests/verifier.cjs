@@ -4843,9 +4843,9 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   check(/Lancer la vidéo/.test(fiche.play) && /Paramètres avancés/.test(fiche.adv) && /Supprimer/.test(fiche.del) && fiche.heart === "Favori" && fiche.heartPressed === "false", "boutons de la fiche télé incomplets : " + JSON.stringify([fiche.play, fiche.adv, fiche.del, fiche.heart]));
   check(/Ambiance/.test(fiche.text) && /Difficulté/.test(fiche.text) && !/Au hasard/.test(fiche.text) && /Pop|Disco/.test(fiche.meta), "titres de la fiche télé incomplets : " + fiche.text);
   check(fiche.mics.every((m) => m.on === m.n), "micros pleins selon la difficulté attendus sur la télé : " + JSON.stringify(fiche.mics));
-  const tvInit = await page.evaluate(() => ({ inert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert && document.querySelector("#screen").inert, w: document.querySelector("#tvcat .tvf-cov").getBoundingClientRect().width, fs: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-t")).fontSize) }));
+  const tvInit = await page.evaluate(() => ({ inert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert && document.querySelector("#screen").inert, w: document.querySelector("#tvcat .tvf-cov").getBoundingClientRect().width, fs: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-title")).fontSize), af: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-artist")).fontSize), mf: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-m")).fontSize) }));
   check(tvInit.inert, "en-tête, onglets et #screen doivent être inert tant que la fiche télé est ouverte");
-  check(tvInit.w >= 180 && tvInit.fs >= 22, "pochette et titre télé à l'échelle de l'écran attendus : " + JSON.stringify(tvInit));
+  check(tvInit.w >= 180 && tvInit.fs >= 22 && tvInit.af > tvInit.mf, "pochette, titre et artiste plus grand que la ligne meta attendus : " + JSON.stringify(tvInit));
   // flèches : du bouton « Lancer la vidéo » au cœur, OK bascule le favori ; « Annuler » apparaît dans les petits boutons
   await page.keyboard.press("ArrowRight");
   check(await active("#tvcat [data-ffav]"), "flèche droite : cœur Favori attendu");
