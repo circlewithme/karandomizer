@@ -228,8 +228,6 @@ async function reachDefiResult(page) {
   await page.waitForSelector(".gcard .defi-text", { timeout: 3000 });
   await page.click('.gcard [data-gv="ok"]');
   await page.waitForSelector("#player:not([hidden])", { timeout: 4000 });
-  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1").catch(() => {});
-  if (await page.locator("#pl-url").isVisible()) await page.click("#player [data-ytlink]");
   await page.waitForFunction(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }, null, { timeout: 6000 }).catch(() => {});
   await wait(page, 200);
   const frame = page.frames().find((f) => /youtube-nocookie\.com/.test(f.url()));

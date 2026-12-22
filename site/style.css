@@ -904,25 +904,11 @@ body:has(#player:not([hidden])){overflow:hidden}
 .confetti{position:absolute;z-index:0;border-radius:2px}
 .confetti.round{border-radius:var(--radius-full)}
 .c-a{background:var(--accent)}.c-b{background:var(--brand)}.c-c{background:var(--state-info)}.c-d{background:var(--state-success)}
-/* panneau « Autre vidéo » (autres vidéos, lien à coller) */
-.pl-more{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;padding:var(--space-5);background:color-mix(in srgb,var(--neutral-950) 82%,transparent)}
-.pl-more[hidden]{display:none}
-.pl-more-box{width:min(100%,640px);max-height:100%;overflow:auto;display:grid;gap:var(--space-3);padding:var(--space-5);border-radius:var(--radius-lg);background:var(--bg-elevated);box-shadow:var(--shadow-floating)}
-.pl-more-h{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3)}
-.pl-more-h b{font-size:var(--tf3)}
-.pl-lab{margin:0;font-weight:600;font-size:var(--tf1);color:var(--text-muted)}
-.pl-empty{display:grid;gap:var(--space-2);text-align:center;color:var(--text-muted)}
+/* lecteur sans vidéo (recherche en cours, rien trouvé) */
+.pl-empty{display:grid;gap:var(--space-2);text-align:center;color:var(--text-muted);padding:var(--space-6)}
+.pl-empty[hidden]{display:none}
 .pl-empty p{margin:0}
 .pl-empty .pl-big{font-family:var(--font-heading);font-size:var(--tf3);color:var(--text);line-height:1.2}
-.pl-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2)}
-.pl-list button{width:100%;display:flex;gap:var(--space-3);align-items:center;text-align:left;padding:var(--space-2);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-subtle);background:var(--bg);color:var(--text);cursor:pointer;min-height:var(--target-touch);font:inherit}
-.pl-list img{width:120px;height:68px;object-fit:cover;border-radius:var(--radius-sm);background:var(--black);flex:none}
-.pl-list b{display:block;font-weight:600;font-size:var(--tf1);line-height:1.3;overflow-wrap:anywhere}
-.pl-list small{color:var(--text-muted)}
-.pl-paste{display:grid;gap:var(--space-2)}
-.pl-row{display:flex;gap:var(--space-2)}
-.pl-row input{flex:1;min-width:0;min-height:var(--target-touch);border-radius:var(--radius-sm);border:var(--border-width) solid var(--border-strong);background:var(--bg);color:var(--text);padding:var(--space-2) var(--space-3);font-size:16px}
-.pl-more .row2{display:flex;gap:var(--space-2);flex-wrap:wrap}
 .pl-msg{position:absolute;left:50%;top:var(--space-4);transform:translateX(-50%);z-index:9;max-width:min(90vw,640px);padding:var(--space-2) var(--space-4);border-radius:var(--radius-full);background:color-mix(in srgb,var(--neutral-950) 85%,transparent);color:var(--accent);text-align:center;font-weight:600;pointer-events:none}
 .pl-msg:empty{display:none}
 /* télé : cadre d'ampoules collé aux quatre bords de l'écran, vidéo 16:9 la plus grande possible centrée ;
@@ -952,16 +938,11 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=tv] .pvmore{min-height:var(--target-tv);font-size:15px;padding:0 var(--space-4)}
 .player[data-lay=tv] .pvright .tagpill{font-size:15px;min-height:40px;max-width:200px}
 .player[data-lay=tv] .pvright .tagpill .av{width:30px;height:30px}
-.player[data-lay=tv] .pl-more-box{width:min(100%,720px);font-size:var(--tf2);gap:var(--space-4);padding:var(--space-6)}
-.player[data-lay=tv] .pl-more-box .btn{min-height:var(--target-tv);font-size:var(--tf2);padding:0 var(--space-5)}
-.player[data-lay=tv] .pl-more-box .pl-list button{min-height:var(--target-tv)}
-.player[data-lay=tv] .pl-more-box .pl-lab,.player[data-lay=tv] .pl-more-box .pl-list b{font-size:var(--tf1)}
-.player[data-lay=tv] .pl-row input{min-height:var(--target-tv);font-size:var(--tf2)}
+.player[data-lay=tv] .pl-empty .pl-big{font-size:var(--tf2)}
 /* ordinateur : vidéo pleine largeur, une bande dessous (24 px sous le cadre) */
 .player[data-lay=pc]{--pl-w:min(94vw,calc((var(--pl-vh,100dvh) - 184px) * 16 / 9 + var(--space-8)))}
 .player[data-lay=pc] .pl-frame{width:var(--pl-w)}
 .player[data-lay=pc]:not(.pl-full) .pvbar{display:none}
-.player[data-lay=pc] .pl-more-box{width:min(100%,720px)}
 /* ordinateur en plein écran : le cadre d'ampoules prend toute la hauteur disponible (largeur = hauteur × 16/9,
    ou 100 % si plus étroit) et la barre flottante est posée sur le bas de la vidéo, à l'intérieur du cadre ;
    elle s'ouvre au mouvement de la souris ou au clic et se referme seule */
