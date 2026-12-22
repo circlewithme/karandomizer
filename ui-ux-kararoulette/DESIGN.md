@@ -357,6 +357,13 @@ Nouvelle maquette : copier `ui-ux-kararoulette/gabarit-maquette.html` (couleurs,
 | Réglages sur télé | modèle unique « liste à gauche, choix à droite » : lignes de 56 px (intitulé + valeur actuelle), focus inset jaune 3 px sans agrandissement (8 px entre lignes), choix de la ligne en cours en colonne à droite avec ✓ sur le choix actuel, un seul bouton principal en bas à gauche ; utilisé par Réglages du tirage, Filtres et tri, Fiche chanson | 💬 demandé |
 | Actions destructrices | lien souligné discret (couleur atténuée, taille de légende, sans icône), placé en bas et loin du bouton principal ; le rouge n'apparaît que dans la fenêtre de confirmation | ✅ réglé d'office (bonne pratique, demandée par le propriétaire) |
 
+#### Boutons « HD » (#72, validé sur maquette)
+
+- **Or satiné** (action principale et choix actif : `.btn.main`, `.btn[aria-pressed=true]`, `.seg` / `.tile` / `.mode-card` actifs, onglet actif, bouton rond « + ») : dégradé or avec reflet, relief de 4 px, texte prune `#2a0b22` ; pilule (999 px), tuiles 20 px, boutons ronds 50 %.
+- **Verre prune** (boutons secondaires à contour : `.btn`, `.fbtn`, `.tgt`, `.grow`, « Réglages du tirage », fermer / retour, « ✕ ») : fond prune vitré, contour dégradé rose (`#ffa6cf` → `#ff3f8e` → `#e0206f`), halo discret, texte `#fff0f7` ; pilule pour les boutons, rayon 16 px conservé pour les lignes.
+- **Prune sombre** (choix non sélectionnés des groupes `.seg`, `.tiles3`, `.tiles4`) : fond prune sombre, contour dégradé discret (`#7a3f69` → `#4a1a41`), texte courant, sans halo rose.
+- **États** : désactivé à opacité .42 (forme gardée) ; appui = déplacement de 2 px vers le bas et relief réduit ; focus clavier jaune inchangé, focus télé = ombre de repos + double anneau prune/jaune + ×1,05. Le bouton rond « Tirer au sort » (`.roulette`), `.btn.danger`, le bouton Google, la barre du lecteur et les liens soulignés ne changent pas.
+
 ---
 
 ## Stratégie d'application (si livraison = application au code ; remplie à l'étape 5, pour l'application hors skill)
@@ -417,6 +424,7 @@ Nouvelle maquette : copier `ui-ux-kararoulette/gabarit-maquette.html` (couleurs,
 | 2026-12-19 | 4 | Décision | Écrans de réglages télé (Réglages du tirage, Filtres et tri, Fiche chanson) refaits en « liste à gauche, choix à droite » | retour du propriétaire : écrans brouillons, trop de choix à la fois, pas de hiérarchie | 💬 demandé |
 | 2026-12-19 | 4 | Décision | « Supprimer cette chanson » et « Terminer la soirée » en lien discret, rouge seulement à la confirmation | retour du propriétaire (bonne pratique : action destructrice peu visible) ; appliqué sur télé, téléphone et PC | 💬 demandé |
 | 2026-12-19 | 4 | Décision | Paquet 4 Mes chansons validé (PC en deux volets liste + fiche ; télé en liste + choix) | validation du propriétaire | 💬 demandé |
+| 2026-12-22 | 6 | Décision | Boutons « HD » (#72) : or satiné pour l'action principale et les choix actifs, verre prune à contour rose dégradé pour les boutons secondaires, prune sombre pour les choix inactifs ; pilules, relief 4 px, appui 2 px, désactivé .42 ; roulette « Tirer au sort » et polices inchangées | les boutons étaient jugés trop simples (« cheap ») ; style validé par le propriétaire sur maquette | 💬 demandé |
 
 ## Journal de preuves
 

@@ -101,6 +101,9 @@ function measureInPage() {
   for (const el of ui) {
     if (el.matches("#player .pl-cover")) continue;
     const cs = getComputedStyle(el);
+    // bordure réellement dessinée seulement : un bouton sans bordure (border:0) ne doit pas être contrôlé
+    // sur sa border-color héritée (currentColor = couleur du texte), ce n'est pas un composant d'interface à bordure
+    if (parseFloat(cs.borderTopWidth) < 0.5 || cs.borderTopStyle === "none") continue;
     const bc = parse(cs.borderTopColor);
     if (!bc || bc.a < 0.05) continue;
     const bg = bgOf(el.parentElement || el);
