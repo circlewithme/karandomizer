@@ -253,7 +253,7 @@ function wheelPeople(list){
   if(items.length>1&&sig(items[items.length-1])===sig(items[0]))items[items.length-1]=vary(items[items.length-1],items[items.length-2]||items[0],items[0]);
   return items.map((it,i)=>({person:true,label:it.name,fill:wheelFill(i,list.length),
     icon:wheelPersonIcon(it.p,it.fond,it.ring||undefined),
-    win:avatarHTML(personOf(it.p),'av-party')+'<b>'+esc(it.name)+'</b>'+(it.p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')}));
+    win:avatarHTML(personOf(it.p),'av-party')+'<span><b>'+esc(it.name)+'</b>'+(it.p.kind==='me'?'<small>c\'est à toi&#8239;!</small>':'')+'</span>'}));
 }
 function wheelMoods(list){
   let first='',prev='';
@@ -308,12 +308,13 @@ function spinOn(sc,sec,i,title){
       trim.setAttribute('transform',disco.rotate(i*STEP));
       trim.removeAttribute('visibility');
       box.classList.remove('spinning');box.classList.add('won');
-      if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin">'+sec[i].win+'</div>');
+      const person=sec[i]&&sec[i].person;
+      if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin'+(person?' wwin-person':'')+'">'+sec[i].win+'</div>');
       try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
       if(skipped)return res();
-      const singer=sec[i].person&&box.querySelector('.wwin .av');
+      const singer=person&&box.querySelector('.wwin .av');
       if(singer)avAnimate(singer,'sing');
-      animWait(sec[i].person?3000:1700).then(()=>{avStop(singer);res()});
+      animWait(person?3000:1700).then(()=>{avStop(singer);res()});
     };
     // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 9 s
     safety=setTimeout(()=>finish(false),9000);

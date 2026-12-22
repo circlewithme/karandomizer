@@ -620,7 +620,11 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 @keyframes disco-note{50%{translate:0 -7px;rotate:-9deg}}
 .wwin{position:absolute;inset:auto 0 0;margin:auto;width:fit-content;max-width:100%;min-height:var(--target-pc);padding:var(--space-2) var(--space-4);border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-elevated);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--space-2);text-align:center;animation:wpop .45s cubic-bezier(.2,1.6,.4,1) both}
 .wwin b{font:400 clamp(16px,4vw,24px)/1.1 var(--font-heading);color:var(--accent);overflow-wrap:anywhere;min-width:0}
-.wwin .av-party,.wwin .wemo{width:var(--space-6);height:var(--space-6);font-size:var(--space-6);line-height:1}
+.wwin .wemo{width:var(--space-6);height:var(--space-6);font-size:var(--space-6);line-height:1}
+.wwin-person{--win-size:var(--space-8);padding:var(--space-4);gap:var(--space-4);flex-wrap:nowrap;overflow:visible}
+html.pc2:not(.tv) .wwin-person{--win-size:calc(var(--space-8) + var(--space-2))}
+.wwin-person .av-party{width:var(--win-size);height:var(--win-size);margin:0;font-size:var(--text-size-5);line-height:1}
+.wwin-person .av-party + span{min-width:0;display:grid;gap:var(--space-2)}
 .wwin small{font-size:15px;color:var(--text);opacity:.85}
 .tv .screen.anim .disco-phase .slogan{display:block}
 @media(prefers-reduced-motion:reduce){#spot:enabled:active{translate:none}}
@@ -1809,7 +1813,9 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 
 /* #92 avatars animés. Pivots internes dans le repère SVG 100 × 100. */
 @media (prefers-reduced-motion:no-preference){
-  .av:is(.kav-sing,.kav-party){position:relative;overflow:visible;--tilt:9deg;--beats:6;--phrases:3}
+  .av:is(.kav-sing,.kav-party){overflow:visible;--tilt:9deg;--beats:6;--phrases:3}
+  /* Les notes se placent par rapport à l'avatar. Le podium garde sa position absolue. */
+  :is(.wwin-person,.pts-col) .av.kav-sing{position:relative}
   .av.kav-party{--beats:10;--phrases:5}
   .av:is(.kav-sing,.kav-party) > svg{overflow:visible}
   :is(.kav-sing,.kav-party) .kav-frame{clip-path:var(--opening)}
@@ -1858,15 +1864,19 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
   .kav-loop .kav-wrist{animation:kav-shake 1.8s ease-in-out infinite}
   .kav-loop .kav-leg{animation:kav-kick 1.8s ease-in-out infinite}
   .kav-loop .kav-animal{animation:kav-encore 1.8s ease-in-out infinite}
-  .av .kav-note{pointer-events:none;position:absolute;top:4%;right:110%;font:bold var(--space-5)/1 var(--font-body);color:var(--accent);opacity:0;animation:kav-fly 1s linear var(--phrases)}
+  .av .kav-note{pointer-events:none;position:absolute;top:4%;right:110%;font:bold var(--text-size-4)/1 var(--font-body);color:var(--accent);opacity:0;animation:kav-fly 1s linear var(--phrases)}
   .kav-sing .kav-note::before{content:'♫'}
   .kav-party .kav-note::before{content:'★'}
   .kav-party .kav-note{animation:kav-fly 1s linear 5,kav-fly 2.4s linear 5s infinite}
   .kav-loop .kav-note{animation:kav-fly 2.4s linear infinite}
   .av .kav-note:nth-of-type(2){right:auto;left:110%;top:14%;animation-delay:-.33s,5.8s}
   .av .kav-note:nth-of-type(3){right:8%;top:-10%;animation-delay:-.66s,6.6s}
-  .wwin .av .kav-note{font-size:var(--space-4)}
+  .wwin .av .kav-note{font-size:var(--text-size-2)}
+  .wwin .av .kav-note:first-of-type{right:100%}
   .wwin .av .kav-note:nth-of-type(2){left:85%;top:-15%}
+  /* Le poignet reste mobile pour écarter le micro du visage. */
+  html.tv .av :is(.kav-leg,.kav-hand){animation:none}
+  html.tv .av .kav-note:not(:first-of-type){display:none}
 }
 @keyframes kav-close{5%,95%{transform:scaleY(.08);opacity:0}}
 @keyframes kav-happy{0%,100%{opacity:0}5%,95%{opacity:1}}

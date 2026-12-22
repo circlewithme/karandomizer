@@ -3824,6 +3824,12 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.waitForSelector("#spot");
   const t3 = Date.now();
   await page.click("#spot");
+  // Mesurer à chaque image, sans attendre la fin de l'effet d'apparition.
+  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 10000 });
+  const moodStart = await page.evaluate(() => performance.now());
+  await page.waitForFunction(() => !document.querySelector("#screen .wwin .wemo"), null, { timeout: 4000 });
+  const moodDuration = Math.round(await page.evaluate(() => performance.now()) - moodStart);
+  check(moodDuration >= 1400 && moodDuration < 2400, "le panneau des ambiances doit rester environ 1700 ms, pas 3000 (" + moodDuration + " ms)");
   await page.waitForSelector("#screen .drum", { timeout: 16000 });
   check((await page.locator("#screen .anim-hint").count()) === 1, "indication pour passer l'animation absente du défilement des titres");
   await page.waitForSelector("#screen .drum.winner", { timeout: 12000 });
@@ -3857,6 +3863,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
   await board.locator(".wwin").waitFor({ timeout: 9000 });
   check(await board.locator(".wwin .av.kav-sing .kav-pose").count() === 1, "le participant choisi chante dans le panneau");
+  check(await board.locator(".wwin .av").evaluate(el => el.offsetWidth === 64 && el.offsetHeight === 64), "avatar du gagnant de 64 px sur téléphone");
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
   const aligned = await board.locator(".disco-face.is-winner").evaluate((face) => {
     const m = face.getCTM();
