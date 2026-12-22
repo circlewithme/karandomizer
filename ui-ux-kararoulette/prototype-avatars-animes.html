@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Prototype jetable #92 : quelle intensité garder, douce ou énergique ? -->
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESSAI – Avatars animés (#92)</title>
+<link rel="stylesheet" href="../site/tokens.css">
+<link rel="stylesheet" href="prototype-avatars-animes.css">
+<script src="../site/avatars.js"></script>
+<body>
+<main>
+  <strong>PROTOTYPE JETABLE · #92</strong>
+  <h1>ESSAI – Avatars animés (#92)</h1>
+  <p>Fais-les chanter 3 secondes ou fêter la victoire. Après 5 secondes, la fête continue plus doucement. Compare avec ← et →.</p>
+  <div id="all" class="controls"></div>
+  <div class="controls">
+    <label><input id="tv" type="checkbox"> Version télé (allégée)</label>
+    <label><input id="reduce" type="checkbox"> Simuler réduire les animations</label>
+  </div>
+  <div id="examples"></div>
+</main>
+<nav aria-label="Intensité du prototype">
+  <button data-variant="douce">← Douce</button>
+  <button data-variant="energique">Énergique →</button>
+</nav>
+<script>
+const examples = document.querySelector('#examples');
+const controls = `<button data-action="kav-sing">Chanter</button>
+  <button data-action="kav-party">Fêter</button>
+  <button data-action="">Arrêter</button>`;
+document.querySelector('#all').innerHTML = controls;
+const sizes = [[72,'Roue'],[96,'Points gagnés'],[140,'Podium']];
+for (const [id,name] of [['renard','Renard'],['ours','Ours'],['raton','Raton DJ'],['photo','Photo']]) {
+  const section = document.createElement('section');
+  section.innerHTML = `<h2>${name}</h2><div class="controls">${controls}</div>` +
+    sizes.map(([size,label]) => `
+      <figure>
+        <div class="avatar kav-${id}" style="width:${size}px">
+          ${id === 'photo' ? '<img src="../site/icon-192.png" alt="">' : KARA_AVATARS.svg(id,'')}
+          <i></i><i></i><i></i>
+        </div>
+        <figcaption>${label} · ${size} px</figcaption>
+      </figure>`).join('');
+  examples.append(section);
+}
+function variant(value) {
+  const strong = value === 'energique';
+  examples.classList.toggle('kav-strong',strong);
+  examples.classList.toggle('kav-soft',!strong);
+  document.querySelectorAll('[data-variant]').forEach(button =>
+    button.setAttribute('aria-pressed',button.dataset.variant === value));
+  const url = new URL(location.href);
+  url.searchParams.set('variant',value);
+  history.replaceState(null,'',url);
+}
+variant(new URL(location.href).searchParams.get('variant') === 'energique' ? 'energique' : 'douce');
+document.addEventListener('keydown',e => {
+  if (!['ArrowLeft','ArrowRight'].includes(e.key) || e.target.matches('input')) return;
+  e.preventDefault();
+  variant(examples.classList.contains('kav-soft') ? 'energique' : 'douce');
+});
+document.addEventListener('click',e => {
+  const {action,variant:choice} = e.target.dataset;
+  if (choice) variant(choice);
+  if (action === undefined) return;
+  const avatars = (e.target.closest('section') || examples).querySelectorAll('.avatar');
+  avatars.forEach(el => el.classList.remove('kav-sing','kav-party'));
+  void examples.offsetWidth;
+  if (action) avatars.forEach(el => el.classList.add(action));
+});
+for (const id of ['tv','reduce']) {
+  document.getElementById(id).addEventListener('change',e =>
+    examples.classList.toggle('kav-'+id,e.target.checked));
+}
+</script>
+</body>
+</html>

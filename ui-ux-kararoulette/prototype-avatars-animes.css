@@ -1,0 +1,86 @@
+/* Prototype jetable #92 */
+body { background:var(--bg); color:var(--neutral-50); font:16px Manrope,system-ui,sans-serif; text-align:center; }
+main { max-width:1120px; margin:24px auto 112px; }
+h1,h2 { font-family:Bungee,system-ui,sans-serif; margin:8px; }
+strong,h2 { color:var(--accent); }
+.controls,nav,label { display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+label,button { min-height:48px; }
+input { accent-color:var(--accent); width:20px; height:20px; }
+button { font:inherit; font-weight:bold; background:var(--neutral-700); color:inherit; border:0; border-radius:999px; padding:0 12px; cursor:pointer; }
+#all button:first-child,button[aria-pressed=true] { background:var(--accent); color:var(--accent-contrast); }
+nav { position:fixed; bottom:12px; left:50%; transform:translateX(-50%); width:max-content; background:var(--neutral-950); border:2px dashed var(--accent); border-radius:40px; padding:8px; }
+#examples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,264px),1fr)); gap:12px; }
+section { background:var(--bg-elevated); border-radius:24px; padding:8px; }
+section button,figcaption { font-size:14px; }
+figure { margin:36px 0 12px; }
+figcaption { margin-top:8px; color:var(--neutral-200); }
+.avatar { position:relative; margin:auto; }
+.avatar > :is(svg,img) { display:block; width:100%; border-radius:50%; transform-origin:50% 90%; }
+.kav-soft { --tilt:4deg; --raise:-6%; --jump:-8%; --shake:7deg; --scratch:18%; --close:.48; }
+.kav-strong { --tilt:9deg; --raise:-12%; --jump:-16%; --shake:15deg; --scratch:38%; --close:.18; }
+.avatar :is(.kav-head,.kav-mouth,.kav-acc,.kav-eye) { transform-box:fill-box; transform-origin:center; }
+.avatar .kav-head { transform-origin:50% 78%; }
+.avatar .kav-mouth { transform-origin:50% 0; }
+.avatar .kav-acc { transform-origin:60% 78%; }
+.kav-ours .kav-acc { transform-origin:65% 77%; --move:shake; }
+.kav-raton .kav-acc { --move:scratch; }
+
+/* Six temps ou dix temps, puis un balancement discret pour la fête. */
+.kav-sing { --beats:6; --phrases:3; --fast:12; }
+.kav-party { --beats:10; --phrases:5; --fast:20; }
+:is(.kav-sing,.kav-party) .kav-head { animation:sway 1s ease-in-out var(--phrases); }
+:is(.kav-sing,.kav-party) .kav-eye { animation:blink 1s var(--phrases); }
+.kav-renard:is(.kav-sing,.kav-party) .kav-mouth { animation:sing .5s var(--beats); }
+:is(.kav-sing,.kav-party) .kav-open {
+  transform-box:fill-box;
+  transform-origin:50% 0;
+  animation:open .5s var(--beats), sing .5s var(--beats);
+}
+:is(.kav-sing,.kav-party) .kav-acc { animation:var(--move,lift) .5s ease-in-out var(--beats); }
+.kav-sing.kav-ours .kav-acc { animation-duration:.25s; animation-iteration-count:var(--fast); }
+.kav-sing.kav-photo img { animation:jump .5s var(--beats); }
+.kav-party > :is(svg,img) { animation:jump .5s 10, gentle 1.6s ease-in-out 5s infinite; }
+.kav-party .kav-eye + .kav-eye { animation:none; }
+.kav-party .kav-eye { animation-name:wink; }
+.kav-party.kav-ours .kav-acc { --move:celebrate; }
+.kav-party.kav-raton .kav-acc { --move:dj; }
+@keyframes sway {
+  25% { transform:rotate(var(--tilt)); }
+  75% { transform:rotate(calc(-1 * var(--tilt))); }
+}
+@keyframes blink { 32%,52% { transform:none; } 42% { transform:scaleY(.08); } }
+@keyframes wink { 15%,65% { transform:none; } 30%,50% { transform:scaleY(.07); } }
+@keyframes sing { 50% { transform:scaleY(var(--close)); } }
+@keyframes open { 0%,100% { opacity:1; } 40%,60% { opacity:0; } }
+@keyframes lift { 50% { transform:translateY(var(--raise)) rotate(calc(-1 * var(--tilt))); } }
+@keyframes shake { 50% { transform:rotate(var(--shake)); } }
+@keyframes celebrate { 50% { transform:translateY(var(--raise)) rotate(calc(var(--shake) / 3)); } }
+@keyframes scratch { 50% { transform:translate(var(--scratch),20%) rotate(var(--shake)); } }
+@keyframes dj { 50% { transform:translate(var(--scratch),-45%) rotate(calc(-1 * var(--shake))); } }
+@keyframes jump {
+  20% { transform:scale(1.03,.96); }
+  55% { transform:translateY(var(--jump)) rotate(var(--tilt)); }
+}
+@keyframes gentle {
+  25% { transform:translateY(-3%) rotate(-3deg); }
+  75% { transform:translateY(-3%) rotate(3deg); }
+}
+.avatar i { position:absolute; top:12%; left:-10%; font:bold 24px/1 system-ui; color:var(--accent); opacity:0; }
+.avatar i:nth-of-type(2) { left:92%; top:28%; }
+.avatar i:nth-of-type(3) { left:70%; top:-8%; }
+.kav-sing i::before { content:'♫'; }
+.kav-party i::before { content:'★'; }
+:is(.kav-sing,.kav-party) i { animation:fly 1s linear var(--phrases); }
+.kav-party i { animation:fly 1s linear 5, fly 2.4s linear 5s infinite; }
+.avatar i:nth-of-type(2) { animation-delay:-.33s,5.8s; }
+.avatar i:nth-of-type(3) { animation-delay:-.66s,6.6s; }
+.kav-tv i:not(:first-of-type) { display:none; }
+@keyframes fly {
+  0% { transform:translateY(50%) rotate(-20deg) scale(.6); opacity:0; }
+  25%,65% { opacity:1; }
+  100% { transform:translateY(-90%) rotate(18deg); opacity:0; }
+}
+.kav-reduce * { animation:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  .avatar * { animation:none !important; }
+}

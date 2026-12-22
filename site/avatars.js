@@ -101,6 +101,11 @@
     return `<g stroke-linejoin="round" stroke-linecap="round"><defs>${defs}</defs>${body}</g>`;
   }
 
+  // Essai #92 : groupes sans transformation au repos.
+  const part = (name, drawing) => `<g class="kav-${name}">${drawing}</g>`;
+  const singingMouth = (smile,y) => part('mouth', smile+
+    `<g class="kav-open" opacity="0">${oval(50,y,5,4,'#540e30',1.5)+oval(50,y+2,3,1.3,'#ff6580')}</g>`);
+
   function renard(n) {
     return draw('renard',n,({rad,lin,gold,pink,black,milk,shadow,cheek,eye})=>{
       const fur = rad('feu','#ffcd57','#ff8122','#ea3d19','#bd1546');
@@ -123,12 +128,12 @@
         path('M34 30Q44 23 57 26L49 28 46 32 43 29 34 32','#ffda64')+
         pair(line('M30 36Q33 33 37 34',ink,2.2))+
         cheek(26.5,57.4)+cheek(73.5,57.4)+
-        eye(35.5,46.6,iris)+eye(64.5,46.6,iris)+
+        part('eye',eye(35.5,46.6,iris))+part('eye',eye(64.5,46.6,iris))+
         shape('M45.4 52Q50 50 54.6 52Q56 54 51 57Q50 58 49 57Q44 54 45.4 52Z',black)+
         line('M47.4 52.9L49.4 52.6','#ffd5ca',1.25)+
-        shape('M39 59Q45 61 50 57.4Q55 61 61 59Q60 73 50 75Q41 74 39 59Z','#540e30')+
+        part('mouth',shape('M39 59Q45 61 50 57.4Q55 61 61 59Q60 73 50 75Q41 74 39 59Z','#540e30')+
         path('M43 69Q49 64 57 68Q50 79 43 69',pink)+
-        path('M41 60.5L43.4 65 45.3 61M55 61L56.8 64 59 60.6','#fff9da');
+        path('M41 60.5L43.4 65 45.3 61M55 61L56.8 64 59 60.6','#fff9da'));
       const microphone = shape('M61 76L74 75 82 105 72 106Z',gold)+
         line('M66 80L69 92','#fff6a2',1.8)+
         line('M64 82L74 79',ink,1.9)+
@@ -138,7 +143,7 @@
         line('M60 64Q62 60 66 60','#fffac2',2)+
         shape('M64 104Q56 92 62 88Q64 86 67 87Q68 83 72 84Q76 81 79 85Q84 92 76 99L75 104',black)+
         line('M67 87L69 91M72 84L74 88',ink,1.6)+line('M77 84Q83 91 76 98','#ff427a',2);
-      return coat+at('rotate(-6 50 50)',face)+at('translate(2 0)',microphone)+star(12,39,5)+star(86,39,3.7);
+      return coat+at('rotate(-6 50 50)',part('head',face))+at('translate(2 0)',part('acc',microphone))+star(12,39,5)+star(86,39,3.7);
     });
   }
 
@@ -331,8 +336,8 @@
           path('M20 41Q34 25 43 39Q34 36 20 45','#f5efff'))+
         line('M17 27Q14 20 25 21M20 44L17 51M22 65L36 72','#ffe66e',2.35)+
         line('M76 22Q84 20 83 31M81 43L84 52M80 64L66 71','#ff5b99',2.35)+
-        cheek(27,61)+cheek(73,61)+eye(35,50,iris,.95)+eye(65,50,iris,.95)+
-        nose(50,58,black)+line('M50 61V64Q55 69 62 62M50 64Q46 68 42 65')+
+        cheek(27,61)+cheek(73,61)+part('eye',eye(35,50,iris,.95))+part('eye',eye(65,50,iris,.95))+
+        nose(50,58,black)+singingMouth(line('M50 61V64Q55 69 62 62M50 64Q46 68 42 65'),68)+
         pair(at('rotate(10 14 49)',
           `<rect x="7" y="35" rx="6" width="14" height="28" fill="${black}" stroke="${ink}" stroke-width="2.55"/>`+
           `<rect x="5" y="39" rx="4" width="10" height="20" fill="${cyan}" stroke="${ink}" stroke-width="2.25"/>`+
@@ -340,10 +345,10 @@
       const record = oval(50,94,32,14,ink,2.5)+oval(50,91,32,13.4,pink,2.55)+
         oval(50,91,29,11,black,1.6)+oval(50,91,21,7,'none',1.35)+
         path('M25 86L39 89 43 87 35 82ZM57 94L64 100 74 96 62 92Z','#7762b2')+
-        oval(50,91,11,4.8,gold,1.8)+oval(50,91,2.2,1.25,ink)+
-        shape('M20 88Q18 79 27 76Q37 74 40 82Q40 86 36 86Q34 90 30 88Q27 91 24 89Z',silver)+
+        oval(50,91,11,4.8,gold,1.8)+oval(50,91,2.2,1.25,ink);
+      const paw = shape('M20 88Q18 79 27 76Q37 74 40 82Q40 86 36 86Q34 90 30 88Q27 91 24 89Z',silver)+
         line('M36 86L34 82M30 88L28 84',ink,1.6);
-      return body+at('rotate(-4 50 50)',head)+record+star(87,69,4.7);
+      return body+at('rotate(-4 50 50)',part('head',head))+record+part('acc',paw)+star(87,69,4.7);
     });
   }
 
@@ -419,17 +424,17 @@
         line('M23 41L20 50M78 42Q83 54 79 61','#ffbf56',2.1)+
         line('M67 28Q79 34 81 50','#ff5698',2.7)+
         pair(line('M29 36Q33 33 37 35','#601d26',2.45))+
-        eye(35.5,47,iris,.99)+eye(64.5,47,iris,.99)+
+        part('eye',eye(35.5,47,iris,.99))+part('eye',eye(64.5,47,iris,.99))+
         oval(50,63,15.2,13.3,milk)+cheek(27.5,59)+cheek(72.5,59)+
         oval(50,56.5,7.1,4.8,black,1.85)+oval(48,55.1,2.8,1.25,'#ffcfcf')+
-        line('M50 61V65Q44 72 40 65M50 65Q56 72 60 65');
+        singingMouth(line('M50 61V65Q44 72 40 65M50 65Q56 72 60 65'),69);
       const shake = color => at('rotate(-16 19 68)',
         shape('M16 61H22L23 92Q19 96 15 92Z',gold)+
         shape('M19 43C6 43 5 69 19 70C33 69 32 43 19 43Z',color)+
         path('M10 53Q19 50 28 53L29 60Q19 57 9 60Z',gold,1.55)+
         line('M12 57L15 54 19 57 23 54 26 57','#c43447',1.6)+
         line('M14 50Q15 47 18 46.5','#fffcdc',1.9));
-      return body+head+shake(pink)+at('translate(100 0) scale(-1 1)',shake(jade))+
+      return body+part('head',head)+part('acc',shake(pink))+at('translate(100 0) scale(-1 1)',part('acc',shake(jade)))+
         pair(shape('M34 99Q39 89 31 82Q33 77 28 75Q19 72 17 79Q15 84 20 90Z',fur)+
           line('M30 81Q28 79 24 80M28 86Q26 84 21 85','#57182e',1.7))+
         line('M25 76Q17 76 19 83','#ffde64',2.2)+line('M75 76Q83 76 81 83','#ff6796',2.2)+
