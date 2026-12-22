@@ -88,7 +88,7 @@ function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')|
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
 var saveErr=false;
 var resetPending=false;
-function saveLocal(quiet){let ok=true;try{localStorage.setItem('karaoke-songs',JSON.stringify(songs))}catch(e){ok=false}if(ok!==!saveErr){saveErr=!ok;try{showSync()}catch(e){}const m=$('#bk-msg');if(m)m.textContent=saveErr?'Attention : la mémoire de ce navigateur est pleine, tes derniers changements ne sont pas enregistrés sur cet appareil. Télécharge la sauvegarde complète.':''}if(!quiet)scheduleSync()}
+function saveLocal(quiet){let ok=true;try{localStorage.setItem('karaoke-songs',JSON.stringify(songs))}catch(e){ok=false}if(ok!==!saveErr){saveErr=!ok;try{showSync()}catch(e){}const m=$('#bk-msg');if(m)m.textContent=saveErr?'Attention : la mémoire de ce navigateur est pleine, tes derniers changements ne sont pas enregistrés sur cet appareil. Télécharge la sauvegarde.':''}if(!quiet)scheduleSync()}
 function put(id,s){s=withMood(withLang(id,s));songs[id]=s;saveLocal();render()}
 function remove(id){delete songs[id];saveLocal();render()}
 function all(){return Object.entries(songs).map(([id,s])=>({id,...s}))}
@@ -1465,7 +1465,7 @@ function showSync(text){
   const ob=$('#offline-banner');if(ob)ob.hidden=!(fbUser&&syncErr);
   if(text!==undefined){
     document.querySelectorAll('[data-sync-msg]').forEach(e=>{
-      if(e.id==='about-msg'&&text==='Tout est à jour.'){e.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span>'+esc(text)+'</span>';e.classList.add('ok');}
+      if(e.id==='about-msg'&&text==='Tout est à jour.'){e.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-check-plain"></use></svg><span>'+esc(text)+'</span>';e.classList.add('ok');}
       else{e.textContent=text;if(e.id==='about-msg')e.classList.remove('ok');}
     });
     // un message qui ne s'affiche dans aucun panneau visible (accueil, télé, autre rubrique) passe par le toast
@@ -1717,6 +1717,7 @@ function renderLogin(){
   const create=loginMode==='create',sub=$('#acc-submit'),hint=$('#acc-pass-hint'),rst=$('#acc-reset-wrap'),sw=$('#acc-switch'),lead=$('#acc-switch-lead');
   if(!sub)return;
   sub.innerHTML=ic(create?'user-plus':'sign-in')+(create?'Créer un compte':'Se connecter');
+  const title=$('#acc-title');if(title)title.textContent=create?'Crée ton compte':'Connecte-toi';
   if(lead)lead.textContent=create?'Déjà un compte ?':'Pas encore de compte ?';
   if(sw)sw.textContent=create?'Se connecter':'Créer un compte';
   $('#acc-email').setAttribute('autocomplete',create?'email':'username');
@@ -1981,7 +1982,7 @@ function renderAmis(){
   const pcGrid=pcTwo()&&!tvUi();
   let h='';
   if(!profile)h+='<div class="panel"><p>Pour que tes amis te trouvent, choisis d\'abord ton pseudo.</p><button class="btn main" type="button" data-amprof>Choisir mon pseudo</button></div>';
-  const inRows=reqIn.map(u=>amRow(u,'<button class="btn main small" type="button" data-amacc="'+esc(u)+'">'+ic('check')+'Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">'+ic('x')+'Refuser</button>')).join('');
+  const inRows=reqIn.map(u=>amRow(u,'<button class="btn main small" type="button" data-amacc="'+esc(u)+'">'+ic('check-plain')+'Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">'+ic('x-plain')+'Refuser</button>')).join('');
   const frSorted=[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr'));
   let frBlock;
   if(pcGrid){
@@ -1991,7 +1992,7 @@ function renderAmis(){
     const frRows=frSorted.map(u=>amRow(u,'<button class="btn small" type="button" data-amopen="'+esc(u)+'">Ses chansons</button>')).join('');
     frBlock=amBlock('fr','Mes amis',frRows,'Tu n\'as pas encore d\'amis. Cherche un pseudo pour envoyer une demande.');
   }
-  const outRows=reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">'+ic('x')+'Annuler</button>')).join('');
+  const outRows=reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">'+ic('x-plain')+'Annuler</button>')).join('');
   h+='<div class="amgrid">'
    +(inRows?amBlock('in','Demandes reçues',inRows):'')
    +frBlock
@@ -2003,7 +2004,7 @@ function amState(uid){
   if(uid===fbUser.uid)return '<span class="pill soft">C\'est toi</span>';
   if(friendIds.includes(uid))return '<span class="pill soft">✓ Ami</span>';
   if(reqOut.includes(uid))return '<span class="pill soft">Demande envoyée</span>';
-  if(reqIn.includes(uid))return '<button class="btn main small" type="button" data-amacc="'+esc(uid)+'">'+ic('check')+'Accepter</button>';
+  if(reqIn.includes(uid))return '<button class="btn main small" type="button" data-amacc="'+esc(uid)+'">'+ic('check-plain')+'Accepter</button>';
   return '<button class="btn main small" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>';
 }
 function renderAmSearch(){const ul=$('#am-res');if(ul)ul.innerHTML=amSearch.map(u=>amRow(u,amState(u))).join('')}
