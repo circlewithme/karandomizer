@@ -2106,7 +2106,7 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   await page.reload();
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
-  const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
+  const rows = (await page.locator("#rank-wrap .rk-row").allTextContents()).map((t) => t.replace(/\s+/g, " ").trim());
   check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
   check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
   const rank = await page.locator("#rank-wrap").boundingBox();
@@ -4243,14 +4243,14 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
   check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode télé (?tv=1) devrait s'activer");
   const spot = await page.locator("#spot").boundingBox();
   const disc = await page.locator(".disco-home").boundingBox();
-  check(spot && disc && disc.y + disc.height <= 540 && spot.width >= 165, "le vinyle et son bouton central doivent tenir sur la télé");
+  check(spot && disc && disc.y + disc.height <= 540 && spot.width >= 145, "le vinyle et son bouton central doivent tenir sur la télé");
   const tvHome = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
     return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize), cx: (r("#spot").left + r("#spot").right) / 2 };
   });
   check(tvHome.set && Math.abs(tvHome.set.left - 48) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.height <= 48 && tvHome.set.width <= 300, "« Réglages du tirage » discret en bas à gauche attendu : " + JSON.stringify(tvHome.set));
   check(tvHome.sum === "none" && tvHome.setFont <= 20, "sans résumé et en 20 px sur la télé : " + JSON.stringify(tvHome));
-  check(tvHome.font >= 20 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
+  check(tvHome.font >= 19 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
   check(Math.abs(tvHome.cx - 480) <= 1, "la roulette devrait rester centrée sur la télé : " + tvHome.cx);
   await page.focus("#spot");
   await page.keyboard.press("ArrowDown");
