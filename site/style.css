@@ -1245,6 +1245,8 @@ html.pc2:not(.tv) .pstat-n{font-family:var(--font-heading);font-weight:400;font-
 html.pc2:not(.tv) .pstat-l{font-size:var(--text-pc-1);color:var(--text-muted);line-height:var(--leading-normal)}
 html.pc2:not(.tv) .pstat-wide{grid-column:1/-1}
 html.pc2:not(.tv) .pstat-t{font-size:var(--text-pc-2);font-weight:var(--weight-strong);line-height:var(--leading-normal);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.pc2:not(.tv) .pstat-song{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;white-space:normal;overflow:hidden;text-overflow:clip;overflow-wrap:anywhere}
+html.pc2:not(.tv) .pstat-a{font-size:var(--text-pc-2);color:var(--text-muted);line-height:var(--leading-normal);overflow-wrap:anywhere}
 html.pc2:not(.tv) .pstat-s{font-size:var(--text-pc-1);color:var(--text-muted);line-height:var(--leading-normal)}
 /* --- carte du haut : non connecté (avantages à droite) --- */
 html.pc2:not(.tv) .pperks{display:flex;flex-direction:column;gap:var(--space-4)}

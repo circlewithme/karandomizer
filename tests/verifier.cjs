@@ -5614,7 +5614,7 @@ test("Compte : PC 1280×800, Profil en une page en cartes, Amis en grille", asyn
     };
   });
   check(m.sideHidden && m.av === 1, "pas de menu à gauche, grand avatar dans la carte du haut : " + JSON.stringify(m));
-  check(m.labels.join("|") === "Nombre de chansons|Nombre de chansons chantées|Chansons favorites|Chanson la plus chantée", "les 4 libellés des chiffres attendus : " + JSON.stringify(m.labels));
+  check(m.labels.join("|") === "Chansons|Chansons chantées|Chansons favorites|Chanson la plus chantée", "les 4 libellés des chiffres attendus : " + JSON.stringify(m.labels));
   check(m.cards.every(Boolean) && m.amQ && m.amGrid >= 1 && /Marco_PC/.test(m.amTxt), "toutes les cartes visibles, Amis avec recherche et Marco_PC en grille : " + JSON.stringify(m));
   check(/Importer et sauvegarder/.test(m.imTxt) && m.tiles === 2 && /À propos/.test(m.apropos), "carte Importer et sauvegarder (2 tuiles) et À propos visibles : " + JSON.stringify(m));
   check(m.out === "Se déconnecter" && m.outVis, "« Se déconnecter » visible dans .prof-out");
@@ -5649,15 +5649,18 @@ test("Profil PC : chiffres et non connecté", async ({ base }) => {
   await tab(page, "reglages");
   await page.waitForSelector(".pstats");
   const readStats = () => page.evaluate(() => ({
-    nums: [...document.querySelectorAll(".pstats .pstat-n")].map((e) => e.textContent),
+    nums: [...document.querySelectorAll(".pstats .pstat-n:not(.pstat-song)")].map((e) => e.textContent),
     labels: [...document.querySelectorAll(".pstats .pstat-l")].map((e) => e.textContent),
     top: (document.querySelector(".pstat-wide .pstat-t") || {}).textContent || "",
+    song: (document.querySelector(".pstat-wide .pstat-song") || {}).textContent || "",
+    artist: (document.querySelector(".pstat-wide .pstat-a") || {}).textContent || "",
     sub: (document.querySelector(".pstat-wide .pstat-s") || {}).textContent || "",
+    sameStyle: (() => { const a = document.querySelector(".pstat-wide .pstat-song"), b = document.querySelector(".pstat-n"); if (!a || !b) return true; const x = getComputedStyle(a), y = getComputedStyle(b); return x.fontFamily === y.fontFamily && x.fontSize === y.fontSize && x.color === y.color && x.lineHeight === y.lineHeight; })(),
     sw: document.documentElement.scrollWidth, iw: innerWidth,
   }));
   let st = await readStats();
-  check(st.nums.join("|") === "3|2|1" && st.labels.join("|") === "Nombre de chansons|Nombre de chansons chantées|Chansons favorites|Chanson la plus chantée", "chiffres 3, 2, 1 et libellés attendus : " + JSON.stringify(st));
-  check(st.top === "Cinq fois – Artiste C" && st.sub === "Chantée 5 fois", "chanson la plus chantée attendue : " + JSON.stringify(st));
+  check(st.nums.join("|") === "3|2|1" && st.labels.join("|") === "Chansons|Chansons chantées|Chansons favorites|Chanson la plus chantée", "chiffres 3, 2, 1 et libellés attendus : " + JSON.stringify(st));
+  check(st.song === "Cinq fois" && st.artist === "Artiste C" && st.sub === "Chantée 5 fois" && !st.top && st.sameStyle, "chanson la plus chantée attendue (titre, artiste, compteur, même style que les chiffres) : " + JSON.stringify(st));
   const noacc = await page.evaluate(() => ({
     title: (document.querySelector("#prof-pchead .f-title") || {}).textContent || "",
     intro: (document.querySelector("#prof-pchead .f-artist") || {}).textContent || "",
@@ -5673,7 +5676,7 @@ test("Profil PC : chiffres et non connecté", async ({ base }) => {
   await tab(page, "catalogue");
   await page.locator('#list .favb[data-lfav="s1"]').click();
   await tab(page, "reglages");
-  await until(async () => (await page.evaluate(() => [...document.querySelectorAll(".pstats .pstat-n")].map((e) => e.textContent).join("|"))) === "3|2|2", 3000, "chiffre des favorites mis à jour");
+  await until(async () => (await page.evaluate(() => [...document.querySelectorAll(".pstats .pstat-n:not(.pstat-song)")].map((e) => e.textContent).join("|"))) === "3|2|2", 3000, "chiffre des favorites mis à jour");
   // aucune chanson chantée : « Aucune pour l'instant »
   await page.evaluate((s) => { localStorage.setItem("karaoke-songs", JSON.stringify(s)); }, { s1: { ...seed.s1, fav: false } });
   await page.reload();
@@ -5681,7 +5684,7 @@ test("Profil PC : chiffres et non connecté", async ({ base }) => {
   await tab(page, "reglages");
   await page.waitForSelector(".pstats");
   st = await readStats();
-  check(st.nums.join("|") === "1|0|0" && st.top === "Aucune pour l'instant" && !st.sub, "aucune chanson chantée : « Aucune pour l'instant » attendu : " + JSON.stringify(st));
+  check(st.nums.join("|") === "1|0|0" && st.top === "Aucune pour l'instant" && !st.sub && !st.song && !st.artist, "aucune chanson chantée : « Aucune pour l'instant » attendu : " + JSON.stringify(st));
   await ctx.close();
   // comptes possibles mais sans connexion : formulaire dans la carte du haut, 3 avantages à droite
   const P = await newPhone(base, seed, null, { viewport: { width: 1280, height: 800 } });

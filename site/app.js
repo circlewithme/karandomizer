@@ -1735,10 +1735,12 @@ function profStatsHTML(){
     const sg=s.sung||0;if(sg<=0)continue;
     if(!top||sg>(top.sung||0)||(sg===(top.sung||0)&&String(s.lastSung||'')>String(top.lastSung||'')))top=s;
   }
-  const wide=top?'<b class="pstat-t">'+esc(top.title)+(top.artist?' – '+esc(top.artist):'')+'</b><span class="pstat-s">Chantée '+(top.sung||0)+' fois</span>':'<b class="pstat-t">Aucune pour l\'instant</b>';
+  const wide=top
+   ?'<b class="pstat-n pstat-song">'+esc(top.title)+'</b>'+(top.artist?'<span class="pstat-a">'+esc(top.artist)+'</span>':'')+'<span class="pstat-s">Chantée '+(top.sung||0)+' fois</span>'
+   :'<b class="pstat-t">Aucune pour l\'instant</b>';
   return '<div class="pstats">'
-   +'<div class="pstat"><b class="pstat-n">'+n+'</b><span class="pstat-l">Nombre de chansons</span></div>'
-   +'<div class="pstat"><b class="pstat-n">'+chantees+'</b><span class="pstat-l">Nombre de chansons chantées</span></div>'
+   +'<div class="pstat"><b class="pstat-n">'+n+'</b><span class="pstat-l">Chansons</span></div>'
+   +'<div class="pstat"><b class="pstat-n">'+chantees+'</b><span class="pstat-l">Chansons chantées</span></div>'
    +'<div class="pstat"><b class="pstat-n">'+fav+'</b><span class="pstat-l">Chansons favorites</span></div>'
    +'<div class="pstat pstat-wide"><span class="pstat-l">Chanson la plus chantée</span>'+wide+'</div>'
    +'</div>';
