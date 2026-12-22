@@ -1271,13 +1271,13 @@ html.pc2:not(.tv) .prof-sec>.viewhead{display:none}
 .prof-foot .btn.big{width:100%}
 .prof-foot .btn-link{justify-self:center}
 /* 15 personnages (5×3) et 8 fonds (4×2) */
-.avgrid{display:grid;grid-template-columns:repeat(5,var(--target-touch));gap:var(--space-2);justify-content:center}
-.avcell{display:inline-flex;align-items:center;justify-content:center;width:var(--target-touch);height:var(--target-touch);padding:0;border:0;border-radius:var(--radius-full);background:transparent;cursor:pointer}
-.avcell .av{width:var(--target-touch);height:var(--target-touch)}
+.avgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--space-2);max-width:400px;margin-inline:auto;width:100%}
+.avcell{display:inline-flex;align-items:center;justify-content:center;width:100%;height:auto;aspect-ratio:1/1;padding:0;border:0;border-radius:var(--radius-full);background:transparent;cursor:pointer}
+.avcell .av{width:100%;height:100%}
 .avcell[aria-pressed=true]{box-shadow:0 0 0 var(--border-width-strong) var(--accent)}
-.colgrid{display:grid;grid-template-columns:repeat(4,var(--target-touch));gap:var(--space-2);justify-content:center}
-.colcell{display:inline-flex;align-items:center;justify-content:center;width:var(--target-touch);height:var(--target-touch);padding:0;border:0;border-radius:var(--radius-full);background:transparent;cursor:pointer}
-.coldot{display:block;width:calc(var(--target-touch) - var(--space-3));height:calc(var(--target-touch) - var(--space-3));border-radius:var(--radius-full)}
+.colgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-2);max-width:300px;margin-inline:auto;width:100%}
+.colcell{display:inline-flex;align-items:center;justify-content:center;width:100%;height:auto;aspect-ratio:1/1;padding:0;border:0;border-radius:var(--radius-full);background:transparent;cursor:pointer}
+.coldot{display:block;width:72%;height:72%;border-radius:var(--radius-full)}
 .colcell[aria-pressed=true]{box-shadow:0 0 0 var(--border-width-strong) var(--accent)}
 /* --- cadrage de la photo --- */
 .crop-hint{text-align:center}
