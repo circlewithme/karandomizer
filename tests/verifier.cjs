@@ -2107,7 +2107,10 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
   const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
-  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
+  // #76 : sur téléphone, la ligne des jokers (.rk-jk) est masquée pour tenir dans l'écran ; on vérifie son contenu dans le DOM
+  const jk = page.locator("#rank-wrap .rk-row").nth(1).locator(".rk-jk");
+  const jkTxt = ((await jk.count()) === 1 ? (await jk.textContent()) : "").trim();
+  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /Toi/.test(rows[1]) && /20/.test(rows[1]) && (await jk.count()) === 1 && jkTxt === "2 jokers" && (await jk.locator("svg.ic").count()) === 1, "classement incorrect : " + rows.join(" | ") + " / jokers : " + jkTxt);
   check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
   const rank = await page.locator("#rank-wrap").boundingBox();
   check(rank && rank.width > 100, "zone classement vide");
