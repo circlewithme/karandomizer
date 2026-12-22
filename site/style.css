@@ -1823,11 +1823,10 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .rank-title .tour-pill{min-height:28px;padding:2px 12px;font-size:12px}
 /* PC : avec la durée de la soirée (#99), la feuille des réglages passe en deux colonnes et tient sans défiler */
 @media(min-width:761px){
-  html:not(.tv) #sheet-box[data-kind="party-settings"]:has(.sec-tours){width:min(100%,600px)}
+  html:not(.tv) #sheet-box[data-kind="party-settings"]:has(.sec-tours){width:min(100%,620px)}
   html:not(.tv) #sheet-box[data-kind="party-settings"] .sbody.tight:has(.sec-tours){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:var(--space-4);row-gap:var(--space-2)}
-  html:not(.tv) #sheet-box[data-kind="party-settings"] .sbody.tight:has(.sec-tours) > .sec:nth-child(1),
-  html:not(.tv) #sheet-box[data-kind="party-settings"] .sbody.tight:has(.sec-tours) > .sec:nth-child(2),
-  html:not(.tv) #sheet-box[data-kind="party-settings"] .sbody.tight:has(.sec-tours) > .sec:nth-child(5){grid-column:1/-1}
+  html:not(.tv) #sheet-box[data-kind="party-settings"] .sbody.tight:has(.sec-tours) > .sec.sec-wide{grid-column:1/-1}
+  html:not(.tv) #sheet-box[data-kind="party-settings"] .sbody.tight:has(.sec-tours) .seg{white-space:nowrap}
 }
 .ask.last-tour{z-index:50}
 .last-tour-box{width:min(100%,356px);display:flex;flex-direction:column;align-items:center;gap:var(--space-3);padding:28px var(--space-5);border-radius:var(--pv-radius);background:linear-gradient(var(--pv-bar-1),var(--pv-bar-2));border:2px solid color-mix(in srgb,var(--accent) 60%,transparent);color:var(--text);box-shadow:var(--pv-shadow);text-align:center}

@@ -3866,6 +3866,30 @@ test("Tours : 5 tours et changement en cours", async ({ base }) => {
   await ctx.close();
 });
 
+test("Tours : changement de durée après un tour fini", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await openSettings(page);
+  await page.click('#sheet-box [data-ptours="5"]');
+  await closeSettings(page);
+  for (let i = 0; i < 8; i++) await toursSkip(page); // 4 tours terminés (5 tours prévus)
+  check((await toursPill(page)) === "Dernier tour", "au début du 5e tour (5 sur 5), « Dernier tour » attendu : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » au début du 5e tour");
+  await page.click(".ask.last-tour");
+  check((await page.locator("#gpodium").count()) === 0 && (await partyOf(page)).game.tour === 4, "4 tours joués, pas encore de podium");
+  await openSettings(page);
+  check((await page.locator('#sheet-box [data-ptours="5"]').getAttribute("aria-pressed")) === "true", "5 tours sélectionné dans la feuille");
+  await page.click('#sheet-box [data-ptours="3"]');
+  await closeSettings(page);
+  // le tour 4 est déjà fini et on est passé à 3 tours : podium automatique à la fermeture de la feuille, sans nouveau tirage
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.tour === 4 && p.game.tours === 3 && p.game.podiumShown === true && !p.cur, "podium à la fermeture de la feuille, sans 5e tour : " + JSON.stringify({ tour: p.game.tour, tours: p.game.tours, podium: p.game.podiumShown, cur: p.cur }));
+  check((await page.locator("#screen.result").count()) === 0, "aucun tirage suivant ne doit ouvrir un tour de trop");
+  await ctx.close();
+});
+
 test("Tours : Tranquille sans limite", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
   await addGuests(page, ["Léa"]);
@@ -3899,6 +3923,7 @@ test("Tours : rechargement au milieu du dernier tour", async ({ base }) => {
   check((await toursPill(page)) === "Dernier tour", "étiquette « Dernier tour » avant rechargement");
   await page.reload();
   await page.waitForSelector("#spot");
+  await setRand(page, []); // tirages normaux après rechargement (le hasard n'est pas gardé d'une page à l'autre)
   check((await page.locator("#tour-home:not([hidden]) .tour-pill").count()) === 1 && /Dernier tour/.test(await page.locator("#tour-home .tour-pill").innerText()), "étiquette « Dernier tour » toujours là après rechargement");
   check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » ne revient pas après rechargement");
   check((await page.locator("#gpodium").count()) === 0, "la soirée continue après rechargement");

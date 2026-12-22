@@ -568,6 +568,7 @@ function closeSheet(){
     if(onTv){setTimeout(()=>{try{if(typeof tvSet!=='undefined'&&tvSet.open)tvSetFocus();else if(typeof tvProf!=='undefined'&&tvProf.open)tvProfFocus()}catch(e){}},0);return}
     if(sheetPrevFocus&&sheetPrevFocus.isConnected){try{sheetPrevFocus.focus({preventScroll:true})}catch(e){}}
     syncPane();
+    try{autoEndCheck();lastTourCheck()}catch(e){}
   };
   const sh=$('#sheet');
   if(sh.hidden||prefersReduced()){finish();return}
@@ -2119,6 +2120,7 @@ function gameOverlay(o){
   });
 }
 function closeGameOverlays(){
+  if(autoEndT){clearTimeout(autoEndT);autoEndT=null}
   if(gOv)try{gOv.end(null)}catch(e){}
   closeLastTour();
   closePodium();
@@ -2268,7 +2270,7 @@ async function partyFetch(){
 }
 function nextSinger(){
   let cand=party.people.filter(p=>!party.round.includes(p.id));
-  if(!cand.length){party.round=[];if(party.game&&typeof party.game==='object')party.game.tour=(Math.floor(party.game.tour)||1)+1;cand=party.people.slice()}
+  if(!cand.length){party.round=[];if(gameOn())party.game.tour=(Math.floor(party.game.tour)||1)+1;cand=party.people.slice()}
   const lastP=party.done.length?party.done[party.done.length-1].p:null;
   if(cand.length>1)cand=cand.filter(p=>p.id!==lastP);
   return cand[Math.floor(rnd()*cand.length)];
@@ -2681,6 +2683,8 @@ function renderSetSummary(){
 let autoPv=null;
 async function partyDraw(pid,sameSinger){
   if(partyBusy)return;partyEnsure();stopAudio();skipAnim=false;
+  // soirée déjà terminée (tours changés ou participant retiré après un tour fini) : jamais de tour en trop
+  if(!sameSinger&&soireeFinie()){endSoiree();return}
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,many=party.people.length>1;
   const p=pid?party.people.find(x=>x.id===pid):sameSinger&&party.cur?party.people.find(x=>x.id===party.cur.p):many?nextSinger():party.people[0];if(!p)return;
   partyBusy=true;sc.setAttribute('aria-busy','true');updateChrome();
@@ -2898,16 +2902,16 @@ function renderPartySheet(which){
     const isPl=party.source==='pl',game=gameOn();
     const ppl=party.people.map(p=>'<span class="who">'+avatarHTML(personOf(p),'av56')+'<span>'+esc(whoName(p))+'</span></span>').join('');
     const moods=[['roue','<svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>','Au hasard'],['festif','<span class="emoji" aria-hidden="true">🕺</span>','Ça danse'],['energie','<span class="emoji" aria-hidden="true">🎸</span>','Ça envoie'],['doux','<span class="emoji" aria-hidden="true">💔</span>','Émotion']];
-    const modeCards=game?'<div class="sec"><div class="sec-label">Mode de soirée</div><div class="tiles3 modes" role="group" aria-label="Mode de soirée">'+['tranquille','show','delire'].map(m=>'<button class="tile mode-card" type="button" data-pmode="'+m+'" aria-pressed="'+((party.game.mode||'show')===m)+'"><span class="mode-badge" aria-hidden="true"><svg class="mode-ic" aria-hidden="true"><use href="#mode-'+m+'"></use></svg></span><b class="mode-name">'+modeLabel(m)+'</b><small class="mode-desc">'+esc(MODE_DESC[m])+'</small></button>').join('')+'</div></div>':'';
+    const modeCards=game?'<div class="sec sec-wide"><div class="sec-label">Mode de soirée</div><div class="tiles3 modes" role="group" aria-label="Mode de soirée">'+['tranquille','show','delire'].map(m=>'<button class="tile mode-card" type="button" data-pmode="'+m+'" aria-pressed="'+((party.game.mode||'show')===m)+'"><span class="mode-badge" aria-hidden="true"><svg class="mode-ic" aria-hidden="true"><use href="#mode-'+m+'"></use></svg></span><b class="mode-name">'+modeLabel(m)+'</b><small class="mode-desc">'+esc(MODE_DESC[m])+'</small></button>').join('')+'</div></div>':'';
     const toursVal=party.game&&party.game.tours===5?5:3;
     const toursSec=toursOn()?'<div class="sec sec-tours"><div class="sec-label">Durée de la soirée</div><div class="seg2" role="group" aria-label="Durée de la soirée"><button class="seg'+(toursVal===3?' on':'')+'" type="button" data-ptours="3" aria-pressed="'+(toursVal===3)+'">3 tours</button><button class="seg'+(toursVal===5?' on':'')+'" type="button" data-ptours="5" aria-pressed="'+(toursVal===5)+'">5 tours</button></div><p class="help">Après le dernier tour, place au podium.</p></div>':'';
     h='<div class="grab" aria-hidden="true"></div><h2 class="sheet-title" id="s-title">Réglages du tirage</h2>'
       +'<div class="sbody tight">'
-      +'<div class="sec"><div class="sec-label">Qui chante&#8239;?</div><div class="who-row">'+ppl+'<button class="who addbtn" type="button" data-psheet="people"><span class="add-circle">'+IC.plus+'</span><span>Ajouter</span></button></div></div>'
+      +'<div class="sec sec-wide"><div class="sec-label">Qui chante&#8239;?</div><div class="who-row">'+ppl+'<button class="who addbtn" type="button" data-psheet="people"><span class="add-circle">'+IC.plus+'</span><span>Ajouter</span></button></div></div>'
       +modeCards
       +toursSec
       +'<div class="sec"><div class="sec-label">Chansons</div><div class="seg2" role="group" aria-label="Chansons"><button class="seg'+(isPl?'':' on')+'" type="button" data-pcat aria-pressed="'+(!isPl)+'">Mes chansons</button><button class="seg'+(isPl?' on':'')+'" type="button" data-pplay aria-pressed="'+isPl+'">Playlists</button></div></div>'
-      +'<div class="sec"><div class="sec-label">Ambiance</div><div class="tiles4" role="group" aria-label="Ambiance">'+moods.map(([k,ico,lab])=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(fT.mood===k)+'">'+ico+'<span>'+lab+'</span></button>').join('')+'</div></div>'
+      +'<div class="sec sec-wide"><div class="sec-label">Ambiance</div><div class="tiles4" role="group" aria-label="Ambiance">'+moods.map(([k,ico,lab])=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(fT.mood===k)+'">'+ico+'<span>'+lab+'</span></button>').join('')+'</div></div>'
       +'<button class="filtres-btn" type="button" data-pfilters><span>Filtres avancés</span><span class="fv">'+esc(fTValue())+'</span><svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>'
       +'<button class="btn btn-quiet-danger quiet-end" type="button" data-pend>Terminer la soirée</button>'
       +'</div>'
@@ -3447,6 +3451,8 @@ function lastTourCheck(){
   if(!toursOn()||!partyCalm())return;
   const g=party.game;
   if(g.lastSaid||tourShown()!==(g.tours===5?5:3))return;
+  // seulement au début réel du dernier tour : un tour vient de finir, ou le tour n'a pas encore commencé
+  if(!tourDone()&&Array.isArray(party.round)&&party.round.length){g.lastSaid=true;partySave();return}
   showLastTour();
 }
 function partyClick(t){
@@ -3472,7 +3478,7 @@ function partyClick(t){
 /* --- réglages du tirage sur la télé : liste à gauche, choix à droite --- */
 var tvSet={open:false,row:'mood',choices:false};
 function tvSetRows(){const r=['people','songs','mood'];if(gameOn())r.push('mode');if(toursOn())r.push('tours');r.push('filters');return r}
-const TV_ROW_IC={people:'users',songs:'music-notes',mood:'shuffle',mode:'trophy',tours:'trophy',filters:'sliders-horizontal'};
+const TV_ROW_IC={people:'users',songs:'music-notes',mood:'shuffle',mode:'trophy',tours:'arrow-counter-clockwise',filters:'sliders-horizontal'};
 const TV_ROW_LAB={people:'Qui chante ?',songs:'Chansons',mood:'Ambiance',mode:'Mode de soirée',tours:'Durée de la soirée',filters:'Filtres avancés'};
 function tvRowValue(k){
   if(k==='people')return party.people.map(whoName).join(', ');
@@ -3519,6 +3525,7 @@ function closeTvSet(){
   tvSet.open=false;tvSet.choices=false;const el=$('#tvset');if(el)el.hidden=true;$('#v-tirage').classList.remove('setopen');
   ['header.top','nav.tabs','#tirage'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=false});
   const b=$('#screen #spot:not([disabled])')||$('#screen [data-ytdraw]')||$('#set-open');if(b)try{b.focus({preventScroll:true})}catch(e){}
+  try{autoEndCheck();lastTourCheck()}catch(e){}
 }
 function tvSetBack(){if(!tvSet.open)return false;if(tvSet.choices){tvSet.choices=false;renderTvSet();return true}closeTvSet();return true}
 function tvSetChoose(v){
