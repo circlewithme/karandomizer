@@ -4871,11 +4871,15 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
 // ---------- Comptes ----------
 const EMAIL = "test@exemple.fr";
 const PASS = "motdepasse-test";
+async function authMode(page, create) {
+  const isCreate = (await page.locator("#acc-submit").innerText()).includes("Créer");
+  if (isCreate !== !!create) await page.click("#acc-switch");
+}
 async function signUp(page, email, pass, create) {
   await tab(page, "reglages");
   const go = page.locator("#prof-side [data-popenlogin], #prof-pane [data-popenlogin]").first();
   if (await go.count()) await go.click();
-  await page.click(create ? "#acc-tab-create" : "#acc-tab-login");
+  await authMode(page, create);
   await page.fill("#acc-email", email);
   await page.fill("#acc-pass", pass);
   await page.click("#acc-submit");
@@ -4979,7 +4983,7 @@ test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris e
   const B = await newPhone(base, null);
   await signUp(B.page, EMAIL, PASS, true);
   await until(async () => /existe déjà/.test(await B.page.locator("#acc-email-err").innerText()), 8000, "message « un compte existe déjà »");
-  await B.page.click("#acc-tab-login");
+  await B.page.click("#acc-switch");
   await B.page.fill("#acc-pass", "");
   await B.page.click("#acc-reset");
   await until(async () => /nouveau mot de passe/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe oublié »");
@@ -5425,11 +5429,11 @@ test("Profil : accueil non connecté, écran Connexion et retour", async ({ base
   await page.click("#prof-side [data-popenlogin]");
   await page.waitForSelector("#prof-sec-login:not([hidden])");
   check((await page.locator("#prof-sec-login .viewhead h2").innerText()) === "Connexion", "titre « Connexion » attendu");
-  check((await page.locator("#acc-tab-login").getAttribute("aria-pressed")) === "true" && (await page.locator("#acc-submit").innerText()) === "Se connecter", "écran Connexion en mode Se connecter");
-  check((await page.locator("#acc-email").getAttribute("autocomplete")) === "username" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "autocomplete attendus en connexion");
+  check((await page.locator("#acc-tab-login, #acc-tab-create").count()) === 0 && (await page.locator("#acc-submit").innerText()) === "Se connecter" && (await page.locator("#acc-submit use").getAttribute("href")) === "#i-sign-in", "écran Connexion en mode Se connecter, avec l'icône de connexion");
+  check((await page.locator("#acc-switch").innerText()) === "Créer un compte" && (await page.locator("#acc-email").getAttribute("autocomplete")) === "username" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "lien « Créer un compte » sous le formulaire et autocomplete attendus en connexion");
   check((await page.locator("#acc-reset-wrap").isVisible()) && (await page.locator("#acc-pass-hint").isHidden()), "« Mot de passe oublié ? » visible, aide 8 caractères cachée en connexion");
-  await page.click("#acc-tab-create");
-  check((await page.locator("#acc-submit").innerText()) === "Créer un compte" && (await page.locator("#acc-pass-hint").isVisible()) && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "new-password", "mode Créer un compte attendu");
+  await page.click("#acc-switch");
+  check((await page.locator("#acc-submit").innerText()) === "Créer un compte" && (await page.locator("#acc-submit use").getAttribute("href")) === "#i-user-plus" && (await page.locator("#acc-switch").innerText()) === "Se connecter" && (await page.locator("#acc-pass-hint").isVisible()) && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "new-password", "mode Créer un compte attendu, avec l'icône et le lien de bascule");
   check((await page.locator("#acc-email").getAttribute("autocomplete")) === "email", "autocomplete e-mail attendu en création de compte");
   check(await page.locator("#acc-reset-wrap").isHidden(), "« Mot de passe oublié ? » caché en création");
   // Entrée dans un champ vide : message d'erreur en ligne sous le champ e-mail

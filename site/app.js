@@ -1464,7 +1464,10 @@ function showSync(text){
   const on=!!fbUser;
   const ob=$('#offline-banner');if(ob)ob.hidden=!(fbUser&&syncErr);
   if(text!==undefined){
-    document.querySelectorAll('[data-sync-msg]').forEach(e=>{e.textContent=text});
+    document.querySelectorAll('[data-sync-msg]').forEach(e=>{
+      if(e.id==='about-msg'&&text==='Tout est à jour.'){e.innerHTML='<svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg><span>'+esc(text)+'</span>';e.classList.add('ok');}
+      else{e.textContent=text;if(e.id==='about-msg')e.classList.remove('ok');}
+    });
     // un message qui ne s'affiche dans aucun panneau visible (accueil, télé, autre rubrique) passe par le toast
     if(text&&SYNC_TOAST.test(text)&&![...document.querySelectorAll('[data-sync-msg]')].some(e=>e.offsetParent!==null))showToast(text,null,null);
   }
@@ -1590,8 +1593,7 @@ $('#acc-google').addEventListener('click',()=>accRun(async()=>{
   try{await f.signInWithPopup(f.auth,p)}
   catch(e){if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment'].includes(e.code))await f.signInWithRedirect(f.auth,p);else throw e}
 }));
-$('#acc-tab-login').addEventListener('click',()=>{loginMode='login';clearFieldErrs();renderLogin()});
-$('#acc-tab-create').addEventListener('click',()=>{loginMode='create';clearFieldErrs();renderLogin()});
+$('#acc-switch').addEventListener('click',()=>{loginMode=loginMode==='create'?'login':'create';clearFieldErrs();renderLogin()});
 ['acc-email','acc-pass'].forEach(id=>$('#'+id).addEventListener('input',()=>setFieldErr(id==='acc-email'?'email':'pass','')));
 $('#acc-submit').addEventListener('click',()=>accRun(async()=>{
   clearFieldErrs();const {email,pass}=accCreds();
@@ -1705,21 +1707,21 @@ const profSecs=()=>devOn?PROF_SECS.concat([DEV_SEC]):PROF_SECS;
 const profEmail=()=>fbUser?(fbUser.email||fbUser.displayName||'compte'):'';
 const profPseudo=()=>profile&&profile.pseudo?profile.pseudo:(fbUser?(fbUser.displayName||(fbUser.email||'').split('@')[0]||'Toi'):'');
 const accIntroText=()=>location.protocol==='file:'?'Les comptes fonctionnent sur le site publié, pas quand le fichier est ouvert directement sur l\'ordinateur. Tes chansons restent sur cet appareil.':'Les comptes ne sont pas encore activés sur ce site. Tes chansons restent sur cet appareil.';
-const profVerifyHTML=()=>'<p class="hint acc-verify" id="acc-verify" hidden>Pense à confirmer ton adresse : un e-mail t\'a été envoyé. <button class="linkbtn" type="button" id="acc-resend">Renvoyer l\'e-mail</button></p>';
+const profVerifyHTML=()=>'<p class="hint acc-verify" id="acc-verify" hidden><svg class="ic" aria-hidden="true"><use href="#i-info"></use></svg><span class="acc-verify-t">Pense à confirmer ton adresse : un e-mail t\'a été envoyé. <button class="linkbtn" type="button" id="acc-resend">Renvoyer l\'e-mail</button></span></p>';
 const profEmptyAv=cls=>'<span class="av-empty'+(cls?' '+cls:'')+'" aria-hidden="true"><svg class="ic"><use href="#i-user-circle"></use></svg></span>';
 function syncProfMode(toPc){
   if(toPc){profState.pcSec=profState.sec||'profil';profState.sec='';}
   else{profState.sec=profState.pcSec==='amis'?'amis':'';}
 }
 function renderLogin(){
-  const create=loginMode==='create',t1=$('#acc-tab-login'),t2=$('#acc-tab-create'),sub=$('#acc-submit'),hint=$('#acc-pass-hint'),rst=$('#acc-reset-wrap');
-  if(!t1)return;
-  t1.classList.toggle('on',!create);t1.setAttribute('aria-pressed',String(!create));
-  t2.classList.toggle('on',create);t2.setAttribute('aria-pressed',String(create));
-  sub.textContent=create?'Créer un compte':'Se connecter';
+  const create=loginMode==='create',sub=$('#acc-submit'),hint=$('#acc-pass-hint'),rst=$('#acc-reset-wrap'),sw=$('#acc-switch'),lead=$('#acc-switch-lead');
+  if(!sub)return;
+  sub.innerHTML=ic(create?'user-plus':'sign-in')+(create?'Créer un compte':'Se connecter');
+  if(lead)lead.textContent=create?'Déjà un compte ?':'Pas encore de compte ?';
+  if(sw)sw.textContent=create?'Se connecter':'Créer un compte';
   $('#acc-email').setAttribute('autocomplete',create?'email':'username');
   $('#acc-pass').setAttribute('autocomplete',create?'new-password':'current-password');
-  hint.hidden=!create;rst.hidden=create;
+  if(hint)hint.hidden=!create;if(rst)rst.hidden=create;
 }
 const PROF_PERKS=[['music-notes','Tes chansons sur tous tes appareils','Téléphone, ordinateur et télé, toujours à jour.'],['users','Ajoute tes amis','Retrouve-les par leur pseudo.'],['shuffle','Tire au sort avec tes amis','En soirée, chacun chante ses propres chansons.']];
 function profStatsHTML(){
@@ -1762,7 +1764,7 @@ function renderProf(){
     const secs=profSecs().filter(s=>on||s[0]!=='amis'),cnt=reqIn.length;
     const rowsHTML=secs.map(([k,lab,ico])=>'<button class="sect" type="button" data-psec="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+ico+'"></use></svg><span class="stxt">'+lab+'</span>'+(k==='amis'&&cnt?'<span class="count">'+cnt+'</span>':'')+'<svg class="ic caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>').join('');
     let head='';
-    if(on)head='<div class="phead">'+avatarHTML(profile||{pseudo:profPseudo()},'av72')+'<div class="pname" id="acc-name">'+esc(profPseudo())+'</div><div class="pmail">'+esc(profEmail())+'</div><button class="btn-link" type="button" id="acc-prof">Modifier le profil</button>'+profVerifyHTML()+'</div>';
+    if(on)head='<div class="phead">'+avatarHTML(profile||{pseudo:profPseudo()},'av72')+'<div class="pname" id="acc-name">'+esc(profPseudo())+'</div><div class="pmail">'+esc(profEmail())+'</div><button class="btn-link" type="button" id="acc-prof">'+ic('pencil-simple')+'Modifier le profil</button>'+profVerifyHTML()+'</div>';
     else if(canSync)head='<div class="phead">'+profEmptyAv()+'<p class="pnote">Connecte-toi pour retrouver tes chansons partout</p><button class="btn main" type="button" data-popenlogin>Se connecter</button></div>';
     else head='<div class="phead">'+profEmptyAv()+'<p class="pnote" id="acc-intro">'+esc(accIntroText())+'</p></div>';
     side.innerHTML=head+'<div class="pbody"><div class="sects">'+rowsHTML+'</div>'+(on?'<div class="quiet-end"><button class="btn-quiet-danger" type="button" data-plogout>Se déconnecter</button></div>':'')+'</div>';
@@ -1779,7 +1781,7 @@ function renderProf(){
   const pch=$('#prof-pchead');
   if(pch){
     if(pc){
-      if(on)pch.innerHTML='<div class="pchead">'+avatarHTML(profile||{pseudo:profPseudo()},'av112')+'<div class="fhead-txt"><div class="f-title" id="acc-name">'+esc(profPseudo())+'</div><div class="f-artist">'+esc(profEmail())+'</div><button class="btn" type="button" id="acc-prof">Modifier le profil</button>'+profVerifyHTML()+'</div>'+profStatsHTML()+'</div>';
+      if(on)pch.innerHTML='<div class="pchead">'+avatarHTML(profile||{pseudo:profPseudo()},'av112')+'<div class="fhead-txt"><div class="f-title" id="acc-name">'+esc(profPseudo())+'</div><div class="f-artist">'+esc(profEmail())+'</div><button class="btn" type="button" id="acc-prof">'+ic('pencil-simple')+'Modifier le profil</button>'+profVerifyHTML()+'</div>'+profStatsHTML()+'</div>';
       else if(canSync)pch.innerHTML='<div class="pperks">'+PROF_PERKS.map(([ico,t,d])=>'<div class="pperk">'+ic(ico)+'<div><b class="pperk-t">'+t+'</b><span class="pperk-d">'+d+'</span></div></div>').join('')+'</div>';
       else pch.innerHTML='<div class="pchead">'+profEmptyAv('av96')+'<div class="fhead-txt"><div class="f-title">Profil</div><div class="f-artist">'+esc(accIntroText())+'</div></div>'+profStatsHTML()+'</div>';
     }else pch.innerHTML='';
@@ -1979,7 +1981,7 @@ function renderAmis(){
   const pcGrid=pcTwo()&&!tvUi();
   let h='';
   if(!profile)h+='<div class="panel"><p>Pour que tes amis te trouvent, choisis d\'abord ton pseudo.</p><button class="btn main" type="button" data-amprof>Choisir mon pseudo</button></div>';
-  const inRows=reqIn.map(u=>amRow(u,'<button class="btn main small" type="button" data-amacc="'+esc(u)+'">Accepter</button><button class="btn-link amlink" type="button" data-amref="'+esc(u)+'">Refuser</button>')).join('');
+  const inRows=reqIn.map(u=>amRow(u,'<button class="btn main small" type="button" data-amacc="'+esc(u)+'">'+ic('check')+'Accepter</button><button class="btn small" type="button" data-amref="'+esc(u)+'">'+ic('x')+'Refuser</button>')).join('');
   const frSorted=[...friendIds].sort((a,b)=>(people[a]?.pseudo||'').localeCompare(people[b]?.pseudo||'','fr'));
   let frBlock;
   if(pcGrid){
@@ -1989,7 +1991,7 @@ function renderAmis(){
     const frRows=frSorted.map(u=>amRow(u,'<button class="btn small" type="button" data-amopen="'+esc(u)+'">Ses chansons</button>')).join('');
     frBlock=amBlock('fr','Mes amis',frRows,'Tu n\'as pas encore d\'amis. Cherche un pseudo pour envoyer une demande.');
   }
-  const outRows=reqOut.map(u=>amRow(u,'<button class="btn-link amlink" type="button" data-amcancel="'+esc(u)+'">Annuler</button>')).join('');
+  const outRows=reqOut.map(u=>amRow(u,'<button class="btn small" type="button" data-amcancel="'+esc(u)+'">'+ic('x')+'Annuler</button>')).join('');
   h+='<div class="amgrid">'
    +(inRows?amBlock('in','Demandes reçues',inRows):'')
    +frBlock
@@ -2001,7 +2003,7 @@ function amState(uid){
   if(uid===fbUser.uid)return '<span class="pill soft">C\'est toi</span>';
   if(friendIds.includes(uid))return '<span class="pill soft">✓ Ami</span>';
   if(reqOut.includes(uid))return '<span class="pill soft">Demande envoyée</span>';
-  if(reqIn.includes(uid))return '<button class="btn main small" type="button" data-amacc="'+esc(uid)+'">Accepter</button>';
+  if(reqIn.includes(uid))return '<button class="btn main small" type="button" data-amacc="'+esc(uid)+'">'+ic('check')+'Accepter</button>';
   return '<button class="btn main small" type="button" data-amadd="'+esc(uid)+'">Ajouter</button>';
 }
 function renderAmSearch(){const ul=$('#am-res');if(ul)ul.innerHTML=amSearch.map(u=>amRow(u,amState(u))).join('')}

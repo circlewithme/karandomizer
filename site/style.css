@@ -1175,11 +1175,13 @@ html.tv body:has(#tvcat:not([hidden])) #toast{display:none}
 .av-empty.av96 .ic{width:40px;height:40px}
 .phead .pname{font-family:var(--font-heading);font-weight:400;font-size:var(--text-size-5);line-height:var(--leading-tight);color:var(--text);overflow-wrap:anywhere}
 .phead .pmail{font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal);overflow-wrap:anywhere}
-.phead .btn-link,.loginbody .btn-link{display:inline-flex;align-items:center;justify-content:center;border:0;background:none;box-shadow:none;color:var(--text-accent);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);text-decoration:underline;text-underline-offset:4px;min-height:var(--target-touch);padding:0 var(--space-3);cursor:pointer}
+.phead .btn-link,.loginbody .btn-link{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);border:0;background:none;box-shadow:none;color:var(--text-accent);font:var(--weight-strong) var(--text-size-1)/var(--leading-normal) var(--font-body);text-decoration:underline;text-underline-offset:4px;min-height:var(--target-touch);padding:0 var(--space-3);cursor:pointer}
 .phead .btn.main{width:100%;max-width:320px}
 .pnote{margin:0;max-width:34ch;font-size:var(--text-size-2);color:var(--text-muted);text-align:center;line-height:var(--leading-normal)}
-.acc-verify{margin-top:var(--space-1);text-align:center}
-.acc-verify .linkbtn{min-height:var(--target-touch)}
+.acc-verify{display:flex;align-items:flex-start;gap:var(--space-3);max-width:100%;margin-top:var(--space-1);padding:var(--space-3) var(--space-4);border-radius:var(--radius-sm);background:var(--accent-soft);color:var(--text);font-size:var(--text-pc-1);font-weight:var(--weight-regular);line-height:var(--leading-normal);text-align:left}
+.acc-verify>.ic{flex:none;width:var(--space-5);height:var(--space-5);color:var(--state-info)}
+.acc-verify-t{flex:1;min-width:0}
+.acc-verify .linkbtn{display:inline-flex;align-items:center;min-height:var(--control-height);padding:0 var(--space-1);margin:0;vertical-align:middle;font-size:inherit;line-height:var(--leading-normal)}
 /* --- liste des sections (téléphone) --- */
 .pbody{display:flex;flex-direction:column;gap:var(--space-4)}
 .sects{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -1206,6 +1208,7 @@ button.srow{width:100%;padding:0;border:0;background:transparent;color:var(--tex
 /* --- #82 : enveloppes neutres hors PC, éléments réservés au PC cachés --- */
 .prof-hero,.prof-cols,.prof-col,.prof-grp-data{display:contents}
 html:not(.pc2) .pc-only,html.tv .pc-only{display:none}
+html.pc2:not(.tv) .ph-only{display:none}
 /* --- PC : page unique en cartes (#82) --- */
 html.pc2:not(.tv) #prof-side{display:none}
 html.pc2:not(.tv) .profwrap{display:block;max-width:var(--layout-content-max);margin:0 auto}
@@ -1274,7 +1277,7 @@ html.pc2:not(.tv) #prof-sec-apropos .secblock:not(:last-child)>.status{grid-colu
 html.pc2:not(.tv) #prof-sec-apropos .secblock:not(:last-child)>.btn{grid-column:1/-1;width:100%}
 html.pc2:not(.tv) #prof-sec-apropos .secblock:not(:last-child)>.msg{grid-column:1/-1}
 html.pc2:not(.tv) #prof-sec-apropos .secblock:last-child{gap:var(--space-2)}
-html.pc2:not(.tv) #prof-sec-apropos .secblock:last-child .seclab{font-size:var(--text-pc-1);font-weight:var(--weight-regular);color:var(--text-muted)}
+html.pc2:not(.tv) #prof-sec-apropos .secblock:last-child .seclab{font-size:var(--text-pc-1);font-weight:700;color:var(--text-muted)}
 html.pc2:not(.tv) #prof-sec-apropos .secblock:last-child .inforow{min-height:0;font-size:var(--text-pc-1);line-height:var(--leading-normal)}
 html.pc2:not(.tv) .prof-out{display:flex;justify-content:center}
 html.pc2:not(.tv) .prof-out .btn-quiet-danger{justify-self:auto}
@@ -1287,9 +1290,9 @@ html.pc2:not(.tv) .prof-out .btn-quiet-danger{justify-self:auto}
 #prof-sec-profil{display:flex;flex-direction:column;gap:var(--space-3)}
 /* --- Connexion --- */
 .loginbody{display:flex;flex-direction:column;gap:var(--space-4);max-width:480px}
-.loginbody .seg2{gap:var(--space-2)}
-.loginbody .seg{flex:1 1 auto;min-height:var(--target-touch);padding:0 var(--space-3);font-size:var(--text-size-2);font-weight:var(--weight-strong);white-space:nowrap}
 .loginbody .btn-full,.loginbody .gbtn{width:100%;min-height:var(--target-touch)}
+.acc-switch{display:flex;align-items:center;justify-content:center;gap:var(--space-1);flex-wrap:wrap;margin:0;font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal);text-align:center}
+.acc-switch .linkbtn{min-height:var(--control-height);padding:0 var(--space-2);font-size:var(--text-size-1)}
 .orline{display:flex;align-items:center;gap:var(--space-3);margin:0;font-size:var(--text-size-1);color:var(--text-muted);line-height:var(--leading-normal)}
 .orline::before,.orline::after{content:"";flex:1;height:var(--border-width);background:var(--border-strong)}
 .gsec{display:flex;flex-direction:column;gap:var(--space-2)}
@@ -1363,9 +1366,10 @@ html.pc2:not(.tv) .prof-out .btn-quiet-danger{justify-self:auto}
 #am-res:empty{display:none}
 .amgrid{display:grid;gap:var(--space-5);grid-template-areas:"in" "fr" "out"}
 .amblock{display:flex;flex-direction:column;gap:var(--space-2)}
-.amrow{min-height:var(--list-row-height);gap:var(--space-3)}
+.amrow{min-height:var(--list-row-height);gap:var(--space-3);flex-wrap:wrap}
 .amrow .av{flex:none}
-.amacts{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);flex:none;flex-wrap:wrap}
+.amrow .srow-t{flex:1 1 100px}
+.amacts{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);flex:none;flex-wrap:wrap;margin-left:auto}
 .amacts .btn.small{min-height:var(--target-touch);padding:0 var(--space-3);font-size:var(--text-size-2)}
 .amrow .pill,.frlist .pill,.tvfrow .pill{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--target-touch);padding:0 var(--space-3);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--text-size-1);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap}
 .amrow .pill .ic,.frlist .pill .ic,.tvfrow .pill .ic{width:var(--space-5);height:var(--space-5)}
@@ -1418,6 +1422,12 @@ button.tvfrow:focus{outline:0;background:var(--bg-elevated);box-shadow:inset 0 0
 /* retouches étape B : icône « + » sombre sur le jaune et loupe centrée dans la feuille ami */
 #sheet-box[data-kind="friend"]{align-content:start}
 .frrow .btn.fr-plus .ic{width:var(--icon-size);height:var(--icon-size);color:var(--text-on-accent)}
+/* --- #retouches #82 : sous-titres des cartes du Profil, libellés d'À propos, message « Tout est à jour » --- */
+#v-reglages .seclab{font-size:var(--text-pc-1);font-weight:700;color:var(--text-muted);line-height:var(--leading-normal)}
+#v-reglages #prof-sec-apropos .secblock:not(:last-child)>.seclab{font-size:var(--text-pc-2);font-weight:var(--weight-regular);color:var(--text-muted)}
+#v-reglages #prof-sec-apropos .secblock:not(:last-child)>.inforow,#v-reglages #prof-sec-apropos .secblock:not(:last-child)>.status{font-size:var(--text-pc-2);font-weight:var(--weight-strong);color:var(--text);opacity:1;line-height:var(--leading-normal)}
+#about-msg.ok{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-pc-1);font-weight:var(--weight-regular);color:var(--text-muted);line-height:var(--leading-normal)}
+#about-msg.ok .ic{flex:none;width:var(--space-4);height:var(--space-4);color:var(--state-success)}
 /* --- Importer, Sauvegarde, À propos, Options développeur --- */
 .impwrap,.savewrap,.aboutwrap,.devwrap{display:flex;flex-direction:column;gap:var(--space-5)}
 .secblock{display:flex;flex-direction:column;gap:var(--space-2)}
