@@ -1188,7 +1188,7 @@ html.tv body:has(#tvcat:not([hidden])) #toast{display:none}
 .tvcat[hidden]{display:none!important}
 .tvcat .tvs-body{align-items:flex-start;gap:var(--space-7);padding:var(--space-5) var(--layout-tv-safe) 0;overflow:hidden}
 .tvcat .tvs-left{flex:none;width:calc(var(--space-7) * 9);max-height:100%;overflow-y:auto}
-.tvcat .tvs-right{flex:1;min-width:0;max-height:100%;overflow-y:auto;padding-top:calc(var(--space-7) + var(--space-5) + var(--space-4))}
+.tvcat .tvs-right{flex:1;min-width:0;max-height:100%;overflow-y:auto;padding-top:0}
 .tvcat .tvs-list,.tvcat .tvs-choices{gap:var(--space-5)}
 .tvcat .lrow .lval{justify-content:flex-end}
 .tvcat .tvs-head{display:flex;align-items:center;gap:var(--space-4);height:72px;flex:none;margin-bottom:var(--space-2)}

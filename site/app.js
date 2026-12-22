@@ -45,7 +45,7 @@ function itunesRaw(term,limit,attr){return new Promise((res,rej)=>{
 })}
 function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.artistName||''),year:parseInt(String(r.releaseDate||'').slice(0,4),10)||null,style:mapGenre(r.primaryGenreName),art:bigArt(r.artworkUrl100),preview:typeof r.previewUrl==='string'&&/^https:\/\//.test(r.previewUrl)?r.previewUrl:''}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const fT={mood:'roue',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
+const fT={mood:'roue',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',sort:'title'};
 try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung'||so==='recent')fC.sort=so}catch(e){}
 if(fC.mood==='none')fC.mood='';if(fT.mood==='none')fT.mood='roue';
 const MOODL={festif:'Ça danse',energie:'Ça envoie',doux:'Émotion'};
@@ -397,7 +397,7 @@ function updateFicheHead(){
 const MOOD_ICON={festif:'danse',energie:'rock',doux:'emotion',roue:'hasard','':'hasard'};
 function dmicsHTML(n){return '<span class="dmics" aria-hidden="true">'+[0,1,2].map(i=>'<svg class="dmic'+(i<n?'':' off')+'" viewBox="4 5 56 56"><use href="#disco-mic"></use></svg>').join('')+'</span>'}
 function ficheMoodIco(k,cls){return '<svg class="mood-ico'+(cls?' '+cls:'')+'" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'hasard')+'"></use></svg>'}
-function moodTvIco(k){return '<svg class="crow-ico" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'hasard')+'"></use></svg>'}
+function moodTvIco(k,cls){return '<svg class="'+(cls||'crow-ico')+'" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'hasard')+'"></use></svg>'}
 function ficheAmbHTML(e){
   const id=e.id,s=id?songs[id]:null,d=id?s:e.draft;if(!d)return'';
   const mood=id?(MOODL[s.mood]?s.mood:''):d.mood;
@@ -3415,7 +3415,7 @@ function partyClick(t){
 /* --- réglages du tirage sur la télé : liste à gauche, choix à droite --- */
 var tvSet={open:false,row:'mood',choices:false};
 function tvSetRows(){const r=['people','songs','mood'];if(gameOn())r.push('mode');r.push('filters');return r}
-const TV_ROW_IC={people:'users',songs:'music-notes',mood:'shuffle',mode:'trophy',filters:'sliders-horizontal'};
+const TV_ROW_IC={people:'#i-users',songs:'#i-music-notes',mood:'#disco-hasard',mode:'#i-trophy',filters:'#i-sliders-horizontal'};
 const TV_ROW_LAB={people:'Qui chante ?',songs:'Chansons',mood:'Ambiance',mode:'Mode de soirée',filters:'Filtres avancés'};
 function tvRowValue(k){
   if(k==='people')return party.people.map(whoName).join(', ');
@@ -3438,7 +3438,7 @@ function renderTvSet(){
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
   const ch=tvChoices(tvSet.row);
   el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Réglages du tirage</h2></header>'
-    +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TV_ROW_IC[k]+'"></use></svg><span class="ltxt">'+TV_ROW_LAB[k]+'</span><span class="lval">'+esc(tvRowValue(k))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')+'</div></div>'
+    +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="'+TV_ROW_IC[k]+'"></use></svg><span class="ltxt">'+TV_ROW_LAB[k]+'</span><span class="lval">'+esc(tvRowValue(k))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')+'</div></div>'
     +'<div class="tvs-right"><div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+(it.ic?' crow-mode':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ic?'<span class="crow-mic" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#'+it.ic+'"></use></svg></span>':'')+(it.ico||'')+(it.desc?'<span class="crow-txt"><span class="crow-name">'+esc(it.label)+'</span><span class="crow-desc">'+esc(it.desc)+'</span></span>':esc(it.label))+'</button>').join('')+'</div></div></div>'
     +'<div class="tvs-foot"><button class="btn main" type="button" data-tvclose>C\'est réglé</button><button class="btn btn-quiet-danger" type="button" data-pend>Terminer la soirée</button></div>';
   focusTvSet();
@@ -3832,8 +3832,8 @@ $('#tvprof').addEventListener('keydown',e=>{
 });
 /* --- Mes chansons sur la télé : fiche et filtres en liste + choix (même modèle que les réglages du tirage) --- */
 var tvCat={open:false,kind:'',id:null,row:'mood',choices:false,returnId:'',view:'main'};
-const TVC_FILTERS=[['mood','Ambiance','shuffle'],['diff','Difficulté','star'],['lang','Langue',''],['era','Époque','arrow-counter-clockwise'],['style','Style','playlist'],['fav','Favoris','heart'],['tri','Tri','list']];
-function tvCatIco(name){return '<svg class="ic" aria-hidden="true"><use href="#i-'+name+'"></use></svg>'}
+const TVC_FILTERS=[['mood','Ambiance','#disco-hasard'],['diff','Difficulté','#disco-mic'],['lang','Langue',''],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris','#i-heart'],['tri','Tri','#i-list']];
+function tvCatIco(href){return href?'<svg class="ic" aria-hidden="true"><use href="'+href+'"></use></svg>':''}
 function tvCatFilterVal(k){
   if(k==='mood')return fC.mood&&MOODL[fC.mood]?MOODL[fC.mood]:'Au hasard';
   if(k==='diff')return fC.diff?DIFF[fC.diff]:'Toutes';
@@ -3889,7 +3889,6 @@ function tvCatFocus(keep){
   tvCatFocusEl(target);
 }
 function tvCatInert(on){['header.top','nav.tabs','#screen','#tvprof'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
-function tvCatMoodIco(k){return '<svg class="tvf-ico" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'danse')+'"></use></svg>'}
 function tvfDmics(n){return '<span class="tvf-dmics" aria-hidden="true">'+[0,1,2].map(i=>'<svg class="tvf-dmic'+(i<n?'':' off')+'" viewBox="4 5 56 56"><use href="#disco-mic"></use></svg>').join('')+'</span>'}
 function tvCatFicheHTML(s){
   const meta=[s.style||'',s.sung?'Chantée '+s.sung+' fois':''].filter(Boolean);
@@ -3911,7 +3910,7 @@ function tvCatFicheHTML(s){
   }else{
     const undo=!!(lastUndo&&$('#toast')&&!$('#toast').hidden);
     right='<div class="tvf-r"><p class="tvf-cap">Ambiance</p><div class="tvf-tiles" role="group" aria-label="Ambiance">'
-      +Object.keys(MOODL).map(k=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(s.mood===k)+'">'+tvCatMoodIco(k)+'<span>'+MOODL[k]+'</span></button>').join('')
+      +Object.keys(MOODL).map(k=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(s.mood===k)+'">'+moodTvIco(k,'tvf-ico')+'<span>'+MOODL[k]+'</span></button>').join('')
       +'</div><p class="tvf-cap">Difficulté</p><div class="tvf-tiles" role="group" aria-label="Difficulté">'
       +[1,2,3].map(n=>'<button class="tile" type="button" data-fdiff="'+n+'" aria-pressed="'+((+s.diff||2)===n)+'">'+tvfDmics(n)+'<span>'+DIFF[n]+'</span></button>').join('')
       +'</div><div class="tvf-foot">'
