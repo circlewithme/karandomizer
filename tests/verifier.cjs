@@ -131,6 +131,13 @@ async function onlineSongs(uid) {
   return Object.fromEntries(Object.entries(f).map(([id, v]) => [id, Object.fromEntries(Object.entries((v.mapValue || {}).fields || {}).map(([k, x]) => [k, Object.values(x)[0]]))]));
 }
 
+// écrit seulement le champ avatar d'un profil directement dans le simulateur (sans passer par l'appli)
+async function setProfileAvatar(uid, avatar) {
+  await fetch(`${FS}/v1/projects/${PROJECT}/databases/(default)/documents/profils/${uid}?updateMask.fieldPaths=avatar&currentDocument.exists=true`, {
+    method: "PATCH", headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { avatar: { stringValue: avatar } } }),
+  });
+}
 // lit un document brut dans le simulateur (sans passer par les règles) : { champ: valeur } ou null
 async function rawDoc(chemin) {
   const r = await fetch(`${FS}/v1/projects/${PROJECT}/databases/(default)/documents/${chemin}`, { headers: { Authorization: "Bearer owner" } });
@@ -1886,6 +1893,44 @@ test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   await ctx.close();
 });
 
+test("Avatars animaux : 15 animaux, anciens identifiants remplacés, ids SVG uniques", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  const info = await page.evaluate(() => {
+    const K = window.KARA_AVATARS;
+    return {
+      n: Object.keys(K.list).length,
+      names: Object.values(K.list).map((x) => x.name),
+      resolve: [K.resolve("disco"), K.resolve("micro"), K.resolve("renard"), K.resolve("inconnu")],
+      svgAll: Object.keys(K.list).every((id) => K.svg(id, "", 1).includes("av-" + id + "-1")),
+      legacy: K.svg("disco", "vert", "ctrl").includes("kara-chouette-") && !K.svg("disco", "vert", "ctrl").includes("kara-disco-"),
+    };
+  });
+  check(info.n === 15 && info.names.includes("Chouette disco") && info.names.includes("Flamant rose") && info.names.includes("Koala"), "15 animaux attendus : " + info.names.join(", "));
+  check(info.resolve.join(",") === "chouette,renard,renard,", "anciens id « disco » → chouette et « micro » → renard attendus : " + info.resolve.join(", "));
+  check(info.svgAll && info.legacy, "chaque animal doit produire son SVG, et « disco » le dessin de la chouette");
+  // profil en cache et invité enregistrés avec l'ancien id « disco » : affichés en chouette, sans erreur
+  await page.evaluate(() => {
+    localStorage.setItem("karaoke-profile", JSON.stringify({ pseudo: "Alex", avatar: "disco", fond: "vert", photo: "" }));
+    localStorage.setItem("karaoke-party", JSON.stringify({
+      people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "disco", fond: "violet" }],
+      round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: Date.now(),
+    }));
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await page.waitForTimeout(300);
+  const avs = await page.evaluate(() => [...document.querySelectorAll("#set-sum .avstack .av svg")].map((s) => s.innerHTML));
+  check(avs.length === 2 && avs.every((h) => h.includes("kara-chouette-") && !h.includes("kara-disco-")), "profil et invité « disco » devraient s'afficher en chouette (" + avs.length + " avatar(s))");
+  const st = await partyOf(page);
+  check(st && st.people.find((p) => p.id === "g1").avatar === "chouette", "l'avatar de l'invité devrait être enregistré sous le nouvel id");
+  const dup = await page.evaluate(() => {
+    const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+    return [...new Set(ids.filter((x, i) => ids.indexOf(x) !== i))];
+  });
+  check(dup.length === 0, "identifiants SVG en double sur la page : " + dup.join(", "));
+  await ctx.close();
+});
+
 test("Soirée : participants, chacun son tour, pas de répétition, ambiance, historique", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
@@ -2859,6 +2904,74 @@ test("Jeu : règle « pas deux spéciales d'affilée » en Show, désactivable ;
   }
 });
 
+test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans animation", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await addGuests(page, ["Léa"]);
+  await page.addInitScript(() => {
+    const active = new Set();
+    window.podiumAudio = { plays: [], active };
+    HTMLMediaElement.prototype.play = function () {
+      window.podiumAudio.plays.push(this.src);
+      active.add(this);
+      return Promise.resolve();
+    };
+    HTMLMediaElement.prototype.pause = function () { active.delete(this); };
+  });
+  async function openPodium() {
+    await page.reload();
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium.pod-playing");
+  }
+  await openPodium();
+  const next = page.locator("#gpodium [data-gpnew]");
+  const sound = page.locator("#gpodium .pod-sound");
+  check(await next.isHidden(), "Nouvelle soirée doit rester caché pendant la cérémonie");
+  await sound.click();
+  check(await sound.getAttribute("aria-label") === "Remettre le son" && await page.evaluate(() => localStorage.getItem("karaoke-son") === "0"), "son coupé mémorisé");
+  await sound.click();
+  check(await next.isHidden() && await page.evaluate(() => localStorage.getItem("karaoke-son") === "1"), "remettre le son ne doit pas passer le podium");
+  await until(() => page.evaluate(() => podiumAudio.plays.some(s => s.endsWith("/sons/tambour.mp3")) && podiumAudio.active.size === 1), 9000, "roulement du podium à deux");
+  await page.click("#gpodium .pod-title");
+  check(await next.isVisible() && await next.evaluate(b => b === document.activeElement), "un clic affiche et focalise Nouvelle soirée sans l'activer");
+  check(await page.evaluate(() => podiumAudio.active.size === 0), "le clic doit couper le tambour");
+  await page.keyboard.press("Escape");
+  check(await next.isVisible(), "Échap ne ferme pas le podium");
+  await page.reload();
+  await next.waitFor({ state: "visible", timeout: 3000 });
+  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans animation ni son");
+
+  await page.clock.install();
+  for (const key of ["Space", "Enter"]) {
+    await next.click();
+    await addGuests(page, ["Léa", "Tom"]);
+    await openPodium();
+    await until(() => page.evaluate(() => {
+      const third = document.querySelector("#gpodium .p3");
+      const r = third.getBoundingClientRect();
+      return Number(getComputedStyle(third).opacity) > 0.95 && r.height > innerHeight / 3 &&
+        Math.abs(r.left + r.width / 2 - innerWidth / 2) < 5 &&
+        [".p1", ".p2"].every(s => getComputedStyle(document.querySelector("#gpodium " + s)).opacity === "0");
+    }), 4000, "le troisième apparaît seul en gros plan au centre");
+    if (key === "Enter") {
+      // Franchir séparément le début du roulement puis la révélation.
+      await page.clock.fastForward(11500);
+      await page.clock.fastForward(5000);
+      check(await page.evaluate(() => {
+        const active = [...podiumAudio.active].map(a => a.src);
+        return ["tambour", "victoire"].every(name => active.some(s => s.endsWith(`/sons/${name}.mp3`)));
+      }), "tambour et victoire doivent jouer ensemble lors de la révélation");
+    }
+    await page.keyboard.press(key);
+    const party = await partyOf(page);
+    check(party.people.length === 3 && party.game.podiumShown && await next.isVisible() &&
+      await next.evaluate(b => b === document.activeElement), key + " doit passer la cérémonie sans lancer une nouvelle soirée");
+    check(await page.evaluate(() => podiumAudio.active.size === 0), key + " doit mettre tous les sons du podium en pause");
+  }
+  await ctx.close();
+});
+
 test("Jeu : Terminer la soirée — podium avec bonus courage, puis tout repart à zéro", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await addGuests(page, ["Léa", "Tom"]);
@@ -3668,7 +3781,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   await page.evaluate((name) => {
     const p = JSON.parse(localStorage.getItem("karaoke-party"));
     p.people.push(...Array.from({ length: 11 }, (_, i) => ({
-      id: "g" + i, kind: "guest", name: i === 10 ? name : "Participant " + i, avatar: "etoile"
+      id: "g" + i, kind: "guest", name: i === 10 ? name : "Participant " + i, avatar: "lapine"
     })));
     localStorage.setItem("karaoke-party", JSON.stringify(p));
   }, name);
@@ -3763,7 +3876,7 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   // Roue des participants : 2 à 13 participants, à mi-parcours (~2 s) du tour
   for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]) {
     await page.evaluate(({ n, names }) => {
-      const people = names.slice(0, n).map((name, i) => i === 0 ? { id: "me", kind: "me", name } : { id: "g" + i, kind: "guest", name, avatar: "etoile" });
+      const people = names.slice(0, n).map((name, i) => i === 0 ? { id: "me", kind: "me", name } : { id: "g" + i, kind: "guest", name, avatar: "lapine" });
       localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
     }, { n, names });
     await page.reload();
@@ -3782,8 +3895,8 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   }
   // Avatars identiques voisins : le fond affiché change pour l'un, sans rien enregistrer
   await page.evaluate(() => {
-    localStorage.setItem("karaoke-profile", JSON.stringify({ pseudo: "Moi", avatar: "etoile", fond: "" }));
-    const people = [{ id: "me", kind: "me", name: "Moi" }, ...["Léa", "Tom", "Zoé"].map((name, i) => ({ id: "g" + (i + 1), kind: "guest", name, avatar: "etoile" }))];
+    localStorage.setItem("karaoke-profile", JSON.stringify({ pseudo: "Moi", avatar: "lapine", fond: "" }));
+    const people = [{ id: "me", kind: "me", name: "Moi" }, ...["Léa", "Tom", "Zoé"].map((name, i) => ({ id: "g" + (i + 1), kind: "guest", name, avatar: "lapine" }))];
     localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], seen: [], source: "cats", pls: [] }));
   });
   await page.reload();
@@ -3836,7 +3949,7 @@ test("Disco : icônes seules à l'endroit, dans leur quartier, couleurs alterné
   // Roue de la fortune : au repos puis à mi-parcours, le texte reste
   await page.evaluate(() => {
     localStorage.setItem("karaoke-party", JSON.stringify({
-      people: [{ id: "me", kind: "me", name: "Moi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "etoile" }],
+      people: [{ id: "me", kind: "me", name: "Moi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "lapine" }],
       round: [], done: [], seen: [], source: "cats", pls: [], started: 1,
       game: { mode: "delire", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: null, seenDefis: { scene: [], delire: [] }, nb: 0 },
       cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", mood: "festif", diff: 2, lang: "en", art: "", link: "", from: "Toi", special: "rebond", rebond: { type: "roue", ack: true, result: null } },
@@ -4737,7 +4850,7 @@ async function welcome(page, pseudo, avatar) {
   await until(() => page.evaluate(() => !document.querySelector("#sheet").hidden && document.querySelector("#sheet-box").dataset.kind === "profile"), 10000, "fenêtre « Bienvenue ! »");
   if (!pseudo) return page.click('#sheet-box .ffoot [data-close]');
   await page.fill("#p-pseudo", pseudo);
-  await page.click(`#sheet-box [data-av="${avatar || "disco"}"]`);
+  await page.click(`#sheet-box [data-av="${avatar || "chouette"}"]`);
   await page.click("#sheet-box [data-psave]");
 }
 const uidOf = (page) => page.evaluate(() => localStorage.getItem("karaoke-account"));
@@ -4867,7 +4980,7 @@ test("Compte : pseudo unique, avatar, amis, catalogue d'un ami", async ({ base }
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
-  await welcome(A.page, "Julie_K", "disco");
+  await welcome(A.page, "Julie_K", "chouette");
   await until(async () => (await A.page.locator("#acc-name").innerText()) === "Julie_K", 8000, "pseudo affiché dans Compte");
   check(await A.page.locator("#t-profil.has-av .av svg").count() === 1, "l'avatar devrait remplacer l'icône de l'onglet Profil");
   const uidA = await uidOf(A.page);
@@ -5060,8 +5173,8 @@ test("Compte : Bienvenue une fois, grille 15 + 8, cadrage Annuler / Utiliser", a
   });
   check(bw.title === "Bienvenue !" && bw.btn === "C'est parti" && bw.later === "Plus tard", "écran Bienvenue attendu : " + JSON.stringify(bw));
   check(/Choisis ton pseudo/.test(bw.intro), "phrase de bienvenue tutoyée attendue : " + bw.intro);
-  check(bw.av === 15 && bw.col === 8 && bw.aw >= 48 && bw.cw >= 48, "grille 15 personnages + 8 fonds (48 px) attendue : " + JSON.stringify(bw));
-  check(bw.labels.every(Boolean) && bw.labels.includes("Chat rock"), "noms des personnages en aria-label attendus : " + bw.labels.join(", "));
+  check(bw.av === 15 && bw.col === 8 && bw.aw >= 48 && bw.cw >= 48, "grille 15 animaux + 8 fonds (48 px) attendue : " + JSON.stringify(bw));
+  check(bw.labels.every(Boolean) && bw.labels.includes("Chat rockeur"), "noms des animaux en aria-label attendus : " + bw.labels.join(", "));
   await A.page.fill("#p-pseudo", "Grille_Test");
   await until(async () => /Pseudo libre/.test(await A.page.locator("#p-check").innerText()), 8000, "vérification en direct « Pseudo libre »");
   check((await A.page.locator("#p-check svg.ic").count()) === 1, "« Pseudo libre » avec icône attendu");
@@ -5080,13 +5193,24 @@ test("Compte : Bienvenue une fois, grille 15 + 8, cadrage Annuler / Utiliser", a
   await A.page.click("#acc-prof");
   await A.page.waitForSelector('#sheet-box[data-kind="profile"]');
   check((await A.page.locator("#s-title").innerText()) === "Modifier le profil", "titre « Modifier le profil » attendu");
-  check((await A.page.locator("#sheet-box .avgrid .avcell").count()) === 15 && (await A.page.locator("#sheet-box .colgrid .colcell").count()) === 8, "15 personnages et 8 fonds dans modifier le profil");
-  await A.page.click('#sheet-box [data-av="disco"]');
+  check((await A.page.locator("#sheet-box .avgrid .avcell").count()) === 15 && (await A.page.locator("#sheet-box .colgrid .colcell").count()) === 8, "15 animaux et 8 fonds dans modifier le profil");
+  await A.page.click('#sheet-box [data-av="chouette"]');
   await A.page.click('#sheet-box [data-fond="orange"]');
   await A.page.click("#sheet-box [data-psave]");
   await until(() => A.page.locator("#sheet").isHidden(), 8000, "modification enregistrée");
   const doc2 = await rawDoc(`profils/${uidA}`);
-  check(doc2.avatar === "disco" && doc2.fond === "orange", "nouveau personnage et nouveau fond enregistrés : " + JSON.stringify(doc2));
+  check(doc2.avatar === "chouette" && doc2.fond === "orange", "nouveau personnage et nouveau fond enregistrés : " + JSON.stringify(doc2));
+  // un profil enregistré avec un ancien id (« disco ») s'affiche en chouette et Chouette disco est coché
+  await setProfileAvatar(uidA, "disco");
+  await A.page.reload();
+  await waitOn(A.page, 15000, "compte A rechargé");
+  await tab(A.page, "reglages");
+  await A.page.click("#acc-prof");
+  await A.page.waitForSelector('#sheet-box[data-kind="profile"]');
+  check((await A.page.locator('#sheet-box [data-av="chouette"]').getAttribute("aria-pressed")) === "true" && (await A.page.locator('#sheet-box [data-av="disco"]').count()) === 0, "l'ancien id « disco » devrait être coché sur Chouette disco");
+  check((await A.page.locator("#sheet-box .prof-av svg").innerHTML()).includes("kara-chouette-"), "l'aperçu du profil devrait montrer la chouette");
+  await A.page.click("#sheet-box .shead2 [data-close]");
+  await until(() => A.page.locator("#sheet").isHidden(), 4000, "fenêtre du profil fermée");
   // photo : annuler ne change rien, utiliser la photo l'enregistre
   const image = Buffer.from((await A.page.evaluate(() => {
     const c = document.createElement("canvas"); c.width = 300; c.height = 300; const x = c.getContext("2d");
@@ -5133,7 +5257,7 @@ test("Compte : Amis, demandes Accepter, Refuser, Annuler", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, EMAIL, PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
-  await welcome(A.page, "Julie_A", "disco");
+  await welcome(A.page, "Julie_A", "chouette");
   const C = await newPhone(base, null);
   await signUp(C.page, "marco2@exemple.fr", PASS, true);
   await waitOn(C.page, 15000, "compte C créé");
@@ -5374,7 +5498,7 @@ test("Compte : accueil du Profil connecté et déconnexion Oui / Non", async ({ 
   const A = await newPhone(base, SEED);
   await signUp(A.page, "profil@exemple.fr", PASS, true);
   await waitOn(A.page, 15000, "compte créé");
-  await welcome(A.page, "Lea_Test", "etoile");
+  await welcome(A.page, "Lea_Test", "lapine");
   await until(async () => (await A.page.locator("#acc-name").innerText()) === "Lea_Test", 8000, "pseudo dans l'en-tête");
   await until(async () => !(await A.page.locator("#toast").isHidden()) && /Profil enregistré/.test(await A.page.locator("#toast").innerText()), 5000, "toast « Profil enregistré » visible sur l'accueil");
   const h = await A.page.evaluate(() => ({
@@ -5406,7 +5530,7 @@ test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ ba
   const A = await newPhone(base, SEED);
   await signUp(A.page, "pc-a@exemple.fr", PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
-  await welcome(A.page, "Julie_PC", "disco");
+  await welcome(A.page, "Julie_PC", "chouette");
   const C = await newPhone(base, null);
   await signUp(C.page, "pc-c@exemple.fr", PASS, true);
   await waitOn(C.page, 15000, "compte C créé");
@@ -5495,7 +5619,7 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   const A = await newPhone(base, SEED);
   await signUp(A.page, "tv-a@exemple.fr", PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
-  await welcome(A.page, "Julie_TV", "disco");
+  await welcome(A.page, "Julie_TV", "chouette");
   const seedC = { s1: SEED.s1, s9: { title: "Halo", artist: "Beyoncé", year: 2008, style: "Pop", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-07" } };
   const C = await newPhone(base, seedC);
   await signUp(C.page, "tv-c@exemple.fr", PASS, true);
@@ -5596,7 +5720,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   const A = await newPhone(base, { s1: SEED.s1 });
   await signUp(A.page, "rasta@exemple.fr", PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
-  await welcome(A.page, "RastaBebar", "micro");
+  await welcome(A.page, "RastaBebar", "renard");
   const Lea = await newPhone(base, SEED);
   await signUp(Lea.page, "lea@exemple.fr", PASS, true);
   await waitOn(Lea.page, 15000, "compte Lea créé");
@@ -5604,11 +5728,11 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   const Julie = await newPhone(base, null);
   await signUp(Julie.page, "julie@exemple.fr", PASS, true);
   await waitOn(Julie.page, 15000, "compte Julie créé");
-  await welcome(Julie.page, "Julie", "disco");
+  await welcome(Julie.page, "Julie", "chouette");
   const Marc = await newPhone(base, null);
   await signUp(Marc.page, "marc@exemple.fr", PASS, true);
   await waitOn(Marc.page, 15000, "compte Marc créé");
-  await welcome(Marc.page, "Marc", "couronne");
+  await welcome(Marc.page, "Marc", "licorne");
   // A et Lea amis
   await A.page.click('#prof-side [data-psec="amis"]');
   await A.page.fill("#am-q", "lea");
