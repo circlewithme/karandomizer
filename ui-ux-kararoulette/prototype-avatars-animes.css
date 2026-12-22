@@ -29,7 +29,11 @@ figcaption { margin-top:8px; color:var(--neutral-200); }
 .kav-sing { --beats:6; --phrases:3; }
 .kav-party { --beats:10; --phrases:5; }
 :is(.kav-sing,.kav-party) .kav-head { animation:sway 1s ease-in-out var(--phrases); }
-:is(.kav-sing,.kav-party) .kav-eye { animation:blink 1s var(--phrases); }
+.kav-party .kav-eye { animation:blink 1s var(--phrases); }
+.kav-sing .kav-eye { animation:close-eyes 3s; }
+.kav-sing .kav-happy { animation:happy 3s; }
+@keyframes close-eyes { 5%,95% { transform:scaleY(.08); opacity:0; } }
+@keyframes happy { 0%,100% { opacity:0; } 5%,95% { opacity:1; } }
 .kav-renard:is(.kav-sing,.kav-party) .kav-mouth { animation:sing .5s var(--beats); }
 :is(.kav-sing,.kav-party) .kav-open {
   transform-box:fill-box;
@@ -41,9 +45,15 @@ figcaption { margin-top:8px; color:var(--neutral-200); }
 /* Le cadre ne bouge pas. Seul l'animal monte, en unités du dessin (100 × 100). */
 @media (prefers-reduced-motion:no-preference) {
   #examples:not(.kav-reduce) :is(.kav-sing,.kav-party) .kav-frame { clip-path:var(--opening); }
-  #examples:not(.kav-reduce) :is(.kav-sing,.kav-party) .kav-below { opacity:1; }
-  #examples:not(.kav-reduce) :is(.kav-sing,.kav-party) .kav-rest { opacity:0; }
 }
+.kav-sing .kav-below { animation:unfold 3s; }
+.kav-sing .kav-rest { animation:fold 3s; }
+@keyframes unfold { 0%,100% { opacity:0; } 4%,96% { opacity:1; } }
+@keyframes fold { 0%,100% { opacity:1; } 4%,96% { opacity:0; } }
+.kav-party .kav-below { animation:show-arms .12s forwards; }
+.kav-party .kav-rest { animation:hide-rest .12s forwards; }
+@keyframes show-arms { to { opacity:1; } }
+@keyframes hide-rest { to { opacity:0; } }
 .kav-soft { --chant:-20%; --party:-36%; --v:38deg; }
 .kav-strong { --chant:-24%; --party:-41%; --v:48deg; }
 .kav-animal { transform-origin:50px 100px; }
@@ -53,8 +63,20 @@ figcaption { margin-top:8px; color:var(--neutral-200); }
 .kav-wrist { transform-origin:0 0; }
 .kav-sing .kav-lower { transform:scaleY(.75); }
 .kav-sing .kav-arm { animation:wave .5s ease-in-out 6; }
-.kav-sing .kav-right { --swing:34deg; }
-.kav-sing .kav-wrist { animation:shake .5s ease-in-out 6; }
+.kav-sing:is(.kav-renard,.kav-ours) .kav-right,
+.kav-sing:is(.kav-ours,.kav-raton) .kav-left { animation:hold 3s ease-in-out; }
+.kav-sing.kav-renard .kav-right { --lift:20deg; --turn:54deg; }
+.kav-sing.kav-ours .kav-arm { --lift:28deg; --turn:78deg; }
+.kav-sing.kav-raton .kav-left { --lift:54deg; --turn:132deg; }
+.kav-sing .kav-wrist { animation:to-mouth 3s ease-in-out; }
+@keyframes hold {
+  0%,100% { transform:rotate(-8deg); }
+  7%,93% { transform:rotate(var(--lift)); }
+}
+@keyframes to-mouth {
+  0%,100% { transform:rotate(0); }
+  7%,93% { transform:rotate(var(--turn,0deg)); }
+}
 .kav-sing .kav-leg { animation:kick .5s ease-in-out 6; }
 .kav-party .kav-arm { animation:raise calc(5s / 3) ease-in-out 3, wave 1.8s ease-in-out 5s infinite; }
 .kav-party .kav-wrist { animation:shake calc(5s / 3) ease-in-out 3, shake 1.8s ease-in-out 5s infinite; }
@@ -62,11 +84,11 @@ figcaption { margin-top:8px; color:var(--neutral-200); }
 .kav-sing .kav-animal { animation:chant .5s ease-in-out 6; }
 .kav-party .kav-animal { animation:celebration calc(5s / 3) ease-in-out 3, encore 1.8s ease-in-out 5s infinite; }
 @keyframes wave {
-  0%,100% { transform:rotate(-60deg); }
+  0%,100% { transform:rotate(-10deg); }
   50% { transform:rotate(var(--swing,22deg)); }
 }
 @keyframes raise {
-  0%,100% { transform:rotate(-60deg); }
+  0%,100% { transform:rotate(-10deg); }
   40%,52% { transform:rotate(var(--v)); }
 }
 @keyframes shake {

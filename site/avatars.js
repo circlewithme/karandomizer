@@ -97,13 +97,19 @@
       oval(0,0,7,8.35,'#fff7ec',2.2)+oval(.4,-.3,5.95,7.65,ink)+
       oval(.7,.5,5.1,6.45,iris)+oval(.65,-1,4.35,5.25,ink)+
       dot(-1.85,-3.45,2.43)+dot(2.85,1.9,1.14)+line('M-2.2 4.8Q-.8 5.9.7 5.65','#fff5bd',.76));
-    const body = paint({rad,lin,gradient,gold,pink,black,milk,shadow,cheek,eye});
-    return `<g stroke-linejoin="round" stroke-linecap="round"><defs>${defs}</defs>${body}</g>`;
+    let arms = '';
+    const body = paint({rad,lin,gradient,gold,pink,black,milk,shadow,cheek,eye,
+      foreground: drawing => { arms = drawing; }});
+    const group = content => `<g stroke-linejoin="round" stroke-linecap="round">${content}</g>`;
+    const drawing = group(`<defs>${defs}</defs>${body}`);
+    return arms ? {drawing,arms:group(arms)} : drawing;
   }
 
   // Essai #92 : groupes sans transformation au repos.
   const part = (name, drawing) => `<g class="kav-${name}">${drawing}</g>`;
   const below = drawing => `<g class="kav-below" opacity="0">${drawing}</g>`;
+  const happyEye = (x,y) => at(`translate(${x} ${y})`,
+    `<g class="kav-happy" opacity="0">${line('M-6 2Q0 -7 6 2','#fff7ec',5.5)+line('M-6 2Q0 -7 6 2',ink,3.4)}</g>`);
   // Silhouette dépliée : les deux côtés partagent les mêmes articulations.
   const mirror = drawing => at('translate(100 0) scale(-1 1)',drawing);
   function lowerBody(fur,paw,milk,tail='') {
@@ -128,7 +134,7 @@
     `<g class="kav-open" opacity="0">${oval(50,y,5,4,'#540e30',1.5)+oval(50,y+2,3,1.3,'#ff6580')}</g>`);
 
   function renard(n) {
-    return draw('renard',n,({rad,lin,gold,pink,black,milk,shadow,cheek,eye})=>{
+    return draw('renard',n,({rad,lin,gold,pink,black,milk,shadow,cheek,eye,foreground})=>{
       const fur = rad('feu','#ffcd57','#ff8122','#ea3d19','#bd1546');
       const iris = lin('iris','#145080','#03b5ac','#75ffcc');
       const mic = lin('grille','#fff596','#ffca21','#e66b0d');
@@ -150,6 +156,7 @@
         pair(line('M30 36Q33 33 37 34',ink,2.2))+
         cheek(26.5,57.4)+cheek(73.5,57.4)+
         part('eye',eye(35.5,46.6,iris))+part('eye',eye(64.5,46.6,iris))+
+        happyEye(35.5,46.6)+happyEye(64.5,46.6)+
         shape('M45.4 52Q50 50 54.6 52Q56 54 51 57Q50 58 49 57Q44 54 45.4 52Z',black)+
         line('M47.4 52.9L49.4 52.6','#ffd5ca',1.25)+
         part('mouth',shape('M39 59Q45 61 50 57.4Q55 61 61 59Q60 73 50 75Q41 74 39 59Z','#540e30')+
@@ -166,9 +173,13 @@
         line('M67 87L69 91M72 84L74 88',ink,1.6)+line('M77 84Q83 91 76 98','#ff427a',2);
       const tail = shape('M42 110C23 129 -4 112 4 80Q10 93 23 92Q38 92 42 110Z',fur)+
         path('M5 84Q10 92 20 93L13 96 16 101 9 99 5 105Q2 96 5 84Z',milk);
-      const held = at('scale(-.85 .85) translate(-71 -92)',microphone);
+      // Le manche traverse la paume ; micro et doigts pivotent avec le poignet.
+      const held = shape('M-4 12V-26H4V12Z',gold)+line('M-2 -10V-22','#fff6a2',1.8)+
+        oval(0,-29,10,10,mic,2.5)+line('M-8 -29H8M-5 -35V-23M0 -37V-21M5 -35V-23','#ae4d19',1.25)+
+        line('M-9 -26L9 -32',ink,3.5)+line('M-9 -26L9 -32','#ffe254',1.6);
+      foreground(arm(fur,black)+arm(fur,black,held,'right'));
       return part('rest',coat)+lowerBody(fur,black,milk,tail)+at('rotate(-6 50 50)',part('head',face))+
-        part('rest',at('translate(2 0)',microphone+grip))+arm(fur,black)+arm(fur,black,held,'right')+
+        part('rest',at('translate(2 0)',microphone+grip))+
         star(12,39,5)+star(86,39,3.7);
     });
   }
@@ -348,7 +359,7 @@
   }
 
   function raton(n) {
-    return draw('raton',n,({rad,lin,black,milk,gold,pink,shadow,cheek,eye})=>{
+    return draw('raton',n,({rad,lin,black,milk,gold,pink,shadow,cheek,eye,foreground})=>{
       const silver = rad('acier','#d6e8ff','#8492bb','#48547d','#392c50');
       const cyan = rad('cyan','#b3ffff','#23e6df','#0876c1');
       const iris = lin('iris','#232686','#2777ff','#3ffffa');
@@ -363,6 +374,7 @@
         line('M17 27Q14 20 25 21M20 44L17 51M22 65L36 72','#ffe66e',2.35)+
         line('M76 22Q84 20 83 31M81 43L84 52M80 64L66 71','#ff5b99',2.35)+
         cheek(27,61)+cheek(73,61)+part('eye',eye(35,50,iris,.95))+part('eye',eye(65,50,iris,.95))+
+        happyEye(35,50)+happyEye(65,50)+
         nose(50,58,black)+singingMouth(line('M50 61V64Q55 69 62 62M50 64Q46 68 42 65'),68)+
         pair(at('rotate(10 14 49)',
           `<rect x="7" y="35" rx="6" width="14" height="28" fill="${black}" stroke="${ink}" stroke-width="2.55"/>`+
@@ -375,8 +387,9 @@
       const paw = shape('M20 88Q18 79 27 76Q37 74 40 82Q40 86 36 86Q34 90 30 88Q27 91 24 89Z',silver)+
         line('M36 86L34 82M30 88L28 84',ink,1.6);
       const held = at('rotate(-45) scale(.57 1.05) translate(-50 -104)',record);
+      foreground(arm(silver,silver,held)+arm(silver,silver,'','right'));
       return part('rest',body)+lowerBody(silver,black,milk)+at('rotate(-4 50 50)',part('head',head))+
-        part('rest',record+paw)+arm(silver,silver,held)+arm(silver,silver,'','right')+star(87,69,4.7);
+        part('rest',record+paw)+star(87,69,4.7);
     });
   }
 
@@ -438,7 +451,7 @@
   }
 
   function ours(n) {
-    return draw('ours',n,({rad,lin,black,gold,pink,milk,shadow,cheek,eye})=>{
+    return draw('ours',n,({rad,lin,black,gold,pink,milk,shadow,cheek,eye,foreground})=>{
       const fur = rad('brun','#ffc171','#d77c38','#984024','#642039');
       const iris = lin('iris','#3b1261','#9740be','#ff97ca');
       const jade = rad('jade','#9dffea','#17d7b1','#09798e');
@@ -453,6 +466,7 @@
         line('M67 28Q79 34 81 50','#ff5698',2.7)+
         pair(line('M29 36Q33 33 37 35','#601d26',2.45))+
         part('eye',eye(35.5,47,iris,.99))+part('eye',eye(64.5,47,iris,.99))+
+        happyEye(35.5,47)+happyEye(64.5,47)+
         oval(50,63,15.2,13.3,milk)+cheek(27.5,59)+cheek(72.5,59)+
         oval(50,56.5,7.1,4.8,black,1.85)+oval(48,55.1,2.8,1.25,'#ffcfcf')+
         singingMouth(line('M50 61V65Q44 72 40 65M50 65Q56 72 60 65'),69);
@@ -463,12 +477,12 @@
         line('M12 57L15 54 19 57 23 54 26 57','#c43447',1.6)+
         line('M14 50Q15 47 18 46.5','#fffcdc',1.9));
       const held = color => at('scale(.82) translate(-23 -82)',shake(color));
+      foreground(arm(fur,fur,held(pink))+arm(fur,fur,held(jade),'right'));
       return part('rest',body)+lowerBody(fur,fur,milk)+part('head',head)+
         part('rest',shake(pink)+mirror(shake(jade))+
         pair(shape('M34 99Q39 89 31 82Q33 77 28 75Q19 72 17 79Q15 84 20 90Z',fur)+
           line('M30 81Q28 79 24 80M28 86Q26 84 21 85','#57182e',1.7))+
         line('M25 76Q17 76 19 83','#ffde64',2.2)+line('M75 76Q83 76 81 83','#ff6796',2.2))+
-        arm(fur,fur,held(pink))+arm(fur,fur,held(jade),'right')+
         star(10,36,4.5)+star(90,36,4.5);
     });
   }
@@ -667,11 +681,13 @@
     if (!id) return "";
     const c = COLORS[color] || COLORS[DEF[id][1]];
     const k = "av-" + id + "-" + (n === undefined || n === null || n === "" ? "x" + (++seq) : n);
-    const animated = ['renard','ours','raton'].includes(id);
-    const opening = animated ? `<clipPath id="${k}top"><path d="M-45 -60H145V74H93.86A50 50 0 0 1 6.14 74H-45Z"/></clipPath>` : '';
+    const animal = ANIM[id](k);
+    const animated = !!animal.arms;
+    const opening = animated ? `<clipPath id="${k}top"><path d="M0 -60H100V50A50 50 0 0 1 0 50Z"/></clipPath>` : '';
     const frame = animated ? ` class="kav-frame" style="--opening:url(#${k}top)"` : '';
-    const drawing = ANIM[id](k);
-    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="${k}" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="${c.c1}"/><stop offset="1" stop-color="${c.c2}"/></radialGradient><clipPath id="${k}c"><circle cx="50" cy="50" r="50"/></clipPath>${opening}</defs><circle cx="50" cy="50" r="50" fill="url(#${k})"/><g clip-path="url(#${k}c)"${frame}>${animated ? part('animal',drawing) : drawing}</g></svg>`;
+    const body = animated ? part('animal',animal.drawing) : animal;
+    const arms = animated ? part('animal kav-front',animal.arms) : '';
+    return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><radialGradient id="${k}" cx="50%" cy="38%" r="65%"><stop offset="0" stop-color="${c.c1}"/><stop offset="1" stop-color="${c.c2}"/></radialGradient><clipPath id="${k}c"><circle cx="50" cy="50" r="50"/></clipPath>${opening}</defs><circle cx="50" cy="50" r="50" fill="url(#${k})"/><g clip-path="url(#${k}c)"${frame}>${body}</g>${arms}</svg>`;
   }
   window.KARA_AVATARS = { list, colors: COLORS, svg, resolve };
 })();
