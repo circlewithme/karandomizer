@@ -45,8 +45,9 @@ function itunesRaw(term,limit,attr){return new Promise((res,rej)=>{
 })}
 function fromItunes(r){return{title:String(r.trackName||''),artist:String(r.artistName||''),year:parseInt(String(r.releaseDate||'').slice(0,4),10)||null,style:mapGenre(r.primaryGenreName),art:bigArt(r.artworkUrl100),preview:typeof r.previewUrl==='string'&&/^https:\/\//.test(r.previewUrl)?r.previewUrl:''}}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const fT={mood:'roue',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',check:false,sort:'title'};
+const fT={mood:'roue',style:'',diff:'',era:'',lang:'',fav:false},fC={mood:'',style:'',diff:'',era:'',lang:'',q:'',sort:'title'};
 try{const so=localStorage.getItem('karaoke-sort');if(so==='artist'||so==='sung'||so==='recent')fC.sort=so}catch(e){}
+if(fC.mood==='none')fC.mood='';if(fT.mood==='none')fT.mood='roue';
 const MOODL={festif:'Ça danse',energie:'Ça envoie',doux:'Émotion'};
 const cmp=(x,y)=>x.localeCompare(y,'fr',{sensitivity:'base',numeric:true});
 const LANG={fr:'Français',en:'Anglais',es:'Espagnol',it:'Italien',de:'Allemand',pt:'Portugais',other:'Autre'};
@@ -91,7 +92,7 @@ function saveLocal(quiet){let ok=true;try{localStorage.setItem('karaoke-songs',J
 function put(id,s){s=withMood(withLang(id,s));songs[id]=s;saveLocal();render()}
 function remove(id){delete songs[id];saveLocal();render()}
 function all(){return Object.entries(songs).map(([id,s])=>({id,...s}))}
-function filtered(useQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||F.mood==='roue'||(F.mood==='none'?!s.mood:s.mood===F.mood))&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!F.check||s.meta==='check'||s.meta==='miss')&&(!q||[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q))).sort(useQ&&fC.sort==='recent'?(a,b)=>cmp(b.added||'',a.added||'')||(idTime(b.id)-idTime(a.id))||cmp(a.title,b.title):useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
+function filtered(useQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||F.mood==='roue'||s.mood===F.mood)&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!q||[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q))).sort(useQ&&fC.sort==='recent'?(a,b)=>cmp(b.added||'',a.added||'')||(idTime(b.id)-idTime(a.id))||cmp(a.title,b.title):useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
 function plural(n){return n+(n>1?' chansons':' chanson')}
 function initial(t){return esc((String(t||'').match(/[\p{L}\p{N}]/u)||['♪'])[0].toUpperCase())}
 function pic(s,cls){const u=safeImg(s.art);return '<span class="pic'+(cls?' '+cls:'')+'" aria-hidden="true"><b>'+initial(s.title)+'</b>'+(u?'<img alt="" loading="lazy" src="'+esc(u)+'">':'')+'</span>'}
@@ -101,30 +102,33 @@ function ic(name){return '<svg class="ic" aria-hidden="true"><use href="#i-'+nam
 const IC={plus:ic('plus'),x:ic('x'),play:ic('play'),stop:ic('stop'),yt:ic('play'),check:ic('check')};
 
 const MOODE={festif:'🕺',energie:'🎸',doux:'💔'};
-function moodChip(k){return '<span class="em" aria-hidden="true">'+MOODE[k]+'</span>'+MOODL[k]}
-function chipGroups(F,withMood,noDiff){
+function chipGroups(F){
   const A=all(),cnt=f=>{const m={};for(const s of A){const k=f(s);m[k]=(m[k]||0)+1}return m},g=[];
-  if(withMood){const c=cnt(s=>s.mood||'none');g.push(['mood','Ambiance',[['','<span class="em" aria-hidden="true">🎲</span>Toutes']].concat(Object.keys(MOODL).filter(k=>c[k]).map(k=>[k,moodChip(k),c[k]])).concat(c.none?[['none','Sans ambiance',c.none]]:[])])}
-  {const c=cnt(s=>era(s.year));g.push(['era','Époque',[['','Toutes']].concat(ERAS.slice(1).filter(e=>c[e[0]]).map(e=>[e[0],e[1],c[e[0]]]))])}
-  if(!noDiff){const c=cnt(s=>String(s.diff||''));g.push(['diff','Difficulté',[['','Toutes']].concat(['1','2','3'].filter(k=>c[k]).map(k=>[k,dots(k)+' '+DIFF[k],c[k]]))])}
   {const c=cnt(s=>s.lang||'none');g.push(['lang','Langue',[['','Toutes']].concat(Object.keys(LANG).filter(k=>c[k]).map(k=>[k,k==='other'?'Autres langues':LANG[k],c[k]])).concat(c.none?[['none','Non précisée',c.none]]:[])])}
+  {const c=cnt(s=>era(s.year));g.push(['era','Époque',[['','Toutes']].concat(ERAS.slice(1).filter(e=>c[e[0]]).map(e=>[e[0],e[1],c[e[0]]]))])}
   {const c=cnt(s=>s.style||'');const st=Object.keys(c).filter(Boolean).sort((a,b)=>c[b]-c[a]||cmp(a,b));g.push(['style','Style',[['','Tous les styles']].concat(st.map(k=>[k,esc(k),c[k]]))])}
-  return g.map(([k,lab,opts])=>'<div class="fgroup"><p class="flabel">'+lab+'</p><div class="chips" role="group" aria-label="'+lab+'">'+opts.map(([v,t,n])=>'<button class="chip sm'+(k==='mood'&&MOODL[v]?' m-'+v:'')+'" type="button" data-fk="'+k+'" data-fv="'+esc(v)+'" aria-pressed="'+(F[k]===v)+'">'+t+(n?'<small>'+n+'</small>':'')+'</button>').join('')+'</div></div>').join('');
+  return g.map(([k,lab,opts])=>'<div class="fgroup"><p class="flabel">'+lab+'</p><div class="chips" role="group" aria-label="'+lab+'">'+opts.map(([v,t,n])=>'<button class="chip sm" type="button" data-fk="'+k+'" data-fv="'+esc(v)+'" aria-pressed="'+(F[k]===v)+'">'+t+(n?'<small>'+n+'</small>':'')+'</button>').join('')+'</div></div>').join('');
+}
+function moodFilterTiles(F){
+  return '<div class="fgroup fgtiles"><p class="glab">Ambiance</p><div class="tiles4" role="group" aria-label="Ambiance">'+[['','Au hasard'],['festif',MOODL.festif],['energie',MOODL.energie],['doux',MOODL.doux]].map(([v,lab])=>'<button class="tile" type="button" data-fk="mood" data-fv="'+v+'" aria-pressed="'+((F.mood||'')===v)+'">'+ficheMoodIco(v)+'<span>'+lab+'</span></button>').join('')+'</div></div>';
+}
+function diffFilterTiles(F){
+  return '<div class="fgroup fgtiles"><p class="glab">Difficulté</p><div class="tiles3" role="group" aria-label="Difficulté">'+[1,2,3].map(k=>'<button class="tile" type="button" data-fk="diff" data-fv="'+k+'" aria-pressed="'+(String(F.diff||'')===String(k))+'">'+dmicsHTML(k)+'<span>'+DIFF[k]+'</span></button>').join('')+'</div></div>';
 }
 function openFilters(target){filterFor=target;filterOpen='';renderFilters();showSheet();$('#sheet-box').querySelector('[data-close]').focus({preventScroll:true})}
 function renderFilters(){
-  const F=filterFor==='T'?fT:fC,withMood=filterFor==='C',box=$('#sheet-box');box.dataset.kind='filters';
-  const html=chipGroups(F,withMood,false);const tmp=document.createElement('div');tmp.innerHTML=html;
+  const F=filterFor==='T'?fT:fC,box=$('#sheet-box');box.dataset.kind='filters';
+  const html=chipGroups(F);const tmp=document.createElement('div');tmp.innerHTML=html;
   const n=filtered(filterFor==='C').length;
   let rows='';
   tmp.querySelectorAll('.fgroup').forEach(g=>{
-    const k=g.querySelector('[data-fk]').dataset.fk,lab=g.querySelector('.flabel').textContent,on=g.querySelector('[aria-pressed=true]');
-    const val=!F[k]?(k==='style'?'Tous':'Toutes'):k==='mood'?(F.mood==='none'?'Sans ambiance':MOODE[F.mood]+' '+MOODL[F.mood]):k==='era'?eraLabel(F.era==='old'?1960:+F.era):k==='diff'?DIFF[F.diff]:k==='lang'?(F.lang==='none'?'Non précisée':F.lang==='other'?'Autres langues':LANG[F.lang]):F.style;
+    const k=g.querySelector('[data-fk]').dataset.fk,lab=g.querySelector('.flabel').textContent;
+    const val=!F[k]?(k==='style'?'Tous':'Toutes'):k==='era'?eraLabel(F.era==='old'?1960:+F.era):k==='lang'?(F.lang==='none'?'Non précisée':F.lang==='other'?'Autres langues':LANG[F.lang]):F.style;
     rows+='<div class="frow"><button class="frow-h" type="button" data-fopen="'+k+'" aria-expanded="'+(filterOpen===k)+'"><span>'+lab+'</span><span class="val'+(F[k]?' on':'')+'">'+esc(val)+'</span><span class="chev" aria-hidden="true">›</span></button>'+(filterOpen===k?g.querySelector('.chips').outerHTML:'')+'</div>';
   });
-  const tog=filterFor==='T'?['fav','♥ Favoris seulement',fT.fav]:['check','⚠ Infos à vérifier',fC.check];
+  const tog=filterFor==='T'?'<button class="fswitch" type="button" data-ftog="fav" aria-pressed="'+!!fT.fav+'"><span>♥ Favoris seulement</span><span class="sw" aria-hidden="true"></span></button>':'';
   box.innerHTML='<div class="grab" aria-hidden="true"></div><div class="shead2"><h2 id="s-title">'+(filterFor==='C'?'Filtres':'Filtres du tirage')+'</h2><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button></div>'
-    +'<div class="frows">'+rows+'<button class="fswitch" type="button" data-ftog="'+tog[0]+'" aria-pressed="'+!!tog[2]+'"><span>'+tog[1]+'</span><span class="sw" aria-hidden="true"></span></button></div>'
+    +'<div class="frows">'+(filterFor==='C'?moodFilterTiles(F):'')+diffFilterTiles(F)+rows+tog+'</div>'
     +'<div class="ffoot"><button class="btn" type="button" data-freset>Tout effacer</button><button class="btn main" type="button" data-close'+(n?'':' disabled')+'>'+(n?'Voir '+plural(n):'Aucune chanson')+'</button></div>';
 }
 function fillSelects(){
@@ -153,7 +157,7 @@ function render(){
   $('#list').innerHTML=!total?'':list.length?list.map(s=>'<li><button class="card" type="button" data-id="'+esc(s.id)+'">'+pic(s)+'<span class="body"><span class="t">'+esc(s.title)+'</span><span class="a">'+esc(s.artist||'Artiste inconnu')+'</span>'+metaLine(s)+'</span></button><button class="favb" type="button" data-lfav="'+esc(s.id)+'" aria-pressed="'+!!s.fav+'" aria-label="'+(s.fav?'Retirer des favoris':'Ajouter aux favoris')+'">'+(s.fav?'♥':'♡')+'</button></li>').join(''):'<li class="hint">'+(q?'Aucune chanson trouvée.':'Aucune chanson ne correspond à ces filtres.')+'</li>';
   syncAddZone();
   if(typeof renderSugg==='function'&&!$('#v-catalogue').hidden)try{renderSugg()}catch(e){}
-  const k=['mood','style','diff','era','lang'].filter(x=>fC[x]).length+(fC.check?1:0)+(fC.fav?1:0);
+  const k=['mood','style','diff','era','lang'].filter(x=>fC[x]).length+(fC.fav?1:0);
   $('#c-active').textContent=k?String(k):'';
   const fc=$('#tv-fcount');if(fc)fc.textContent=k?String(k):'';
   const qc=$('#tv-qclear');if(qc){qc.hidden=!(tv&&total>0&&!loading&&q);const qt=$('#tv-qtext');if(qt)qt.textContent=q;}
@@ -395,9 +399,10 @@ function updateFicheHead(){
   if(t)t.textContent=d.title||'Nouvelle chanson';
   if(a)a.textContent=d.artist||'Artiste inconnu';
 }
-const MOOD_ICON={festif:'danse',energie:'rock',doux:'emotion'};
+const MOOD_ICON={festif:'danse',energie:'rock',doux:'emotion',roue:'hasard','':'hasard'};
 function dmicsHTML(n){return '<span class="dmics" aria-hidden="true">'+[0,1,2].map(i=>'<svg class="dmic'+(i<n?'':' off')+'" viewBox="4 5 56 56"><use href="#disco-mic"></use></svg>').join('')+'</span>'}
-function ficheMoodIco(k){return '<svg class="mood-ico" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'danse')+'"></use></svg>'}
+function ficheMoodIco(k,cls){return '<svg class="mood-ico'+(cls?' '+cls:'')+'" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'hasard')+'"></use></svg>'}
+function moodTvIco(k,cls){return '<svg class="'+(cls||'crow-ico')+'" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'hasard')+'"></use></svg>'}
 function ficheAmbHTML(e){
   const id=e.id,s=id?songs[id]:null,d=id?s:e.draft;if(!d)return'';
   const mood=id?(MOODL[s.mood]?s.mood:''):d.mood;
@@ -707,9 +712,9 @@ function ficheClick(e){
   if(inPane)return;
   if(t.hasAttribute('data-close'))closeSheet();
   else if(t.dataset.fopen){filterOpen=filterOpen===t.dataset.fopen?'':t.dataset.fopen;renderFilters()}
-  else if(t.dataset.fk){(filterFor==='T'?fT:fC)[t.dataset.fk]=t.dataset.fv;render();renderFilters()}
+  else if(t.dataset.fk){const F=filterFor==='T'?fT:fC;const cur=F[t.dataset.fk]||'';F[t.dataset.fk]=cur===t.dataset.fv?'':t.dataset.fv;render();renderFilters()}
   else if(t.dataset.ftog){const F=filterFor==='T'?fT:fC;F[t.dataset.ftog]=!F[t.dataset.ftog];render();renderFilters()}
-  else if(t.hasAttribute('data-freset')){if(filterFor==='T')Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});else Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',check:false});render();renderFilters()}
+  else if(t.hasAttribute('data-freset')){if(filterFor==='T')Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});else Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',fav:false});render();renderFilters()}
 }
 $('#sheet').addEventListener('click',ficheClick);
 $('#pane-fiche').addEventListener('click',ficheClick);
@@ -883,7 +888,6 @@ async function lookup(id){
 }
 function showQueue(){
   const pend=pendingList().length,box=$('#queue'),done=Math.max(0,qTotal-pend);
-  const toCheck=all().filter(s=>s.meta==='check'||s.meta==='miss').length;
   if(!qTotal&&!pend){box.hidden=true;showSync();return}
   box.hidden=false;
   const tot=Math.max(qTotal,pend);
@@ -894,8 +898,8 @@ function showQueue(){
     $('#q-acts').innerHTML=qRun&&!qPause?'<button class="btn" type="button" data-q="pause">Mettre en pause</button>':'<button class="btn main" type="button" data-q="run">Reprendre</button>';
     setStatus('Infos iTunes : '+done+' sur '+tot,'busy');
   }else{
-    $('#q-text').textContent='Terminé : '+tot+' chanson'+(tot>1?'s':'')+' traitée'+(tot>1?'s':'')+(toCheck?', '+toCheck+' à vérifier.':'.');
-    $('#q-acts').innerHTML=(toCheck?'<button class="btn main" type="button" data-q="check">Voir les chansons à vérifier</button>':'')+'<button class="btn" type="button" data-q="hide">Masquer</button>';
+    $('#q-text').textContent='Terminé : '+tot+' chanson'+(tot>1?'s':'')+' traitée'+(tot>1?'s':'')+'.';
+    $('#q-acts').innerHTML='<button class="btn" type="button" data-q="hide">Masquer</button>';
     showSync();
   }
 }
@@ -917,7 +921,6 @@ $('#q-acts').addEventListener('click',e=>{
   const t=e.target.closest('button[data-q]');if(!t)return;const a=t.dataset.q;
   if(a==='pause'){qPause=true;showQueue()}
   else if(a==='run'){qNote='';runQueue()}
-  else if(a==='check'){fC.check=true;setView('catalogue');render()}
   else if(a==='hide'){qTotal=0;saveQ();showQueue()}
 });
 /* lecture des fichiers d'import (CSV, TXT, exports Excel abîmés) */
@@ -2204,7 +2207,7 @@ function partyEnsure(){
   partySave();
 }
 const songKey=s=>norm(stripVersions(s.title))+'|'+norm(s.artist);
-const partyMatch=s=>(!fT.style||s.style===fT.style)&&(!fT.diff||String(s.diff)===fT.diff)&&(!fT.era||era(s.year)===fT.era)&&(!fT.fav||s.fav)&&(!fT.mood||fT.mood==='roue'||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
+const partyMatch=s=>(!fT.style||s.style===fT.style)&&(!fT.diff||String(s.diff)===fT.diff)&&(!fT.era||era(s.year)===fT.era)&&(!fT.fav||s.fav)&&(!fT.mood||fT.mood==='roue'||s.mood===fT.mood)&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
 function personOf(p){
   if(p.kind==='me')return profile?{...profile,pseudo:p.name}:{pseudo:p.name};
   if(p.kind==='friend')return {...(people[p.uid]||{}),pseudo:p.name};
@@ -2294,7 +2297,7 @@ function plSongs(key){
     for(const x of c.items){const k=songKey(x);if(seen.has(k))continue;seen.add(k);out.push({...x,dz:true,plId:id,lang:guessTitleLang(x.title)||'',mood:knownMood(x),diff:dm[k]||0})}}
   return out;
 }
-const plMatch=s=>(!fT.style||s.dz||s.style===fT.style)&&(!fT.era||s.dz||era(s.year)===fT.era)&&(!fT.mood||fT.mood==='roue'||(fT.mood==='none'?!s.mood:s.mood===fT.mood))&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
+const plMatch=s=>(!fT.style||s.dz||s.style===fT.style)&&(!fT.era||s.dz||era(s.year)===fT.era)&&(!fT.mood||fT.mood==='roue'||s.mood===fT.mood)&&(!fT.lang||(fT.lang==='none'?!s.lang:s.lang===fT.lang));
 // toutes les chansons apportées par la soirée (moi + amis présents), sans doublons
 function commonPool(){const seen=new Set(),out=[];for(const q of party.people)if(q.kind!=='guest')for(const s of (q.kind==='me'?all():partyCats[q.uid]||[])){const k=songKey(s);if(!seen.has(k)){seen.add(k);out.push(s)}}return out}
 const plIds=()=>party&&party.source==='pl'&&Array.isArray(party.pls)?party.pls:[];
@@ -2725,7 +2728,8 @@ function renderSetSummary(){
   const el=$('#set-sum');if(!el)return;partyEnsure();
   const avs='<span class="avstack">'+party.people.map(p=>avatarHTML(personOf(p),'av24')).join('')+'</span>';
   const src=party.source==='pl'?'<span class="pip" aria-label="Playlists">'+ic('playlist')+'</span>':'<span class="pip" aria-label="Mes chansons">'+ic('music-notes')+'</span>';
-  const mood=fT.mood!=='roue'&&MOODE[fT.mood]?'<span class="pip" aria-label="Ambiance">'+MOODE[fT.mood]+'</span>':'<span class="pip" aria-label="Ambiance au hasard">'+ic('shuffle')+'</span>';
+  const mk=fT.mood!=='roue'&&MOODL[fT.mood]?fT.mood:'roue';
+  const mood='<span class="pip" aria-label="Ambiance : '+(mk==='roue'?'Au hasard':esc(MOODL[mk]))+'">'+ficheMoodIco(mk)+'</span>';
   const ml=gameOn()?modeLabel(party.game.mode):'';
   el.innerHTML=avs+src+mood+(ml?'<span class="pipmode">'+esc(ml)+'</span>':'')+'<svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
 }
@@ -2947,14 +2951,14 @@ function renderPartySheet(which){
     box.dataset.kind='party-settings';
     const isPl=party.source==='pl',game=gameOn();
     const ppl=party.people.map(p=>'<span class="who">'+avatarHTML(personOf(p),'av56')+'<span>'+esc(whoName(p))+'</span></span>').join('');
-    const moods=[['roue','<svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>','Au hasard'],['festif','<span class="emoji" aria-hidden="true">🕺</span>','Ça danse'],['energie','<span class="emoji" aria-hidden="true">🎸</span>','Ça envoie'],['doux','<span class="emoji" aria-hidden="true">💔</span>','Émotion']];
+    const moods=[['roue','Au hasard'],['festif','Ça danse'],['energie','Ça envoie'],['doux','Émotion']];
     const modeCards=game?'<div class="sec"><div class="sec-label">Mode de soirée</div><div class="tiles3 modes" role="group" aria-label="Mode de soirée">'+['tranquille','show','delire'].map(m=>'<button class="tile mode-card" type="button" data-pmode="'+m+'" aria-pressed="'+((party.game.mode||'show')===m)+'"><span class="mode-badge" aria-hidden="true"><svg class="mode-ic" aria-hidden="true"><use href="#mode-'+m+'"></use></svg></span><b class="mode-name">'+modeLabel(m)+'</b><small class="mode-desc">'+esc(MODE_DESC[m])+'</small></button>').join('')+'</div></div>':'';
     h='<div class="grab" aria-hidden="true"></div><h2 class="sheet-title" id="s-title">Réglages du tirage</h2>'
       +'<div class="sbody tight">'
       +'<div class="sec"><div class="sec-label">Qui chante&#8239;?</div><div class="who-row">'+ppl+'<button class="who addbtn" type="button" data-psheet="people"><span class="add-circle">'+IC.plus+'</span><span>Ajouter</span></button></div></div>'
       +modeCards
       +'<div class="sec"><div class="sec-label">Chansons</div><div class="seg2" role="group" aria-label="Chansons"><button class="seg'+(isPl?'':' on')+'" type="button" data-pcat aria-pressed="'+(!isPl)+'">Mes chansons</button><button class="seg'+(isPl?' on':'')+'" type="button" data-pplay aria-pressed="'+isPl+'">Playlists</button></div></div>'
-      +'<div class="sec"><div class="sec-label">Ambiance</div><div class="tiles4" role="group" aria-label="Ambiance">'+moods.map(([k,ico,lab])=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(fT.mood===k)+'">'+ico+'<span>'+lab+'</span></button>').join('')+'</div></div>'
+      +'<div class="sec"><div class="sec-label">Ambiance</div><div class="tiles4" role="group" aria-label="Ambiance">'+moods.map(([k,lab])=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(fT.mood===k)+'">'+ficheMoodIco(k)+'<span>'+lab+'</span></button>').join('')+'</div></div>'
       +'<button class="filtres-btn" type="button" data-pfilters><span>Filtres avancés</span><span class="fv">'+esc(fTValue())+'</span><svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg></button>'
       +'<button class="btn btn-quiet-danger quiet-end" type="button" data-pend>Terminer la soirée</button>'
       +'</div>'
@@ -3476,19 +3480,19 @@ function partyClick(t){
 /* --- réglages du tirage sur la télé : liste à gauche, choix à droite --- */
 var tvSet={open:false,row:'mood',choices:false};
 function tvSetRows(){const r=['people','songs','mood'];if(gameOn())r.push('mode');r.push('filters');return r}
-const TV_ROW_IC={people:'users',songs:'music-notes',mood:'shuffle',mode:'trophy',filters:'sliders-horizontal'};
+const TV_ROW_IC={people:'#i-users',songs:'#i-music-notes',mood:'#disco-hasard',mode:'#i-trophy',filters:'#i-sliders-horizontal'};
 const TV_ROW_LAB={people:'Qui chante ?',songs:'Chansons',mood:'Ambiance',mode:'Mode de soirée',filters:'Filtres avancés'};
 function tvRowValue(k){
   if(k==='people')return party.people.map(whoName).join(', ');
   if(k==='songs'){const ids=plIds();return party.source==='pl'?(ids.length?(ids.length===1?dzName(ids[0]):ids.length+' playlists'):'Playlists'):'Mes chansons'}
-  if(k==='mood')return fT.mood==='roue'||!MOODL[fT.mood]?'Au hasard':MOODE[fT.mood]+' '+MOODL[fT.mood];
+  if(k==='mood')return fT.mood==='roue'||!MOODL[fT.mood]?'Au hasard':MOODL[fT.mood];
   if(k==='mode')return modeLabel(gameOn()?party.game.mode||'show':'show')||'Show';
   return fTValue();
 }
 function tvChoices(k){
   if(k==='people')return {head:'Qui chante ?',items:party.people.map(p=>({v:'person:'+p.id,label:whoName(p),on:true})).concat([{v:'addguest',label:'Ajouter un invité',on:false}])};
   if(k==='songs')return {head:'Chansons',items:[{v:'cats',label:'Mes chansons',on:party.source!=='pl'},{v:'pl',label:'Playlists',on:party.source==='pl'}]};
-  if(k==='mood')return {head:'Ambiance',items:[['roue','Au hasard'],['festif','🕺 Ça danse'],['energie','🎸 Ça envoie'],['doux','💔 Émotion']].map(([v,l])=>({v,label:l,on:fT.mood===v}))};
+  if(k==='mood')return {head:'Ambiance',items:[['roue','Au hasard'],['festif','Ça danse'],['energie','Ça envoie'],['doux','Émotion']].map(([v,l])=>({v,label:l,on:fT.mood===v,ico:moodTvIco(v)}))};
   if(k==='mode')return {head:'Mode de soirée',items:['tranquille','show','delire'].map(v=>({v,label:modeLabel(v),desc:MODE_DESC[v],ic:'mode-'+v,on:(gameOn()&&(party.game.mode||'show')===v)}))};
   return {head:'Filtres avancés',items:[{v:'openfilters',label:fTCount()?'Régler les filtres ('+fTValue()+')':'Régler les filtres',on:false}]};
 }
@@ -3499,8 +3503,8 @@ function renderTvSet(){
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
   const ch=tvChoices(tvSet.row);
   el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Réglages du tirage</h2></header>'
-    +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TV_ROW_IC[k]+'"></use></svg><span class="ltxt">'+TV_ROW_LAB[k]+'</span><span class="lval">'+esc(tvRowValue(k))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')+'</div></div>'
-    +'<div class="tvs-right"><div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+(it.ic?' crow-mode':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ic?'<span class="crow-mic" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#'+it.ic+'"></use></svg></span>':'')+(it.desc?'<span class="crow-txt"><span class="crow-name">'+esc(it.label)+'</span><span class="crow-desc">'+esc(it.desc)+'</span></span>':esc(it.label))+'</button>').join('')+'</div></div></div>'
+    +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="'+TV_ROW_IC[k]+'"></use></svg><span class="ltxt">'+TV_ROW_LAB[k]+'</span><span class="lval">'+esc(tvRowValue(k))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')+'</div></div>'
+    +'<div class="tvs-right"><div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+(it.ic?' crow-mode':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ic?'<span class="crow-mic" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#'+it.ic+'"></use></svg></span>':'')+(it.ico||'')+(it.desc?'<span class="crow-txt"><span class="crow-name">'+esc(it.label)+'</span><span class="crow-desc">'+esc(it.desc)+'</span></span>':esc(it.label))+'</button>').join('')+'</div></div></div>'
     +'<div class="tvs-foot"><button class="btn main" type="button" data-tvclose>C\'est réglé</button><button class="btn btn-quiet-danger" type="button" data-pend>Terminer la soirée</button></div>';
   focusTvSet();
 }
@@ -3893,26 +3897,25 @@ $('#tvprof').addEventListener('keydown',e=>{
 });
 /* --- Mes chansons sur la télé : fiche et filtres en liste + choix (même modèle que les réglages du tirage) --- */
 var tvCat={open:false,kind:'',id:null,row:'mood',choices:false,returnId:'',view:'main'};
-const TVC_FILTERS=[['mood','Ambiance','shuffle'],['diff','Difficulté','star'],['era','Époque','arrow-counter-clockwise'],['lang','Langue',''],['style','Style','playlist'],['fav','Favoris','heart'],['check','Infos à vérifier','warning'],['tri','Tri','list']];
-function tvCatIco(name){return '<svg class="ic" aria-hidden="true"><use href="#i-'+name+'"></use></svg>'}
+const TVC_FILTERS=[['mood','Ambiance','#disco-hasard'],['diff','Difficulté','#disco-mic'],['lang','Langue',''],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris','#i-heart'],['tri','Tri','#i-list']];
+function tvCatIco(href){return href?'<svg class="ic" aria-hidden="true"><use href="'+href+'"></use></svg>':''}
 function tvCatFilterVal(k){
-  if(k==='mood')return !fC.mood?'Toutes':fC.mood==='none'?'Sans ambiance':MOODE[fC.mood]+' '+MOODL[fC.mood];
+  if(k==='mood')return fC.mood&&MOODL[fC.mood]?MOODL[fC.mood]:'Au hasard';
   if(k==='diff')return fC.diff?DIFF[fC.diff]:'Toutes';
   if(k==='era')return fC.era?eraLabel(fC.era==='old'?1960:+fC.era):'Toutes';
   if(k==='lang')return !fC.lang?'Toutes':fC.lang==='none'?'Non précisée':fC.lang==='other'?'Autres langues':LANG[fC.lang];
   if(k==='style')return fC.style||'Tous les styles';
   if(k==='fav')return fC.fav?'Oui':'Non';
-  if(k==='check')return fC.check?'Oui':'Non';
   if(k==='tri')return ({title:'Titre',artist:'Artiste',recent:'Ajoutées récemment',sung:'Les plus chantées'})[fC.sort]||'Titre';
   return '';
 }
 function tvCatFilterChoices(k){
-  if(k==='mood')return {head:'Ambiance',items:[['','Toutes'],['festif','🕺 Ça danse'],['energie','🎸 Ça envoie'],['doux','💔 Émotion'],['none','Sans ambiance']].map(([v,l])=>({v,label:l,on:(fC.mood||'')===v}))};
-  if(k==='diff')return {head:'Difficulté',items:[['','Toutes'],['1','Facile'],['2','Moyen'],['3','Difficile']].map(([v,l])=>({v,label:l,on:(fC.diff||'')===v}))};
+  if(k==='mood')return {head:'Ambiance',items:[['','Au hasard'],['festif','Ça danse'],['energie','Ça envoie'],['doux','Émotion']].map(([v,l])=>({v,label:l,on:(fC.mood||'')===v,ico:moodTvIco(v)}))};
+  if(k==='diff')return {head:'Difficulté',items:[['','Toutes'],['1','Facile'],['2','Moyen'],['3','Difficile']].map(([v,l])=>({v,label:l,on:(fC.diff||'')===v,ico:tvfDmics(+v||0)}))};
   if(k==='era')return {head:'Époque',items:ERAS.map(([v,l])=>({v,label:l,on:(fC.era||'')===v}))};
   if(k==='lang')return {head:'Langue',items:[['','Toutes']].concat(Object.entries(LANG).map(([v,l])=>[v,v==='other'?'Autres langues':l])).concat([['none','Non précisée']]).map(([v,l])=>({v,label:l,on:(fC.lang||'')===v}))};
   if(k==='style'){const c={};for(const s of all())if(s.style)c[s.style]=(c[s.style]||0)+1;const st=Object.keys(c).sort((a,b)=>c[b]-c[a]||cmp(a,b));return {head:'Style',items:[['','Tous les styles']].concat(st.map(x=>[x,x])).map(([v,l])=>({v,label:l,on:(fC.style||'')===v}))}}
-  if(k==='fav'||k==='check'){const cur=k==='fav'?!!fC.fav:!!fC.check;return {head:k==='fav'?'Favoris':'Infos à vérifier',items:[['0','Non'],['1','Oui']].map(([v,l])=>({v,label:l,on:cur===(v==='1')}))}}
+  if(k==='fav'){const cur=!!fC.fav;return {head:'Favoris',items:[['0','Non'],['1','Oui']].map(([v,l])=>({v,label:l,on:cur===(v==='1')}))}}
   return {head:'Tri',items:[['title','Titre'],['artist','Artiste'],['recent','Ajoutées récemment'],['sung','Les plus chantées']].map(([v,l])=>({v,label:l,on:fC.sort===v}))};
 }
 function tvCatFicheChoices(k){
@@ -3951,7 +3954,6 @@ function tvCatFocus(keep){
   tvCatFocusEl(target);
 }
 function tvCatInert(on){['header.top','nav.tabs','#screen','#tvprof'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
-function tvCatMoodIco(k){return '<svg class="tvf-ico" viewBox="0 0 80 80" aria-hidden="true"><use href="#disco-'+(MOOD_ICON[k]||'danse')+'"></use></svg>'}
 function tvfDmics(n){return '<span class="tvf-dmics" aria-hidden="true">'+[0,1,2].map(i=>'<svg class="tvf-dmic'+(i<n?'':' off')+'" viewBox="4 5 56 56"><use href="#disco-mic"></use></svg>').join('')+'</span>'}
 function tvCatFicheHTML(s){
   const meta=[s.style||'',s.sung?'Chantée '+s.sung+' fois':''].filter(Boolean);
@@ -3973,7 +3975,7 @@ function tvCatFicheHTML(s){
   }else{
     const undo=!!(lastUndo&&$('#toast')&&!$('#toast').hidden);
     right='<div class="tvf-r"><p class="tvf-cap">Ambiance</p><div class="tvf-tiles" role="group" aria-label="Ambiance">'
-      +Object.keys(MOODL).map(k=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(s.mood===k)+'">'+tvCatMoodIco(k)+'<span>'+MOODL[k]+'</span></button>').join('')
+      +Object.keys(MOODL).map(k=>'<button class="tile" type="button" data-fmood="'+k+'" aria-pressed="'+(s.mood===k)+'">'+moodTvIco(k,'tvf-ico')+'<span>'+MOODL[k]+'</span></button>').join('')
       +'</div><p class="tvf-cap">Difficulté</p><div class="tvf-tiles" role="group" aria-label="Difficulté">'
       +[1,2,3].map(n=>'<button class="tile" type="button" data-fdiff="'+n+'" aria-pressed="'+((+s.diff||2)===n)+'">'+tvfDmics(n)+'<span>'+DIFF[n]+'</span></button>').join('')
       +'</div><div class="tvf-foot">'
@@ -4009,7 +4011,7 @@ function renderTvCat(keep){
   }
   left='<div class="tvs-list">'+TVC_FILTERS.map(([k,,icn])=>{const r=tvCatRowInfo(k);return '<button class="lrow" type="button" data-tvcatrow="'+k+'">'+tvCatIco(icn)+'<span class="ltxt">'+r.label+'</span><span class="lval">'+esc(r.val)+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>'}).join('')+'</div>';
   head='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Filtres</h2></header>';
-  if(tvCat.choices){const ch=tvCatFilterChoices(tvCat.row);right='<div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+'" type="button" data-tvcatchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+esc(it.label)+'</button>').join('')+'</div>'}
+  if(tvCat.choices){const ch=tvCatFilterChoices(tvCat.row);right='<div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+'" type="button" data-tvcatchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ico||'')+esc(it.label)+'</button>').join('')+'</div>'}
   const n=filtered(true).length;
   foot='<button class="btn main" type="button" data-tvcatclose>'+(n?'Voir '+plural(n):'Aucune chanson')+'</button><button class="btn btn-quiet-danger" type="button" data-tvcatreset>Tout effacer</button>';
   el.innerHTML=head+'<div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div><div class="tvs-foot">'+foot+'</div>';
@@ -4055,7 +4057,7 @@ function tvCatChoose(v){
   }
   const k=tvCat.row;
   if(k==='tri'){fC.sort=['artist','sung','recent'].includes(v)?v:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(e){}}
-  else if(k==='fav'||k==='check')fC[k]=v==='1';
+  else if(k==='fav')fC[k]=v==='1';
   else fC[k]=v;
   render();renderTvCat();
 }
@@ -4113,7 +4115,7 @@ $('#tvcat').addEventListener('click',e=>{
   if(t.dataset.tvcatrow){tvCatRow(t.dataset.tvcatrow);return}
   if(t.dataset.tvcatchoice!==undefined){tvCatChoose(t.dataset.tvcatchoice);return}
   if(t.hasAttribute('data-tvcatclose')){tvCatClose();return}
-  if(t.hasAttribute('data-tvcatreset')){Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',check:false,fav:false});render();renderTvCat();return}
+  if(t.hasAttribute('data-tvcatreset')){Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',fav:false});render();renderTvCat();return}
 });
 $('#tvcat').addEventListener('keydown',e=>{
   if(!tvCat.open)return;
