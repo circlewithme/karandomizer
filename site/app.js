@@ -3328,12 +3328,24 @@ function showPodium(rows,{instant=false}={}){
     }else if(stop)finish();
     else if(e.target.closest('[data-gpnew]'))partyReset();
   });
+  // Le focus passe au bouton dès l'appui : son relâchement ne doit pas l'activer.
+  const remoteOK=e=>e.keyCode===23||e.key==='OK'||e.key==='Select';
+  let skipKey=null;
+  d.addEventListener('keyup',e=>{
+    if(skipKey&&(remoteOK(e)?'Enter':e.key)===skipKey){
+      skipKey=null;e.preventDefault();e.stopPropagation();
+    }
+  },true);
   function key(e){
-    const remote=e.keyCode===23||e.key==='OK'||e.key==='Select';
+    const remote=remoteOK(e);
     const ok=remote||e.key==='Enter'||e.key===' '||e.key==='Spacebar';
+    if(ok&&!e.repeat)skipKey=null;
     if(ok&&(stop||e.repeat)){
       e.preventDefault();e.stopPropagation();
-      if(!e.repeat&&stop){if(e.target===sound)sound.click();else finish()}
+      if(!e.repeat&&stop){
+        if(e.target===sound)sound.click();
+        else{skipKey=remote?'Enter':e.key;finish()}
+      }
     }else if(remote){
       e.preventDefault();e.stopPropagation();
       if(e.target===sound||e.target===button)e.target.click();

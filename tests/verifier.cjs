@@ -2872,11 +2872,14 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
     };
     HTMLMediaElement.prototype.pause = function () { active.delete(this); };
   });
-  await page.reload();
-  await openSettings(page);
-  await page.click("#sheet-box [data-pend]");
-  await page.click('.ask [data-ask="1"]');
-  await page.waitForSelector("#gpodium.pod-playing");
+  async function openPodium() {
+    await page.reload();
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium.pod-playing");
+  }
+  await openPodium();
   const next = page.locator("#gpodium [data-gpnew]");
   const sound = page.locator("#gpodium .pod-sound");
   check(await next.isHidden(), "Nouvelle soirée doit rester caché pendant la cérémonie");
@@ -2893,6 +2896,34 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
   await page.reload();
   await next.waitFor({ state: "visible", timeout: 3000 });
   check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans animation ni son");
+
+  await page.clock.install();
+  for (const key of ["Space", "Enter"]) {
+    await next.click();
+    await addGuests(page, ["Léa", "Tom"]);
+    await openPodium();
+    await until(() => page.evaluate(() => {
+      const third = document.querySelector("#gpodium .p3");
+      const r = third.getBoundingClientRect();
+      return Number(getComputedStyle(third).opacity) > 0.95 && r.height > innerHeight / 3 &&
+        Math.abs(r.left + r.width / 2 - innerWidth / 2) < 5 &&
+        [".p1", ".p2"].every(s => getComputedStyle(document.querySelector("#gpodium " + s)).opacity === "0");
+    }), 4000, "le troisième apparaît seul en gros plan au centre");
+    if (key === "Enter") {
+      // Franchir séparément le début du roulement puis la révélation.
+      await page.clock.fastForward(11500);
+      await page.clock.fastForward(5000);
+      check(await page.evaluate(() => {
+        const active = [...podiumAudio.active].map(a => a.src);
+        return ["tambour", "victoire"].every(name => active.some(s => s.endsWith(`/sons/${name}.mp3`)));
+      }), "tambour et victoire doivent jouer ensemble lors de la révélation");
+    }
+    await page.keyboard.press(key);
+    const party = await partyOf(page);
+    check(party.people.length === 3 && party.game.podiumShown && await next.isVisible() &&
+      await next.evaluate(b => b === document.activeElement), key + " doit passer la cérémonie sans lancer une nouvelle soirée");
+    check(await page.evaluate(() => podiumAudio.active.size === 0), key + " doit mettre tous les sons du podium en pause");
+  }
   await ctx.close();
 });
 
