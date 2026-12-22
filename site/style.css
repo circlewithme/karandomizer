@@ -1973,6 +1973,8 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .tv .seg:not(.on):not([aria-pressed=true]):active:focus,.tv .tile:not([aria-pressed=true]):active:focus,.tv .modes .mode-card:not([aria-pressed=true]):active:focus{box-shadow:var(--btn-dark-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
 .tv .seg.on:active:focus,.tv .seg[aria-pressed=true]:active:focus,.tv .tile[aria-pressed=true]:active:focus,.tv .modes .mode-card[aria-pressed=true]:active:focus{box-shadow:var(--btn-gold-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
 
+/* Roues : les avatars y sont immobiles ; les parties cachées des poses animées (#92) ne doivent pas élargir leur boîte. */
+.disco-face svg :is(.kav-below,.kav-pose,.kav-happy,.kav-open){display:none}
 /* #92 avatars animés. Pivots internes dans le repère SVG 100 × 100. */
 @media (prefers-reduced-motion:no-preference){
   .av:is(.kav-sing,.kav-party){overflow:visible;--tilt:9deg;--beats:6;--phrases:3}
