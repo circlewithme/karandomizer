@@ -147,7 +147,7 @@ Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans 
 
 - La rubrique **Mes chansons** réunit la recherche (titre ou artiste), les filtres et tri (Titre A → Z, Artiste A → Z, Ajoutées récemment, Les plus chantées), la liste de tes chansons (♥ pour les favoris, ligne grise par chanson) et **Idées pour vous** (une seule liste mélangée : classiques du karaoké, tubes des maisons de karaoké, autres chansons de tes artistes).
 - Cherche une chanson : les classiques apparaissent pendant la frappe, **Chercher sur iTunes** complète ; **+** ajoute directement la chanson et ouvre sa fiche. **Ajouter à la main, sans recherche** ouvre une fiche vide.
-- Un appui sur une chanson ouvre sa **fiche** (plein écran sur téléphone, à droite sur ordinateur à partir de 1024 px, liste + choix sur la télé) : **Lancer la vidéo**, **Favori**, **Ambiance**, **Difficulté**, **Langue**, **Sans karaoké** (la chanson ne sera plus tirée), **Modifier titre et artiste** (avec **Remplir avec iTunes**), et **Supprimer cette chanson** (confirmation Oui / Non). Les réglages s'enregistrent tout seuls, avec **Annuler** dans le message en bas.
+- Un appui sur une chanson ouvre sa **fiche** (plein écran sur téléphone, à droite sur ordinateur à partir de 1024 px, en deux colonnes sur la télé) : un **cœur Favori** près du titre, **Lancer la vidéo**, **Ambiance** (3 tuiles : Ça danse, Ça envoie, Émotion), **Difficulté** (3 micros), **Paramètres avancés** (Langue, **Exclure du tirage**, Titre, Artiste, Année, Style, **Remplir avec iTunes**), et un petit bouton **Supprimer** (confirmation Oui / Non). Les réglages s'enregistrent tout seuls, avec **Annuler** dans le message en bas.
 
 ## Sauvegarde de sécurité
 
