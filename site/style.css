@@ -1373,6 +1373,7 @@ html.pc2:not(.tv) .prof-out .btn-quiet-danger{justify-self:auto}
 .amrow .srow-t{flex:1 1 100px}
 .amacts{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);flex:none;flex-wrap:wrap;margin-left:auto}
 .amacts .btn.small{min-height:var(--target-touch);padding:0 var(--space-3);font-size:var(--text-size-2)}
+.amacts .btn .ic{color:currentColor}
 .amrow .pill,.frlist .pill,.tvfrow .pill{display:inline-flex;align-items:center;gap:var(--space-2);min-height:var(--target-touch);padding:0 var(--space-3);border-radius:var(--radius-full);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-size:var(--text-size-1);font-weight:var(--weight-strong);line-height:var(--leading-tight);white-space:nowrap}
 .amrow .pill .ic,.frlist .pill .ic,.tvfrow .pill .ic{width:var(--space-5);height:var(--space-5)}
 @media(min-width:1024px) and (pointer:fine){
