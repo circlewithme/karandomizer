@@ -223,7 +223,8 @@ function wheelPersonIcon(p,fond,ring){
   const q=personOf(p),id='wpc'+(++wIc),box='x="-38.5" y="-38.5" width="77" height="77"';
   const ringSvg='<circle cy="0" r="39.5" fill="#2a0d26" stroke="'+(ring||'#ffcbba')+'" stroke-width="2"/>';
   if(goodPhoto(q.photo))return ringSvg+'<clipPath id="'+id+'"><circle cy="0" r="38.5"/></clipPath><image href="'+esc(q.photo)+'" '+box+' clip-path="url(#'+id+')" preserveAspectRatio="xMidYMid slice"/>';
-  if(AV[q.avatar])return ringSvg+AVS.svg(q.avatar,fond!==undefined?fond:q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
+  const av=avResolve(q.avatar);
+  if(av)return ringSvg+AVS.svg(av,fond!==undefined?fond:q.fond,'w'+wIc).replace('<svg ','<svg '+box+' ');
   return ringSvg+'<text y="13" text-anchor="middle" font-family="var(--font-heading)" font-size="34" fill="var(--accent)">'+esc((String(q.pseudo||'?').match(/[\p{L}\p{N}]/u)||['?'])[0].toUpperCase())+'</text>';
 }
 function wheelPeople(list){
@@ -231,7 +232,7 @@ function wheelPeople(list){
   const ringDefault='#ffcbba',ringOpts=['#ffd23f','#f396bd'];
   const items=list.map(p=>{
     const q=personOf(p),name=whoName(p),photo=goodPhoto(q.photo);
-    const avatar=AV[q.avatar]?q.avatar:'';
+    const avatar=avResolve(q.avatar);
     const fondArg=AVS.colors[q.fond]?q.fond:'';
     return {p,q,name,photo,avatar,fondArg,fond:undefined,ring:''};
   });
@@ -1631,18 +1632,22 @@ addEventListener('offline',()=>{if(fbUser){syncErr=true;showSync('Hors ligne');t
    profils/{uid}/amis/{ami} = {depuis}, demandes/{de}_{pour} = {de, pour, le}. Règles : firestore.rules. */
 const SEARCH_IC='<svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>';
 const AVS=window.KARA_AVATARS||{list:{},colors:{},svg:()=>''},AV=AVS.list;
+// identifiant d'avatar actuel : un ancien id (disco, micro…) devient son animal (#73), inconnu → ''
+const avResolve=id=>{try{const f=typeof AVS.resolve==='function'?AVS.resolve:(x=>AV[x]?x:'');return f(id)||''}catch(e){return ''}};
 const PSEUDO_RE=/^[A-Za-z0-9_.-]{3,20}$/,PHOTO_RE=/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/,PHOTO_MAX=40000;
 let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friendIds=[],people={},friendView=null,pseudoTimer=null,amSearch=[];
 try{profile=JSON.parse(localStorage.getItem('karaoke-profile')||'null')}catch(e){}
+if(profile&&profile.avatar)profile.avatar=avResolve(profile.avatar);
 const goodPhoto=v=>typeof v==='string'&&v.length<=PHOTO_MAX&&PHOTO_RE.test(v);
 // p = {avatar, fond, photo, pseudo} : photo importée, sinon personnage dessiné sur sa couleur de fond, sinon l'initiale
 function avatarHTML(p,cls){
   p=p||{};avN++;
   if(goodPhoto(p.photo))return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true"><img alt="" src="'+esc(p.photo)+'"></span>';
-  if(!AV[p.avatar])return '<span class="av av-none'+(cls?' '+cls:'')+'" aria-hidden="true">'+initial(p.pseudo||'♪')+'</span>';
-  return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true">'+AVS.svg(p.avatar,AVS.colors[p.fond]?p.fond:'',avN)+'</span>';
+  const av=avResolve(p.avatar);
+  if(!av)return '<span class="av av-none'+(cls?' '+cls:'')+'" aria-hidden="true">'+initial(p.pseudo||'♪')+'</span>';
+  return '<span class="av'+(cls?' '+cls:'')+'" aria-hidden="true">'+AVS.svg(av,AVS.colors[p.fond]?p.fond:'',avN)+'</span>';
 }
-const cleanProfile=d=>d&&typeof d.pseudo==='string'&&PSEUDO_RE.test(d.pseudo)?{pseudo:d.pseudo,cle:d.pseudo.toLowerCase(),avatar:AV[d.avatar]?d.avatar:'',fond:AVS.colors[d.fond]?d.fond:'',photo:goodPhoto(d.photo)?d.photo:''}:null;
+const cleanProfile=d=>d&&typeof d.pseudo==='string'&&PSEUDO_RE.test(d.pseudo)?{pseudo:d.pseudo,cle:d.pseudo.toLowerCase(),avatar:avResolve(d.avatar),fond:AVS.colors[d.fond]?d.fond:'',photo:goodPhoto(d.photo)?d.photo:''}:null;
 function saveProfileCache(){try{if(profile)localStorage.setItem('karaoke-profile',JSON.stringify(profile));else localStorage.removeItem('karaoke-profile')}catch(e){}}
 // lecture une fois + écoute en direct (si le direct ne marche pas, la lecture suffit)
 function watch(target,isQuery,cb){
@@ -1774,7 +1779,7 @@ let profEdit=null;
 function openProfile(first){
   if(!fbUser)return;
   const sugg=(fbUser.displayName||(fbUser.email||'').split('@')[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_.-]+/g,'').slice(0,20);
-  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:profile&&profile.avatar||'',fond:profile&&profile.fond||'',photo:profile&&profile.photo||'',crop:null};
+  profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:avResolve(profile&&profile.avatar),fond:profile&&profile.fond||'',photo:profile&&profile.photo||'',crop:null};
   sheetReturn='';renderProfile();showSheet();
   if(tvUi()){const f=$('#sheet-box [data-close]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
   if(profEdit.pseudo)checkPseudo();
@@ -1881,7 +1886,7 @@ async function checkPseudo(){
   }catch(e){setProfCheck('','info');return true}
 }
 async function saveProfile(){
-  const pseudo=$('#p-pseudo').value.trim(),{avatar,fond,photo}=profEdit,msg=$('#p-msg');
+  const pseudo=$('#p-pseudo').value.trim(),{fond,photo}=profEdit,avatar=avResolve(profEdit.avatar),msg=$('#p-msg');
   if(!PSEUDO_RE.test(pseudo)){setProfMsg('Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.','warning-circle','bad');$('#p-pseudo').focus();return}
   if(!avatar&&!photo){setProfMsg('Choisis un avatar ou importe une photo.','warning-circle','bad');return}
   const cle=pseudo.toLowerCase(),uid=fbUser.uid,b=fb.writeBatch(fb.db);
@@ -2124,6 +2129,8 @@ function partyEnsure(){
   const me=party.people.find(p=>p.kind==='me');
   const myName=profile?profile.pseudo:'Toi';
   if(!me)party.people.unshift({id:'me',kind:'me',name:myName});else me.name=myName;
+  // avatars des participants : un ancien id (disco, micro…) devient son animal (#73)
+  party.people.forEach(p=>{if(p.avatar!==undefined){const a=avResolve(p.avatar);if(a!==p.avatar)p.avatar=a}});
   gameEnsure();
   partySave();
 }
@@ -2132,7 +2139,7 @@ const partyMatch=s=>(!fT.style||s.style===fT.style)&&(!fT.diff||String(s.diff)==
 function personOf(p){
   if(p.kind==='me')return profile?{...profile,pseudo:p.name}:{pseudo:p.name};
   if(p.kind==='friend')return {...(people[p.uid]||{}),pseudo:p.name};
-  return {avatar:p.avatar,fond:p.fond,pseudo:p.name};
+  return {avatar:avResolve(p.avatar),fond:p.fond,pseudo:p.name};
 }
 // les chansons possibles pour une personne (sans les filtres ni les chansons déjà chantées)
 function catalogueOf(p){
