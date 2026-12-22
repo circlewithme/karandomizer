@@ -311,7 +311,9 @@ function spinOn(sc,sec,i,title){
       if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin">'+sec[i].win+'</div>');
       try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
       if(skipped)return res();
-      animWait(1700).then(res);
+      const singer=sec[i].person&&box.querySelector('.wwin .av');
+      if(singer)avAnimate(singer,'sing');
+      animWait(sec[i].person?3000:1700).then(()=>{avStop(singer);res()});
     };
     // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 9 s
     safety=setTimeout(()=>finish(false),9000);
@@ -1639,6 +1641,28 @@ let avN=0,profile=null,profAsked=false,socialUnsubs=[],reqIn=[],reqOut=[],friend
 try{profile=JSON.parse(localStorage.getItem('karaoke-profile')||'null')}catch(e){}
 if(profile&&profile.avatar)profile.avatar=avResolve(profile.avatar);
 const goodPhoto=v=>typeof v==='string'&&v.length<=PHOTO_MAX&&PHOTO_RE.test(v);
+// #92 : les effets vivent sur l'avatar, pas sur le disque qui le porte.
+function avStop(el){
+  if(!el)return;
+  clearTimeout(el.kavTimer);
+  el.classList.remove('kav-sing','kav-party','kav-loop','kav-photo');
+  el.querySelectorAll('.kav-note').forEach(note=>note.remove());
+}
+function avAnimate(el,kind,loop=false){
+  if(!el)return;
+  avStop(el);
+  if(prefersReduced())return;
+  void el.offsetWidth; // Relancer aussi deux animations identiques de suite.
+  el.classList.toggle('kav-photo',!el.querySelector('svg'));
+  el.classList.add('kav-'+kind);
+  if(loop)el.classList.add('kav-loop');
+  for(let i=0;i<(isTvUi()?1:3);i++){
+    const note=document.createElement('i');
+    note.className='kav-note';
+    el.appendChild(note);
+  }
+  if(kind==='sing')el.kavTimer=setTimeout(()=>avStop(el),3000);
+}
 // p = {avatar, fond, photo, pseudo} : photo importée, sinon personnage dessiné sur sa couleur de fond, sinon l'initiale
 function avatarHTML(p,cls){
   p=p||{};avN++;
@@ -2783,7 +2807,9 @@ function gainKey(e){
 function renderGain(){
   if(!gainEl)return;
   const row=gainRows[gainIdx];if(!row){closeGain();return}
+  avStop(gainEl.querySelector('.av96'));
   gainEl.innerHTML=gainEntryHTML(row);
+  avAnimate(gainEl.querySelector('.av96'),'sing');
   clearTimeout(gainTimer);gainTimer=setTimeout(nextGain,4000);
   if(tvUi())try{gainEl.focus({preventScroll:true})}catch(e){}
 }
@@ -2796,7 +2822,7 @@ function nextGain(){
 function closeGain(){
   clearTimeout(gainTimer);gainTimer=null;gainRows=[];gainIdx=0;
   document.removeEventListener('keydown',gainKey,true);
-  if(gainEl){gainEl.remove();gainEl=null;}
+  if(gainEl){avStop(gainEl.querySelector('.av96'));gainEl.remove();gainEl=null;}
   if(askNo===gainAsk)askNo=null;
   gainAsk=null;
 }
@@ -3231,7 +3257,7 @@ function podiumHTML(rows){
 // Les cadres de départ sont calculés depuis les places finales, sans déplacer la grille.
 function animatePodium(d,tracks,finish){
   const find=s=>d.querySelector(s),third=find('.p3'),drum=third?12000:6500,reveal=drum+5000;
-  const animations=[],scores=[],start=performance.now();
+  const animations=[],scores=[],entrances=[],start=performance.now();
   function animate(el,frames,duration,delay,fill='backwards',easing='ease-in-out'){
     animations.push(el.animate(frames,{duration,delay,fill,easing}));
   }
@@ -3240,6 +3266,7 @@ function animatePodium(d,tracks,finish){
     scores.push({el,value:Number(el.textContent),delay});
   }
   function present(col,delay,length){
+    entrances.push({el:col.querySelector('.av'),delay,kind:'sing'});
     const r=col.getBoundingClientRect(),portrait=d.clientWidth<d.clientHeight;
     const scale=Math.min(d.clientWidth*.93/r.width,d.clientHeight*(portrait ? .395 : .59)/r.height);
     const x=d.clientWidth/2-r.left-r.width/2,y=d.offsetTop+d.clientHeight*(portrait ? .437 : .54)-r.top-r.height/2;
@@ -3256,6 +3283,7 @@ function animatePodium(d,tracks,finish){
     animate(third,[{opacity:1},{opacity:.26,offset:.1},{opacity:.26,offset:.84},{opacity:1}],6500,5500,'none');
   }
   present(find('.p2'),drum-6500,6500);
+  entrances.push({el:find('.p1 .av'),delay:reveal,kind:'party'});
   const suspense=(el,frames)=>animate(el,frames,5000,drum,'none','linear');
   suspense(find('.pod-shade'),[{opacity:0},{opacity:.82,offset:.18},{opacity:.94,offset:.99},{opacity:0}]);
   d.querySelectorAll('.pod-beam').forEach((el,i)=>suspense(el,[20,47,-6,39,7,50,5,42,22].map(deg=>({rotate:`${(i?1:-1)*deg}deg` }))));
@@ -3280,6 +3308,10 @@ function animatePodium(d,tracks,finish){
   function tick(now){
     const t=now-start;
     if(t>=reveal+5000){finish();return}
+    while(entrances.length&&t>=entrances[0].delay){
+      const {el,delay,kind}=entrances.shift();
+      if(kind==='party'||t-delay<3000)avAnimate(el,kind);
+    }
     // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan.
     if(next===0&&t>=reveal)next=1;
     if(next<2&&t>=(next?reveal:drum))tracks[next++].play().catch(()=>{});
@@ -3321,10 +3353,12 @@ function showPodium(rows,{instant=false}={}){
   }
   function halt(){
     if(stop){stop();stop=null}
+    d.querySelectorAll('.pod-av .av').forEach(avStop);
     tracks.forEach(a=>a.pause());
   }
   function finish(){
     halt();d.classList.remove('pod-playing');
+    avAnimate(d.querySelector('.p1 .av'),'party',true);
     button.focus({preventScroll:true});
   }
   d.addEventListener('click',e=>{
