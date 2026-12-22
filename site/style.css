@@ -661,7 +661,11 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 @keyframes disco-note{50%{translate:0 -7px;rotate:-9deg}}
 .wwin{position:absolute;inset:auto 0 0;margin:auto;width:fit-content;max-width:100%;min-height:var(--target-pc);padding:var(--space-2) var(--space-4);border:1px solid var(--border-subtle);border-radius:var(--radius-md);background:var(--bg-elevated);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--space-2);text-align:center;animation:wpop .45s cubic-bezier(.2,1.6,.4,1) both}
 .wwin b{font:400 clamp(16px,4vw,24px)/1.1 var(--font-heading);color:var(--accent);overflow-wrap:anywhere;min-width:0}
-.wwin .av-party,.wwin .wemo{width:var(--space-6);height:var(--space-6);font-size:var(--space-6);line-height:1}
+.wwin .wemo{width:var(--space-6);height:var(--space-6);font-size:var(--space-6);line-height:1}
+.wwin-person{--win-size:var(--space-8);padding:var(--space-4);gap:var(--space-4);flex-wrap:nowrap;overflow:visible}
+html.pc2:not(.tv) .wwin-person{--win-size:calc(var(--space-8) + var(--space-2))}
+.wwin-person .av-party{width:var(--win-size);height:var(--win-size);margin:0;font-size:var(--text-size-5);line-height:1}
+.wwin-person .av-party + span{min-width:0;display:grid;gap:var(--space-2)}
 .wwin small{font-size:15px;color:var(--text);opacity:.85}
 .tv .screen.anim .disco-phase .slogan{display:block}
 @media(prefers-reduced-motion:reduce){#spot:enabled:active{translate:none}}
@@ -1965,3 +1969,96 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .tv .fbtn:active:focus,.tv .tgt:active:focus,.tv .grow:active:focus,.tv .setbtn:active:focus,.tv .shead2 .iconbtn:active:focus,.tv .viewhead .iconbtn:active:focus,.tv .fhead .iconbtn:active:focus{box-shadow:var(--btn-glass-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
 .tv .seg:not(.on):not([aria-pressed=true]):active:focus,.tv .tile:not([aria-pressed=true]):active:focus,.tv .modes .mode-card:not([aria-pressed=true]):active:focus{box-shadow:var(--btn-dark-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
 .tv .seg.on:active:focus,.tv .seg[aria-pressed=true]:active:focus,.tv .tile[aria-pressed=true]:active:focus,.tv .modes .mode-card[aria-pressed=true]:active:focus{box-shadow:var(--btn-gold-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+
+/* #92 avatars animés. Pivots internes dans le repère SVG 100 × 100. */
+@media (prefers-reduced-motion:no-preference){
+  .av:is(.kav-sing,.kav-party){overflow:visible;--tilt:9deg;--beats:6;--phrases:3}
+  /* Les notes se placent par rapport à l'avatar. Le podium garde sa position absolue. */
+  :is(.wwin-person,.pts-col) .av.kav-sing{position:relative}
+  .av.kav-party{--beats:10;--phrases:5}
+  .av:is(.kav-sing,.kav-party) > svg{overflow:visible}
+  :is(.kav-sing,.kav-party) .kav-frame{clip-path:var(--opening)}
+  .av.kav-photo{transform-origin:50% 90%}
+  .kav-photo img{border-radius:var(--radius-full)}
+  .kav-photo.kav-sing{animation:kav-jump .5s 6}
+  .kav-photo.kav-party{animation:kav-jump .5s 10,kav-gentle 1.6s ease-in-out 5s infinite}
+  .kav-photo.kav-loop{animation:kav-gentle 1.6s ease-in-out infinite}
+  .av :is(.kav-head,.kav-mouth,.kav-eye,.kav-open){transform-box:fill-box;transform-origin:center}
+  .av .kav-head{transform-origin:50% 78%}
+  .av :is(.kav-mouth,.kav-open){transform-origin:50% 0}
+  .kav-sing .kav-head{animation:kav-sway 1.5s ease-in-out 2}
+  .kav-party:not(.kav-loop) .kav-head{animation:kav-sway 1s ease-in-out 5}
+  .kav-party:not(.kav-loop) .kav-eye{animation:kav-blink 1s 5}
+  .kav-sing .kav-eye{animation:kav-close 3s}
+  .kav-sing .kav-happy{animation:kav-happy 3s}
+  :is(.kav-sing,.kav-party:not(.kav-loop)) .kav-beat{animation:kav-sing .5s var(--beats)}
+  :is(.kav-sing,.kav-party:not(.kav-loop)) .kav-open{animation:kav-open .5s var(--beats),kav-sing .5s var(--beats)}
+  .kav-sing .kav-frame .kav-below{animation:kav-unfold 3s}
+  .kav-sing .kav-rest{animation:kav-fold 3s}
+  .kav-party .kav-below{opacity:1}
+  .kav-party .kav-rest{opacity:0}
+  .kav-animal{transform-origin:50px 100px}
+  .kav-lower{transform-origin:50px 74px}
+  .kav-leg{transform-origin:38px 108px}
+  .kav-arm{transform-origin:32px 85px}
+  .kav-wrist,.kav-hand{transform-origin:0 0}
+  .kav-sing .kav-lower{transform:scaleY(.75)}
+  .kav-sing .kav-pose{animation:kav-unfold 3s,kav-pose 3s ease-in-out}
+  .kav-sing :is(.kav-gesture,.kav-bent,.kav-scratch){transform-origin:32px 84px;animation:kav-sway 1.5s ease-in-out 2}
+  .kav-sing .kav-singer{transform-origin:67px 84px;animation:kav-sway .6s ease-in-out 5}
+  .kav-sing .kav-ours .kav-bent{animation:kav-maraca .6s ease-in-out 5}
+  .kav-sing .kav-ours .kav-hand{animation:kav-sway .6s ease-in-out 5}
+  .kav-sing .kav-ours :is(.kav-right,.kav-right .kav-hand),
+  .kav-sing .kav-raton .kav-bent{animation-direction:reverse}
+  .kav-sing .kav-raton .kav-bent .kav-hand{transform:translateY(-4px)}
+  .kav-sing .kav-scratch .kav-hand{animation:kav-dj .6s ease-in-out 5}
+  .kav-sing .kav-leg{animation:kav-kick .5s ease-in-out .25s 5}
+  .kav-sing .kav-animal{animation:kav-chant .5s ease-in-out .25s 5}
+  /* Trois grands sauts, puis la même boucle que lors d'une cérémonie passée. */
+  .kav-party .kav-arm{animation:kav-raise calc(5s / 3) ease-in-out 3,kav-wave 1.8s ease-in-out 5s infinite}
+  .kav-party .kav-wrist{animation:kav-shake calc(5s / 3) ease-in-out 3,kav-shake 1.8s ease-in-out 5s infinite}
+  .kav-party .kav-leg{animation:kav-kick calc(5s / 3) ease-in-out 3,kav-kick 1.8s ease-in-out 5s infinite}
+  .kav-party .kav-animal{animation:kav-celebrate calc(5s / 3) ease-in-out 3,kav-encore 1.8s ease-in-out 5s infinite}
+  .kav-loop .kav-arm{animation:kav-wave 1.8s ease-in-out infinite}
+  .kav-loop .kav-wrist{animation:kav-shake 1.8s ease-in-out infinite}
+  .kav-loop .kav-leg{animation:kav-kick 1.8s ease-in-out infinite}
+  .kav-loop .kav-animal{animation:kav-encore 1.8s ease-in-out infinite}
+  .av .kav-note{pointer-events:none;position:absolute;top:4%;right:110%;font:bold var(--text-size-4)/1 var(--font-body);color:var(--accent);opacity:0;animation:kav-fly 1s linear var(--phrases)}
+  .kav-sing .kav-note::before{content:'♫'}
+  .kav-party .kav-note::before{content:'★'}
+  .kav-party .kav-note{animation:kav-fly 1s linear 5,kav-fly 2.4s linear 5s infinite}
+  .kav-loop .kav-note{animation:kav-fly 2.4s linear infinite}
+  .av .kav-note:nth-of-type(2){right:auto;left:110%;top:14%;animation-delay:-.33s,5.8s}
+  .av .kav-note:nth-of-type(3){right:8%;top:-10%;animation-delay:-.66s,6.6s}
+  .wwin .av .kav-note{font-size:var(--text-size-2)}
+  .wwin .av .kav-note:first-of-type{right:100%}
+  .wwin .av .kav-note:nth-of-type(2){left:85%;top:-15%}
+  /* Le poignet reste mobile pour écarter le micro du visage. */
+  html.tv .av :is(.kav-leg,.kav-hand){animation:none}
+  html.tv .av .kav-note:not(:first-of-type){display:none}
+}
+@keyframes kav-close{5%,95%{transform:scaleY(.08);opacity:0}}
+@keyframes kav-happy{0%,100%{opacity:0}5%,95%{opacity:1}}
+@keyframes kav-unfold{0%,100%{opacity:0}10%,90%{opacity:1}}
+@keyframes kav-fold{0%,100%{opacity:1}10%,90%{opacity:0}}
+@keyframes kav-pose{0%,100%{transform:translateY(10px)}10%,90%{transform:none}}
+@keyframes kav-maraca{25%{transform:rotate(6deg) scaleY(1.16)}75%{transform:rotate(-6deg) scaleY(.84)}}
+@keyframes kav-dj{50%{transform:translate(6px,3px) rotate(12deg)}}
+@keyframes kav-wave{0%,100%{transform:rotate(-10deg)}50%{transform:rotate(22deg)}}
+@keyframes kav-raise{0%,100%{transform:rotate(-10deg)}40%,52%{transform:rotate(48deg)}}
+@keyframes kav-shake{0%,100%{transform:rotate(38deg)}45%,50%{transform:rotate(-55deg)}}
+@keyframes kav-kick{12%{transform:scaleY(.72) rotate(8deg)}42%,52%{transform:rotate(25deg)}80%{transform:rotate(-3deg) scaleY(1.05)}}
+@keyframes kav-chant{50%{transform:translateY(-24%)}90%{transform:scale(1.02,.96)}}
+@keyframes kav-celebrate{45%{transform:translateY(-41%)}90%{transform:scale(1.04,.94)}}
+@keyframes kav-encore{50%{transform:translateY(-18%)}}
+@keyframes kav-sway{25%{transform:rotate(var(--tilt))}75%{transform:rotate(calc(-1 * var(--tilt)))}}
+@keyframes kav-blink{32%,52%{transform:none}42%{transform:scaleY(.08)}}
+@keyframes kav-sing{50%{transform:scaleY(.18)}}
+@keyframes kav-open{0%,100%{opacity:1}40%,60%{opacity:0}}
+@keyframes kav-jump{20%{transform:scale(1.03,.96)}55%{transform:translateY(-16%) rotate(9deg)}}
+@keyframes kav-gentle{25%{transform:translateY(-3%) rotate(-3deg)}75%{transform:translateY(-3%) rotate(3deg)}}
+@keyframes kav-fly{0%{transform:translateY(50%) rotate(-20deg) scale(.6);opacity:0}25%,65%{opacity:1}100%{transform:translateY(-90%) rotate(18deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .av:is(.kav-sing,.kav-party),.av:is(.kav-sing,.kav-party) *{animation:none!important}
+  .av .kav-note{display:none}
+}

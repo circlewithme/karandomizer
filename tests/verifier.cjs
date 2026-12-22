@@ -3043,7 +3043,8 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
   check(await next.isVisible(), "Échap ne ferme pas le podium");
   await page.reload();
   await next.waitFor({ state: "visible", timeout: 3000 });
-  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans animation ni son");
+  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans cérémonie ni son");
+  check(await page.locator("#gpodium .p1 .av.kav-party.kav-loop").count() === 1, "seule la boucle douce du gagnant reprend");
 
   await page.clock.install();
   for (const key of ["Space", "Enter"]) {
@@ -3057,6 +3058,7 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
         Math.abs(r.left + r.width / 2 - innerWidth / 2) < 5 &&
         [".p1", ".p2"].every(s => getComputedStyle(document.querySelector("#gpodium " + s)).opacity === "0");
     }), 4000, "le troisième apparaît seul en gros plan au centre");
+    check(await page.locator("#gpodium .p3 .av.kav-sing").count() === 1, "le troisième chante à son arrivée");
     if (key === "Enter") {
       // Franchir séparément le début du roulement puis la révélation.
       await page.clock.fastForward(11500);
@@ -3071,6 +3073,8 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
     check(party.people.length === 3 && party.game.podiumShown && await next.isVisible() &&
       await next.evaluate(b => b === document.activeElement), key + " doit passer la cérémonie sans lancer une nouvelle soirée");
     check(await page.evaluate(() => podiumAudio.active.size === 0), key + " doit mettre tous les sons du podium en pause");
+    check(await page.locator("#gpodium .p1 .av.kav-loop").count() === 1 &&
+      await page.locator("#gpodium .kav-sing").count() === 0, "passer la cérémonie laisse seulement le gagnant en boucle douce");
   }
   await ctx.close();
 });
@@ -3455,6 +3459,28 @@ test("Jeu : carte défi (#33) — pastille selon le mode, Bouclier seulement ave
   await ctx.close();
 });
 
+test("Avatars : Points gagnés, chant à chaque page puis retour au repos", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await addGuests(page, ["Léa", "Tom"]);
+  await page.evaluate(() => {
+    const party = JSON.parse(localStorage.getItem("karaoke-party"));
+    party.defiPending = { rows: party.people.slice(1).map(p => ({
+      p, pts: 10, lines: [{ ic: "star", label: "Chantée", pts: 10 }],
+      defiText: "Chante en dansant", defiKind: "scene", defiPending: true
+    })) };
+    localStorage.setItem("karaoke-party", JSON.stringify(party));
+  });
+  await page.reload();
+  await page.click('.defi-result [data-gv="ok"]');
+  const singing = page.locator("#ggain .av96.kav-sing");
+  await singing.waitFor();
+  await page.click("#ggain");
+  check(await singing.count() === 1 && await page.locator("#ggain .pts-name").innerText() === "Tom", "le deuxième avatar chante aussi");
+  await singing.waitFor({ state: "detached", timeout: 3800 });
+  check(await page.locator("#ggain .av96").count() === 1, "retour au repos avant la fermeture de la page");
+  await ctx.close();
+});
+
 test("Jeu : écran Points gagnés (#33) — fermeture automatique, joker perdu à 3, jamais pendant la vidéo", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await addGuests(page, ["Léa"]);
@@ -3475,6 +3501,7 @@ test("Jeu : écran Points gagnés (#33) — fermeture automatique, joker perdu �
   await page.click('.gcard.defi-result [data-gv="ok"]');
   await page.waitForSelector("#ggain .pts-big", { timeout: 3000 });
   const txt = await page.locator("#ggain").innerText();
+  check(await page.locator("#ggain .kav-sing").count() === 0, "pas de chant quand les animations sont réduites");
   check((await page.locator("#ggain .pts-big").innerText()) === "+40" && /Chantée/.test(txt) && /Défi réussi/.test(txt) && /Découverte/.test(txt), "écran +40 avec lignes de détail attendu : " + txt.replace(/\n/g, " / "));
   check(/Joker perdu : tu en as déjà 3/.test(txt), "pastille « Joker perdu : tu en as déjà 3 » attendue avec 3 jokers en main : " + txt.replace(/\n/g, " / "));
   // disparition toute seule après ~4 s, retour au Tirage avec le classement à jour
@@ -3865,6 +3892,12 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.waitForSelector("#spot");
   const t3 = Date.now();
   await page.click("#spot");
+  // Mesurer à chaque image, sans attendre la fin de l'effet d'apparition.
+  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 10000 });
+  const moodStart = await page.evaluate(() => performance.now());
+  await page.waitForFunction(() => !document.querySelector("#screen .wwin .wemo"), null, { timeout: 4000 });
+  const moodDuration = Math.round(await page.evaluate(() => performance.now()) - moodStart);
+  check(moodDuration >= 1400 && moodDuration < 2400, "le panneau des ambiances doit rester environ 1700 ms, pas 3000 (" + moodDuration + " ms)");
   await page.waitForSelector("#screen .drum", { timeout: 16000 });
   check((await page.locator("#screen .anim-hint").count()) === 1, "indication pour passer l'animation absente du défilement des titres");
   await page.waitForSelector("#screen .drum.winner", { timeout: 12000 });
@@ -3897,6 +3930,8 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   check(await board.locator(".disco-label").count() === 0, "les quartiers des participants doivent être sans texte");
   check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
   await board.locator(".wwin").waitFor({ timeout: 9000 });
+  check(await board.locator(".wwin .av.kav-sing .kav-pose").count() === 1, "le participant choisi chante dans le panneau");
+  check(await board.locator(".wwin .av").evaluate(el => el.offsetWidth === 64 && el.offsetHeight === 64), "avatar du gagnant de 64 px sur téléphone");
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
   const aligned = await board.locator(".disco-face.is-winner").evaluate((face) => {
     const m = face.getCTM();
