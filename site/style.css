@@ -440,9 +440,10 @@ html.tv body{--tf1:var(--text-size-tv-1);--tf2:var(--text-size-tv-2);--tf3:var(-
   html:not(.tv):has(#preview-bar:not([hidden])) .disco-home{max-width:calc(100dvh - 320px)}
   html:not(.tv) #spot.roulette{font-size:5.57cqw}
 }
-.tv .disco-home{width:min(100%,404px,calc(100dvh - 152px))}
-.tv .tirage.has-rank .disco-home{width:min(100%,384px,calc(100dvh - 180px))}
-.tv:has(#preview-bar:not([hidden])) .disco-home{max-width:calc(100dvh - 180px)}
+html.tv{--tv-disque:calc(100dvh - 220px)}
+html.tv .view{animation:none}
+.tv .tirage:not(.has-rank) .tirage-main:has(#screen.idle.home){max-width:none}
+.tv .disco-home{width:min(100%,var(--tv-disque))}
 
 /* bouton « Réglages du tirage » + pastilles résumé (une seule ligne, pastilles alignées à droite) */
 .setbtn{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:var(--space-2);width:100%;padding:var(--space-4);border-radius:var(--radius-full);text-align:left;min-height:var(--tbtn);cursor:pointer}
@@ -642,7 +643,7 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .drum .singer p{margin:0}
 .tv .screen.anim{min-height:calc(100dvh - 150px);padding:0;overflow:clip;overflow-clip-margin:12px}
 .tv .anim-phase,.tv .phase-content{gap:var(--space-3)}
-.tv .screen.anim .wheelbox{width:min(100%,calc(100dvh - 220px))}
+.tv .screen.anim .wheelbox{width:min(100%,var(--tv-disque))}
 .tv .screen.anim .anim-hint{position:static}
 .tv .screen .drum h2{font-size:34px}
 .tv .screen .singer .av{width:40px;height:40px}.tv .screen .singer p{font-size:17px}
