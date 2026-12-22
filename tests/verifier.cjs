@@ -3744,6 +3744,225 @@ test("Mode télé : Options développeur (7 appuis sur Version) et Réglages du 
   await ctx.close();
 });
 
+// ---------- Fin de soirée (#99) : 3 ou 5 tours, puis podium automatique ----------
+async function toursSkip(page) {
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await page.click("#screen [data-pskip]");
+  await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return p && !p.cur; }), 3000, "tour passé");
+}
+async function toursPlayOne(page) {
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await singNow(page);
+}
+const toursPill = async (page) => {
+  const e = page.locator("#tour-home .tour-pill, #rank-wrap .rank-title .tour-pill");
+  return (await e.count()) ? (await e.first().innerText()).replace(/\s+/g, " ").trim() : "";
+};
+
+test("Tours : fin automatique après 3 tours", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement)
+  check((await toursPill(page)) === "Tour 1 sur 3", "« Tour 1 sur 3 » attendu sur l'accueil au départ : " + (await toursPill(page)));
+  check((await page.locator("#tour-home .tour-pill").count()) === 1 && (await page.locator("#rank-wrap").isHidden()), "sans classement (scores à 0), l'étiquette est au-dessus du disque");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Tour 1 sur 3", "toujours « Tour 1 sur 3 » après la 1re chanson : " + (await toursPill(page)));
+  check((await page.locator("#rank-wrap .rank-title .tour-pill").count()) === 1 && (await page.locator("#tour-home").isHidden()), "avec le classement, l'étiquette est dans le titre du classement");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Tour 2 sur 3", "« Tour 2 sur 3 » attendu après le 1er tour : " + (await toursPill(page)));
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Tour 2 sur 3", "toujours « Tour 2 sur 3 » au milieu du 2e tour : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » ne doit pas apparaître avant le dernier tour");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Dernier tour", "« Dernier tour » attendu après le 2e tour : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » attendue au début du dernier tour");
+  const ann = (await page.locator(".ask.last-tour").innerText()).replace(/\s+/g, " ");
+  check(/Dernier tour\s*!/.test(ann) && /Chacun chante encore une fois, puis place au podium\./.test(ann), "texte de l'annonce attendu : " + ann);
+  // fermeture automatique au bout de 3 s
+  await page.waitForTimeout(3300);
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » se ferme toute seule après 3 s");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Dernier tour", "« Dernier tour » pendant le dernier tour : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce ne revient pas pendant le dernier tour");
+  check((await page.locator("#gpodium").count()) === 0, "pas de podium avant la dernière chanson");
+  // dernière chanson : fermeture de l'écran de points puis podium tout seul, bonus courage une seule fois
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await openDrawPlayer(page); await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return p && !p.cur; }), 4000, "dernière chanson comptée");
+  await closePlayerByEscape(page);
+  await page.waitForSelector("#ggain", { timeout: 4000 });
+  const avant = await page.evaluate(() => {
+    document.querySelector("#ggain").click();
+    const p = JSON.parse(localStorage.getItem("karaoke-party"));
+    return { scores: { ...p.game.scores }, jokers: Object.fromEntries(p.people.map((x) => [x.id, (p.game.jokers[x.id] || []).length])), courage: !!p.game.courageDone, tour: p.game.tour };
+  });
+  check(avant.tour === 3 && !avant.courage, "dernier tour (3) sans bonus courage avant le podium : " + JSON.stringify(avant));
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const apres = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); return { scores: { ...p.game.scores }, courage: !!p.game.courageDone, podium: !!p.game.podiumShown }; });
+  check(apres.courage && apres.podium, "bonus courage et podium enregistrés à la fin du dernier tour");
+  for (const id of Object.keys(avant.scores)) check(apres.scores[id] === avant.scores[id] + 5 * avant.jokers[id], "bonus courage (+5 par joker restant) attendu une fois pour " + id + " : " + JSON.stringify([avant, apres]));
+  await page.reload();
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const apres2 = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); return { scores: { ...p.game.scores }, annonce: document.querySelectorAll(".ask.last-tour").length }; });
+  check(JSON.stringify(apres2.scores) === JSON.stringify(apres.scores) && apres2.annonce === 0, "rechargement sur le podium : pas de second bonus courage ni d'annonce : " + JSON.stringify(apres2));
+  await ctx.close();
+});
+
+test("Tours : passer son tour compte", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await toursSkip(page);
+  check((await toursPill(page)) === "Tour 1 sur 3", "après 1 « Passer son tour » : toujours le tour 1 : " + (await toursPill(page)));
+  await toursSkip(page);
+  check((await toursPill(page)) === "Tour 2 sur 3", "le tour avance après « Passer son tour » de tout le monde : " + (await toursPill(page)));
+  await toursSkip(page); await toursSkip(page);
+  check((await toursPill(page)) === "Dernier tour", "« Dernier tour » après 2 tours passés : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » attendue");
+  await page.click(".ask.last-tour");
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce se ferme à un appui");
+  await toursSkip(page);
+  check((await page.locator("#gpodium").count()) === 0, "pas de podium au milieu du dernier tour");
+  await toursSkip(page);
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.tour === 3 && p.game.courageDone === true && p.game.podiumShown === true, "fin après 3 tours passés : " + JSON.stringify({ tour: p.game.tour, courage: p.game.courageDone, podium: p.game.podiumShown }));
+  check(p.people.every((x) => p.game.scores[x.id] === 5 * (p.game.jokers[x.id] || []).length), "aucun point de chant, seulement le bonus courage (+5 par joker restant) : " + JSON.stringify(p.game.scores));
+  await ctx.close();
+});
+
+test("Tours : 5 tours et changement en cours", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await openSettings(page);
+  check((await page.locator("#sheet-box [data-ptours]").count()) === 2, "2 boutons de durée attendus");
+  check((await page.locator('#sheet-box [data-ptours="3"]').getAttribute("aria-pressed")) === "true" && /3 tours/.test(await page.locator('#sheet-box [data-ptours="3"]').innerText()), "3 tours sélectionné par défaut");
+  check(/Durée de la soirée/.test(await page.locator("#sheet-box").innerText()) && /Après le dernier tour, place au podium\./.test(await page.locator("#sheet-box .help").last().innerText()), "rubrique « Durée de la soirée » et aide attendues");
+  await page.click('#sheet-box [data-ptours="5"]');
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.tours)) === 5, "5 tours enregistré");
+  check((await page.locator('#sheet-box [data-ptours="5"]').getAttribute("aria-pressed")) === "true" && (await page.locator('#sheet-box [data-ptours="3"]').getAttribute("aria-pressed")) === "false", "la feuille se met à jour après le choix");
+  await closeSettings(page);
+  check((await toursPill(page)) === "Tour 1 sur 5", "« Tour 1 sur 5 » attendu : " + (await toursPill(page)));
+  for (let i = 0; i < 6; i++) await toursSkip(page);
+  check((await toursPill(page)) === "Tour 4 sur 5", "après 3 tours, « Tour 4 sur 5 » : " + (await toursPill(page)));
+  check((await page.locator("#gpodium").count()) === 0 && (await page.locator(".ask.last-tour").count()) === 0, "au tour 3 sur 5, ni podium ni annonce");
+  await toursSkip(page); // début du tour 4
+  check((await toursPill(page)) === "Tour 4 sur 5", "toujours « Tour 4 sur 5 » au milieu du 4e tour : " + (await toursPill(page)));
+  await openSettings(page);
+  check((await page.locator('#sheet-box [data-ptours="5"]').getAttribute("aria-pressed")) === "true", "5 tours sélectionné dans la feuille");
+  await page.click('#sheet-box [data-ptours="3"]');
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.tours)) === 3, "3 tours enregistré en cours de soirée");
+  await closeSettings(page);
+  check((await toursPill(page)) === "Dernier tour", "en repassant à 3 tours au tour 4, étiquette « Dernier tour » : " + (await toursPill(page)));
+  await toursSkip(page);
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.tour === 4 && p.game.tours === 3, "la soirée se termine à la fin du tour 4 (sans 5e tour) : " + JSON.stringify({ tour: p.game.tour, tours: p.game.tours }));
+  await ctx.close();
+});
+
+test("Tours : Tranquille sans limite", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await setMode(page, "tranquille");
+  await openSettings(page);
+  check(/Mode de soirée/.test(await page.locator("#sheet-box").innerText()), "mode de soirée présent");
+  check((await page.locator("#sheet-box [data-ptours]").count()) === 0 && !/Durée de la soirée/.test(await page.locator("#sheet-box").innerText()), "pas de rubrique « Durée de la soirée » en Tranquille");
+  await closeSettings(page);
+  check((await page.locator("#tour-home").isHidden()) && (await page.locator(".tour-pill").count()) === 0, "aucune étiquette de tour en Tranquille");
+  for (let i = 0; i < 8; i++) {
+    await toursSkip(page);
+    check((await page.locator(".ask.last-tour").count()) === 0, "aucune annonce « Dernier tour ! » en Tranquille (tour " + (i + 1) + ")");
+  }
+  check((await page.locator("#gpodium").count()) === 0 && (await page.locator("#spot").isVisible()), "pas de podium après 4 tours en Tranquille");
+  const p = await partyOf(page);
+  check(p.game && p.game.mode === "tranquille" && p.game.tour === 4 && p.game.podiumShown !== true, "4 tours joués sans fin : " + JSON.stringify({ mode: p.game.mode, tour: p.game.tour }));
+  await ctx.close();
+});
+
+test("Tours : rechargement au milieu du dernier tour", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  for (let i = 0; i < 4; i++) await toursSkip(page);
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » au début du dernier tour");
+  await page.click(".ask.last-tour");
+  await toursSkip(page); // 1re personne du dernier tour
+  const avant = await partyOf(page);
+  check(avant.game.tour === 3 && avant.round.length === 1 && avant.game.lastSaid === true, "au milieu du dernier tour, annonce déjà dite : " + JSON.stringify({ tour: avant.game.tour, round: avant.round, lastSaid: avant.game.lastSaid }));
+  check((await toursPill(page)) === "Dernier tour", "étiquette « Dernier tour » avant rechargement");
+  await page.reload();
+  await page.waitForSelector("#spot");
+  check((await page.locator("#tour-home:not([hidden]) .tour-pill").count()) === 1 && /Dernier tour/.test(await page.locator("#tour-home .tour-pill").innerText()), "étiquette « Dernier tour » toujours là après rechargement");
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » ne revient pas après rechargement");
+  check((await page.locator("#gpodium").count()) === 0, "la soirée continue après rechargement");
+  await toursSkip(page);
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.podiumShown === true && p.game.tour === 3, "podium après la fin du dernier tour : " + JSON.stringify({ tour: p.game.tour, podium: p.game.podiumShown }));
+  await ctx.close();
+});
+
+test("Tours : télé, ligne « Durée de la soirée » au clavier", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", null, { ytKey: "" }, { viewport: { width: 960, height: 540 } });
+  await page.evaluate((seed) => {
+    localStorage.setItem("karaoke-songs", JSON.stringify(seed));
+    const party = {
+      people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+      round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+      game: { mode: "show", scores: { me: 10, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 1 },
+    };
+    localStorage.setItem("karaoke-party", JSON.stringify(party));
+  }, SEED);
+  await page.reload();
+  await page.waitForSelector("#spot");
+  check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "mode télé attendu");
+  check((await toursPill(page)) === "Tour 1 sur 3", "étiquette « Tour 1 sur 3 » sur l'accueil télé : " + (await toursPill(page)));
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  const rows = await page.locator("#tvset .lrow").evaluateAll((els) => els.map((e) => e.dataset.tvrow));
+  check(JSON.stringify(rows) === JSON.stringify(["people", "songs", "mood", "mode", "tours", "filters"]), "ligne « Durée de la soirée » après « Mode de soirée » : " + JSON.stringify(rows));
+  check(/Durée de la soirée/.test(await page.locator('#tvset [data-tvrow="tours"]').innerText()) && /3 tours/.test(await page.locator('#tvset [data-tvrow="tours"] .lval').innerText()), "libellé et valeur « 3 tours » attendus");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mood", "focus initial sur Ambiance");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mode", "flèche bas : Mode de soirée");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "tours", "flèche bas : Durée de la soirée");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvset [data-tvchoice="tours:3"]');
+  const ch = await page.locator("#tvset .crow").evaluateAll((els) => els.map((e) => ({ v: e.dataset.tvchoice, on: e.classList.contains("on"), txt: e.innerText.trim() })));
+  check(ch.length === 2 && ch[0].v === "tours:3" && ch[0].on && ch[0].txt === "3 tours" && ch[1].v === "tours:5" && !ch[1].on && ch[1].txt === "5 tours", "choix 3 tours / 5 tours attendus : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "tours:5", "flèche bas : 5 tours");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.tours === 5), 3000, "5 tours choisis à la télécommande");
+  check((await page.locator('#tvset [data-tvchoice="tours:5"]').getAttribute("class")).includes("on") && /5 tours/.test(await page.locator('#tvset [data-tvrow="tours"] .lval').innerText()), "5 tours coché et ligne mise à jour");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "tours:5", "le focus reste sur « 5 tours »");
+  // Passer en Tranquille alors que la ligne Durée est choisie : la sélection retombe sur Ambiance
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvset [data-tvchoice="tranquille"]');
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "tranquille", "focus sur Tranquille");
+  // ligne « tours » encore sélectionnée au moment où le mode passe en Tranquille (cas de renderTvSet)
+  await page.evaluate(() => { window.tvSet.row = "tours"; });
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  check((await page.locator('#tvset [data-tvrow="tours"]').count()) === 0, "la ligne Durée disparaît en Tranquille");
+  check((await page.locator("#tvset .tvs-colhead").innerText()) === "Ambiance", "en passant en Tranquille avec la ligne Durée choisie, la colonne de choix retombe sur Ambiance : " + (await page.locator("#tvset .tvs-colhead").innerText()));
+  await page.keyboard.press("ArrowLeft");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mood", "la ligne sélectionnée retombe sur Ambiance");
+  await ctx.close();
+});
+
 test("Animation du tirage : un appui ou une touche la passe tout de suite", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
   await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
