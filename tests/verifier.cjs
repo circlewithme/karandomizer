@@ -2107,7 +2107,9 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
   const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
-  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
+  // sur téléphone, le classement compact masque .rk-jk (display:none) : ses jokers se lisent dans le DOM
+  const jokers = await page.locator("#rank-wrap .rk-row .rk-jk").allTextContents();
+  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && jokers.length === 2 && /2 jokers/.test(jokers[1]), "classement incorrect : " + rows.join(" | ") + " / jokers : " + jokers.join(" | "));
   check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
   const rank = await page.locator("#rank-wrap").boundingBox();
   check(rank && rank.width > 100, "zone classement vide");
