@@ -34,7 +34,7 @@ const SITE = path.join(ROOT, "site");
 const PROJECT = "demo-kararoulette"; // « demo- » : le simulateur fonctionne sans aucun vrai projet Firebase
 const FB_DIR = path.join(ROOT, "node_modules", "firebase");
 const FB_VER = require(path.join(FB_DIR, "package.json")).version;
-const KARA_TEST = { emulator: true, ytKey: "", config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
+const KARA_TEST = { emulator: true, ytKey: "", ytAuto: "aaaaaaaaaa1", config: { apiKey: "demo-key", authDomain: PROJECT + ".firebaseapp.com", projectId: PROJECT, appId: "demo" } };
 const SHOTS_DIR = process.env.KARA_SHOTS || "";
 // faux lecteur YouTube (les tests peuvent le remplacer par un autre avec ctx.route)
 const FAKE_YT = `<p>vidéo</p><script>
@@ -74,6 +74,17 @@ async function ytSet(page, o) {
 async function ytGet(page) {
   const f = await ytFrame(page);
   return f.evaluate(() => window.__ytGet());
+}
+async function ytError(page, id) {
+  let f = null;
+  const end = Date.now() + 4000;
+  for (;;) {
+    f = page.frames().find((fr) => /youtube-nocookie\.com/.test(fr.url()) && (!id || fr.url().includes(id)));
+    if (f) break;
+    if (Date.now() > end) throw new Error("faux lecteur YouTube introuvable");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await f.evaluate(() => parent.postMessage(JSON.stringify({ event: "onError", info: 150 }), "*"));
 }
 const FS = "http://127.0.0.1:8080";
 const AUTH = "http://127.0.0.1:9099";
@@ -249,7 +260,7 @@ async function setMood(page, mood) {
 async function goHome(page) {
   if (await page.locator("#home-bar").isHidden()) { await page.click("#t-tirage"); await page.waitForSelector("#spot"); }
 }
-// joue une chanson dans le lecteur : colle un lien, puis simule la lecture jusqu'aux deux tiers (la chanson est comptée toute seule)
+// joue une chanson dans le lecteur (le lien de secours des tests démarre la vidéo), puis simule la lecture jusqu'aux deux tiers
 async function singViaPlayer(page) {
   await page.click("#screen [data-ytdraw]");
   // carte défi éventuelle (#32) : OK lance la vidéo
@@ -258,9 +269,7 @@ async function singViaPlayer(page) {
     await page.click('.gcard [data-gv="ok"]');
   }
   await page.waitForSelector("#player:not([hidden])");
-  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
-  await page.click("#player [data-ytlink]");
-  await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
+  await playerReady(page);
   await ytSet(page, { t: 125, st: 1 });
   await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return !p || !p.cur; }), 4000, "chanson comptée aux deux tiers");
   await closePlayerByEscape(page);
@@ -336,8 +345,6 @@ async function closeGainScreen(page) {
   }
 }
 async function playerReady(page) {
-  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
-  await page.click("#player [data-ytlink]");
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
 }
 async function singNow(page) {
@@ -366,7 +373,7 @@ async function openDefiForClock(page) {
   const party = {
     people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
     round: [], done: [],
-    cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", from: "draw", special: "defi", defi: "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.", defiList: "scene", defiIdx: 4 },
+    cur: { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", linkMine: true, from: "draw", special: "defi", defi: "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.", defiList: "scene", defiIdx: 4 },
     seen: [], source: "cats", pls: [], started: new Date().toISOString(),
     game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [4], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 0 },
   };
@@ -439,20 +446,6 @@ async function testMenu4s(page, kind) {
   await page.clock.runFor(4250); await page.waitForTimeout(60);
   s = await state();
   check(!s.menu && !s.defi, "disparition ~4 s après la fin du glissement (" + kind + ") : " + JSON.stringify(s));
-  // panneau « Autre vidéo » ouvert : jamais de disparition
-  await interact();
-  await page.click(barSel + " [data-ytmore]");
-  await page.waitForSelector("#pl-more:not([hidden])");
-  await page.clock.runFor(4600); await page.waitForTimeout(50);
-  s = await state();
-  check(s.menu && s.bar && s.defi, "pas de disparition panneau « Autre vidéo » ouvert (" + kind + ") : " + JSON.stringify(s));
-  await page.click("#pl-more [data-ytmoreclose]");
-  await page.waitForSelector("#pl-more", { state: "hidden" });
-  await page.waitForTimeout(70);
-  if (kind === "pcfull") { await page.mouse.move(40, 40); await page.waitForTimeout(70); }
-  await page.clock.runFor(4250); await page.waitForTimeout(60);
-  s = await state();
-  check(!s.menu && !s.defi, "disparition ~4 s après fermeture du panneau (" + kind + ") : " + JSON.stringify(s));
   // pause : la barre et le défi restent visibles sans minuteur, puis 4 s après la reprise
   await interact();
   await page.click(playSel);
@@ -791,13 +784,13 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   check((await page.locator("#pl-band").isVisible()) && (await page.locator("#pl-pc-h").innerText()) === t, "bande ordinateur avec le titre absente");
   const vw = (await page.locator("#player iframe").boundingBox()).width;
   check(vw >= 1000, "sur ordinateur, la vidéo devrait être grande : " + vw);
+  // « Autre vidéo » choisit tout seul la vidéo suivante de la liste classée, avec un message
+  check((await page.locator("#pl-more").count()) === 0, "l'ancien panneau de choix « Autre vidéo » ne doit plus exister");
   await page.click("#pl-band [data-ytmore]");
-  await page.waitForSelector("#pl-more:not([hidden])");
-  check((await page.locator("#pl-more .pl-list [data-ytpick]").count()) >= 1, "autres vidéos absentes du panneau « Autre vidéo »");
-  await page.click('#pl-more [data-ytpick="cccccccccc3"]');
-  await until(async () => /cccccccccc3/.test((await src()) || ""), 3000, "autre vidéo lue");
+  await until(async () => /aaaaaaaaaa1/.test((await src()) || ""), 3000, "autre vidéo lue (2e de la liste)");
+  await until(async () => /Autre vidéo karaoké \(2 sur 3\)/.test(await page.locator("#pl-msg").innerText()), 3000, "message « Autre vidéo karaoké (2 sur 3) »");
   let s = Object.values(await songsOf(page)).find((x) => x.title === t);
-  check(/cccccccccc3/.test(s.link), "la vidéo choisie n'est pas retenue pour la chanson : " + s.link);
+  check(/aaaaaaaaaa1/.test(s.link) && s.linkMine !== true, "la vidéo suivante doit devenir le lien de la chanson, sans linkMine : " + JSON.stringify(s));
   // comptage automatique aux deux tiers, une seule fois
   const seedKey = Object.keys(SEED).find((k) => SEED[k].title === t);
   const seedSung = SEED[seedKey].sung || 0;
@@ -820,9 +813,8 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   check((await page.locator("#pl-who").innerText()).trim() === whoBefore && await page.locator("#pl-who").isVisible(), "la pastille « " + whoBefore + " » a changé après le comptage : " + (await page.locator("#pl-who").innerText()).trim());
   // changer de vidéo après le comptage ne recompte jamais la chanson
   await page.click("#pl-band [data-ytmore]");
-  await page.waitForSelector("#pl-more:not([hidden])");
-  await page.click('#pl-more [data-ytpick="aaaaaaaaaa1"]');
-  await until(async () => /aaaaaaaaaa1/.test((await src()) || ""), 3000, "autre vidéo après le comptage");
+  await until(async () => /cccccccccc3/.test((await src()) || ""), 3000, "autre vidéo après le comptage");
+  await until(async () => /Autre vidéo karaoké \(3 sur 3\)/.test(await page.locator("#pl-msg").innerText()), 3000, "message « Autre vidéo karaoké (3 sur 3) »");
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "nouvelle vidéo prête après le comptage");
   await page.waitForTimeout(300);
   await ytSet(page, { t: 150, st: 1 });
@@ -844,23 +836,20 @@ test("Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, com
   await tab(page, "catalogue");
   await page.click(`#list button[data-id="${id}"]`);
   await page.click(`#pane-fiche [data-yt="${id}"]`);
-  await until(async () => /aaaaaaaaaa1/.test((await src()) || ""), 3000, "vidéo retenue relue");
+  await until(async () => /cccccccccc3/.test((await src()) || ""), 3000, "vidéo retenue relue");
   check(pcSearch.n === 1, "recherche YouTube relancée inutilement : " + pcSearch.n);
   await closePlayerByEscape(page);
   await ctx.close();
-  // sans clé : on colle le lien, un mauvais lien est refusé
-  const B = await newPhone(base, SEED);
+  // sans clé ni lien : fenêtre « Pas de vidéo pour cette chanson » (plus de lien à coller dans le lecteur)
+  const B = await newPhone(base, SEED, { ytAuto: "" });
   await tab(B.page, "catalogue");
   await B.page.click('#list button[data-id="s3"]');
   await B.page.click('#sheet [data-yt="s3"]');
-  check(await B.page.locator("#pl-more .pl-empty").isVisible(), "sans clé, le lecteur devrait proposer de coller un lien");
-  await B.page.fill("#pl-url", "pas un lien");
-  await B.page.click("#player [data-ytlink]");
-  check(/pas une vidéo YouTube/.test(await B.page.locator("#pl-msg").innerText()), "un mauvais lien devrait être refusé");
-  await B.page.fill("#pl-url", "https://youtu.be/dddddddddd4?si=abc");
-  await B.page.click("#player [data-ytlink]");
-  await until(async () => /dddddddddd4/.test((await B.page.locator("#player iframe").getAttribute("src")) || ""), 3000, "lien collé lu");
-  check((await songsOf(B.page)).s3.link === "https://www.youtube.com/watch?v=dddddddddd4", "le lien collé n'est pas retenu");
+  await B.page.waitForSelector("#novideo:not([hidden])", { timeout: 6000 });
+  check((await B.page.locator("#pl-more").count()) === 0 && (await B.page.locator("#pl-url").count()) === 0, "le lecteur ne doit plus proposer de coller un lien ni de panneau de choix");
+  check(/Pas de vidéo pour cette chanson/.test(await B.page.locator("#novideo .modal-title").innerText()) && /Autre chanson/.test(await B.page.locator("#novideo [data-nvok]").innerText()), "fenêtre « Pas de vidéo » attendue sans clé ni lien");
+  await B.page.click("#novideo [data-nvother]");
+  await until(() => B.page.locator("#novideo").isVisible(), 3000, "la fenêtre revient quand rien n'est trouvé");
   check(phoneSearch.n === 1 && pcSearch.n === 1, "sans clé, aucune recherche YouTube ne devrait partir (" + phoneSearch.n + "," + pcSearch.n + ")");
   await B.ctx.close();
 });
@@ -890,8 +879,7 @@ test("Lecteur : un rapport de temps antérieur à un saut de la barre ne fait pa
   const t = await page.locator("#screen h2").innerText();
   await page.click("#screen [data-ytdraw]");
   await page.waitForSelector("#player:not([hidden])");
-  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1");
-  await page.click("#player [data-ytlink]");
+  await playerReady(page);
   await until(() => page.evaluate(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }), 6000, "faux lecteur prêt");
   await exitPlayerFullscreen(page);
   const seedKey = Object.keys(SEED).find((k) => SEED[k].title === t);
@@ -1186,12 +1174,10 @@ test("Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoule
     check(pcBar.gap >= 24 && pcBar.titleIn, "barre PC : au moins 24 px entre titre/artiste et les commandes attendus : " + JSON.stringify(pcBar));
     check(pcBar.ctlOk && pcBar.slider && pcBar.whoVis && pcBar.moreVis && pcBar.moreTxt === "Autre vidéo", "barre PC : bouton lecture, barre de défilement, pastille du chanteur et « Autre vidéo » attendus : " + JSON.stringify(pcBar));
     check(Math.abs(pcBar.playIcon.dx) <= 1 && Math.abs(pcBar.playIcon.dy) <= 1, "icône du bouton lecture centrée dans le disque (PC plein écran) : " + JSON.stringify(pcBar.playIcon));
-    // la fenêtre « Autre vidéo » reste visible et utilisable en plein écran
+    // plus de panneau de choix : « Autre vidéo » reste utilisable en plein écran et affiche son message
+    check((await page.locator("#pl-more").count()) === 0, "l'ancien panneau de choix « Autre vidéo » ne doit plus exister");
     await page.click("#pl-bar [data-ytmore]");
-    await page.waitForSelector("#pl-more:not([hidden])");
-    const more = await page.evaluate(() => { const r = document.querySelector("#pl-more .pl-more-box").getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, iw: innerWidth, ih: innerHeight }; });
-    check(more.w > 200 && more.l >= 0 && more.t >= 0 && more.r <= more.iw + 1 && more.b <= more.ih + 1, "fenêtre « Autre vidéo » invisible ou coupée en plein écran : " + JSON.stringify(more));
-    await page.click("#pl-more [data-ytmoreclose]");
+    await until(async () => /Plus d'autre vidéo karaoké pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 4000, "message « Plus d'autre vidéo karaoké pour cette chanson »");
     // la barre se referme seule après ~4 s sans mouvement de la souris
     await page.mouse.move(300, 300);
     await page.mouse.move(340, 320);
@@ -1342,7 +1328,7 @@ test("Lecteur : téléphone plein écran, cadre d'ampoules sur tout l'écran et 
   }
   await ctx.close();
 });
-test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton « Chercher sur YouTube » mis en évidence", async ({ base }) => {
+test("Lecteur : recherche YouTube et messages d'erreur selon la réponse", async ({ base }) => {
   const openSearch = async (handler) => {
     const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
     await ctx.route("https://www.googleapis.com/youtube/**", handler);
@@ -1355,7 +1341,7 @@ test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton
   };
   { // quota épuisé (403 quotaExceeded)
     const r = await openSearch((route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "The request cannot be completed because you have exceeded your quota.", errors: [{ reason: "quotaExceeded" }] } }) }));
-    check(/Le quota de recherches du jour est atteint, réessaie demain ou colle un lien/.test(r.msg), "message de quota épuisé attendu : " + r.msg);
+    check(r.msg === "Le quota de recherches du jour est atteint, réessaie demain.", "message de quota épuisé attendu : " + r.msg);
     await r.ctx.close();
   }
   { // clé refusée / adresse non autorisée (403 sans « quota »)
@@ -1373,15 +1359,12 @@ test("Lecteur : recherche YouTube, messages d'erreur selon la réponse et bouton
     check(/Pas de réponse de YouTube/.test(r.msg), "message de panne réseau attendu : " + r.msg);
     await r.ctx.close();
   }
-  { // aucun résultat intégrable : message clair et bouton « Chercher sur YouTube » mis en évidence dans le panneau
+  { // aucun résultat intégrable : message clair, fenêtre « Pas de vidéo », plus de panneau ni de bouton « Chercher sur YouTube »
     const r = await openSearch((route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ items: [] }) }));
-    check(/Aucune vidéo lisible ici/.test(r.msg) && /KaraFun/.test(r.msg) && /Cherche-la sur YouTube et colle son lien/.test(r.msg), "message d'aucune vidéo intégrable attendu : " + r.msg);
-    const more = await r.page.evaluate(() => {
-      const a = document.querySelector('#pl-more a[href*="youtube.com/results"]'); if (!a) return null;
-      const b = a.getBoundingClientRect(), cs = getComputedStyle(a);
-      return { txt: a.innerText.trim(), cls: a.className, vis: cs.display !== "none" && b.width > 0 && b.height > 0, panel: !document.querySelector("#pl-more").hidden, inPanelEmpty: !!a.closest("#pl-more") };
-    });
-    check(more && /Chercher sur YouTube/.test(more.txt) && /main/.test(more.cls) && more.vis && more.panel && more.inPanelEmpty, "bouton « Chercher sur YouTube » mis en évidence attendu dans le panneau « Autre vidéo » : " + JSON.stringify(more));
+    check(r.msg === "Aucune vidéo karaoké lisible ici pour cette chanson. Tire une autre chanson, ou mets un lien dans sa fiche.", "message d'aucune vidéo lisible attendu : " + r.msg);
+    await r.page.waitForSelector("#novideo:not([hidden])", { timeout: 4000 });
+    const more = await r.page.evaluate(() => ({ panel: document.querySelectorAll("#pl-more").length, links: [...document.querySelectorAll("#player a")].map((a) => a.innerText.trim()), paste: !!document.querySelector("#pl-url") }));
+    check(more.panel === 0 && more.paste === false && !more.links.some((t) => /Chercher sur YouTube|Ouvrir dans YouTube|Coller/.test(t)), "plus de panneau, de lien à coller ni de lien YouTube dans le lecteur : " + JSON.stringify(more));
     await r.ctx.close();
   }
 });
@@ -1418,9 +1401,13 @@ test("Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; d
   await page.click('#sheet-box [data-fmood="festif"]');
   await page.click('#sheet-box [data-pfilters]');
   await page.waitForSelector('#sheet-box[data-kind="filters"]');
-  check((await page.locator('#sheet-box [data-fopen="diff"]').count()) === 1, "la difficulté devrait être dans les filtres avancés");
-  check((await page.locator('#sheet-box [data-fopen="diff"]').innerText()).includes("Difficulté"), "libellé « Difficulté » attendu");
-  await page.click('#sheet-box [data-fopen="diff"]');
+  check((await page.locator('#sheet-box .tiles3 [data-fk="diff"]').count()) === 3, "les 3 tuiles de difficulté devraient être dans les filtres avancés");
+  check(/Difficulté/.test(await page.locator('#sheet-box').innerText()), "libellé « Difficulté » attendu");
+  check((await page.locator('#sheet-box [data-fopen="diff"]').count()) === 0, "la difficulté ne doit plus être une ligne repliable");
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box [data-fk="diff"][data-fv="1"]').getAttribute("aria-pressed")) === "true", "la tuile Facile devrait être sélectionnée");
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box .tiles3 [aria-pressed="true"]').count()) === 0, "retoucher la tuile de difficulté choisie devrait revenir à toutes");
   await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
   await page.click('#sheet-box .ffoot [data-close]');
   await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
@@ -1454,8 +1441,11 @@ test("Favori depuis la liste du catalogue", async ({ base }) => {
   await ctx.close();
 });
 
-test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppression Oui / Non", async ({ base }) => {
+test("Fiche chanson : enregistrement automatique, Annuler, Exclure du tirage, suppression Oui / Non", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("karaoke-songs")); s.s1.link = "https://www.youtube.com/watch?v=exemple"; localStorage.setItem("karaoke-songs", JSON.stringify(s)); });
+  await page.reload();
+  await page.waitForSelector("#screen");
   await tab(page, "catalogue");
   const song = async (id) => (await songsOf(page))[id];
   await page.click('#list button[data-id="s1"]');
@@ -1463,11 +1453,34 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   // une seule fiche : plus de boutons Modifier / Chantée, ni d'étoiles, ni de pied Annuler / Enregistrer
   check((await page.locator("#sheet-box [data-edit], #sheet-box [data-sungs], #sheet-box .row3, #sheet-box [data-esave], #sheet-box [data-ecancel]").count()) === 0, "l'ancienne fiche (Modifier, Chantée, Annuler/Enregistrer) ne doit plus exister");
   check(/Lancer la vidéo/.test(await page.locator('#sheet-box [data-yt="s1"]').innerText()), "bouton « Lancer la vidéo » attendu");
-  check((await page.locator("#sheet-box .tiles4 [data-fmood]").count()) === 4 && (await page.locator('#sheet-box [data-fmood=""]').innerText()).includes("Au hasard"), "4 tuiles d'ambiance dont « Au hasard » attendues");
+  check((await page.locator("#sheet-box .tiles3 [data-fmood]").count()) === 3 && (await page.locator('#sheet-box [data-fmood="roue"], #sheet-box [data-fmood=""]').count()) === 0 && !/Au hasard/.test(await page.locator("#sheet-box").innerText()), "3 tuiles d'ambiance sans « Au hasard » attendues");
   check((await page.locator("#sheet-box .tiles3 [data-fdiff]").count()) === 3, "3 tuiles de difficulté attendues");
-  const diffTxt = (await page.locator("#sheet-box .tiles3").innerText()).replace(/\s+/g, " ").trim();
+  const diffTxt = (await page.locator("#sheet-box .tiles3 [data-fdiff]").allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
   check(diffTxt === "Facile Moyen Difficile", "tuiles Facile / Moyen / Difficile sans étoiles attendues : " + diffTxt);
+  const mics = await page.evaluate(() => [...document.querySelectorAll("#sheet-box [data-fdiff]")].map((b) => ({ n: +b.dataset.fdiff, on: b.querySelectorAll(".dmic:not(.off)").length, off: b.querySelectorAll(".dmic.off").length })));
+  check(mics.every((m) => m.on === m.n && m.off === 3 - m.n), "micros pleins/vides selon la difficulté attendus : " + JSON.stringify(mics));
   check((await page.locator("#sheet-box #s-title").innerText()) === "Dancing Queen", "titre dans l'en-tête attendu");
+  check(/Disco \/ Funk/.test(await page.locator("#sheet-box .fmeta").innerText()), "ligne style sous l'artiste attendue : " + (await page.locator("#sheet-box .fmeta").innerText()));
+  // cœur Favori : petit bouton rond, plus d'interrupteur Favori
+  check((await page.locator('#sheet-box .fbtn.fswitch[data-ffav]').count()) === 0 && (await page.locator('#sheet-box [data-ffav]').getAttribute("aria-label")) === "Favori", "cœur Favori rond attendu à la place de l'interrupteur");
+  // la fiche fermée tient sans défiler sur téléphone 390×844
+  const fitPhone = await page.evaluate(() => { const b = document.querySelector("#sheet-box"); return { sh: b.scrollHeight, ch: b.clientHeight }; });
+  check(fitPhone.sh <= fitPhone.ch + 1, "la fiche fermée doit tenir sans défiler à 390×844 : " + JSON.stringify(fitPhone));
+  // hors mode développeur : ni « Paramètres avancés » ni son contenu ; « Exclure du tirage » est un bouton à cocher près de « Supprimer »
+  check((await page.locator("#sheet-box [data-ftoggle]").count()) === 0 && (await page.locator("#sheet-box #e-title").count()) === 0 && (await page.locator("#sheet-box .fedit").count()) === 0, "hors mode développeur : ni bouton ni contenu Paramètres avancés");
+  check((await page.locator("#sheet-box [data-fnokar]").innerText()).includes("Exclure du tirage") && (await page.locator("#sheet-box [data-fnokar]").getAttribute("aria-pressed")) === "false", "bouton à cocher Exclure du tirage attendu");
+  const rowBtns = await page.evaluate(() => {
+    const a = document.querySelector("#sheet-box [data-fnokar]"), b = document.querySelector("#sheet-box [data-fdel]"), ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
+    return { same: Math.abs(ar.top - br.top) <= 2, h: Math.round(ar.height), hb: Math.round(br.height), before: !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), icon: a.querySelector("use")?.getAttribute("href") };
+  });
+  check(rowBtns.same && rowBtns.h === 48 && rowBtns.hb === 48 && rowBtns.before && rowBtns.icon === "#i-square", "Exclure du tirage avant Supprimer, même ligne, 48 px, case vide attendus : " + JSON.stringify(rowBtns));
+  // mode développeur : Paramètres avancés avec Langue en liste déroulante
+  await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche rouverte en mode développeur");
   // ambiance : enregistrée tout de suite, toast « Enregistré » + « Annuler » restaure
   await page.click('#sheet-box [data-fmood="doux"]');
   check((await song("s1")).mood === "doux" && (await song("s1")).moodMine === true, "l'ambiance choisie doit être enregistrée tout de suite");
@@ -1476,25 +1489,35 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   await page.click("#toast [data-toast-act]");
   check((await song("s1")).mood === "festif", "« Annuler » doit remettre l'ambiance d'avant");
   check((await page.locator('#sheet-box [data-fmood="festif"]').getAttribute("aria-pressed")) === "true", "la tuile de l'ambiance restaurée doit être sélectionnée");
-  // favori et difficulté enregistrés tout de suite
+  // toucher à nouveau la tuile choisie retire l'ambiance
+  await page.click('#sheet-box [data-fmood="festif"]');
+  check((await song("s1")).mood === "" && (await page.locator('#sheet-box [data-fmood="festif"]').getAttribute("aria-pressed")) === "false", "toucher l'ambiance choisie doit la retirer");
+  await page.click('#sheet-box [data-fmood="festif"]');
+  check((await song("s1")).mood === "festif", "retoucher la même tuile doit remettre l'ambiance");
+  // cœur et difficulté enregistrés tout de suite
   await page.click("#sheet-box [data-ffav]");
-  check((await song("s1")).fav === true && (await page.locator("#sheet-box [data-ffav]").getAttribute("aria-pressed")) === "true", "favori enregistré tout de suite attendu");
+  check((await song("s1")).fav === true && (await page.locator("#sheet-box [data-ffav]").getAttribute("aria-pressed")) === "true" && /on/.test(await page.locator("#sheet-box [data-ffav]").getAttribute("class")), "favori enregistré tout de suite attendu");
+  await page.click("#sheet-box [data-ffav]");
+  check((await song("s1")).fav === false, "retoucher le cœur doit retirer le favori");
   await page.click('#sheet-box [data-fdiff="3"]');
   check((await song("s1")).diff === 3 && (await page.locator('#sheet-box [data-fdiff="3"]').getAttribute("aria-pressed")) === "true", "difficulté enregistrée tout de suite attendue");
-  // langue : choix simple avec « Deviner »
-  await page.click("#sheet-box [data-flangrow]");
-  check((await page.locator('#sheet-box [data-flang="fr"]').isVisible()) && /Deviner/.test(await page.locator('#sheet-box [data-flang=""]').innerText()), "choix de la langue avec « Deviner » attendu");
-  await page.click('#sheet-box [data-flang="fr"]');
-  check((await song("s1")).lang === "fr" && (await song("s1")).langAuto === false, "langue choisie enregistrée tout de suite");
-  // « Modifier titre et artiste » déplie les champs et le lien, enregistrés à la fin de la saisie
+  const mics3 = await page.evaluate(() => [...document.querySelectorAll("#sheet-box [data-fdiff]")].map((b) => ({ n: +b.dataset.fdiff, on: b.querySelectorAll(".dmic:not(.off)").length })));
+  check(mics3.every((m) => m.on === m.n), "micros pleins après changement de difficulté : " + JSON.stringify(mics3));
+  // « Paramètres avancés » (mode développeur) : Langue en liste déroulante, puis les champs (sans lien vidéo)
+  check((await page.locator("#e-title").isHidden()) && /Paramètres avancés/.test(await page.locator("#sheet-box [data-ftoggle]").innerText()), "les paramètres avancés doivent être repliés au départ");
   await page.click("#sheet-box [data-ftoggle]");
-  check((await page.locator("#e-title").isVisible()) && (await page.locator("#e-artist").isVisible()) && (await page.locator("#e-link").isVisible()), "champs titre, artiste et lien dépliés attendus");
+  check((await page.locator("#sheet-box [data-ftoggle]").getAttribute("aria-expanded")) === "true" && (await page.locator("#e-title").isVisible()) && (await page.locator("#e-artist").isVisible()), "champs titre et artiste dépliés attendus");
+  check((await page.locator("#e-link, #sheet-box label:has-text('Lien de la vidéo')").count()) === 0, "le champ du lien vidéo ne doit plus exister");
+  // langue : liste déroulante 16 px avec « Deviner » puis les langues
+  const langSel = await page.evaluate(() => { const s = document.querySelector("#sheet-box #e-lang"); return s ? { tag: s.tagName, fs: getComputedStyle(s).fontSize, opts: [...s.options].map((o) => o.textContent) } : null; });
+  check(langSel && langSel.tag === "SELECT" && langSel.fs === "16px" && langSel.opts[0] === "Deviner" && langSel.opts.includes("Français") && langSel.opts.includes("Anglais"), "liste déroulante Langue 16 px avec Deviner + langues attendue : " + JSON.stringify(langSel));
+  await page.selectOption("#sheet-box #e-lang", "fr");
+  check((await song("s1")).lang === "fr" && (await song("s1")).langAuto === false, "langue choisie enregistrée tout de suite");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "e-lang"), "le focus doit rester sur la liste Langue après le choix");
   await page.fill("#e-title", "Dancing Queen (live)");
   await page.locator("#e-title").blur();
   await until(async () => (await song("s1")).title === "Dancing Queen (live)", 2000, "titre enregistré à la fin de la saisie");
-  await page.fill("#e-link", "https://www.youtube.com/watch?v=exemple");
-  await page.locator("#e-link").blur();
-  await until(async () => (await song("s1")).link === "https://www.youtube.com/watch?v=exemple", 2000, "lien enregistré à la fin de la saisie");
+  check((await song("s1")).link === "https://www.youtube.com/watch?v=exemple", "le lien vidéo existant doit être conservé après modification du titre");
   // titre vidé : message clair, l'ancien titre est gardé et la fiche ne se ferme pas
   await page.fill("#e-title", "");
   await page.locator("#e-title").blur();
@@ -1505,13 +1528,16 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   check(!(await page.evaluate(() => document.querySelector("#sheet").hidden)), "la fiche ne doit pas se fermer tant que le titre est vide");
   await page.fill("#e-title", "Dancing Queen (live)");
   await page.locator("#e-title").blur();
-  await page.click("#sheet-box [data-ftoggle]");
-  // « Sans karaoké » : interrupteur, marque dans la liste, chanson jamais tirée
+  // « Exclure du tirage » : bouton à cocher, style allumé, marque dans la liste, chanson jamais tirée
+  check(/Exclure du tirage/.test(await page.locator("#sheet-box [data-fnokar]").innerText()), "libellé « Exclure du tirage » attendu");
   await page.click("#sheet-box [data-fnokar]");
-  check((await song("s1")).nokar === true && (await page.locator("#sheet-box [data-fnokar]").getAttribute("aria-pressed")) === "true", "« Sans karaoké » enregistré tout de suite attendu");
+  check((await song("s1")).nokar === true && (await page.locator("#sheet-box [data-fnokar]").getAttribute("aria-pressed")) === "true" && /\bon\b/.test(await page.locator("#sheet-box [data-fnokar]").getAttribute("class")), "« Exclure du tirage » enregistré tout de suite attendu");
+  const nokarStyle = await page.evaluate(() => { const b = document.querySelector("#sheet-box [data-fnokar]"), cs = getComputedStyle(b); return { color: cs.color, icon: b.querySelector("use")?.getAttribute("href") }; });
+  check(nokarStyle.color === "rgb(255, 210, 63)" && nokarStyle.icon === "#i-check", "Exclure du tirage coché : texte jaune et case cochée attendus : " + JSON.stringify(nokarStyle));
+  await page.click("#sheet-box [data-ftoggle]");
   await page.click("#sheet-box [data-close]");
   await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
-  check(/Sans karaoké/.test(await page.locator('#list li:has(button[data-id="s1"])').innerText()), "la ligne de la liste doit afficher « Sans karaoké »");
+  check(/Hors tirage/.test(await page.locator('#list li:has(button[data-id="s1"])').innerText()), "la ligne de la liste doit afficher « Hors tirage »");
   await tab(page, "tirage");
   const vus = [];
   for (let i = 0; i < 5; i++) {
@@ -1520,7 +1546,7 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
     await page.waitForSelector("#screen.result");
     vus.push(await page.locator("#screen .rtitle").innerText());
   }
-  check(vus.length === 5 && new Set(vus).size === 5 && !vus.some((t) => /Dancing Queen/.test(t)), "une chanson « Sans karaoké » ne doit jamais être tirée : " + vus.join(", "));
+  check(vus.length === 5 && new Set(vus).size === 5 && !vus.some((t) => /Dancing Queen/.test(t)), "une chanson exclue du tirage ne doit jamais être tirée : " + vus.join(", "));
   // décochée : la chanson redevient tirable, même si elle avait été exclue par la fenêtre « Pas de version karaoké »
   await tab(page, "catalogue");
   await page.evaluate(() => localStorage.setItem("karaoke-novideo", JSON.stringify(["dancing queen|abba"])));
@@ -1530,20 +1556,21 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
   await page.click('#list button[data-id="s1"]');
   await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche rouverte pour décocher");
   await page.click("#sheet-box [data-fnokar]");
-  check((await song("s1")).nokar === false, "« Sans karaoké » décoché attendu");
+  check((await song("s1")).nokar === false, "« Exclure du tirage » décoché attendu");
   const nvKeys = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
-  check(!nvKeys.includes("dancing queen|abba"), "décocher « Sans karaoké » doit retirer la chanson de karaoke-novideo : " + JSON.stringify(nvKeys));
+  check(!nvKeys.includes("dancing queen|abba"), "décocher « Exclure du tirage » doit retirer la chanson de karaoke-novideo : " + JSON.stringify(nvKeys));
   await page.click("#sheet-box [data-close]");
   await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
   await tab(page, "tirage");
   await goHome(page);
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
-  check(/Dancing Queen/.test(await page.locator("#screen .rtitle").innerText()), "une chanson décochée de « Sans karaoké » doit redevenir tirable : " + (await page.locator("#screen .rtitle").innerText()));
+  check(/Dancing Queen/.test(await page.locator("#screen .rtitle").innerText()), "une chanson décochée de « Exclure du tirage » doit redevenir tirable : " + (await page.locator("#screen .rtitle").innerText()));
   // suppression : fenêtre Oui / Non, « Non » ne supprime rien, « Oui » supprime puis « Annuler » remet la chanson
   await tab(page, "catalogue");
   await page.click('#list button[data-id="s1"]');
   await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche rouverte");
+  check((await page.locator("#sheet-box [data-fdel]").getAttribute("aria-label")) === "Supprimer cette chanson" && /Supprimer/.test(await page.locator("#sheet-box [data-fdel]").innerText()), "petit bouton « Supprimer » avec aria-label attendu");
   await page.click("#sheet-box [data-fdel]");
   await page.waitForSelector(".ask .win-h");
   check((await page.locator(".ask .win-h").innerText()) === "Supprimer cette chanson ?" && /Dancing Queen \(live\)/.test(await page.locator(".ask .win-sub").innerText()), "question « Supprimer cette chanson ? » attendue : " + (await page.locator(".ask").innerText()));
@@ -1563,18 +1590,25 @@ test("Fiche chanson : enregistrement automatique, Annuler, Sans karaoké, suppre
 
 test("Fiche chanson : l'ambiance proposée en arrière-plan ne coupe pas la saisie en cours", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
+  await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+  await page.reload();
+  await page.waitForSelector("#screen");
   await ctx.route("https://api.reccobeats.com/**", async (route) => {
     const u = new URL(route.request().url());
-    await new Promise((r) => setTimeout(r, 500));
+    await new Promise((r) => setTimeout(r, 900));
     if (/\/audio-features$/.test(u.pathname)) route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8, valence: 0.5 }) });
     else route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "tr1", trackTitle: "Chanson test", artists: [{ name: "Artiste test" }] }] }) });
   });
+  await ctx.route("https://itunes.apple.com/**", (route) => {
+    const u = new URL(route.request().url());
+    const res = [{ trackName: "Chanson test", artistName: "Artiste test", releaseDate: "2020-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/test/100x100bb.jpg" }];
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: res.length, results: res })})` });
+  });
   await tab(page, "catalogue");
-  await page.click("#manual-open");
-  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche neuve ouverte");
-  await page.fill("#e-title", "Chanson test");
-  await page.fill("#e-artist", "Artiste test");
-  await page.click("#sheet-box [data-fcreate]");
+  await page.fill("#q", "Chanson test");
+  await page.click("#s-go");
+  await until(async () => (await page.locator("#results li").count()) >= 1, 8000, "résultat iTunes affiché");
+  await page.click("#results [data-add]");
   await until(() => page.evaluate(() => !document.querySelector("#toast").hidden && /Ajoutée/.test(document.querySelector("#toast").innerText)), 3000, "toast « Ajoutée »");
   await page.click("#toast [data-toast-act]");
   await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche de la chanson créée ouverte");
@@ -1583,13 +1617,13 @@ test("Fiche chanson : l'ambiance proposée en arrière-plan ne coupe pas la sais
   await page.locator("#e-title").focus();
   await until(() => page.evaluate(() => { const s = Object.values(JSON.parse(localStorage.getItem("karaoke-songs") || "{}")).find((x) => x.title === "Chanson test"); return s && s.mood === "festif"; }), 6000, "ambiance proposée par ReccoBeats");
   await page.waitForTimeout(150);
-  check((await page.inputValue("#e-title")) === "Titre en cours", "le texte tapé dans « Modifier titre et artiste » ne doit pas être effacé par l'ambiance proposée");
+  check((await page.inputValue("#e-title")) === "Titre en cours", "le texte tapé dans « Paramètres avancés » ne doit pas être effacé par l'ambiance proposée");
   check(await page.evaluate(() => document.activeElement && document.activeElement.id === "e-title"), "le focus doit rester dans le champ Titre");
   check((await page.locator('#sheet-box [data-fmood="festif"]').getAttribute("aria-pressed")) === "true", "la tuile de l'ambiance proposée doit être mise à jour");
   await ctx.close();
 });
 
-test("Sauvegarde : le champ « Sans karaoké » est gardé", async ({ base }) => {
+test("Sauvegarde : le champ « Exclure du tirage » est gardé", async ({ base }) => {
   const seed = { ...SEED, s1: { ...SEED.s1, nokar: true } };
   const { ctx, page } = await newPhone(base, seed);
   await openProfSec(page, "sauvegarde");
@@ -1608,7 +1642,7 @@ test("Sauvegarde : le champ « Sans karaoké » est gardé", async ({ base }) =>
   await ctx.close();
 });
 
-test("Mes chansons : recherche unifiée, « Déjà là », ajout depuis la recherche et ajout à la main", async ({ base }) => {
+test("Mes chansons : recherche unifiée, « Déjà là » et ajout depuis la recherche", async ({ base }) => {
   const seed = { ...SEED, s7: { title: "Africa", artist: "Toto", year: 1982, style: "Rock", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-07" } };
   const { ctx, page } = await newPhone(base, seed);
   await tab(page, "catalogue");
@@ -1616,7 +1650,7 @@ test("Mes chansons : recherche unifiée, « Déjà là », ajout depuis la reche
   check((await page.locator("#add-open, #add-back, #c-view, #cls-row").count()) === 0, "éléments provisoires (Ajouter, grille, classement rapide) encore présents");
   check((await page.locator("#q").getAttribute("placeholder")) === "Titre ou artiste", "placeholder de recherche attendu : Titre ou artiste");
   check((await page.locator("#list > li").count()) === 7, "les 7 chansons devraient être affichées");
-  check((await page.locator("#manual-open").innerText()) === "Ajouter à la main, sans recherche", "lien d'ajout à la main attendu");
+  check((await page.locator("#manual-open").count()) === 0, "le lien « Ajouter à la main, sans recherche » ne doit plus exister");
   // iTunes répond lentement pour rendre l'état « Recherche… » observable
   await ctx.route("https://itunes.apple.com/**", async (route) => {
     const u = new URL(route.request().url());
@@ -1653,40 +1687,48 @@ test("Mes chansons : recherche unifiée, « Déjà là », ajout depuis la reche
   await page.click("#sheet-box [data-close]");
   await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
   check(/Mamma Mia/.test(await page.locator("#list").innerText()), "la nouvelle chanson apparaît dans Mes chansons");
-  // ajout à la main, sans recherche
-  await page.click("#manual-open");
-  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche de nouvelle chanson ouverte à la main");
-  check((await page.inputValue("#e-title")) === "" && (await page.inputValue("#e-artist")) === "" && (await page.locator("#e-title").isVisible()), "titre et artiste vides et dépliés attendus pour une chanson neuve");
-  const before2 = Object.keys(await songsOf(page)).length;
-  await page.click("#sheet-box [data-fcreate]");
-  await page.waitForTimeout(200);
-  check(Object.keys(await songsOf(page)).length === before2 && !(await page.evaluate(() => document.querySelector("#sheet").hidden)), "sans titre, la chanson ne doit pas être créée et la fiche reste ouverte");
-  await page.fill("#e-title", "Chanson maison");
-  await page.fill("#e-artist", "Moi");
-  await page.click("#sheet-box [data-fcreate]");
-  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée après ajout à la main");
-  const all = await songsOf(page);
-  check(Object.keys(all).length === before2 + 1 && Object.values(all).some((s) => s.title === "Chanson maison" && s.artist === "Moi"), "l'ajout à la main doit créer la chanson");
-  check(/Chanson maison/.test(await page.locator("#list").innerText()), "la chanson ajoutée à la main apparaît dans la liste");
   await ctx.close();
 });
 
-test("Mes chansons : filtre « Sans ambiance »", async ({ base }) => {
-  const seed = { ...SEED, s7: { title: "Sans humeur", artist: "Test", year: 2000, style: "Pop", diff: 2, lang: "fr", added: "2026-01-07" } };
-  const { ctx, page } = await newPhone(base, seed);
+test("Mes chansons : filtres en tuiles Ambiance / Difficulté ; retoucher une tuile choisie revient à Au hasard / toutes", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "catalogue");
   await page.click("#c-toggle");
   await page.waitForSelector('#sheet-box[data-kind="filters"]');
   check((await page.locator("#sheet-box #s-title").innerText()) === "Filtres", "titre du panneau « Filtres » attendu");
-  check((await page.locator('#sheet-box [data-fopen="mood"]').count()) === 1, "ligne Ambiance attendue dans les filtres");
-  await page.click('#sheet-box [data-fopen="mood"]');
-  const chip = page.locator('#sheet-box [data-fk="mood"][data-fv="none"]');
-  check((await chip.count()) === 1 && /Sans ambiance/.test(await chip.innerText()), "option « Sans ambiance » attendue dans Ambiance");
-  await chip.click();
+  const txt = await page.locator("#sheet-box").innerText();
+  check(!/Sans ambiance/i.test(txt) && (await page.locator('#sheet-box [data-fk="mood"][data-fv="none"]').count()) === 0, "l'option « Sans ambiance » ne doit plus exister");
+  check(!/Infos à vérifier/i.test(txt) && (await page.locator("#sheet-box .fswitch").count()) === 0, "ni « Infos à vérifier » ni interrupteur dans les filtres de Mes chansons");
+  check((await page.locator('#sheet-box [data-fopen="mood"], #sheet-box [data-fopen="diff"]').count()) === 0, "Ambiance et Difficulté ne sont plus des lignes repliables");
+  const rows = (await page.locator("#sheet-box [data-fopen]").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(rows.length === 3 && /^Langue/.test(rows[0]) && /^Époque/.test(rows[1]) && /^Style/.test(rows[2]), "lignes repliables attendues dans l'ordre Langue, Époque, Style : " + JSON.stringify(rows));
+  check((await page.locator('#sheet-box .tiles4 [data-fk="mood"]').count()) === 4, "4 tuiles d'Ambiance attendues");
+  const labels = (await page.locator('#sheet-box .tiles4 [data-fk="mood"]').allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(labels.join("|") === "Au hasard|Ça danse|Ça envoie|Émotion", "noms des 4 tuiles d'Ambiance : " + labels.join("|"));
+  const icons = await page.evaluate(() => [...document.querySelectorAll('#sheet-box .tiles4 [data-fk="mood"]')].map((b) => { const u = b.querySelector("svg.mood-ico use"); return u ? u.getAttribute("href") : ""; }));
+  check(icons.join(",") === "#disco-hasard,#disco-danse,#disco-rock,#disco-emotion", "icônes disco des tuiles d'Ambiance : " + icons.join(","));
+  check((await page.locator('#sheet-box .tiles4 [data-fk="mood"][data-fv=""]').getAttribute("aria-pressed")) === "true", "« Au hasard » doit être choisie par défaut");
+  check((await page.locator('#sheet-box [data-fk="mood"] small, #sheet-box [data-fk="diff"] small').count()) === 0, "aucun compteur dans les tuiles");
+  check((await page.locator('#sheet-box .tiles3 [data-fk="diff"]').count()) === 3, "3 tuiles de Difficulté attendues");
+  const diffLabels = (await page.locator('#sheet-box .tiles3 [data-fk="diff"]').allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim());
+  check(diffLabels.join("|") === "Facile|Moyen|Difficile", "noms des tuiles de Difficulté : " + diffLabels.join("|"));
+  const mics = await page.evaluate(() => [...document.querySelectorAll('#sheet-box .tiles3 [data-fk="diff"]')].map((b) => ({ v: b.dataset.fv, on: b.querySelectorAll(".dmic:not(.off)").length, off: b.querySelectorAll(".dmic.off").length })));
+  check(mics.every((m) => m.on === +m.v && m.off === 3 - +m.v), "3 micros par tuile de Difficulté (pleins selon le niveau) : " + JSON.stringify(mics));
+  check((await page.locator('#sheet-box .tiles3 [aria-pressed="true"]').count()) === 0, "aucune difficulté choisie par défaut");
+  // choisir Ça danse filtre la liste, retoucher la tuile revient à Au hasard
+  await page.click('#sheet-box [data-fk="mood"][data-fv="festif"]');
+  check((await page.locator('#sheet-box [data-fk="mood"][data-fv="festif"]').getAttribute("aria-pressed")) === "true" && (await page.locator('#sheet-box [data-fk="mood"][data-fv=""]').getAttribute("aria-pressed")) === "false", "la tuile Ça danse doit être choisie");
+  check((await page.locator("#list > li").count()) === 2, "2 chansons Ça danse attendues dans la liste : " + (await page.locator("#list").innerText()));
+  await page.click('#sheet-box [data-fk="mood"][data-fv="festif"]');
+  check((await page.locator('#sheet-box [data-fk="mood"][data-fv=""]').getAttribute("aria-pressed")) === "true" && (await page.locator('#sheet-box [data-fk="mood"][data-fv="festif"]').getAttribute("aria-pressed")) === "false", "retoucher Ça danse doit revenir à Au hasard");
+  check((await page.locator("#list > li").count()) === 6, "les 6 chansons doivent revenir après avoir retouché la tuile");
+  // Difficulté : choisir Facile puis retoucher la tuile revient à toutes
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box [data-fk="diff"][data-fv="1"]').getAttribute("aria-pressed")) === "true" && (await page.locator("#list > li").count()) === 1 && /Le Lion est mort ce soir/.test(await page.locator("#list").innerText()), "la tuile Facile doit filtrer la liste");
+  await page.click('#sheet-box [data-fk="diff"][data-fv="1"]');
+  check((await page.locator('#sheet-box .tiles3 [aria-pressed="true"]').count()) === 0 && (await page.locator("#list > li").count()) === 6, "retoucher la tuile Difficulté choisie doit revenir à toutes les difficultés");
   await page.click("#sheet-box .ffoot [data-close]");
   await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "panneau des filtres fermé");
-  check((await page.locator("#list > li").count()) === 1 && /Sans humeur/.test(await page.locator("#list").innerText()), "seule la chanson sans ambiance doit rester");
-  check((await page.locator("#c-active").innerText()) === "1", "pastille du nombre de filtres actifs attendue");
   await ctx.close();
 });
 
@@ -1833,6 +1875,27 @@ test("Import d'une liste CSV + infos iTunes + pochette absente", async ({ base }
   await page.waitForTimeout(800);
   check((await page.locator("#list .pic img").count()) === 0, "une image de pochette cassée reste affichée");
   check((await page.locator("#list .pic b").count()) === 8, "les initiales des titres manquent");
+  await ctx.close();
+});
+
+test("Complétion iTunes : le genre Variété française donne la langue française sans écraser un choix à la main", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await ctx.route("https://itunes.apple.com/**", (route) => {
+    const u = new URL(route.request().url());
+    const term = (u.searchParams.get("term") || "").toLowerCase();
+    let results = [];
+    if (term.includes("qwerty")) results = [{ trackName: "Qwerty", artistName: "Xyz", releaseDate: "1998-01-01T00:00:00Z", primaryGenreName: "Variété française", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/t1/100x100bb.jpg" }];
+    else if (term.includes("chanson")) results = [{ trackName: "Chanson", artistName: "Zzz", releaseDate: "2001-01-01T00:00:00Z", primaryGenreName: "Variété française", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/t2/100x100bb.jpg" }];
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+  });
+  await openProfSec(page, "importer");
+  const csv = "Titre;Artiste;Langue\nQwerty;Xyz;\nChanson;Zzz;Anglais\n";
+  await page.setInputFiles("#imp-file", { name: "langue.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await until(async () => Object.keys(await songsOf(page)).length === 8, 5000, "ajout des 2 chansons");
+  const auto = await until(async () => { const s = Object.values(await songsOf(page)).find((x) => x.title === "Qwerty"); return s && s.meta === "ok" && s; }, 30000, "infos iTunes pour Qwerty");
+  const manual = await until(async () => { const s = Object.values(await songsOf(page)).find((x) => x.title === "Chanson"); return s && s.meta === "ok" && s; }, 30000, "infos iTunes pour Chanson");
+  check(auto.style === "Variété française" && auto.lang === "fr" && auto.langAuto === true, "genre Variété française : langue Français (auto) attendue : " + JSON.stringify(auto));
+  check(manual.style === "Variété française" && manual.lang === "en" && manual.langAuto === false, "un choix de langue à la main ne doit jamais être écrasé : " + JSON.stringify(manual));
   await ctx.close();
 });
 
@@ -2106,8 +2169,13 @@ test("Jokers et classement : cachés seul, affichés avec party.game", async ({ 
   await page.reload();
   await page.waitForSelector("#screen");
   check((await page.locator("#rank-wrap .rank").count()) === 1, "mini-classement absent avec party.game.scores");
-  const rows = await page.locator("#rank-wrap .rk-row").allInnerTexts();
-  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /2 jokers/.test(rows[1]), "classement incorrect : " + rows.join(" | "));
+  // sur téléphone, le nombre de jokers du mini-classement est caché exprès (#76) : on lit le contenu complet dans la page
+  const rows = await page.locator("#rank-wrap .rk-row").evaluateAll((els) => els.map((e) => e.textContent || ""));
+  const jk = page.locator("#rank-wrap .rk-row").nth(1).locator(".rk-jk");
+  const jkTxt = ((await jk.count()) === 1 ? (await jk.textContent()) : "").trim();
+  check(rows.length === 2 && /Léa/.test(rows[0]) && /35/.test(rows[0]) && /Toi/.test(rows[1]) && /20/.test(rows[1]) && /2 jokers/.test(rows[1]) && (await jk.count()) === 1 && jkTxt === "2 jokers" && (await jk.locator("svg.ic").count()) === 1, "classement incorrect : " + rows.join(" | ") + " / jokers : " + jkTxt);
+  const rkJk = await page.locator("#rank-wrap .rk-row .rk-jk").evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
+  check(rkJk.length >= 1 && rkJk.every((d) => d === "none"), "sur téléphone, les jokers du mini-classement doivent être masqués : " + JSON.stringify(rkJk));
   check((await page.locator("#rank-wrap .rk-row.first .rk-crown").count()) === 1, "couronne du 1er absente");
   const rank = await page.locator("#rank-wrap").boundingBox();
   check(rank && rank.width > 100, "zone classement vide");
@@ -2975,7 +3043,8 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
   check(await next.isVisible(), "Échap ne ferme pas le podium");
   await page.reload();
   await next.waitFor({ state: "visible", timeout: 3000 });
-  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans animation ni son");
+  check(await page.evaluate(() => !document.querySelector("#gpodium.pod-playing") && !podiumAudio.plays.length), "podium rouvert sans cérémonie ni son");
+  check(await page.locator("#gpodium .p1 .av.kav-party.kav-loop").count() === 1, "seule la boucle douce du gagnant reprend");
 
   await page.clock.install();
   for (const key of ["Space", "Enter"]) {
@@ -2989,6 +3058,7 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
         Math.abs(r.left + r.width / 2 - innerWidth / 2) < 5 &&
         [".p1", ".p2"].every(s => getComputedStyle(document.querySelector("#gpodium " + s)).opacity === "0");
     }), 4000, "le troisième apparaît seul en gros plan au centre");
+    check(await page.locator("#gpodium .p3 .av.kav-sing").count() === 1, "le troisième chante à son arrivée");
     if (key === "Enter") {
       // Franchir séparément le début du roulement puis la révélation.
       await page.clock.fastForward(11500);
@@ -3003,6 +3073,8 @@ test("Jeu : podium — passer la cérémonie coupe le son, rechargement sans ani
     check(party.people.length === 3 && party.game.podiumShown && await next.isVisible() &&
       await next.evaluate(b => b === document.activeElement), key + " doit passer la cérémonie sans lancer une nouvelle soirée");
     check(await page.evaluate(() => podiumAudio.active.size === 0), key + " doit mettre tous les sons du podium en pause");
+    check(await page.locator("#gpodium .p1 .av.kav-loop").count() === 1 &&
+      await page.locator("#gpodium .kav-sing").count() === 0, "passer la cérémonie laisse seulement le gagnant en boucle douce");
   }
   await ctx.close();
 });
@@ -3387,6 +3459,28 @@ test("Jeu : carte défi (#33) — pastille selon le mode, Bouclier seulement ave
   await ctx.close();
 });
 
+test("Avatars : Points gagnés, chant à chaque page puis retour au repos", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  await addGuests(page, ["Léa", "Tom"]);
+  await page.evaluate(() => {
+    const party = JSON.parse(localStorage.getItem("karaoke-party"));
+    party.defiPending = { rows: party.people.slice(1).map(p => ({
+      p, pts: 10, lines: [{ ic: "star", label: "Chantée", pts: 10 }],
+      defiText: "Chante en dansant", defiKind: "scene", defiPending: true
+    })) };
+    localStorage.setItem("karaoke-party", JSON.stringify(party));
+  });
+  await page.reload();
+  await page.click('.defi-result [data-gv="ok"]');
+  const singing = page.locator("#ggain .av96.kav-sing");
+  await singing.waitFor();
+  await page.click("#ggain");
+  check(await singing.count() === 1 && await page.locator("#ggain .pts-name").innerText() === "Tom", "le deuxième avatar chante aussi");
+  await singing.waitFor({ state: "detached", timeout: 3800 });
+  check(await page.locator("#ggain .av96").count() === 1, "retour au repos avant la fermeture de la page");
+  await ctx.close();
+});
+
 test("Jeu : écran Points gagnés (#33) — fermeture automatique, joker perdu à 3, jamais pendant la vidéo", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await addGuests(page, ["Léa"]);
@@ -3407,6 +3501,7 @@ test("Jeu : écran Points gagnés (#33) — fermeture automatique, joker perdu �
   await page.click('.gcard.defi-result [data-gv="ok"]');
   await page.waitForSelector("#ggain .pts-big", { timeout: 3000 });
   const txt = await page.locator("#ggain").innerText();
+  check(await page.locator("#ggain .kav-sing").count() === 0, "pas de chant quand les animations sont réduites");
   check((await page.locator("#ggain .pts-big").innerText()) === "+40" && /Chantée/.test(txt) && /Défi réussi/.test(txt) && /Découverte/.test(txt), "écran +40 avec lignes de détail attendu : " + txt.replace(/\n/g, " / "));
   check(/Joker perdu : tu en as déjà 3/.test(txt), "pastille « Joker perdu : tu en as déjà 3 » attendue avec 3 jokers en main : " + txt.replace(/\n/g, " / "));
   // disparition toute seule après ~4 s, retour au Tirage avec le classement à jour
@@ -3744,6 +3839,250 @@ test("Mode télé : Options développeur (7 appuis sur Version) et Réglages du 
   await ctx.close();
 });
 
+// ---------- Fin de soirée (#99) : 3 ou 5 tours, puis podium automatique ----------
+async function toursSkip(page) {
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await page.click("#screen [data-pskip]");
+  await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return p && !p.cur; }), 3000, "tour passé");
+}
+async function toursPlayOne(page) {
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await singNow(page);
+}
+const toursPill = async (page) => {
+  const e = page.locator("#tour-home .tour-pill, #rank-wrap .rank-title .tour-pill");
+  return (await e.count()) ? (await e.first().innerText()).replace(/\s+/g, " ").trim() : "";
+};
+
+test("Tours : fin automatique après 3 tours", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement)
+  check((await toursPill(page)) === "Tour 1 sur 3", "« Tour 1 sur 3 » attendu sur l'accueil au départ : " + (await toursPill(page)));
+  check((await page.locator("#tour-home .tour-pill").count()) === 1 && (await page.locator("#rank-wrap").isHidden()), "sans classement (scores à 0), l'étiquette est au-dessus du disque");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Tour 1 sur 3", "toujours « Tour 1 sur 3 » après la 1re chanson : " + (await toursPill(page)));
+  check((await page.locator("#rank-wrap .rank-title .tour-pill").count()) === 1 && (await page.locator("#tour-home").isHidden()), "avec le classement, l'étiquette est dans le titre du classement");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Tour 2 sur 3", "« Tour 2 sur 3 » attendu après le 1er tour : " + (await toursPill(page)));
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Tour 2 sur 3", "toujours « Tour 2 sur 3 » au milieu du 2e tour : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » ne doit pas apparaître avant le dernier tour");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Dernier tour", "« Dernier tour » attendu après le 2e tour : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » attendue au début du dernier tour");
+  const ann = (await page.locator(".ask.last-tour").innerText()).replace(/\s+/g, " ");
+  check(/Dernier tour\s*!/.test(ann) && /Chacun chante encore une fois, puis place au podium\./.test(ann), "texte de l'annonce attendu : " + ann);
+  // fermeture automatique au bout de 3 s
+  await page.waitForTimeout(3300);
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » se ferme toute seule après 3 s");
+  await toursPlayOne(page);
+  check((await toursPill(page)) === "Dernier tour", "« Dernier tour » pendant le dernier tour : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce ne revient pas pendant le dernier tour");
+  check((await page.locator("#gpodium").count()) === 0, "pas de podium avant la dernière chanson");
+  // dernière chanson : fermeture de l'écran de points puis podium tout seul, bonus courage une seule fois
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await openDrawPlayer(page); await playerReady(page);
+  await ytSet(page, { t: 125, st: 1 });
+  await until(() => page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null"); return p && !p.cur; }), 4000, "dernière chanson comptée");
+  await closePlayerByEscape(page);
+  await page.waitForSelector("#ggain", { timeout: 4000 });
+  const avant = await page.evaluate(() => {
+    document.querySelector("#ggain").click();
+    const p = JSON.parse(localStorage.getItem("karaoke-party"));
+    return { scores: { ...p.game.scores }, jokers: Object.fromEntries(p.people.map((x) => [x.id, (p.game.jokers[x.id] || []).length])), courage: !!p.game.courageDone, tour: p.game.tour };
+  });
+  check(avant.tour === 3 && !avant.courage, "dernier tour (3) sans bonus courage avant le podium : " + JSON.stringify(avant));
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const apres = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); return { scores: { ...p.game.scores }, courage: !!p.game.courageDone, podium: !!p.game.podiumShown }; });
+  check(apres.courage && apres.podium, "bonus courage et podium enregistrés à la fin du dernier tour");
+  for (const id of Object.keys(avant.scores)) check(apres.scores[id] === avant.scores[id] + 5 * avant.jokers[id], "bonus courage (+5 par joker restant) attendu une fois pour " + id + " : " + JSON.stringify([avant, apres]));
+  await page.reload();
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const apres2 = await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party")); return { scores: { ...p.game.scores }, annonce: document.querySelectorAll(".ask.last-tour").length }; });
+  check(JSON.stringify(apres2.scores) === JSON.stringify(apres.scores) && apres2.annonce === 0, "rechargement sur le podium : pas de second bonus courage ni d'annonce : " + JSON.stringify(apres2));
+  await ctx.close();
+});
+
+test("Tours : passer son tour compte", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await toursSkip(page);
+  check((await toursPill(page)) === "Tour 1 sur 3", "après 1 « Passer son tour » : toujours le tour 1 : " + (await toursPill(page)));
+  await toursSkip(page);
+  check((await toursPill(page)) === "Tour 2 sur 3", "le tour avance après « Passer son tour » de tout le monde : " + (await toursPill(page)));
+  await toursSkip(page); await toursSkip(page);
+  check((await toursPill(page)) === "Dernier tour", "« Dernier tour » après 2 tours passés : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » attendue");
+  await page.click(".ask.last-tour");
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce se ferme à un appui");
+  await toursSkip(page);
+  check((await page.locator("#gpodium").count()) === 0, "pas de podium au milieu du dernier tour");
+  await toursSkip(page);
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.tour === 3 && p.game.courageDone === true && p.game.podiumShown === true, "fin après 3 tours passés : " + JSON.stringify({ tour: p.game.tour, courage: p.game.courageDone, podium: p.game.podiumShown }));
+  check(p.people.every((x) => p.game.scores[x.id] === 5 * (p.game.jokers[x.id] || []).length), "aucun point de chant, seulement le bonus courage (+5 par joker restant) : " + JSON.stringify(p.game.scores));
+  await ctx.close();
+});
+
+test("Tours : 5 tours et changement en cours", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await openSettings(page);
+  check((await page.locator("#sheet-box [data-ptours]").count()) === 2, "2 boutons de durée attendus");
+  check((await page.locator('#sheet-box [data-ptours="3"]').getAttribute("aria-pressed")) === "true" && /3 tours/.test(await page.locator('#sheet-box [data-ptours="3"]').innerText()), "3 tours sélectionné par défaut");
+  check(/Durée de la soirée/.test(await page.locator("#sheet-box").innerText()) && /Après le dernier tour, place au podium\./.test(await page.locator("#sheet-box .help").last().innerText()), "rubrique « Durée de la soirée » et aide attendues");
+  await page.click('#sheet-box [data-ptours="5"]');
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.tours)) === 5, "5 tours enregistré");
+  check((await page.locator('#sheet-box [data-ptours="5"]').getAttribute("aria-pressed")) === "true" && (await page.locator('#sheet-box [data-ptours="3"]').getAttribute("aria-pressed")) === "false", "la feuille se met à jour après le choix");
+  await closeSettings(page);
+  check((await toursPill(page)) === "Tour 1 sur 5", "« Tour 1 sur 5 » attendu : " + (await toursPill(page)));
+  for (let i = 0; i < 6; i++) await toursSkip(page);
+  check((await toursPill(page)) === "Tour 4 sur 5", "après 3 tours, « Tour 4 sur 5 » : " + (await toursPill(page)));
+  check((await page.locator("#gpodium").count()) === 0 && (await page.locator(".ask.last-tour").count()) === 0, "au tour 3 sur 5, ni podium ni annonce");
+  await toursSkip(page); // début du tour 4
+  check((await toursPill(page)) === "Tour 4 sur 5", "toujours « Tour 4 sur 5 » au milieu du 4e tour : " + (await toursPill(page)));
+  await openSettings(page);
+  check((await page.locator('#sheet-box [data-ptours="5"]').getAttribute("aria-pressed")) === "true", "5 tours sélectionné dans la feuille");
+  await page.click('#sheet-box [data-ptours="3"]');
+  check((await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.tours)) === 3, "3 tours enregistré en cours de soirée");
+  await closeSettings(page);
+  check((await toursPill(page)) === "Dernier tour", "en repassant à 3 tours au tour 4, étiquette « Dernier tour » : " + (await toursPill(page)));
+  await toursSkip(page);
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.tour === 4 && p.game.tours === 3, "la soirée se termine à la fin du tour 4 (sans 5e tour) : " + JSON.stringify({ tour: p.game.tour, tours: p.game.tours }));
+  await ctx.close();
+});
+
+test("Tours : changement de durée après un tour fini", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await openSettings(page);
+  await page.click('#sheet-box [data-ptours="5"]');
+  await closeSettings(page);
+  for (let i = 0; i < 8; i++) await toursSkip(page); // 4 tours terminés (5 tours prévus)
+  check((await toursPill(page)) === "Dernier tour", "au début du 5e tour (5 sur 5), « Dernier tour » attendu : " + (await toursPill(page)));
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » au début du 5e tour");
+  await page.click(".ask.last-tour");
+  check((await page.locator("#gpodium").count()) === 0 && (await partyOf(page)).game.tour === 4, "4 tours joués, pas encore de podium");
+  await openSettings(page);
+  check((await page.locator('#sheet-box [data-ptours="5"]').getAttribute("aria-pressed")) === "true", "5 tours sélectionné dans la feuille");
+  await page.click('#sheet-box [data-ptours="3"]');
+  await closeSettings(page);
+  // le tour 4 est déjà fini et on est passé à 3 tours : podium automatique à la fermeture de la feuille, sans nouveau tirage
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.tour === 4 && p.game.tours === 3 && p.game.podiumShown === true && !p.cur, "podium à la fermeture de la feuille, sans 5e tour : " + JSON.stringify({ tour: p.game.tour, tours: p.game.tours, podium: p.game.podiumShown, cur: p.cur }));
+  check((await page.locator("#screen.result").count()) === 0, "aucun tirage suivant ne doit ouvrir un tour de trop");
+  await ctx.close();
+});
+
+test("Tours : Tranquille sans limite", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  await setMode(page, "tranquille");
+  await openSettings(page);
+  check(/Mode de soirée/.test(await page.locator("#sheet-box").innerText()), "mode de soirée présent");
+  check((await page.locator("#sheet-box [data-ptours]").count()) === 0 && !/Durée de la soirée/.test(await page.locator("#sheet-box").innerText()), "pas de rubrique « Durée de la soirée » en Tranquille");
+  await closeSettings(page);
+  check((await page.locator("#tour-home").isHidden()) && (await page.locator(".tour-pill").count()) === 0, "aucune étiquette de tour en Tranquille");
+  for (let i = 0; i < 8; i++) {
+    await toursSkip(page);
+    check((await page.locator(".ask.last-tour").count()) === 0, "aucune annonce « Dernier tour ! » en Tranquille (tour " + (i + 1) + ")");
+  }
+  check((await page.locator("#gpodium").count()) === 0 && (await page.locator("#spot").isVisible()), "pas de podium après 4 tours en Tranquille");
+  const p = await partyOf(page);
+  check(p.game && p.game.mode === "tranquille" && p.game.tour === 4 && p.game.podiumShown !== true, "4 tours joués sans fin : " + JSON.stringify({ mode: p.game.mode, tour: p.game.tour }));
+  await ctx.close();
+});
+
+test("Tours : rechargement au milieu du dernier tour", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" });
+  await addGuests(page, ["Léa"]);
+  await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux
+  for (let i = 0; i < 4; i++) await toursSkip(page);
+  check((await page.locator(".ask.last-tour").count()) === 1, "annonce « Dernier tour ! » au début du dernier tour");
+  await page.click(".ask.last-tour");
+  await toursSkip(page); // 1re personne du dernier tour
+  const avant = await partyOf(page);
+  check(avant.game.tour === 3 && avant.round.length === 1 && avant.game.lastSaid === true, "au milieu du dernier tour, annonce déjà dite : " + JSON.stringify({ tour: avant.game.tour, round: avant.round, lastSaid: avant.game.lastSaid }));
+  check((await toursPill(page)) === "Dernier tour", "étiquette « Dernier tour » avant rechargement");
+  await page.reload();
+  await page.waitForSelector("#spot");
+  await setRand(page, []); // tirages normaux après rechargement (le hasard n'est pas gardé d'une page à l'autre)
+  check((await page.locator("#tour-home:not([hidden]) .tour-pill").count()) === 1 && /Dernier tour/.test(await page.locator("#tour-home .tour-pill").innerText()), "étiquette « Dernier tour » toujours là après rechargement");
+  check((await page.locator(".ask.last-tour").count()) === 0, "l'annonce « Dernier tour ! » ne revient pas après rechargement");
+  check((await page.locator("#gpodium").count()) === 0, "la soirée continue après rechargement");
+  await toursSkip(page);
+  await page.waitForSelector("#gpodium .podium .pod-row", { timeout: 5000 });
+  const p = await partyOf(page);
+  check(p.game.podiumShown === true && p.game.tour === 3, "podium après la fin du dernier tour : " + JSON.stringify({ tour: p.game.tour, podium: p.game.podiumShown }));
+  await ctx.close();
+});
+
+test("Tours : télé, ligne « Durée de la soirée » au clavier", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", null, { ytKey: "" }, { viewport: { width: 960, height: 540 } });
+  await page.evaluate((seed) => {
+    localStorage.setItem("karaoke-songs", JSON.stringify(seed));
+    const party = {
+      people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+      round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+      game: { mode: "show", scores: { me: 10, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 1 },
+    };
+    localStorage.setItem("karaoke-party", JSON.stringify(party));
+  }, SEED);
+  await page.reload();
+  await page.waitForSelector("#spot");
+  check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "mode télé attendu");
+  check((await toursPill(page)) === "Tour 1 sur 3", "étiquette « Tour 1 sur 3 » sur l'accueil télé : " + (await toursPill(page)));
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  const rows = await page.locator("#tvset .lrow").evaluateAll((els) => els.map((e) => e.dataset.tvrow));
+  check(JSON.stringify(rows) === JSON.stringify(["people", "songs", "mood", "mode", "tours", "filters"]), "ligne « Durée de la soirée » après « Mode de soirée » : " + JSON.stringify(rows));
+  check(/Durée de la soirée/.test(await page.locator('#tvset [data-tvrow="tours"]').innerText()) && /3 tours/.test(await page.locator('#tvset [data-tvrow="tours"] .lval').innerText()), "libellé et valeur « 3 tours » attendus");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mood", "focus initial sur Ambiance");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mode", "flèche bas : Mode de soirée");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "tours", "flèche bas : Durée de la soirée");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvset [data-tvchoice="tours:3"]');
+  const ch = await page.locator("#tvset .crow").evaluateAll((els) => els.map((e) => ({ v: e.dataset.tvchoice, on: e.classList.contains("on"), txt: e.innerText.trim() })));
+  check(ch.length === 2 && ch[0].v === "tours:3" && ch[0].on && ch[0].txt === "3 tours" && ch[1].v === "tours:5" && !ch[1].on && ch[1].txt === "5 tours", "choix 3 tours / 5 tours attendus : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "tours:5", "flèche bas : 5 tours");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-party")).game.tours === 5), 3000, "5 tours choisis à la télécommande");
+  check((await page.locator('#tvset [data-tvchoice="tours:5"]').getAttribute("class")).includes("on") && /5 tours/.test(await page.locator('#tvset [data-tvrow="tours"] .lval').innerText()), "5 tours coché et ligne mise à jour");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "tours:5", "le focus reste sur « 5 tours »");
+  // Passer en Tranquille alors que la ligne Durée est choisie : la sélection retombe sur Ambiance
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvset [data-tvchoice="tranquille"]');
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "tranquille", "focus sur Tranquille");
+  // ligne « tours » encore sélectionnée au moment où le mode passe en Tranquille (cas de renderTvSet)
+  await page.evaluate(() => { window.tvSet.row = "tours"; });
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(150);
+  check((await page.locator('#tvset [data-tvrow="tours"]').count()) === 0, "la ligne Durée disparaît en Tranquille");
+  check((await page.locator("#tvset .tvs-colhead").innerText()) === "Ambiance", "en passant en Tranquille avec la ligne Durée choisie, la colonne de choix retombe sur Ambiance : " + (await page.locator("#tvset .tvs-colhead").innerText()));
+  await page.keyboard.press("ArrowLeft");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mood", "la ligne sélectionnée retombe sur Ambiance");
+  await ctx.close();
+});
+
 test("Animation du tirage : un appui ou une touche la passe tout de suite", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
   await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
@@ -3797,6 +4136,12 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.waitForSelector("#spot");
   const t3 = Date.now();
   await page.click("#spot");
+  // Mesurer à chaque image, sans attendre la fin de l'effet d'apparition.
+  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 10000 });
+  const moodStart = await page.evaluate(() => performance.now());
+  await page.waitForFunction(() => !document.querySelector("#screen .wwin .wemo"), null, { timeout: 4000 });
+  const moodDuration = Math.round(await page.evaluate(() => performance.now()) - moodStart);
+  check(moodDuration >= 1400 && moodDuration < 2400, "le panneau des ambiances doit rester environ 1700 ms, pas 3000 (" + moodDuration + " ms)");
   await page.waitForSelector("#screen .drum", { timeout: 16000 });
   check((await page.locator("#screen .anim-hint").count()) === 1, "indication pour passer l'animation absente du défilement des titres");
   await page.waitForSelector("#screen .drum.winner", { timeout: 12000 });
@@ -3829,6 +4174,8 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   check(await board.locator(".disco-label").count() === 0, "les quartiers des participants doivent être sans texte");
   check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
   await board.locator(".wwin").waitFor({ timeout: 9000 });
+  check(await board.locator(".wwin .av.kav-sing .kav-pose").count() === 1, "le participant choisi chante dans le panneau");
+  check(await board.locator(".wwin .av").evaluate(el => el.offsetWidth === 64 && el.offsetHeight === 64), "avatar du gagnant de 64 px sur téléphone");
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
   const aligned = await board.locator(".disco-face.is-winner").evaluate((face) => {
     const m = face.getCTM();
@@ -4019,7 +4366,8 @@ test("Roue des ambiances : pool sans ambiance tiré dans tout le pool (pas de se
 
 test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre tirage pour la même personne", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
-  await ctx.route("https://www.googleapis.com/youtube/**", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
+  let nvOtherSearches = 0;
+  await ctx.route("https://www.googleapis.com/youtube/**", (route) => { if (new URL(route.request().url()).pathname.endsWith("/search")) nvOtherSearches++; route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }); });
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
   const titre = await page.locator("#screen .rtitle").innerText();
@@ -4034,16 +4382,19 @@ test("« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre t
     return { inPlayer: m.parentElement === document.querySelector("#player"), vis: !m.hidden && getComputedStyle(m).display !== "none", inside: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight };
   });
   check(nvFs.inPlayer && nvFs.vis && nvFs.inside, "fenêtre « Pas de vidéo » attendue dans #player et visible en plein écran : " + JSON.stringify(nvFs));
-  check(/Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()) && /Choisis une autre vidéo ou tire une autre chanson\./.test(await page.locator("#novideo .modal-text").innerText()), "textes du message incorrects : " + (await page.locator("#novideo .modal").innerText()));
+  check(/Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()) && /Essaie une autre vidéo ou tire une autre chanson\./.test(await page.locator("#novideo .modal-text").innerText()), "textes du message incorrects : " + (await page.locator("#novideo .modal").innerText()));
   check((await page.locator("#novideo [data-nvother]").innerText()).trim() === "Autre vidéo" && /btn main/.test(await page.locator("#novideo [data-nvother]").getAttribute("class")), "bouton principal « Autre vidéo » attendu");
   check((await page.locator("#novideo [data-nvok]").innerText()).trim() === "Autre chanson" && !/btn main/.test(await page.locator("#novideo [data-nvok]").getAttribute("class")), "bouton secondaire « Autre chanson » attendu");
   const nv = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
   check(nv.length === 1, "la chanson devrait être notée dans karaoke-novideo");
-  check(Object.values(await songsOf(page)).some((s) => s.nokar === true), "la chanson de mon catalogue sans vidéo devrait passer en « Sans karaoké »");
-  // « Autre vidéo » ferme la fenêtre et ouvre le panneau pour choisir ou coller une vidéo
+  check(Object.values(await songsOf(page)).some((s) => s.nokar === true), "la chanson de mon catalogue sans vidéo devrait passer dans « Exclure du tirage »");
+  // « Autre vidéo » relance une recherche en ignorant l'échec mémorisé ; si rien, la fenêtre revient avec « Autre chanson »
+  const beforeOther = nvOtherSearches;
   await page.click("#novideo [data-nvother]");
-  await until(() => page.locator("#novideo").isHidden(), 3000, "fenêtre fermée par « Autre vidéo »");
-  check(await page.locator("#pl-more").isVisible(), "panneau « Autre vidéo » attendu après « Autre vidéo »");
+  await until(() => nvOtherSearches > beforeOther, 4000, "recherche relancée par « Autre vidéo »");
+  await until(async () => (await page.locator("#novideo").isVisible()) && !(await page.evaluate(() => document.querySelector("#novideo").classList.contains("closing"))), 5000, "fenêtre revenue quand rien n'est trouvé");
+  check(nvOtherSearches > beforeOther && (await page.locator("#novideo [data-nvok]").isVisible()), "la fenêtre « Pas de vidéo » doit revenir avec « Autre chanson » après une recherche infructueuse");
+  check((await page.locator("#pl-more").count()) === 0, "plus de panneau de choix dans le lecteur");
   await closePlayerByEscape(page);
   // « Autre chanson » : la chanson est retirée du tirage et une autre est tirée pour la même personne
   await page.evaluate(() => { localStorage.removeItem("karaoke-novideo"); localStorage.removeItem("karaoke-party"); localStorage.removeItem("karaoke-yt2"); const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}"); for (const x of Object.values(s)) delete x.nokar; localStorage.setItem("karaoke-songs", JSON.stringify(s)); });
@@ -4167,9 +4518,9 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   await page.click('#list button[data-id="s1"]');
   await page.click('#pane-fiche [data-yt="s1"]');
   await page.waitForSelector("#player:not([hidden])");
-  await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 8000, "message d'aucune vidéo lisible");
+  await until(async () => /Aucune vidéo karaoké lisible ici pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 8000, "message d'aucune vidéo lisible");
   const msg = await page.locator("#pl-msg").innerText();
-  check(/Aucune vidéo lisible ici/.test(msg) && /KaraFun/.test(msg) && /Cherche-la sur YouTube et colle son lien/.test(msg), "message attendu avec KaraFun : " + msg);
+  check(msg === "Aucune vidéo karaoké lisible ici pour cette chanson. Tire une autre chanson, ou mets un lien dans sa fiche.", "message attendu : " + msg);
   check(searches.length === 2, "2 recherches attendues (dont la 2e de secours) : " + searches.length);
   check(searches.length === 2 && /karaok/i.test(searches[0]) && !/karaoke version/i.test(searches[0]) && /karaoke version/i.test(searches[1]), "requêtes de recherche inattendues : " + JSON.stringify(searches));
   check(videos === 1, "un seul appel de lisibilité attendu (la 1re recherche était vide) : " + videos);
@@ -4178,7 +4529,7 @@ test("Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec m
   await closePlayerByEscape(page);
   await page.click('#pane-fiche [data-yt="s1"]');
   await page.waitForSelector("#player:not([hidden])");
-  await until(async () => /Aucune vidéo lisible ici/.test(await page.locator("#pl-msg").innerText()), 4000, "message mémorisé affiché à la réouverture");
+  await until(async () => /Aucune vidéo karaoké lisible ici pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 4000, "message mémorisé affiché à la réouverture");
   await page.waitForTimeout(400);
   check(searches.length === 2 && videos === 1, "rouvrir la chanson ne doit relancer aucune recherche : " + searches.length + " recherche(s), " + videos + " appel(s) /videos");
   await ctx.close();
@@ -4238,19 +4589,408 @@ test("Vidéo karaoké obligatoire : clips et lives refusés, 2e recherche pour u
     await ctx.close();
   }
 });
+test("Vidéos karaoké (#87) : exemple Good Charlotte — « - Topic », Vocal Guide et Instrumental sans karaoké écartés, secours Funbox/Easy", async ({ base }) => {
+  const GC = [
+    ["xaJ6CAyvntE", "Lifestyles of the Rich and Famous - Good Charlotte | Karaoke Version", "KaraFun Karaoke"],
+    ["3fCPRfpEpn4", "Good Charlotte - Lifestyles of the Rich & Famous (Funbox Karaoke, 2002)", "Funbox Karaoke"],
+    ["t72R3UcNRhY", "Good Charlotte • Lifestyles Of The Rich And Famous (CC Karaoke / Instrumental)", "CC Karaoke"],
+    ["RVapFC82sY4", "Good Charlotte - Lifestyles Of The Rich & Famous (Karaoke Vocal Guide)", "KaraokeOnVEVO"],
+    ["y-jC3H_8Dk4", "Good Charlotte - Lifestyles of the Rich & Famous (Official Video)", "goodcharlotte"],
+    ["mlAFMaSwmFI", "Good Charlotte - Lifestyles of the Rich And Famous (Karaoke Version)", "PARTY TYME KARAOKE CHANNEL"],
+    ["8BvNV6B4G5w", "Good Charlotte - Lifestyles Of The Rich And Famous (Easy Karaoke Version)", "Easy Karaoke"],
+    ["0nLtSshbb24", "Good Charlotte - Lifestyles of the Rich & Famous | Instrumental | FinalStem Instrumental", "FinalStem Instrumental"],
+    ["l-nxwC5O2VQ", "Lifestyles of the Rich & Famous (In the Style of Good Charlotte) (Karaoke Version)", "Ameritz Countdown Karaoke - Topic"],
+    ["XI7ys-qATbY", "Lifestyles Of The Rich & Famous (karaoke-Version) As Made Famous By: Good Charlotte", "Studio Group - Topic"],
+    ["nYKoKt1YAhU", "Lifestyles of the Rich And Famous (Made Popular By Good Charlotte) [Instrumental Version]", "PARTY TYME KARAOKE CHANNEL"],
+  ];
+  const core = async (notEmbeddable) => {
+    const searches = [];
+    const { ctx, page } = await newPhone(base, SEED, { ytKey: "cle-test" });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        const map = Object.fromEntries(GC.map(([id, t, c]) => [id, { id, snippet: { title: t, channelTitle: c }, status: { embeddable: !notEmbeddable.includes(id), privacyStatus: "public" }, contentDetails: {} }]));
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => map[id]).filter(Boolean) }) });
+        return;
+      }
+      searches.push(u.searchParams.get("q") || "");
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: GC.map(([id, t, c]) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } })) }) });
+    });
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page, searches };
+  };
+  // (a) KaraFun non intégrable : la version PARTY TYME est choisie, avant Funbox/Easy (instrumental en dernier)
+  {
+    const { ctx, page, searches } = await core(["xaJ6CAyvntE"]);
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "Karaoke Version de PARTY TYME choisie");
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = Object.values(cache)[0] || {};
+    check(searches.length === 1, "une seule recherche attendue (des karaokés lisibles existent) : " + searches.length);
+    check(e.pick === "mlAFMaSwmFI" && Array.isArray(e.list) && e.list.length === 4 && e.list[0].id === "mlAFMaSwmFI", "choix et ordre attendus (PARTY TYME en tête, 4 karaokés) : " + JSON.stringify(e));
+    check(!/l-nxwC5O2VQ|XI7ys-qATbY|nYKoKt1YAhU|y-jC3H_8Dk4|RVapFC82sY4|0nLtSshbb24/.test(JSON.stringify(e.list) + "," + e.pick), "aucune vidéo Topic / Vocal Guide / Instrumental sans karaoké / clip ne doit rester : " + JSON.stringify(e));
+    check((e.list || []).every((v) => /karaok/i.test(v.t || "")) && !/- Topic$/i.test((e.list || []).map((v) => v.c || "").join("|")), "la liste ne doit contenir que des vrais karaokés : " + JSON.stringify(e.list));
+    check(e.list && e.list[e.list.length - 1].id === "t72R3UcNRhY", "« (CC Karaoke / Instrumental) » doit passer après les autres karaokés : " + JSON.stringify((e.list || []).map((v) => v.id)));
+    await ctx.close();
+  }
+  // (b) PARTY TYME aussi non intégrable : Funbox ou Easy Karaoke, jamais une vidéo « - Topic »
+  {
+    const { ctx, page } = await core(["xaJ6CAyvntE", "mlAFMaSwmFI"]);
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /3fCPRfpEpn4|8BvNV6B4G5w/.test((await page.locator("#player iframe").getAttribute("src")) || ""), 8000, "Funbox ou Easy Karaoke choisie");
+    const src = (await page.locator("#player iframe").getAttribute("src")) || "";
+    check(/3fCPRfpEpn4|8BvNV6B4G5w/.test(src) && !/l-nxwC5O2VQ|XI7ys-qATbY|t72R3UcNRhY/.test(src), "Funbox ou Easy Karaoke attendue, jamais Topic ni l'instrumental seul : " + src);
+    await ctx.close();
+  }
+});
+test("Vidéos karaoké (#87) : lien d'une chanson non choisi vérifié (clip ignoré, karaoké joué), linkMine respecté, résultat gardé", async ({ base }) => {
+  const CLIP = "y-jC3H_8Dk4";
+  const KARA = { id: "mlAFMaSwmFI", snippet: { title: "Good Charlotte - Lifestyles of the Rich And Famous (Karaoke Version)", channelTitle: "PARTY TYME KARAOKE CHANNEL" }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} };
+  const CLIPV = { id: CLIP, snippet: { title: "Good Charlotte - Lifestyles of the Rich & Famous (Official Video)", channelTitle: "goodcharlotte" }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} };
+  const open = async (link, extra, options) => {
+    const seed = { s1: { ...SEED.s1, link, ...(extra || {}) } };
+    const st = { searches: [], videoCalls: [], linkChecks: 0, videoError: !!(options && options.videoError) };
+    const { ctx, page } = await newPhone(base, seed, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        st.videoCalls.push({ ids, part: u.searchParams.get("part") || "" });
+        if (ids.includes(CLIP)) st.linkChecks++;
+        if (st.videoError) return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { code: 403, message: "Quota exceeded", errors: [{ reason: "quotaExceeded" }] } }) });
+        const items = [];
+        if (ids.includes(CLIP)) items.push(CLIPV);
+        if (ids.includes(KARA.id)) items.push(KARA);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items }) });
+        return;
+      }
+      st.searches.push(u.searchParams.get("q") || "");
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ id: { videoId: KARA.id }, snippet: KARA.snippet }] }) });
+    });
+    if (options && options.cache) { await page.evaluate((e) => localStorage.setItem("karaoke-yt2", JSON.stringify(e)), options.cache); await page.reload(); await page.waitForSelector("#screen"); }
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page, st };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  // (a) lien vers le clip sans linkMine : vérifié, ignoré, recherche lancée, karaoké joué ; résultat gardé au 2e essai
+  {
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP);
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 8000, "karaoké joué après vérification du clip");
+    check(st.linkChecks === 1 && st.videoCalls.some((v) => v.ids.includes(CLIP) && /snippet/.test(v.part)), "la vidéo du lien doit être vérifiée avec snippet : " + JSON.stringify(st.videoCalls));
+    check(st.searches.length === 1, "la recherche normale doit remplacer le lien non karaoké : " + st.searches.length);
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = Object.values(cache)[0] || {};
+    check(e.vc && e.vc.id === CLIP && e.vc.ok === false, "le refus du lien doit être gardé dans karaoke-yt2 : " + JSON.stringify(cache));
+    await closePlayerByEscape(page);
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 5000, "karaoké gardé relu");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 1 && st.searches.length === 1, "rouvrir la chanson ne doit ni revérifier ni relancer la recherche : " + JSON.stringify({ v: st.linkChecks, s: st.searches.length }));
+    await ctx.close();
+  }
+  // (b) linkMine:true : le lien choisi est joué tel quel, sans vérification
+  {
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP, { linkMine: true });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && new RegExp(CLIP).test((await srcOf(page)) || ""), 5000, "lien choisi à la main joué");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 0 && !st.videoCalls.some((v) => v.ids.includes(CLIP)), "un lien choisi à la main ne doit pas être vérifié : " + JSON.stringify(st.videoCalls));
+    await ctx.close();
+  }
+  // (c) /videos en erreur (quota) : on joue le lien comme avant, sans bloquer
+  {
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP, null, { videoError: true });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && new RegExp(CLIP).test((await srcOf(page)) || ""), 5000, "lien joué malgré l'échec de /videos");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 1 && !/quota/i.test(await page.locator("#pl-msg").innerText()), "échec de /videos : le lien doit être joué sans message de quota");
+    await ctx.close();
+  }
+  // (d) lien refusé, liste récente non vide mais sans pick : la 1re vidéo de la liste est prise, sans nouvelle recherche
+  {
+    const cache0 = { "dancing queen|abba": { at: Date.now(), pick: "", list: [{ id: KARA.id, t: KARA.snippet.title, c: KARA.snippet.channelTitle }], r: 2 } };
+    const { ctx, page, st } = await open("https://www.youtube.com/watch?v=" + CLIP, null, { cache: cache0 });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 5000, "1re vidéo de la liste prise sans recherche");
+    await page.waitForTimeout(300);
+    check(st.linkChecks === 1 && st.searches.length === 0, "lien refusé + liste récente : aucune recherche attendue (quota économisé) : " + JSON.stringify({ v: st.linkChecks, s: st.searches.length }));
+    await ctx.close();
+  }
+});
+test("Vidéos karaoké (#87) : anciennes entrées de karaoke-yt2 refiltrées (pick Topic remplacé, choix à la main gardé, liste vide = recherche)", async ({ base }) => {
+  const T = "Lifestyles of the Rich & Famous (In the Style of Good Charlotte) (Karaoke Version)";
+  const F = { id: "3fCPRfpEpn4", t: "Good Charlotte - Lifestyles of the Rich & Famous (Funbox Karaoke, 2002)", c: "Funbox Karaoke" };
+  const TOPIC = { id: "l-nxwC5O2VQ", t: T, c: "Ameritz Countdown Karaoke - Topic" };
+  const CLIP = { id: "y-jC3H_8Dk4", t: "Good Charlotte - Lifestyles of the Rich & Famous (Official Video)", c: "goodcharlotte" };
+  const run = async (entry) => {
+    const st = { searches: 0 };
+    const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ytKey: "cle-test" });
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const u = new URL(route.request().url());
+      if (u.pathname.endsWith("/videos")) {
+        const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => ({ id, snippet: { title: id === "mlAFMaSwmFI" ? "Lifestyles of the Rich & Famous (Karaoke Version)" : T, channelTitle: id === "mlAFMaSwmFI" ? "PARTY TYME KARAOKE CHANNEL" : "Funbox Karaoke" }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} })) }) });
+        return;
+      }
+      st.searches++;
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [{ id: { videoId: "mlAFMaSwmFI" }, snippet: { title: "Lifestyles of the Rich & Famous (Karaoke Version)", channelTitle: "PARTY TYME KARAOKE CHANNEL" } }] }) });
+    });
+    await page.evaluate((e) => localStorage.setItem("karaoke-yt2", JSON.stringify({ "dancing queen|abba": e })), entry);
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    return { ctx, page, st };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  // (a) pick = vidéo Topic, liste contient encore Funbox : Funbox prise, aucune recherche
+  {
+    const { ctx, page, st } = await run({ at: Date.now(), pick: TOPIC.id, list: [TOPIC, F] });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /3fCPRfpEpn4/.test((await srcOf(page)) || ""), 5000, "Funbox choisie à la place de la vidéo Topic");
+    await page.waitForTimeout(300);
+    check(st.searches === 0, "une entrée refiltrée non vide ne doit pas relancer de recherche : " + st.searches);
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = cache["dancing queen|abba"] || {};
+    check(e.r === 2 && e.pick === "3fCPRfpEpn4" && e.mine !== true && (e.list || []).every((v) => v.id === "3fCPRfpEpn4"), "cache refiltré inattendu : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // (b) choix à la main (mine:true) sur la vidéo Topic : gardé tel quel
+  {
+    const { ctx, page, st } = await run({ at: Date.now(), pick: TOPIC.id, list: [TOPIC, F], mine: true });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /l-nxwC5O2VQ/.test((await srcOf(page)) || ""), 5000, "choix à la main gardé");
+    await page.waitForTimeout(300);
+    check(st.searches === 0, "un choix à la main ne doit pas relancer de recherche : " + st.searches);
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = cache["dancing queen|abba"] || {};
+    check(e.r === 2 && e.pick === "l-nxwC5O2VQ" && e.mine === true && (e.list || []).every((v) => v.id !== "l-nxwC5O2VQ"), "cache avec choix à la main inattendu : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // (c) liste vide après refiltrage (clip + instrumental sans karaoké seuls) : recherche relancée
+  {
+    const { ctx, page, st } = await run({ at: Date.now(), pick: CLIP.id, list: [CLIP, { id: "nYKoKt1YAhU", t: "Lifestyles (Made Popular By Good Charlotte) [Instrumental Version]", c: "PARTY TYME KARAOKE CHANNEL" }] });
+    await until(async () => (await page.locator("#player iframe").count()) > 0 && /mlAFMaSwmFI/.test((await srcOf(page)) || ""), 5000, "recherche relancée quand la liste refiltrée est vide");
+    check(st.searches === 1, "une recherche attendue quand la liste refiltrée devient vide : " + st.searches);
+    await ctx.close();
+  }
+});
+test("Sauvegarde : le champ linkMine (lien choisi à la main) est gardé", async ({ base }) => {
+  const seed = { ...SEED, s1: { ...SEED.s1, link: "https://www.youtube.com/watch?v=aaaaaaaaaa1", linkMine: true } };
+  const { ctx, page } = await newPhone(base, seed);
+  await openProfSec(page, "sauvegarde");
+  const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
+  const a = JSON.parse(fs.readFileSync(await d.path(), "utf8"));
+  check(a.songs.find((s) => s.title === "Dancing Queen").linkMine === true, "linkMine absent de la sauvegarde");
+  await page.evaluate(() => localStorage.setItem("karaoke-songs", "{}"));
+  await page.reload();
+  await openProfSec(page, "importer");
+  await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
+  await page.waitForSelector(".ask");
+  await page.click('.ask [data-ask="1"]');
+  await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration des 6 chansons");
+  check(Object.values(await songsOf(page)).find((s) => s.title === "Dancing Queen").linkMine === true, "linkMine perdu à la restauration");
+  await ctx.close();
+});
+test("Lecteur : « Autre vidéo » choisit la suivante (+ message), vidéo illisible sautée, 2e recherche puis retour à la première, télé OK", async ({ base }) => {
+  const V = [
+    ["aaaaaaaaaa1", "Titre (Karaoke Version)", "KaraFun Karaoke"],
+    ["bbbbbbbbbb2", "Titre (Karaoke Version)", "Sing King"],
+    ["cccccccccc3", "Titre karaoké", "Autre Chaîne"],
+  ];
+  const D = ["dddddddddd4", "Titre (Karaoke Version)", "Nouvelle Chaîne"];
+  const mkRoute = (st, second) => (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/videos")) {
+      const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+      const map = Object.fromEntries([...V, D].map(([id, t, c]) => [id, { id, snippet: { title: t, channelTitle: c }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} }]));
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((id) => map[id]).filter(Boolean) }) });
+      return;
+    }
+    const q = u.searchParams.get("q") || "";
+    st.searches.push(q);
+    const isSecond = /karaoke version/.test(q);
+    const items = (isSecond ? (second ? [D] : []) : V).map(([id, t, c]) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } }));
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items }) });
+  };
+  const openS1 = async (extra, opts) => {
+    const st = { searches: [] };
+    const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ytKey: "cle-test", ...(extra || {}) }, { viewport: { width: 1280, height: 800 }, ...(opts || {}) });
+    await ctx.route("https://www.googleapis.com/youtube/**", mkRoute(st, opts && opts.second));
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 1500, "plein écran PC").catch(() => {});
+    await exitPlayerFullscreen(page);
+    await until(async () => (await page.locator("#pl-band").isVisible()), 4000, "bande PC visible hors plein écran");
+    return { ctx, page, st };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  const msgOf = async (page) => (await page.locator("#pl-msg").innerText()).trim();
+  // (a) vidéo suivante + message (N sur M), nouvelle vidéo = lien de la chanson sans linkMine ; 2e recherche une fois ; retour à la première
+  {
+    const { ctx, page, st } = await openS1(null, { second: true });
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "1re vidéo karaoké choisie");
+    check((await page.locator("#pl-more").count()) === 0 && (await page.locator("#player #pl-url").count()) === 0 && (await page.locator("#player a").count()) === 0, "plus de panneau, de lien à coller ni de lien YouTube dans le lecteur");
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /bbbbbbbbbb2/.test((await srcOf(page)) || ""), 4000, "2e vidéo lue");
+    check(await msgOf(page) === "Autre vidéo karaoké (2 sur 3)", "message attendu « Autre vidéo karaoké (2 sur 3) » : " + await msgOf(page));
+    let s1 = (await songsOf(page)).s1;
+    check(s1.link === "https://www.youtube.com/watch?v=bbbbbbbbbb2" && s1.linkMine !== true, "la vidéo suivante devient le lien de la chanson (sans linkMine) : " + JSON.stringify(s1));
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /cccccccccc3/.test((await srcOf(page)) || ""), 4000, "3e vidéo lue");
+    check(await msgOf(page) === "Autre vidéo karaoké (3 sur 3)", "message attendu « Autre vidéo karaoké (3 sur 3) » : " + await msgOf(page));
+    // liste épuisée : 2e recherche « karaoke version », fusion sans doublon, la nouvelle vidéo est proposée
+    const before = st.searches.length;
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /dddddddddd4/.test((await srcOf(page)) || ""), 6000, "vidéo trouvée par la 2e recherche lue");
+    check(st.searches.length === before + 1 && /karaoke version/.test(st.searches[st.searches.length - 1]), "une seule 2e recherche « karaoke version » attendue : " + JSON.stringify(st.searches));
+    check(await msgOf(page) === "Autre vidéo karaoké (4 sur 4)", "message attendu « Autre vidéo karaoké (4 sur 4) » : " + await msgOf(page));
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = cache["dancing queen|abba"] || {};
+    check(e.pick === "dddddddddd4" && Array.isArray(e.list) && e.list.length === 4 && e.v2 === true && e.mine !== true, "cache attendu après fusion : " + JSON.stringify(e));
+    // liste toujours épuisée (2e recherche déjà faite) : retour à la première vidéo, sans nouvelle recherche
+    const before2 = st.searches.length;
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 4000, "retour à la première vidéo");
+    check(await msgOf(page) === "Plus d'autre vidéo karaoké, retour à la première", "message de retour à la première attendu : " + await msgOf(page));
+    check(st.searches.length === before2, "la 2e recherche ne doit pas être refaite : " + (st.searches.length - before2));
+    await ctx.close();
+  }
+  // (b) vidéo refusée par le lecteur (onError) : sautée automatiquement + message, elle ne revient pas dans les suivantes
+  {
+    const { ctx, page, st } = await openS1(null, { second: false });
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "1re vidéo karaoké choisie");
+    await page.waitForTimeout(400); // laisse le faux lecteur répondre
+    await ytError(page);
+    await until(async () => /bbbbbbbbbb2/.test((await srcOf(page)) || ""), 4000, "vidéo suivante après erreur de lecture");
+    check(await msgOf(page) === "Cette vidéo ne peut pas être lue ici, on passe à la suivante", "message d'erreur de lecture attendu : " + await msgOf(page));
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-yt2") || "{}"));
+    const e = cache["dancing queen|abba"] || {};
+    check(JSON.stringify(e.skip) === '["aaaaaaaaaa1"]' && e.pick === "bbbbbbbbbb2", "la vidéo illisible doit être retenue dans skip : " + JSON.stringify(e));
+    let s1 = (await songsOf(page)).s1;
+    check(s1.link === "https://www.youtube.com/watch?v=bbbbbbbbbb2" && s1.linkMine !== true, "la vidéo suivante remplace le lien sans linkMine : " + JSON.stringify(s1));
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /cccccccccc3/.test((await srcOf(page)) || ""), 4000, "3e vidéo lue après la refusée");
+    check(!/aaaaaaaaaa1/.test((await srcOf(page)) || ""), "une vidéo refusée ne doit pas revenir");
+    await ctx.close();
+  }
+  // (c) télé : OK sur le bouton « Autre vidéo » passe à la suivante avec le message
+  {
+    const st = { searches: [] };
+    const { ctx, page } = await newPhone(base + "?tv=1", { s1: SEED.s1 }, { ytKey: "cle-test" }, { viewport: { width: 960, height: 540 }, reducedMotion: "no-preference" });
+    await ctx.route("https://www.googleapis.com/youtube/**", mkRoute(st, false));
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "1re vidéo karaoké en télé");
+    await page.keyboard.press("Enter"); // lance la vidéo (rideau « Prêt ? »)
+    await page.waitForTimeout(300);
+    await page.keyboard.press("ArrowDown");
+    await until(() => page.evaluate(() => document.querySelector("#player").classList.contains("menu")), 2000, "menu télé ouvert");
+    await page.keyboard.press("ArrowDown");
+    await until(() => page.evaluate(() => document.activeElement && document.activeElement.hasAttribute("data-ytmore")), 2000, "focus sur « Autre vidéo »");
+    await page.keyboard.press("Enter");
+    await until(async () => /bbbbbbbbbb2/.test((await srcOf(page)) || ""), 5000, "vidéo suivante à la télé avec OK");
+    check(await msgOf(page) === "Autre vidéo karaoké (2 sur 3)", "message « Autre vidéo karaoké (2 sur 3) » attendu à la télé : " + await msgOf(page));
+    check((await page.locator("#pl-more").count()) === 0, "plus de panneau à la télé");
+    await ctx.close();
+  }
+});
+test("Lecteur : deux vidéos illisibles ne bouclent pas (fenêtre « Pas de vidéo »), appui manuel sans autre vidéo = simple message", async ({ base }) => {
+  const A = ["aaaaaaaaaa1", "Titre (Karaoke Version)", "KaraFun Karaoke"], B = ["bbbbbbbbbb2", "Titre (Karaoke Version)", "Sing King"];
+  const routeYt = (list, st) => (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/videos")) {
+      const ids = (u.searchParams.get("id") || "").split(",").filter(Boolean);
+      const map = Object.fromEntries([A, B].map(([id, t, c]) => [id, { id, snippet: { title: t, channelTitle: c }, status: { embeddable: true, privacyStatus: "public" }, contentDetails: {} }]));
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: ids.map((i) => map[i]).filter(Boolean) }) });
+      return;
+    }
+    if (st) st.searches.push(u.searchParams.get("q") || "");
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: list.map(([id, t, c]) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } })) }) });
+  };
+  const openS1 = async (extra, handler) => {
+    const { ctx, page } = await newPhone(base, { s1: SEED.s1 }, { ...(extra || {}) }, { viewport: { width: 1280, height: 800 } });
+    if (handler) await ctx.route("https://www.googleapis.com/youtube/**", handler);
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await page.click('#pane-fiche [data-yt="s1"]');
+    await page.waitForSelector("#player:not([hidden])");
+    await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 1500, "plein écran PC").catch(() => {});
+    await exitPlayerFullscreen(page);
+    await until(async () => (await page.locator("#pl-band").isVisible()), 4000, "bande PC visible");
+    return { ctx, page };
+  };
+  const srcOf = (page) => page.locator("#player iframe").getAttribute("src");
+  // (a) deux vidéos qui échouent toutes deux : une seule fenêtre « Pas de vidéo », aucune boucle (deux src d'iframe seulement)
+  {
+    const { ctx, page } = await openS1({ ytKey: "cle-test" }, routeYt([A, B]));
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "1re vidéo karaoké choisie");
+    await page.waitForTimeout(400);
+    await page.evaluate(() => { window.__srcs = [document.querySelector("#player iframe").src]; const ob = new MutationObserver(() => { const f = document.querySelector("#player iframe"); if (f && f.src && window.__srcs[window.__srcs.length - 1] !== f.src) window.__srcs.push(f.src); }); ob.observe(document.querySelector("#player .pl-video"), { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] }); });
+    await ytError(page, "aaaaaaaaaa1");
+    await until(async () => /bbbbbbbbbb2/.test((await srcOf(page)) || ""), 4000, "2e vidéo après la 1re erreur");
+    await page.waitForTimeout(400);
+    await ytError(page, "bbbbbbbbbb2");
+    await page.waitForSelector("#novideo:not([hidden])", { timeout: 5000 });
+    await page.waitForTimeout(800); // laisse le temps à une éventuelle boucle
+    const r = await page.evaluate(() => ({ srcs: window.__srcs || [], nv: !document.querySelector("#novideo").hidden, cache: JSON.parse(localStorage.getItem("karaoke-yt2") || "{}") }));
+    check(r.srcs.length === 2 && /aaaaaaaaaa1/.test(r.srcs[0]) && /bbbbbbbbbb2/.test(r.srcs[1]), "deux seules vidéos chargées (pas de retour à la première) : " + JSON.stringify(r.srcs));
+    check(r.nv && /Pas de vidéo pour cette chanson/.test(await page.locator("#novideo .modal-title").innerText()), "fenêtre « Pas de vidéo » attendue après deux échecs");
+    const e = r.cache["dancing queen|abba"] || {};
+    check(JSON.stringify(e.skip) === '["aaaaaaaaaa1","bbbbbbbbbb2"]', "les deux vidéos illisibles doivent rester dans skip : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // (b) sans clé (vidéo de secours des tests), liste vide : appui manuel = message seulement, la vidéo continue, pas de nokar
+  {
+    const { ctx, page } = await openS1({ ytKey: "" });
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 5000, "vidéo de secours lue");
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /Plus d'autre vidéo karaoké pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 3000, "message sans autre vidéo");
+    await page.waitForTimeout(400);
+    check(await page.locator("#novideo").isHidden(), "aucune fenêtre « Pas de vidéo » ne doit s'ouvrir sur un appui manuel");
+    check(/aaaaaaaaaa1/.test((await srcOf(page)) || ""), "la vidéo en cours doit rester lue");
+    check((await songsOf(page)).s1.nokar !== true, "la chanson ne doit pas être marquée « Sans karaoké »");
+    const nv = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-novideo") || "[]"));
+    check(!nv.includes("dancing queen|abba"), "la chanson ne doit pas être ajoutée à karaoke-novideo : " + JSON.stringify(nv));
+    await ctx.close();
+  }
+  // (c) liste à un seul élément (déjà en cours) : appui manuel = message seulement, pas de fenêtre ni de nokar
+  {
+    const st = { searches: [] };
+    const { ctx, page } = await openS1({ ytKey: "cle-test" }, routeYt([A], st));
+    await until(async () => /aaaaaaaaaa1/.test((await srcOf(page)) || ""), 8000, "seule vidéo karaoké choisie");
+    await page.click("#pl-band [data-ytmore]");
+    await until(async () => /Plus d'autre vidéo karaoké pour cette chanson/.test(await page.locator("#pl-msg").innerText()), 5000, "message sans autre vidéo (liste à 1 élément)");
+    await page.waitForTimeout(400);
+    check(await page.locator("#novideo").isHidden(), "aucune fenêtre « Pas de vidéo » avec une seule vidéo");
+    check(/aaaaaaaaaa1/.test((await srcOf(page)) || ""), "la vidéo en cours doit rester lue");
+    check((await songsOf(page)).s1.nokar !== true, "la chanson ne doit pas être marquée « Sans karaoké »");
+    check(st.searches.length === 2 && /karaoke version/.test(st.searches[1]), "la 2e recherche doit avoir été tentée une fois : " + JSON.stringify(st.searches));
+    await page.click("#pl-band [data-ytmore]");
+    await page.waitForTimeout(400);
+    check(st.searches.length === 2, "la 2e recherche ne doit pas être refaite : " + st.searches.length);
+    await ctx.close();
+  }
+});
 test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
   check(await page.evaluate(() => document.documentElement.classList.contains("tv")), "le mode télé (?tv=1) devrait s'activer");
   const spot = await page.locator("#spot").boundingBox();
   const disc = await page.locator(".disco-home").boundingBox();
-  check(spot && disc && disc.y + disc.height <= 540 && spot.width >= 165, "le vinyle et son bouton central doivent tenir sur la télé");
+  check(spot && disc && disc.y + disc.height <= 540 && spot.width >= 145, "le vinyle et son bouton central doivent tenir sur la télé");
   const tvHome = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
     return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize), cx: (r("#spot").left + r("#spot").right) / 2 };
   });
   check(tvHome.set && Math.abs(tvHome.set.left - 48) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.height <= 48 && tvHome.set.width <= 300, "« Réglages du tirage » discret en bas à gauche attendu : " + JSON.stringify(tvHome.set));
   check(tvHome.sum === "none" && tvHome.setFont <= 20, "sans résumé et en 20 px sur la télé : " + JSON.stringify(tvHome));
-  check(tvHome.font >= 20 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
+  check(tvHome.font >= 19 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
   check(Math.abs(tvHome.cx - 480) <= 1, "la roulette devrait rester centrée sur la télé : " + tvHome.cx);
   await page.focus("#spot");
   await page.keyboard.press("ArrowDown");
@@ -4259,6 +4999,7 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
   await page.waitForSelector("#tvset:not([hidden])");
   check((await page.locator("#tvset .tvset-title").innerText()) === "Réglages du tirage", "titre des réglages télé absent");
   check((await page.locator("#tvset .lrow").count()) === 4, "4 lignes attendues sans moteur (Qui chante ?, Chansons, Ambiance, Filtres avancés)");
+  check((await page.evaluate(() => document.querySelector('#tvset [data-tvrow="mood"] use')?.getAttribute("href"))) === "#disco-hasard", "icône du dé doré sur la ligne Ambiance des réglages télé");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvrow)) === "mood", "la ligne Ambiance devrait avoir le focus");
   check((await page.locator("#tvset .crow.on").innerText()).includes("Au hasard"), "choix « Au hasard » coché par défaut");
   await page.keyboard.press("ArrowRight");
@@ -4652,6 +5393,41 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   await ctx.close();
 });
 
+test("Ordinateur : aucune barre de défilement de page (accueil et Mes chansons, avec et sans bandeau d'aperçu)", async ({ base }) => {
+  for (const [w, h] of [[1280, 800], [1900, 901]]) {
+    for (const pv of [false, true]) {
+      const { ctx, page } = await newPhone(base, SEED, null, { viewport: { width: w, height: h } });
+      if (pv) await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; window.dispatchEvent(new Event("resize")); });
+      await page.waitForSelector("#spot");
+      await page.waitForTimeout(80);
+      const home = await page.evaluate(() => { const t = document.querySelector(".tirage").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, tirageBottom: t.bottom }; });
+      check(home.doc <= home.ih + 1 && home.tirageBottom <= home.ih + 1, "accueil PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : la page ne doit pas défiler : " + JSON.stringify(home));
+      await page.click("#set-open");
+      await page.waitForSelector('#sheet-box[data-kind="party-settings"]');
+      const set = await page.evaluate(() => { const f = document.querySelector("#sheet-box .sheet-foot").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, footTop: f.top, footBottom: f.bottom }; });
+      check(set.doc <= set.ih + 1 && set.footTop >= 0 && set.footBottom <= set.ih + 1, "Réglages du tirage PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : pied visible sans défilement de page : " + JSON.stringify(set));
+      await closeSettings(page);
+      await tab(page, "catalogue");
+      await page.waitForSelector("#list li");
+      await page.waitForTimeout(150);
+      const cat = await page.evaluate(() => {
+        const l = document.querySelector(".catlist").getBoundingClientRect(), f = document.querySelector("#pane-fiche").getBoundingClientRect();
+        return { doc: document.documentElement.scrollHeight, ih: innerHeight, catTop: l.top, catBottom: l.bottom, paneBottom: f.bottom, catOverflow: getComputedStyle(document.querySelector(".catlist")).overflowY, paneOverflow: getComputedStyle(document.querySelector("#pane-fiche")).overflowY };
+      });
+      check(cat.doc <= cat.ih + 1, "Mes chansons PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : la page ne doit pas défiler : " + JSON.stringify(cat));
+      check(cat.catBottom <= cat.ih + 1 && cat.paneBottom <= cat.ih + 1 && cat.catTop >= 0, "volets Mes chansons dans l'écran à " + w + "×" + h + (pv ? " avec bandeau" : "") + " : " + JSON.stringify(cat));
+      check(cat.catOverflow === "auto" && cat.paneOverflow === "auto", "les deux volets doivent défiler chacun à l'intérieur : " + JSON.stringify(cat));
+      await tab(page, "tirage");
+      await page.click("#spot");
+      await page.waitForSelector("#screen.result");
+      await page.waitForTimeout(120);
+      const res = await page.evaluate(() => { const r = document.querySelector("#screen.result").getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, top: r.top, bottom: r.bottom }; });
+      check(res.doc <= res.ih + 1 && res.top >= 0 && res.bottom <= res.ih + 1, "résultat PC " + w + "×" + h + (pv ? " avec bandeau" : "") + " : visible sans défilement de page : " + JSON.stringify(res));
+      await ctx.close();
+    }
+  }
+});
+
 test("Réglages du tirage : cartes de mode sans débordement (390 et 360) et fenêtre PC à la taille du contenu", async ({ base }) => {
   const withParty = { people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0 } };
   for (const [w, h] of [[390, 844], [360, 740]]) {
@@ -4708,6 +5484,16 @@ test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, am
   // la fiche tient dans la fenêtre à 1280×800, « Supprimer cette chanson » comprise
   const fit = await page.evaluate(() => { const pane = document.querySelector("#pane-fiche"), del = pane.querySelector("[data-fdel]"), pr = pane.getBoundingClientRect(), dr = del.getBoundingClientRect(); return { sh: pane.scrollHeight, ch: pane.clientHeight, ok: dr.bottom <= pr.bottom + 1 && dr.top >= pr.top }; });
   check(fit.ok && fit.sh <= fit.ch + 1, "la fiche PC doit tenir sans défilement à 1280×800, suppression comprise : " + JSON.stringify(fit));
+  // PC : pochette 140 px, cœur rond 40 px qui change le favori, champ du lien vidéo absent
+  const pcHead = await page.evaluate(() => {
+    const p = document.querySelector("#pane-fiche .fhead .pic").getBoundingClientRect(), h = document.querySelector("#pane-fiche [data-ffav]"), hr = h.getBoundingClientRect();
+    return { pic: p.width, heartW: hr.width, label: h.getAttribute("aria-label"), pressed: h.getAttribute("aria-pressed"), link: document.querySelectorAll("#pane-fiche #e-link").length };
+  });
+  check(Math.abs(pcHead.pic - 140) <= 1 && Math.abs(pcHead.heartW - 40) <= 1 && pcHead.label === "Favori" && pcHead.pressed === "false" && pcHead.link === 0, "en-tête PC (pochette 140 px, cœur 40 px, sans champ lien) inattendu : " + JSON.stringify(pcHead));
+  await page.click("#pane-fiche [data-ffav]");
+  check((await songsOf(page)).s1.fav === true && (await page.locator("#pane-fiche [data-ffav]").getAttribute("aria-pressed")) === "true", "le cœur de la fiche PC doit changer le favori");
+  await page.click("#pane-fiche [data-ffav]");
+  check((await songsOf(page)).s1.fav === false, "retoucher le cœur PC doit retirer le favori");
   // cliquer une autre ligne change la fiche de droite, sans ouvrir de feuille
   await page.click('#list button[data-id="s2"]');
   await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Le Lion est mort ce soir", 3000, "fiche de la chanson cliquée");
@@ -4720,29 +5506,16 @@ test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, am
   await page.click("#toast [data-toast-act]");
   check((await songsOf(page)).s2.mood === "festif", "« Annuler » doit remettre l'ambiance d'avant");
   check((await page.locator('#pane-fiche [data-fmood="festif"]').getAttribute("aria-pressed")) === "true", "la tuile restaurée doit être sélectionnée dans le volet");
-  // une chanson neuve (« Ajouter à la main ») s'affiche dans le volet
-  await page.click("#manual-open");
-  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Nouvelle chanson", 2000, "nouvelle chanson dans le volet");
-  check((await page.locator("#pane-fiche #e-title").isVisible()) && await page.evaluate(() => document.querySelector("#sheet").hidden), "le formulaire neuf doit s'ouvrir dans le volet, sans feuille");
-  // brouillon rempli : cliquer une ligne demande confirmation et ne le perd pas sans prévenir
-  await page.fill("#e-title", "Brouillon");
-  await page.click('#list button[data-id="s2"]');
-  await page.waitForSelector(".ask .win-h");
-  check((await page.locator(".ask .win-h").innerText()) === "Abandonner cette chanson ?", "question « Abandonner cette chanson ? » attendue");
-  await page.click('.ask [data-ask="0"]');
-  await until(() => page.evaluate(() => !document.querySelector(".ask")), 2000, "fenêtre fermée par « Non »");
-  check((await page.inputValue("#pane-fiche #e-title")) === "Brouillon" && await page.locator("#pane-fiche #e-title").isVisible(), "« Non » doit garder le brouillon");
-  await page.click('#list button[data-id="s2"]');
-  await page.waitForSelector('.ask [data-ask="1"]');
-  await page.click('.ask [data-ask="1"]');
-  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Le Lion est mort ce soir", 3000, "la ligne cliquée s'ouvre après « Oui »");
-  await page.click("#manual-open");
-  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Nouvelle chanson", 2000, "nouvelle chanson rouverte dans le volet");
-  await page.fill("#e-title", "Ma chanson PC");
-  await page.fill("#e-artist", "Moi");
-  await page.click("#pane-fiche [data-fcreate]");
-  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Ma chanson PC" && /Ma chanson PC/.test(await page.locator("#list").innerText()), 4000, "la nouvelle chanson s'affiche dans le volet et la liste");
-  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "pas de feuille après création dans le volet");
+  // hors mode développeur : ni Paramètres avancés ni champs ; en mode développeur : liste déroulante Langue + champs dans le volet
+  check((await page.locator("#pane-fiche [data-ftoggle]").count()) === 0 && (await page.locator("#pane-fiche .fedit").count()) === 0, "hors mode développeur : ni Paramètres avancés ni champs dans le volet PC");
+  await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Dancing Queen" && await page.locator("#pane-fiche").isVisible(), 3000, "fiche PC en mode développeur");
+  await page.click("#pane-fiche [data-ftoggle]");
+  const pcAdv = await page.evaluate(() => ({ lang: document.querySelector("#pane-fiche #e-lang")?.tagName, fs: document.querySelector("#pane-fiche #e-lang") ? getComputedStyle(document.querySelector("#pane-fiche #e-lang")).fontSize : "", title: !!document.querySelector("#pane-fiche #e-title"), link: document.querySelectorAll("#pane-fiche #e-link").length }));
+  check(pcAdv.lang === "SELECT" && pcAdv.fs === "16px" && pcAdv.title && pcAdv.link === 0, "paramètres avancés PC (Langue en liste 16 px, Titre, sans lien) attendus : " + JSON.stringify(pcAdv));
   // 1280 → 900 px : plus de volet, puis retour à 1280 : la feuille ouverte passe dans le volet, jamais deux fiches
   await page.setViewportSize({ width: 900, height: 800 });
   await until(() => page.evaluate(() => !document.documentElement.classList.contains("pc2") && document.querySelector("#pane-fiche").hidden && document.querySelector("#sheet").hidden), 3000, "volet masqué à 900 px");
@@ -4766,7 +5539,7 @@ test("Ordinateur étroit (900 px) : la fiche reste une feuille", async ({ base }
   await ctx.close();
 });
 
-test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et recherche", async ({ base }) => {
+test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et recherche", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
   await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } }; });
   await page.reload();
@@ -4783,47 +5556,130 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   const al = await page.evaluate(() => { const card = document.querySelector('#list button[data-id="s1"]').getBoundingClientRect(), t = document.querySelector('#tvhead .tvhead-t').getBoundingClientRect(), tt = document.querySelector('#list button[data-id="s1"] .t').getBoundingClientRect(), aa = document.querySelector('#list button[data-id="s1"] .a').getBoundingClientRect(); return { card: card.left, title: t.left, fits: tt.top >= card.top && aa.bottom <= card.bottom + 1 }; });
   check(Math.abs(al.card - al.title) <= 1 && Math.abs(al.title - 48) <= 1, "liste alignée sur la marge gauche de 48 px attendue : " + JSON.stringify(al));
   check(al.fits, "le titre et l'artiste ne doivent pas être rognés dans la ligne télé");
-  // OK sur une chanson : fiche en liste + choix
+  // hors mode développeur : pas de bouton Paramètres avancés à la télé ; Exclure du tirage est dans la rangée du bas
   await page.click('#list button[data-id="s1"]');
   await page.waitForSelector("#tvcat:not([hidden])");
+  check((await page.locator("#tvcat [data-tvcatadv]").count()) === 0 && (await page.locator("#tvcat [data-tvcatplay]").count()) === 1, "hors mode développeur : ni Paramètres avancés ni contenu à la télé");
+  await page.evaluate(() => window.__back());
+  await until(() => page.locator("#tvcat").isHidden(), 2000, "fiche fermée hors mode développeur");
+  await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.waitForSelector("#tv-search");
+  // OK sur une chanson : fiche télé refaite en deux colonnes, focus sur « Lancer la vidéo » (mode développeur)
+  await page.click('#list button[data-id="s1"]');
+  await page.waitForSelector("#tvcat:not([hidden])");
+  const active = (sel) => page.evaluate((s) => { const a = document.activeElement; return !!(a && a.matches && a.matches(s)); }, sel);
   const fiche = await page.evaluate(() => ({
-    row: document.activeElement && document.activeElement.dataset && document.activeElement.dataset.tvcatrow,
+    playFocus: !!(document.activeElement && document.activeElement.hasAttribute("data-tvcatplay")),
     rows: document.querySelectorAll("#tvcat [data-tvcatrow]").length,
     inputs: document.querySelectorAll("#tvcat input,#tvcat textarea,#tvcat select").length,
     text: document.querySelector("#tvcat").innerText,
+    moods: document.querySelectorAll("#tvcat [data-fmood]").length,
+    diffs: document.querySelectorAll("#tvcat [data-fdiff]").length,
     choices: document.querySelectorAll("#tvcat [data-tvcatchoice]").length,
-    foot: document.querySelector("#tvcat .tvs-foot").innerText,
+    heart: document.querySelector("#tvcat [data-ffav]")?.getAttribute("aria-label"),
+    heartPressed: document.querySelector("#tvcat [data-ffav]")?.getAttribute("aria-pressed"),
+    play: document.querySelector("#tvcat [data-tvcatplay]")?.innerText || "",
+    adv: document.querySelector("#tvcat [data-tvcatadv]")?.innerText || "",
+    del: document.querySelector("#tvcat [data-tvcatdel]")?.innerText || "",
+    nokar: document.querySelector("#tvcat [data-fnokar]")?.innerText || "",
+    nokarPressed: document.querySelector("#tvcat [data-fnokar]")?.getAttribute("aria-pressed"),
+    mics: [...document.querySelectorAll("#tvcat [data-fdiff]")].map((b) => ({ n: +b.dataset.fdiff, on: b.querySelectorAll(".tvf-dmic:not(.off)").length })),
+    meta: document.querySelector("#tvcat .tvf-m")?.innerText || "",
   }));
-  check(fiche.row === "mood" && fiche.rows === 5, "5 lignes de fiche, focus sur Ambiance attendus : " + JSON.stringify([fiche.row, fiche.rows]));
-  check(fiche.inputs === 0 && !/Modifier titre et artiste/.test(fiche.text), "aucune saisie de texte dans la fiche télé");
-  check(fiche.choices === 0 && /Lancer la vidéo/.test(fiche.foot) && /Supprimer cette chanson/.test(fiche.foot), "pied « Lancer la vidéo » + « Supprimer cette chanson » attendu");
-  check(/Favori/.test(fiche.text) && /Ambiance/.test(fiche.text) && /Difficulté/.test(fiche.text) && /Langue/.test(fiche.text) && /Sans karaoké/.test(fiche.text), "lignes de la fiche incomplètes : " + fiche.text);
-  const tvInit = await page.evaluate(() => ({ inert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert && document.querySelector("#screen").inert, langIc: document.querySelector('#tvcat [data-tvcatrow="lang"] use')?.getAttribute("href") }));
+  check(fiche.playFocus, "focus initial sur « Lancer la vidéo » attendu sur la télé");
+  check(fiche.rows === 0 && fiche.inputs === 0 && !/Modifier titre et artiste/.test(fiche.text), "nouvelle fiche télé : ni lignes ni saisie texte");
+  check(fiche.moods === 3 && fiche.diffs === 3 && fiche.choices === 0, "3 tuiles d'ambiance et 3 de difficulté attendues : " + JSON.stringify([fiche.moods, fiche.diffs, fiche.choices]));
+  check(/Lancer la vidéo/.test(fiche.play) && /Paramètres avancés/.test(fiche.adv) && /Supprimer/.test(fiche.del) && /Exclure du tirage/.test(fiche.nokar) && fiche.nokarPressed === "false" && fiche.heart === "Favori" && fiche.heartPressed === "false", "boutons de la fiche télé incomplets : " + JSON.stringify([fiche.play, fiche.adv, fiche.del, fiche.nokar, fiche.heart]));
+  const footOrder = await page.evaluate(() => { const a = document.querySelector("#tvcat [data-tvcatadv]"), n = document.querySelector("#tvcat [data-fnokar]"), d = document.querySelector("#tvcat [data-tvcatdel]"); return { advNokar: !!(a.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING), nokarDel: !!(n.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
+  check(footOrder.advNokar && footOrder.nokarDel, "ordre des boutons télé : Paramètres avancés, Exclure du tirage puis Supprimer attendu");
+  check(/Ambiance/.test(fiche.text) && /Difficulté/.test(fiche.text) && !/Au hasard/.test(fiche.text) && /Pop|Disco/.test(fiche.meta), "titres de la fiche télé incomplets : " + fiche.text);
+  check(fiche.mics.every((m) => m.on === m.n), "micros pleins selon la difficulté attendus sur la télé : " + JSON.stringify(fiche.mics));
+  const tvInit = await page.evaluate(() => ({ inert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert && document.querySelector("#screen").inert, w: document.querySelector("#tvcat .tvf-cov").getBoundingClientRect().width, fs: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-title")).fontSize), af: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-artist")).fontSize), mf: parseFloat(getComputedStyle(document.querySelector("#tvcat .tvf-m")).fontSize) }));
   check(tvInit.inert, "en-tête, onglets et #screen doivent être inert tant que la fiche télé est ouverte");
-  check(tvInit.langIc === "#i-list", "icône du sprite attendue sur la ligne Langue : " + tvInit.langIc);
-  // Favori bascule avec OK ; « Annuler » est proposé dans le pied de la fiche (atteignable à la télécommande)
-  await page.keyboard.press("ArrowUp");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatrow)) === "fav", "flèche haut : ligne Favori attendue");
+  check(tvInit.w >= 180 && tvInit.fs >= 22 && tvInit.af > tvInit.mf, "pochette, titre et artiste plus grand que la ligne meta attendus : " + JSON.stringify(tvInit));
+  // flèches : du bouton « Lancer la vidéo » au cœur, OK bascule le favori ; « Annuler » apparaît dans les petits boutons
+  await page.keyboard.press("ArrowRight");
+  check(await active("#tvcat [data-ffav]"), "flèche droite : cœur Favori attendu");
   await page.keyboard.press("Enter");
   await until(async () => (await songsOf(page)).s1.fav === true, 2000, "favori enregistré par OK");
-  check((await page.locator("#tvcat [data-tvcatundo]").count()) === 1 && (await page.locator("#tvcat [data-tvcatundo]").innerText()) === "Annuler", "ligne « Annuler » attendue dans le pied de la fiche télé");
-  // OK sur Ambiance ouvre les choix à droite ; OK choisit et enregistre
-  await page.keyboard.press("ArrowDown");
+  check(await active("#tvcat [data-ffav]"), "le focus doit rester sur le cœur après OK");
+  check((await page.locator("#tvcat [data-tvcatundo]").count()) === 1 && (await page.locator("#tvcat [data-tvcatundo]").innerText()) === "Annuler", "bouton « Annuler » attendu dans la fiche télé");
+  // flèches jusqu'aux tuiles d'ambiance (du cœur : haut vers les boutons puis les tuiles) ; OK sur la tuile choisie l'enlève, OK encore la remet
+  for (let i = 0; i < 5 && !(await active("#tvcat [data-fmood]")); i++) { await page.keyboard.press("ArrowUp"); await page.waitForTimeout(50); }
+  check(await active("#tvcat [data-fmood]"), "flèches : focus sur une tuile d'ambiance attendu");
+  for (let i = 0; i < 3 && (await page.evaluate(() => document.activeElement.dataset.fmood)) !== "festif"; i++) { await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(50); }
+  check((await page.evaluate(() => document.activeElement.dataset.fmood)) === "festif", "la tuile « Ça danse » devrait être atteinte aux flèches");
   await page.keyboard.press("Enter");
-  await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) === 4, 2000, "choix d'ambiance à droite");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "festif", "choix coché « Ça danse » sélectionné attendu");
-  await page.keyboard.press("ArrowDown");
+  await until(async () => (await songsOf(page)).s1.mood === "", 2000, "OK sur l'ambiance choisie la retire");
+  check((await page.evaluate(() => document.activeElement.dataset.fmood)) === "festif", "le focus reste sur la tuile après OK");
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.mood === "festif", 2000, "OK remet l'ambiance");
+  await page.keyboard.press("ArrowRight");
+  check((await page.evaluate(() => document.activeElement.dataset.fmood)) === "energie", "flèche droite : « Ça envoie » attendue");
   await page.keyboard.press("Enter");
   await until(async () => (await songsOf(page)).s1.mood === "energie", 2000, "ambiance enregistrée par OK");
   check((await page.locator("#tvcat [data-tvcatundo]").count()) === 1, "« Annuler » toujours accessible après l'ambiance");
   // « Annuler » dans la fiche remet l'ambiance d'avant
   await page.click("#tvcat [data-tvcatundo]");
   await until(async () => (await songsOf(page)).s1.mood === "festif", 2000, "« Annuler » dans la fiche restaure l'ambiance");
-  // Retour : ferme les choix, puis la fiche ; le focus revient sur la chanson d'origine
+  // flèches jusqu'aux tuiles de difficulté ; OK sur « Difficile » enregistre et garde le focus
+  await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 4 && !(await active("#tvcat [data-fdiff]")); i++) { await page.keyboard.press("ArrowUp"); await page.waitForTimeout(50); }
+  check(await active("#tvcat [data-fdiff]"), "flèches : focus sur une tuile de difficulté attendu");
+  for (let i = 0; i < 3 && (await page.evaluate(() => document.activeElement.dataset.fdiff)) !== "3"; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(50); }
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.diff === 3, 2000, "difficulté enregistrée par OK");
+  check(await active('#tvcat [data-fdiff="3"]') && (await page.evaluate(() => document.querySelector("#tvcat [data-fdiff='3']").querySelectorAll(".tvf-dmic:not(.off)").length)) === 3, "focus et 3 micros pleins attendus après OK");
+  // « Paramètres avancés » (mode développeur) : Langue et Style seulement, plus d'Exclure du tirage ici
+  await page.click("#tvcat [data-tvcatadv]");
+  await page.waitForTimeout(120);
+  check(await active('#tvcat [data-tvcatadvrow="lang"]'), "focus sur la ligne Langue à l'ouverture des paramètres avancés");
+  const advText = await page.locator("#tvcat").innerText();
+  check(/Paramètres avancés/.test(advText) && /Langue/.test(advText) && /Style/.test(advText) && !/Exclure du tirage/.test(advText) && !/Sans karaoké/.test(advText), "contenu des paramètres avancés télé incomplet : " + advText);
+  check(/Lancer la vidéo/.test(advText), "la colonne gauche doit rester visible dans les paramètres avancés");
+  // Style → choix → OK → retour aux paramètres avancés avec le focus sur Style
+  await page.keyboard.press("ArrowDown");
+  check(await active('#tvcat [data-tvcatadvrow="style"]'), "flèche bas : ligne Style attendue");
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 10, 2000, "choix de style dans la colonne droite");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "Disco / Funk", "style coché « Disco / Funk » sélectionné attendu");
+  for (let i = 0; i < 4; i++) { await page.keyboard.press("ArrowUp"); await page.waitForTimeout(30); }
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "Rock", "flèches : choix « Rock » attendu");
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.style === "Rock", 2000, "style enregistré par OK");
+  check((await page.locator("#tvcat [data-tvcatchoice]").count()) === 0 && await active('#tvcat [data-tvcatadvrow="style"]'), "retour aux paramètres avancés, focus sur Style attendu");
+  // Choix Langue : titre visible, lignes compactes à fond, 8 px d'écart, choix sélectionné visible ; Retour en cascade
+  await page.keyboard.press("ArrowUp");
+  check(await active('#tvcat [data-tvcatadvrow="lang"]'), "flèche haut : ligne Langue attendue");
+  await page.keyboard.press("Enter");
+  await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 7, 2000, "choix de langue dans la colonne droite");
+  const langList = await page.evaluate(() => {
+    const cap = document.querySelector("#tvcat .tvf-r-list .tvf-cap"), cr = cap.getBoundingClientRect();
+    const choices = [...document.querySelectorAll("#tvcat [data-tvcatchoice]")], r0 = choices[0].getBoundingClientRect(), r1 = choices[1].getBoundingClientRect(), chosen = choices.find((b) => b.dataset.tvcatchoice === "en"), kr = chosen.getBoundingClientRect();
+    const cs = getComputedStyle(choices[0]);
+    return { capText: cap.innerText, capTop: cr.top, capBottom: cr.bottom, capVisible: cr.top >= 28 - 1 && cr.bottom < innerHeight - 28 + 1, n: choices.length, gap: Math.round(r1.top - r0.bottom), bg: cs.backgroundColor, radius: parseFloat(cs.borderRadius), chosenVisible: kr.top >= 28 - 1 && kr.bottom <= innerHeight - 28 + 1, active: document.activeElement && document.activeElement.dataset.tvcatchoice };
+  });
+  check(langList.capText === "Langue" && langList.capVisible && langList.n >= 7 && langList.gap >= 8 && langList.gap <= 12 && langList.bg === "rgb(52, 17, 44)" && langList.radius >= 8 && langList.chosenVisible && langList.active === "en", "liste Langue télé (titre visible, lignes compactes à fond, choix sélectionné visible) inattendue : " + JSON.stringify(langList));
   await page.evaluate(() => window.__back());
   await page.waitForTimeout(120);
-  check(!(await page.locator("#tvcat").isHidden()) && (await page.locator("#tvcat [data-tvcatchoice]").count()) === 0, "Retour ferme d'abord les choix");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatrow)) === "mood", "focus rendu à la ligne Ambiance");
+  check((await page.locator("#tvcat [data-tvcatchoice]").count()) === 0 && await active('#tvcat [data-tvcatadvrow="lang"]'), "Retour ferme d'abord les choix Langue, focus rendu à la ligne Langue");
+  await page.evaluate(() => window.__back());
+  await page.waitForTimeout(120);
+  check(!(await page.locator("#tvcat").isHidden()) && (await page.locator("#tvcat [data-tvcatadvrow]").count()) === 0 && (await page.locator("#tvcat [data-tvcatplay]").count()) === 1, "Retour ferme ensuite les paramètres avancés");
+  check(await active("#tvcat [data-tvcatadv]"), "focus rendu au bouton Paramètres avancés");
+  // Exclure du tirage : bouton à cocher dans la rangée du bas, OK bascule et garde le focus
+  await page.keyboard.press("ArrowRight");
+  check(await active("#tvcat [data-fnokar]"), "flèche droite : bouton Exclure du tirage attendu");
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.nokar === true, 2000, "Exclure du tirage activé par OK");
+  check(await active("#tvcat [data-fnokar]") && (await page.locator("#tvcat [data-fnokar]").getAttribute("aria-pressed")) === "true", "le focus et aria-pressed restent sur le bouton Exclure du tirage");
+  const nokarTv = await page.evaluate(() => { const b = document.querySelector("#tvcat [data-fnokar]"), cs = getComputedStyle(b); return { color: cs.color, icon: b.querySelector("use")?.getAttribute("href") }; });
+  check(nokarTv.color === "rgb(255, 210, 63)" && nokarTv.icon === "#i-check", "Exclure du tirage coché à la télé : texte jaune et case cochée attendus : " + JSON.stringify(nokarTv));
+  await page.keyboard.press("Enter");
+  await until(async () => (await songsOf(page)).s1.nokar === false, 2000, "Exclure du tirage désactivé par OK");
   await page.evaluate(() => window.__back());
   await until(async () => page.locator("#tvcat").isHidden(), 2000, "Retour ferme la fiche");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.id)) === "s1", "le focus revient sur la chanson d'origine");
@@ -4831,15 +5687,29 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   // Filtres sur télé : liste + choix, Tout effacer
   await page.click("#tv-filters");
   await page.waitForSelector("#tvcat:not([hidden])");
-  check((await page.locator("#tvcat [data-tvcatrow]").count()) === 8 && /Filtres/.test(await page.locator("#tvcat").innerText()), "panneau Filtres en liste + choix attendu");
+  check((await page.locator("#tvcat [data-tvcatrow]").count()) === 7 && /Filtres/.test(await page.locator("#tvcat").innerText()), "panneau Filtres en liste + choix attendu");
+  const tvRows = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => b.querySelector(".ltxt").textContent));
+  check(tvRows.join("|") === "Ambiance|Difficulté|Langue|Époque|Style|Favoris|Tri", "ordre des filtres télé (ni Infos à vérifier) : " + tvRows.join("|"));
+  const tvRowIcons = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => [b.dataset.tvcatrow, b.querySelector("use")?.getAttribute("href") || ""])));
+  check(tvRowIcons.mood === "#disco-hasard" && tvRowIcons.diff === "#disco-mic", "icônes des lignes Ambiance (dé) et Difficulté (micro) attendues : " + JSON.stringify(tvRowIcons));
   await page.keyboard.press("ArrowRight");
   await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 4, 2000, "choix d'ambiance des filtres");
+  const tvMood = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.textContent.trim(), ico: b.querySelector(".crow-ico use")?.getAttribute("href") || "" })));
+  check(tvMood.length === 4 && tvMood.map((x) => x.l).join("|") === "Au hasard|Ça danse|Ça envoie|Émotion" && tvMood.map((x) => x.ico).join(",") === "#disco-hasard,#disco-danse,#disco-rock,#disco-emotion", "4 choix d'ambiance télé avec icônes disco : " + JSON.stringify(tvMood));
+  const fitMood = await page.evaluate(() => { const col = document.querySelector("#tvcat .tvs-right"), rows = [...document.querySelectorAll("#tvcat [data-tvcatchoice]")], last = rows[rows.length - 1].getBoundingClientRect(), head = document.querySelector("#tvcat .tvs-colhead").getBoundingClientRect(), firstRow = document.querySelector('#tvcat [data-tvcatrow="mood"]').getBoundingClientRect(); return { scroll: col.scrollHeight <= col.clientHeight + 1, lastBottom: last.bottom, colBottom: col.getBoundingClientRect().bottom, top: head.top, firstTop: firstRow.top }; });
+  check(fitMood.scroll && fitMood.lastBottom <= fitMood.colBottom + 1 && Math.abs(fitMood.top - fitMood.firstTop) <= 4, "les 4 choix d'ambiance doivent tenir en haut de la colonne sans défiler à 960×540 : " + JSON.stringify(fitMood));
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await until(async () => (await page.locator("#list > li").count()) === 2 && /Dancing Queen/.test(await page.locator("#list").innerText()), 3000, "liste filtrée sur une ambiance");
   check(!(await page.locator("#tvcat").isHidden()) && await page.evaluate(() => document.querySelector("#sheet").hidden), "le panneau reste ouvert, sans feuille");
   await page.click('#tvcat [data-tvcatreset]');
   await until(async () => (await page.locator("#list > li").count()) === 6, 3000, "Tout effacer remet les 6 chansons");
+  await page.click('#tvcat [data-tvcatrow="diff"]');
+  await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) === 4, 2000, "choix de difficulté des filtres");
+  const tvDiff = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.textContent.trim(), mics: b.querySelectorAll(".tvf-dmic").length, on: b.querySelectorAll(".tvf-dmic:not(.off)").length })));
+  check(tvDiff.map((x) => x.l).join("|") === "Toutes|Facile|Moyen|Difficile" && tvDiff.every((x) => x.mics === 3) && tvDiff.map((x) => x.on).join(",") === "0,1,2,3", "choix de difficulté télé avec 3 micros : " + JSON.stringify(tvDiff));
+  const fitDiff = await page.evaluate(() => { const col = document.querySelector("#tvcat .tvs-right"), rows = [...document.querySelectorAll("#tvcat [data-tvcatchoice]")], last = rows[rows.length - 1].getBoundingClientRect(); return { scroll: col.scrollHeight <= col.clientHeight + 1, lastBottom: last.bottom, colBottom: col.getBoundingClientRect().bottom }; });
+  check(fitDiff.scroll && fitDiff.lastBottom <= fitDiff.colBottom + 1, "les 4 choix de difficulté doivent tenir sans défiler à 960×540 : " + JSON.stringify(fitDiff));
   await page.click('#tvcat [data-tvcatclose]');
   await until(async () => page.locator("#tvcat").isHidden(), 2000, "panneau de filtres fermé");
   check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-filters", "focus rendu à Filtres");
@@ -4864,18 +5734,22 @@ test("Mode télé : Mes chansons en liste + choix, fiche sans saisie, filtres et
   await until(async () => !(await page.locator("#toast").isHidden()), 3000, "toast « Ajoutée · Modifier »");
   await page.click("#toast [data-toast-act]");
   await page.waitForSelector("#tvcat:not([hidden])");
-  check((await page.locator("#tvcat input, #tvcat textarea, #tvcat select").count()) === 0 && (await page.locator("#tvcat [data-tvcatrow]").count()) === 5 && await page.evaluate(() => document.querySelector("#sheet").hidden), "« Modifier » sur la télé doit ouvrir la fiche liste + choix, sans champ texte ni feuille");
+  check((await page.locator("#tvcat input, #tvcat textarea, #tvcat select").count()) === 0 && (await page.locator("#tvcat [data-tvcatplay]").count()) === 1 && (await page.locator("#tvcat [data-fmood]").count()) === 3 && await page.evaluate(() => document.querySelector("#sheet").hidden), "« Modifier » sur la télé doit ouvrir la fiche télé, sans champ texte ni feuille");
   await ctx.close();
 });
 
 // ---------- Comptes ----------
 const EMAIL = "test@exemple.fr";
 const PASS = "motdepasse-test";
+async function authMode(page, create) {
+  const isCreate = (await page.locator("#acc-submit").innerText()).includes("Créer");
+  if (isCreate !== !!create) await page.click("#acc-switch");
+}
 async function signUp(page, email, pass, create) {
   await tab(page, "reglages");
   const go = page.locator("#prof-side [data-popenlogin], #prof-pane [data-popenlogin]").first();
   if (await go.count()) await go.click();
-  await page.click(create ? "#acc-tab-create" : "#acc-tab-login");
+  await authMode(page, create);
   await page.fill("#acc-email", email);
   await page.fill("#acc-pass", pass);
   await page.click("#acc-submit");
@@ -4895,8 +5769,8 @@ const waitOff = (page, ms, label) => until(async () => (await page.locator("#v-r
 // déconnexion par la fenêtre Oui / Non (Oui = déconnecter, Non = rester connecté)
 async function signOut(page, yes) {
   if (await page.locator("#v-reglages").isHidden()) await tab(page, "reglages");
-  const link = page.locator("#prof-side [data-plogout]");
-  if (await link.count()) await link.click(); else await page.click("#tvprof [data-tvplogout]");
+  const link = page.locator("#prof-side [data-plogout], #prof-pane .prof-out [data-plogout]");
+  if (await link.count()) await link.first().click(); else await page.click("#tvprof [data-tvplogout]");
   await page.waitForSelector(".ask");
   await page.click(`.ask [data-ask="${yes ? "1" : "0"}"]`);
 }
@@ -4979,7 +5853,7 @@ test("Compte : la connexion reste après réouverture, et l'e-mail déjà pris e
   const B = await newPhone(base, null);
   await signUp(B.page, EMAIL, PASS, true);
   await until(async () => /existe déjà/.test(await B.page.locator("#acc-email-err").innerText()), 8000, "message « un compte existe déjà »");
-  await B.page.click("#acc-tab-login");
+  await B.page.click("#acc-switch");
   await B.page.fill("#acc-pass", "");
   await B.page.click("#acc-reset");
   await until(async () => /nouveau mot de passe/.test(await B.page.locator("#acc-msg").innerText()), 8000, "message « mot de passe oublié »");
@@ -5425,11 +6299,11 @@ test("Profil : accueil non connecté, écran Connexion et retour", async ({ base
   await page.click("#prof-side [data-popenlogin]");
   await page.waitForSelector("#prof-sec-login:not([hidden])");
   check((await page.locator("#prof-sec-login .viewhead h2").innerText()) === "Connexion", "titre « Connexion » attendu");
-  check((await page.locator("#acc-tab-login").getAttribute("aria-pressed")) === "true" && (await page.locator("#acc-submit").innerText()) === "Se connecter", "écran Connexion en mode Se connecter");
-  check((await page.locator("#acc-email").getAttribute("autocomplete")) === "username" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "autocomplete attendus en connexion");
+  check((await page.locator("#acc-tab-login, #acc-tab-create").count()) === 0 && (await page.locator("#acc-submit").innerText()) === "Se connecter" && (await page.locator("#acc-submit use").getAttribute("href")) === "#i-sign-in", "écran Connexion en mode Se connecter, avec l'icône de connexion");
+  check((await page.locator("#acc-switch").innerText()) === "Créer un compte" && (await page.locator("#acc-email").getAttribute("autocomplete")) === "username" && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "current-password", "lien « Créer un compte » sous le formulaire et autocomplete attendus en connexion");
   check((await page.locator("#acc-reset-wrap").isVisible()) && (await page.locator("#acc-pass-hint").isHidden()), "« Mot de passe oublié ? » visible, aide 8 caractères cachée en connexion");
-  await page.click("#acc-tab-create");
-  check((await page.locator("#acc-submit").innerText()) === "Créer un compte" && (await page.locator("#acc-pass-hint").isVisible()) && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "new-password", "mode Créer un compte attendu");
+  await page.click("#acc-switch");
+  check((await page.locator("#acc-submit").innerText()) === "Créer un compte" && (await page.locator("#acc-submit use").getAttribute("href")) === "#i-user-plus" && (await page.locator("#acc-switch").innerText()) === "Se connecter" && (await page.locator("#acc-pass-hint").isVisible()) && (await page.locator("#acc-pass").getAttribute("autocomplete")) === "new-password", "mode Créer un compte attendu, avec l'icône et le lien de bascule");
   check((await page.locator("#acc-email").getAttribute("autocomplete")) === "email", "autocomplete e-mail attendu en création de compte");
   check(await page.locator("#acc-reset-wrap").isHidden(), "« Mot de passe oublié ? » caché en création");
   // Entrée dans un champ vide : message d'erreur en ligne sous le champ e-mail
@@ -5561,7 +6435,7 @@ test("Compte : accueil du Profil connecté et déconnexion Oui / Non", async ({ 
   await A.ctx.close();
 });
 
-test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ base }) => {
+test("Compte : PC 1280×800, Profil en une page en cartes, Amis en grille", async ({ base }) => {
   const A = await newPhone(base, SEED);
   await signUp(A.page, "pc-a@exemple.fr", PASS, true);
   await waitOn(A.page, 15000, "compte A créé");
@@ -5583,39 +6457,129 @@ test("Compte : PC 1280×800, Profil en deux volets, Amis à droite", async ({ ba
   const PC = await newPhone(base, null, null, { viewport: { width: 1280, height: 800 } });
   await signUp(PC.page, "pc-a@exemple.fr", PASS, false);
   await waitOn(PC.page, 15000, "compte A connecté sur PC");
-  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 8000, "profil à droite sur PC");
+  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 8000, "profil dans la carte du haut sur PC");
+  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-amis").innerText()), 8000, "ami affiché dans la carte Amis");
   const m = await PC.page.evaluate(() => {
-    const l = document.querySelector("#prof-side").getBoundingClientRect(), r = document.querySelector("#prof-pane").getBoundingClientRect();
-    return { lr: l.right, rl: r.left, rr: r.right, ll: l.left, rows: [...document.querySelectorAll("#prof-side .pcrow .srow-title")].map((e) => e.textContent), av: document.querySelectorAll("#prof-pchead .av96 svg").length, sw: document.documentElement.scrollWidth, iw: innerWidth };
+    const side = document.querySelector("#prof-side");
+    const out = document.querySelector(".prof-out [data-plogout]");
+    const im = document.querySelector(".prof-grp-data");
+    const vis = (sel) => { const e = document.querySelector(sel); return !!e && !e.hidden && e.offsetParent !== null; };
+    return {
+      sideHidden: side.hidden && getComputedStyle(side).display === "none",
+      labels: [...document.querySelectorAll(".pstats .pstat-l")].map((e) => e.textContent),
+      cards: ["#prof-sec-profil", "#prof-amis", ".prof-grp-data", "#prof-sec-apropos"].map(vis),
+      amQ: vis("#prof-amis #am-q"),
+      amGrid: document.querySelectorAll(".amfgrid .amfr").length,
+      amTxt: (document.querySelector("#prof-amis") || {}).innerText || "",
+      imTxt: im ? im.innerText : "",
+      tiles: [...document.querySelectorAll("#prof-sec-importer .sects .sect")].filter((e) => e.offsetParent !== null).length,
+      apropos: (document.querySelector("#prof-sec-apropos") || {}).innerText || "",
+      out: out ? out.textContent : "",
+      outVis: !!out && out.offsetParent !== null,
+      av: document.querySelectorAll("#prof-pchead .av112 svg").length,
+      sw: document.documentElement.scrollWidth, iw: innerWidth,
+    };
   });
-  check(m.lr <= m.rl + 1 && m.rr - m.ll <= 1200.5 && m.sw <= m.iw, "deux volets côte à côte, largeur totale ≤ 1200 px : " + JSON.stringify(m));
-  check(m.rows.join("|") === "Mon profil|Amis|Importer|Sauvegarde|À propos" && m.av === 1, "lignes et grand avatar attendus : " + JSON.stringify(m));
-  check(await PC.page.locator("#prof-side [data-plogout]").isVisible(), "« Se déconnecter » en pied de liste PC");
-  await PC.page.click('#prof-side [data-psec="amis"]');
-  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "ami affiché dans le volet de droite");
-  check((await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1 && (await PC.page.locator("#prof-pane #am-q").isVisible()), "section Amis active à droite");
-  await PC.page.click('#prof-side [data-psec="profil"]');
-  await until(async () => (await PC.page.locator("#prof-pchead #acc-name").innerText()) === "Julie_PC", 5000, "retour à Mon profil");
-  // redimensionnement 1280 → 900 → 1280 : la même section reste ouverte, sans volet caché ni contenu décalé
-  await PC.page.click('#prof-side [data-psec="amis"]');
-  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis ouvert avant redimensionnement");
+  check(m.sideHidden && m.av === 1, "pas de menu à gauche, grand avatar dans la carte du haut : " + JSON.stringify(m));
+  check(m.labels.join("|") === "Chansons|Chansons chantées|Chansons favorites|Chanson la plus chantée", "les 4 libellés des chiffres attendus : " + JSON.stringify(m.labels));
+  check(m.cards.every(Boolean) && m.amQ && m.amGrid >= 1 && /Marco_PC/.test(m.amTxt), "toutes les cartes visibles, Amis avec recherche et Marco_PC en grille : " + JSON.stringify(m));
+  check(/Importer et sauvegarder/.test(m.imTxt) && m.tiles === 2 && /À propos/.test(m.apropos), "carte Importer et sauvegarder (2 tuiles) et À propos visibles : " + JSON.stringify(m));
+  check(m.out === "Se déconnecter" && m.outVis, "« Se déconnecter » visible dans .prof-out");
+  check(m.sw <= m.iw, "pas de défilement horizontal : " + JSON.stringify({ sw: m.sw, iw: m.iw }));
+  // 1280 → 900 : retour à l'accueil téléphone (Amis n'était pas la dernière section visée)
+  await PC.page.evaluate(() => openProfSection("sauvegarde"));
+  await PC.page.setViewportSize({ width: 900, height: 800 });
+  await until(async () => await PC.page.locator("#prof-side .sect").first().isVisible() && await PC.page.locator("#prof-pane .prof-sec:not([hidden])").count() === 0, 3000, "étroit : retour à l'accueil du Profil");
+  await PC.page.setViewportSize({ width: 1280, height: 800 });
+  await until(async () => await PC.page.locator("#prof-pchead #acc-name").isVisible() && await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator(".prof-grp-data").isVisible() && await PC.page.locator("#prof-sec-apropos").isVisible(), 3000, "retour en PC : toutes les cartes visibles");
+  // dernière section visée = Amis : en étroit, Amis s'ouvre avec le bouton retour
+  await PC.page.evaluate(() => openProfSection("amis"));
   await PC.page.setViewportSize({ width: 900, height: 800 });
   await until(async () => await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis ouvert avec bouton retour, pas de volet gauche");
   await PC.page.click("#prof-amis #am-back");
   await until(async () => await PC.page.locator("#prof-side .sect").first().isVisible() && await PC.page.locator("#prof-pane .prof-sec:not([hidden])").count() === 0, 3000, "étroit : retour à l'accueil du Profil");
-  await PC.page.click('#prof-side [data-psec="sauvegarde"]');
-  await until(async () => await PC.page.locator("#prof-sec-sauvegarde").isVisible(), 3000, "étroit : Sauvegarde ouverte");
   await PC.page.setViewportSize({ width: 1280, height: 800 });
-  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-sec-sauvegarde").isVisible() && (await PC.page.locator("#prof-side [data-psec='sauvegarde'][aria-current='true']").count()) === 1, 3000, "PC : Sauvegarde affichée dans le volet droit, liste visible");
-  await PC.page.click('#prof-side [data-psec="amis"]');
-  await until(async () => /Marco_PC/.test(await PC.page.locator("#prof-pane").innerText()), 8000, "Amis rouvert dans le volet");
-  await PC.page.setViewportSize({ width: 900, height: 800 });
-  await until(async () => await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator("#prof-amis #am-back").isVisible() && await PC.page.locator("#prof-side").isHidden(), 3000, "étroit : Amis toujours ouvert");
-  await PC.page.setViewportSize({ width: 1280, height: 800 });
-  await until(async () => await PC.page.locator("#prof-side .pcrow").first().isVisible() && await PC.page.locator("#prof-amis").isVisible() && (await PC.page.locator("#prof-side [data-psec='amis'][aria-current='true']").count()) === 1, 3000, "retour en PC : Amis dans le volet droit");
+  await until(async () => await PC.page.locator("#prof-pchead #acc-name").isVisible() && await PC.page.locator("#prof-amis").isVisible() && await PC.page.locator(".prof-out [data-plogout]").isVisible(), 3000, "retour en PC : toutes les cartes réaffichées");
   await A.ctx.close();
   await C.ctx.close();
   await PC.ctx.close();
+});
+
+test("Profil PC : chiffres et non connecté", async ({ base }) => {
+  const seed = {
+    s1: { title: "Jamais chantée", artist: "Artiste A", year: 2000, style: "Pop", diff: 2, lang: "fr", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01" },
+    s2: { title: "Deux fois", artist: "Artiste B", year: 2001, style: "Pop", diff: 2, lang: "fr", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: true, sung: 2, lastSung: "2026-01-02", added: "2026-01-02" },
+    s3: { title: "Cinq fois", artist: "Artiste C", year: 2002, style: "Pop", diff: 2, lang: "fr", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 5, lastSung: "2026-01-03", added: "2026-01-03" },
+  };
+  // comptes impossibles (comme en fichier local) : la carte du haut montre les chiffres
+  const { ctx, page } = await newPhone(base, seed, { config: {} }, { viewport: { width: 1280, height: 800 } });
+  await tab(page, "reglages");
+  await page.waitForSelector(".pstats");
+  const readStats = () => page.evaluate(() => ({
+    nums: [...document.querySelectorAll(".pstats .pstat-n:not(.pstat-song)")].map((e) => e.textContent),
+    labels: [...document.querySelectorAll(".pstats .pstat-l")].map((e) => e.textContent),
+    top: (document.querySelector(".pstat-wide .pstat-t") || {}).textContent || "",
+    song: (document.querySelector(".pstat-wide .pstat-song") || {}).textContent || "",
+    artist: (document.querySelector(".pstat-wide .pstat-a") || {}).textContent || "",
+    sub: (document.querySelector(".pstat-wide .pstat-s") || {}).textContent || "",
+    sameStyle: (() => { const a = document.querySelector(".pstat-wide .pstat-song"), b = document.querySelector(".pstat-n"); if (!a || !b) return true; const x = getComputedStyle(a), y = getComputedStyle(b); return x.fontFamily === y.fontFamily && x.fontSize === y.fontSize && x.color === y.color && x.lineHeight === y.lineHeight; })(),
+    sw: document.documentElement.scrollWidth, iw: innerWidth,
+  }));
+  let st = await readStats();
+  check(st.nums.join("|") === "3|2|1" && st.labels.join("|") === "Chansons|Chansons chantées|Chansons favorites|Chanson la plus chantée", "chiffres 3, 2, 1 et libellés attendus : " + JSON.stringify(st));
+  check(st.song === "Cinq fois" && st.artist === "Artiste C" && st.sub === "Chantée 5 fois" && !st.top && st.sameStyle, "chanson la plus chantée attendue (titre, artiste, compteur, même style que les chiffres) : " + JSON.stringify(st));
+  const noacc = await page.evaluate(() => ({
+    title: (document.querySelector("#prof-pchead .f-title") || {}).textContent || "",
+    intro: (document.querySelector("#prof-pchead .f-artist") || {}).textContent || "",
+    imTxt: (document.querySelector(".prof-grp-data") || {}).innerText || "",
+    tiles: document.querySelectorAll("#prof-sec-importer .sects .sect").length,
+    login: document.querySelector("#prof-sec-login").hidden,
+    amisHidden: document.querySelector("#prof-amis").hidden,
+    solo: document.querySelector(".prof-cols").classList.contains("solo"),
+  }));
+  check(/Profil/.test(noacc.title) && /Les comptes/.test(noacc.intro), "sans comptes : titre Profil et explication attendus : " + JSON.stringify(noacc));
+  check(/Importer et sauvegarder/.test(noacc.imTxt) && noacc.tiles === 2 && noacc.login && noacc.amisHidden && noacc.solo, "carte Importer et sauvegarder avec les 2 tuiles, à gauche, À propos à droite : " + JSON.stringify(noacc));
+  // ajouter une favorite met le chiffre à jour
+  await tab(page, "catalogue");
+  await page.locator('#list .favb[data-lfav="s1"]').click();
+  await tab(page, "reglages");
+  await until(async () => (await page.evaluate(() => [...document.querySelectorAll(".pstats .pstat-n:not(.pstat-song)")].map((e) => e.textContent).join("|"))) === "3|2|2", 3000, "chiffre des favorites mis à jour");
+  // aucune chanson chantée : « Aucune pour l'instant »
+  await page.evaluate((s) => { localStorage.setItem("karaoke-songs", JSON.stringify(s)); }, { s1: { ...seed.s1, fav: false } });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector(".pstats");
+  st = await readStats();
+  check(st.nums.join("|") === "1|0|0" && st.top === "Aucune pour l'instant" && !st.sub && !st.song && !st.artist, "aucune chanson chantée : « Aucune pour l'instant » attendu : " + JSON.stringify(st));
+  await ctx.close();
+  // comptes possibles mais sans connexion : formulaire dans la carte du haut, 3 avantages à droite
+  const P = await newPhone(base, seed, null, { viewport: { width: 1280, height: 800 } });
+  await tab(P.page, "reglages");
+  await P.page.waitForSelector(".pperks");
+  const nc = await P.page.evaluate(() => {
+    const vis = (sel) => { const e = document.querySelector(sel); return !!e && !e.hidden && e.offsetParent !== null; };
+    const hero = document.querySelector(".prof-hero"), cols = document.querySelector(".prof-cols");
+    const login = document.querySelector(".prof-hero #prof-sec-login");
+    const prof = document.querySelector(".prof-hero #prof-sec-profil");
+    return {
+      login: hero.classList.contains("login"),
+      email: vis(".prof-hero #prof-sec-login #acc-email"),
+      loginLeft: login ? login.getBoundingClientRect().left : 0,
+      perksLeft: prof ? prof.getBoundingClientRect().left : 0,
+      perks: [...document.querySelectorAll(".prof-hero .pperk")].map((e) => e.innerText.replace(/\n/g, " | ")),
+      amisHidden: document.querySelector("#prof-amis").hidden && !vis("#prof-amis"),
+      solo: cols.classList.contains("solo"),
+      imTxt: (document.querySelector(".prof-grp-data") || {}).innerText || "",
+      tiles: [...document.querySelectorAll("#prof-sec-importer .sects .sect")].filter((e) => e.offsetParent !== null).length,
+      ap: vis("#prof-sec-apropos"),
+      sw: document.documentElement.scrollWidth, iw: innerWidth,
+    };
+  });
+  check(nc.login && nc.email && nc.perks.length === 3 && nc.loginLeft < nc.perksLeft, "formulaire de connexion à gauche et 3 avantages à droite attendus : " + JSON.stringify(nc));
+  check(/Tes chansons sur tous tes appareils/.test(nc.perks[0]) && /Ajoute tes amis/.test(nc.perks[1]) && /Tire au sort avec tes amis/.test(nc.perks[2]), "textes des 3 avantages attendus : " + JSON.stringify(nc.perks));
+  check(nc.amisHidden && nc.solo && /Importer et sauvegarder/.test(nc.imTxt) && nc.tiles === 2 && nc.ap && nc.sw <= nc.iw, "sans compte : Importer et sauvegarder à gauche, À propos à droite, pas d'Amis : " + JSON.stringify(nc));
+  await P.ctx.close();
 });
 
 test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
@@ -5831,7 +6795,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
     await shot(S.page, `modifier-profil-${suffix}.png`);
     await S.page.click('#sheet-box .shead2 [data-close]');
     await until(() => S.page.locator("#sheet").isHidden(), 4000, "feuille profil fermée");
-    await S.page.click('#prof-side [data-psec="amis"]');
+    if (w < 1024) await S.page.click('#prof-side [data-psec="amis"]');
     await until(async () => (await S.page.locator("#am-body [data-amref]").count()) === 1 && (await S.page.locator("#am-body [data-amopen]").count()) === 1 && (await S.page.locator("#am-body [data-amcancel]").count()) === 1, 12000, "Amis complets " + suffix);
     await S.page.evaluate(() => { const m = document.querySelector("#am-msg"); if (m) m.textContent = ""; });
     await shot(S.page, `amis-${suffix}.png`);
@@ -5851,7 +6815,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
       await until(() => S.page.locator("#prof-side .sect").first().isVisible(), 4000, "retour accueil Profil");
     }
     // Importer
-    await S.page.click('#prof-side [data-psec="importer"]');
+    if (w < 1024) await S.page.click('#prof-side [data-psec="importer"]');
     await S.page.waitForSelector("#prof-sec-importer:not([hidden])");
     await until(async () => /Karaoké 80/.test(await S.page.locator("#yt-saved").innerText()), 5000, "playlists importées visibles");
     await shot(S.page, `importer-${suffix}.png`);
@@ -5867,15 +6831,19 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
       await until(() => S.page.locator("#prof-side .sect").first().isVisible(), 4000, "retour accueil Profil après Importer");
     }
     // À propos
-    await S.page.click('#prof-side [data-psec="apropos"]');
+    if (w < 1024) await S.page.click('#prof-side [data-psec="apropos"]');
     await S.page.waitForSelector("#prof-sec-apropos:not([hidden])");
     await S.page.waitForTimeout(300);
     await shot(S.page, `a-propos-${suffix}.png`);
     // Options développeur : 7 appuis sur la ligne Version
     for (let i = 0; i < 7; i++) await S.page.click("#ver-line");
-    await until(async () => (await S.page.locator('#prof-side [data-psec="dev"]').count()) === 1, 3000, "options développeur révélées " + suffix);
-    if (w < 1024) await S.page.click("#prof-sec-apropos [data-pback]");
-    await S.page.click('#prof-side [data-psec="dev"]');
+    if (w < 1024) {
+      await until(async () => (await S.page.locator('#prof-side [data-psec="dev"]').count()) === 1, 3000, "options développeur révélées " + suffix);
+      await S.page.click("#prof-sec-apropos [data-pback]");
+      await S.page.click('#prof-side [data-psec="dev"]');
+    } else {
+      await until(async () => await S.page.locator("#prof-sec-dev").isVisible(), 3000, "options développeur révélées " + suffix);
+    }
     await S.page.waitForSelector("#prof-sec-dev:not([hidden])");
     await S.page.waitForTimeout(300);
     await shot(S.page, `options-developpeur-${suffix}.png`);

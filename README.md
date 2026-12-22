@@ -91,9 +91,9 @@ Les **Réglages du tirage** s'ouvrent dans un panneau (sur téléphone et ordina
 
 - **Qui chante ?** : toi seul par défaut. **Ajouter** ouvre la fenêtre **Participants** : ajoute des **invités** (juste un prénom) ou tes **amis** (ils chantent dans leur propre catalogue ; les invités piochent dans tous les catalogues). À partir de deux participants, la roue des participants choisit qui chante (chacun passe une fois avant que le tour recommence).
 - **Chansons** : **Mes chansons** (ton catalogue filtré) ou **Playlists** (une ou plusieurs playlists Deezer : 17 playlists proposées — karaoké, variété française, duos, années 80 à 2020, slows, Disney… — ou une recherche ; il faut une connexion).
-- **Ambiance** : **Au hasard** (la roue des ambiances choisit 🕺 Ça danse, 🎸 Ça envoie ou 💔 Émotion), ou une ambiance précise.
+- **Ambiance** : **Au hasard** (la roue des ambiances choisit Ça danse, Ça envoie ou Émotion), ou une ambiance précise (4 tuiles illustrées : dé doré, boule à facettes, guitare, cœur brisé).
 - **Mode de soirée** (à partir de deux participants) : **Tranquille**, **Show** ou **Délire** (voir « Le jeu de soirée » plus bas).
-- **Filtres avancés** : époque, difficulté, langue, style, favoris seulement (et infos à vérifier dans Mes chansons).
+- **Filtres avancés** : difficulté (3 tuiles avec micros, retoucher la tuile choisie revient à toutes), langue, époque, style, favoris seulement. Dans **Mes chansons**, les mêmes filtres commencent par 4 tuiles d'ambiance (Au hasard, Ça danse, Ça envoie, Émotion) ; il n'y a plus d'option « Sans ambiance » ni d'« Infos à vérifier ».
 - **Terminer la soirée** (en bas) : demande **Oui / Non**, ajoute le bonus courage, affiche le **podium**, puis remet tout à zéro.
 
 Sur la chanson tirée : la pochette s'affiche dans son cadre d'ampoules (un extrait de 30 secondes se lance tout seul), puis **Lancer la vidéo** (bouton principal), **Autre chanson** (seul) ou **Jokers** + **Passer son tour** (à plusieurs), et **Ajouter à mes chansons** si la chanson ne vient pas de ton catalogue.
@@ -146,13 +146,13 @@ Sans réglage, l'appli ne peut pas chercher toute seule (Google l'interdit sans 
 ## Mes chansons et la fiche
 
 - La rubrique **Mes chansons** réunit la recherche (titre ou artiste), les filtres et tri (Titre A → Z, Artiste A → Z, Ajoutées récemment, Les plus chantées), la liste de tes chansons (♥ pour les favoris, ligne grise par chanson) et **Idées pour vous** (une seule liste mélangée : classiques du karaoké, tubes des maisons de karaoké, autres chansons de tes artistes).
-- Cherche une chanson : les classiques apparaissent pendant la frappe, **Chercher sur iTunes** complète ; **+** ajoute directement la chanson et ouvre sa fiche. **Ajouter à la main, sans recherche** ouvre une fiche vide.
-- Un appui sur une chanson ouvre sa **fiche** (plein écran sur téléphone, à droite sur ordinateur à partir de 1024 px, liste + choix sur la télé) : **Lancer la vidéo**, **Favori**, **Ambiance**, **Difficulté**, **Langue**, **Sans karaoké** (la chanson ne sera plus tirée), **Modifier titre et artiste** (avec **Remplir avec iTunes**), et **Supprimer cette chanson** (confirmation Oui / Non). Les réglages s'enregistrent tout seuls, avec **Annuler** dans le message en bas.
+- Cherche une chanson : les classiques apparaissent pendant la frappe, **Chercher sur iTunes** complète ; **+** ajoute directement la chanson et ouvre sa fiche.
+- Un appui sur une chanson ouvre sa **fiche** (plein écran sur téléphone, à droite sur ordinateur à partir de 1024 px, en deux colonnes sur la télé) : un **cœur Favori** près du titre, **Lancer la vidéo**, **Ambiance** (3 tuiles : Ça danse, Ça envoie, Émotion), **Difficulté** (3 micros), et en bas deux petits boutons **Exclure du tirage** (la chanson ne sera plus tirée) et **Supprimer** (confirmation Oui / Non). En **mode développeur** seulement, **Paramètres avancés** ajoute Langue, Titre, Artiste, Année, Style et **Remplir avec iTunes**. Les réglages s'enregistrent tout seuls, avec **Annuler** dans le message en bas.
 
 ## Sauvegarde de sécurité
 
 Même avec le compte en ligne, garde de temps en temps une copie :
-**Profil** → **Sauvegarde** → **Télécharger la sauvegarde complète**, puis range le fichier dans `sauvegardes/`.
+**Profil** → **Sauvegarde** → **Télécharger la sauvegarde**, puis range le fichier dans `sauvegardes/`.
 Pour la restaurer : **Profil** → **Importer** → **Un fichier** → choisir le fichier.
 
 ## Vérifier que tout marche

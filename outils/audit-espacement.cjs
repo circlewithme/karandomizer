@@ -228,8 +228,6 @@ async function reachDefiResult(page) {
   await page.waitForSelector(".gcard .defi-text", { timeout: 3000 });
   await page.click('.gcard [data-gv="ok"]');
   await page.waitForSelector("#player:not([hidden])", { timeout: 4000 });
-  await page.fill("#pl-url", "https://youtu.be/aaaaaaaaaa1").catch(() => {});
-  if (await page.locator("#pl-url").isVisible()) await page.click("#player [data-ytlink]");
   await page.waitForFunction(() => { const b = document.querySelector("#pl-bar"); return !!b && !b.hidden; }, null, { timeout: 6000 }).catch(() => {});
   await wait(page, 200);
   const frame = page.frames().find((f) => /youtube-nocookie\.com/.test(f.url()));
@@ -244,9 +242,45 @@ async function reachDefiResult(page) {
 const SCREENS = [
   { name: "Tirage · accueil", fn: async (page) => { await reset(page); await page.waitForSelector("#spot"); await hideToast(page); } },
   { name: "Tirage · accueil (soirée, classement)", fn: async (page) => { await reset(page, { party: makeParty({ people: PEOPLE }) }); await page.waitForSelector("#spot"); await hideToast(page); } },
+  { name: "Tirage · accueil (soirée, premier tour)", fn: async (page) => { await reset(page, { party: makeParty({ people: PEOPLE.slice(0, 3), scores: { me: 0, g1: 0, g2: 0 } }) }); await page.waitForSelector("#spot"); await hideToast(page); } },
+  {
+    name: "Tirage · accueil (soirée, dernier tour)", fn: async (page) => {
+      const p = makeParty({ people: PEOPLE.slice(0, 3) });
+      p.game.tour = 3; p.game.tours = 3; p.game.lastSaid = true;
+      await reset(page, { party: p }); await page.waitForSelector("#spot"); await hideToast(page);
+    },
+  },
   { name: "Tirage · résultat", fn: async (page) => { await reset(page); await page.click("#spot"); await page.waitForSelector("#screen.result", { timeout: 5000 }); await wait(page, 120); await hideToast(page); } },
   { name: "Tirage · résultat (soirée, jokers)", fn: async (page) => { await reset(page, { party: makeParty({ cur: curOf({ special: "normal" }), jokers: JOKERS4 }) }); await page.waitForSelector("#screen.result"); await wait(page, 120); await hideToast(page); } },
   { name: "Réglages du tirage", fn: async (page, fmt) => { await reset(page); await openSettings(page, fmt.tv); await hideToast(page); } },
+  { name: "Filtres du tirage", fn: async (page, fmt) => {
+    await reset(page);
+    if (fmt.tv) {
+      await openSettings(page, true);
+      await page.locator('#tvset [data-tvrow="filters"]').click();
+      await wait(page, 120);
+      await page.locator('#tvset [data-tvchoice="openfilters"]').click();
+    } else {
+      await openSettings(page, false);
+      await page.click("#sheet-box [data-pfilters]");
+    }
+    await page.waitForSelector('#sheet-box[data-kind="filters"]');
+    await wait(page, 220); await hideToast(page);
+  } },
+  { name: "Filtres · Mes chansons", fn: async (page, fmt) => {
+    await reset(page);
+    await tab(page, "catalogue");
+    await page.waitForSelector("#list li");
+    if (fmt.tv) { await page.click("#tv-filters"); await page.waitForSelector("#tvcat:not([hidden])"); }
+    else { await page.click("#c-toggle"); await page.waitForSelector('#sheet-box[data-kind="filters"]'); }
+    await wait(page, 250); await hideToast(page);
+  } },
+  {
+    name: "Réglages du tirage (soirée, durée)", fn: async (page, fmt) => {
+      await reset(page, { party: makeParty({ people: PEOPLE.slice(0, 3), scores: { me: 0, g1: 0, g2: 0 } }) });
+      await page.waitForSelector("#spot"); await openSettings(page, fmt.tv); await hideToast(page);
+    },
+  },
   { name: "Participants", skip: (fmt) => fmt.tv, fn: async (page) => { await reset(page); await openSettings(page, false); await page.click('#sheet-box [data-psheet="people"]'); await page.waitForSelector('#sheet-box[data-kind="party-people"]'); await wait(page, 150); } },
   {
     name: "Playlists", skip: (fmt) => fmt.tv,
@@ -267,21 +301,26 @@ const SCREENS = [
   },
   { name: "Profil · accueil", fn: async (page) => { await reset(page); await tab(page, "reglages"); await wait(page, 200); await hideToast(page); } },
   {
-    name: "Profil · connexion", skip: (fmt) => fmt.tv,
+    name: "Profil · connexion", skip: (fmt) => fmt.tv || fmt.kind === "pc",
     fn: async (page) => { await reset(page); await tab(page, "reglages"); await page.locator("[data-popenlogin]:visible").first().click(); await wait(page, 250); },
   },
   // NOTE : « Profil · amis » n'est pas audité ici : cet écran n'existe qu'avec un compte Firebase connecté
   // (la section Amis est masquée sans compte). Il est couvert par les vérifications « Compte / Amis » de tests/verifier.cjs.
   {
     name: "Profil · importer", skip: (fmt) => fmt.tv,
-    fn: async (page) => { await reset(page); await tab(page, "reglages"); await page.click('#prof-side [data-psec="importer"]'); await wait(page, 250); },
+    fn: async (page) => {
+      await reset(page); await tab(page, "reglages");
+      const row = page.locator('#prof-side [data-psec="importer"]');
+      if (await row.count()) await row.click();
+      await wait(page, 250);
+    },
   },
   {
     name: "Profil · options développeur", skip: (fmt) => fmt.tv,
     fn: async (page) => {
       await reset(page, { dev: true }); await tab(page, "reglages");
-      await page.click('#prof-side [data-psec="apropos"]'); await wait(page, 200);
-      await page.click('#prof-side [data-psec="dev"]').catch(() => {});
+      const dev = page.locator('#prof-side [data-psec="dev"]');
+      if (await dev.count()) await dev.click();
       await wait(page, 250);
     },
   },
