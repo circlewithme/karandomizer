@@ -294,17 +294,18 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (9 s : 1 s d'élan, 4 s pleine vitesse, 4 s de ralentissement, ralentie en #108)
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (9 s : élan 0-1 s, accélération 1-5 s, pointe 5-6 s, ralentissement 6-9 s, ralentie en #108)
 function spinOn(sc,sec,i,title){
   const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=9000;
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
-    // Vitesse de pointe v = target/6.5 (degrés/s) : 1 s d'élan (0,5 v), 4 s à pleine vitesse (4 v), 4 s de ralentissement (4 v).
-    const v=target/6.5;
+    // Vitesse de pointe V = target/5.25 (degrés/s) : 0,15 V (élan 1 s, jusqu'à 0,3 V) + 2,6 V (1 à 5 s, de 0,3 V à V) + 1 V (pointe 1 s) + 1,5 V (ralentissement 3 s, de V à 0) = 5,25 V.
+    const V=target/5.25;
     const spinFrames=(a,s)=>[
-      {offset:0,transform:'rotate('+(a+s*0)+'deg)',easing:'cubic-bezier(.333,0,.667,.333)'}, // élan (accélération)
-      {offset:1/9,transform:'rotate('+(a+s*0.5*v)+'deg)',easing:'linear'}, // palier pleine vitesse 4 s
-      {offset:5/9,transform:'rotate('+(a+s*4.5*v)+'deg)',easing:'cubic-bezier(.333,.667,.667,1)'}, // ralentissement
+      {offset:0,transform:'rotate('+(a+s*0)+'deg)',easing:'cubic-bezier(.333,0,.667,.333)'}, // 0-1 s : élan doux jusqu'à 0,3 V
+      {offset:1/9,transform:'rotate('+(a+s*0.15*V)+'deg)',easing:'cubic-bezier(.333,.154,.667,.487)'}, // 1-5 s : accélère régulièrement jusqu'à la pointe V
+      {offset:5/9,transform:'rotate('+(a+s*2.75*V)+'deg)',easing:'linear'}, // 5-6 s : pointe V constante
+      {offset:6/9,transform:'rotate('+(a+s*3.75*V)+'deg)',easing:'cubic-bezier(.333,.667,.667,1)'}, // 6-9 s : ralentissement régulier jusqu'à 0
       {offset:1,transform:'rotate('+(a+s*target)+'deg)'}
     ];
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
