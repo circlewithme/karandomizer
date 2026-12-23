@@ -298,7 +298,11 @@ document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter
 function spinOn(sc,sec,i,title){
   const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=7000;
   return new Promise(res=>{
-    const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
+    const STEP=360/sec.length,base=(360-i*STEP)%360;
+    // Pointe visée : 2 tours par seconde (720°/s). Le nombre de tours est calculé pour s'en approcher au plus près (entre ~1,9 et ~2,1 tours/s).
+    const SPIN_PEAK=720;
+    const turns=Math.max(1,Math.round((4.45*SPIN_PEAK-base)/360));
+    const target=360*turns+base;
     // Vitesse de pointe V = target/4.45 (degrés/s) : 0,15 V (élan 1 s, jusqu'à 0,3 V) + 1,3 V (1 à 3 s, de 0,3 V à V) + 2 V (pointe 2 s) + 1 V (ralentissement 2 s, de V à 0) = 4,45 V.
     const V=target/4.45;
     const spinFrames=(a,s)=>[
