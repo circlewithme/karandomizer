@@ -7106,6 +7106,63 @@ test("Son : pas d'extrait pendant la carte défi ni l'annonce", async ({ base })
     check((await ext(page)).play === 0, "aucun extrait de 30 s tant que la chanson mystère n'est pas révélée");
     await ctx.close();
   }
+  // 4) Réponse Deezer retardée (~1,5 s) : changement d'onglet ou carte défi pendant l'attente → aucun extrait ne démarre
+  {
+    const retarderDeezer = async (ctx) => {
+      await ctx.route("https://api.deezer.com/**", async (route) => {
+        const u = new URL(route.request().url());
+        if (u.pathname !== "/search") return route.fallback();
+        await new Promise((r) => setTimeout(r, 1500));
+        const cb = u.searchParams.get("callback");
+        const q = u.searchParams.get("q") || "", t = (q.match(/track:"([^"]*)"/) || [])[1] || q, a = (q.match(/artist:"([^"]*)"/) || [])[1] || "";
+        const d = { data: [{ title_short: t, artist: { name: a }, preview: "https://cdnt-preview.dzcdn.net/test-extrait.mp3" }] };
+        route.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify(d)})` });
+      });
+    };
+    // a) changement d'onglet pendant l'attente de la réponse Deezer
+    {
+      const { ctx, page } = await newPhone(base, SEED);
+      await addGuests(page, ["Léa"]);
+      await retarderDeezer(ctx);
+      const reqs = [];
+      page.on("request", (r) => { if (/api\.deezer\.com\/search/.test(r.url())) reqs.push(r.url()); });
+      await instrumenter(page);
+      await setRand(page, [0, 0, 0, 0.3, 0.5]);
+      const cur = await drawResult(page);
+      check(cur.defi && !cur.rebond, "défi Show attendu pour le tirage défi (réponse retardée) : " + JSON.stringify(cur));
+      await until(async () => reqs.length > 0, 4000, "recherche d'extrait Deezer lancée avant le changement d'onglet");
+      await tab(page, "catalogue");
+      await page.waitForSelector("#v-catalogue:not([hidden])");
+      await page.waitForTimeout(2200);
+      let e = await ext(page);
+      check(e.play === 0, "réponse Deezer retardée après changement d'onglet : aucun extrait ne doit démarrer : " + JSON.stringify(e));
+      await tab(page, "tirage");
+      await page.waitForSelector("#screen.result");
+      await page.waitForTimeout(600);
+      e = await ext(page);
+      check(e.play === 0, "retour sur le Tirage après la réponse retardée : toujours aucun extrait : " + JSON.stringify(e));
+      await ctx.close();
+    }
+    // b) ouverture de la carte défi pendant l'attente de la réponse Deezer
+    {
+      const { ctx, page } = await newPhone(base, SEED);
+      await addGuests(page, ["Léa"]);
+      await retarderDeezer(ctx);
+      const reqs = [];
+      page.on("request", (r) => { if (/api\.deezer\.com\/search/.test(r.url())) reqs.push(r.url()); });
+      await instrumenter(page);
+      await setRand(page, [0, 0, 0, 0.3, 0.5]);
+      const cur = await drawResult(page);
+      check(cur.defi && !cur.rebond, "défi Show attendu pour le tirage défi (carte pendant l'attente) : " + JSON.stringify(cur));
+      await until(async () => reqs.length > 0, 4000, "recherche d'extrait Deezer lancée avant l'ouverture de la carte défi");
+      await page.click("#screen [data-ytdraw]");
+      await page.waitForSelector(".gcard.defi-win");
+      await page.waitForTimeout(2200);
+      const e = await ext(page);
+      check(e.play === 0, "réponse Deezer retardée pendant la carte défi : aucun extrait ne doit démarrer : " + JSON.stringify(e));
+      await ctx.close();
+    }
+  }
 });
 
 test("Son : musique du podium", async ({ base }) => {

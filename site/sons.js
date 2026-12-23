@@ -1,10 +1,13 @@
-/* Bande son (#91) : musique d'accueil et bruitages.
+/* Bande son (#91) : musique d'accueil, musique du podium et bruitages.
    - Réglages sur l'appareil seulement : localStorage['karaoke-musique'] et localStorage['karaoke-son'] ('0' = coupé).
-   - Musique : un seul élément Audio en boucle, fondus d'entrée (1,2 s) et de sortie (0,5 s), baissée à 30 % pendant
-     un bruitage puis remontée en 0,6 s. Sur http/https, le son passe par Web Audio (iOS ignore audio.volume) ;
-     en file:// ou si Web Audio échoue, audio.volume suffit.
-   - Bruitages : Web Audio (tampons préchargés au premier geste) ou repli Audio prédécoupé (cloneNode pour les lectures
-     simultanées). Toute erreur est avalée : aucun bruit ne doit jamais gêner l'appli.
+   - Musique : un seul élément Audio en boucle, volume 0,75, fondus d'entrée (1,2 s) et de sortie (0,5 s) ; le volume
+     ne baisse pas pendant un bruitage. Sur http/https, lecture et fondus passent par Web Audio (iOS ignore
+     audio.volume) ; en file:// ou si Web Audio échoue, audio.volume suffit.
+   - Bruitages : Web Audio (tampons décodés dès le chargement de la page, joués après le premier geste) ou repli Audio
+     prédécoupé (cloneNode pour les lectures simultanées). Toute erreur est avalée : aucun bruit ne doit jamais gêner
+     l'appli.
+   - Musique du podium : groove, feutre (50 %, filtre passe-bas) puis fête ; contrôlée par karaoke-musique seulement,
+     jamais par le bouton Sons.
    - Journal de test (localhost seulement avec KARA_TEST) : window.KARA_SON_LOG. */
 (function(){
   'use strict';
@@ -133,7 +136,7 @@
       const g=actx.createGain();
       g.gain.value=vol;
       src.connect(g);g.connect(actx.destination);
-      reprendreContexte();
+      if(document.visibilityState==='visible')reprendreContexte();
       const decalage=decalages[nom]||0;
       src.start(0,decalage);
     }catch(e){}
@@ -333,7 +336,7 @@
     }catch(e){}
   }
   function appliquerPodiumWeb(etat){
-    if(webAudio&&debloque)reprendreContexte();
+    if(webAudio&&debloque&&document.visibilityState==='visible')reprendreContexte();
     if(etat==='groove'||etat==='feutre'){
       annulerArretPodium(PODIUM_G);
       const existe=!!podiumNoeuds[PODIUM_G];

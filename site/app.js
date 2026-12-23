@@ -25,7 +25,7 @@ function onProfResize(){
   profPc=now;renderProf();
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='',gBtTimer=null;
+let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='',gBtTimer=null,pvGen=0;
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -807,6 +807,7 @@ function fadeTo(a,v,ms,done){
 }
 const STOP_FAST=350,STOP_SLOW=1000;
 function stopAudio(quiet,fadeMs){
+  pvGen++;
   if(!quiet)cancelAutoExtract();
   clearTimeout(gBtTimer);gBtTimer=null;
   if(audio){
@@ -821,7 +822,7 @@ function stopAudio(quiet,fadeMs){
 }
 // quitter la page / onglet du navigateur / téléphone verrouillé : l'extrait s'éteint en fondu (~1 s) et ne reprend pas
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopAudio(false,STOP_SLOW)});
-function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio(true);const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=()=>stopAudio();if(window.KARA_SON)KARA_SON.update()}
+function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio(true);const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{if(audio!==a){try{a.pause()}catch(e){};return}fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{if(audio===a)t.title='Lecture impossible'});audio.onended=()=>stopAudio();if(window.KARA_SON)KARA_SON.update()}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
 function bulbsRing(W,H,d,base){
@@ -865,7 +866,7 @@ function placeVideoBulbs(){
   f.insertAdjacentHTML('beforeend',bulbsRing(W,H,tight?8:16,pad/2));
 }
 /* l'extrait de 30 s se lance tout seul après le tirage (sans bouton visible sur le résultat) */
-function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';playExtract(t)}
+function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';t.dataset.xauto='1';playExtract(t)}
 /* bouton ▶ sur la pochette de la chanson tirée : extrait de 30 s trouvé sur Deezer (les liens d'extrait expirent : on le cherche à la demande, gardé 10 min) */
 const pvCache={};
 async function previewFor(title,artist){
@@ -878,8 +879,14 @@ async function previewFor(title,artist){
 }
 async function playExtract(t){
   if(playing&&t.innerHTML===IC.stop){stopAudio();return}
+  const auto=t.dataset.xauto==='1',g=pvGen;
   t.disabled=true;t.classList.add('busy');
-  try{const url=await previewFor(t.dataset.xt,t.dataset.xa);if(url)playPreview(t,url);else{t.title='Pas d\'extrait trouvé pour cette chanson';t.classList.add('none')}}
+  try{
+    const url=await previewFor(t.dataset.xt,t.dataset.xa);
+    if(g!==pvGen)return;
+    if(auto&&(document.visibilityState!=='visible'||!$('#player').hidden||$('#v-tirage').hidden||document.querySelector('.ask.gov')||!party||!party.cur||rebondWaiting(party.cur)))return;
+    if(url)playPreview(t,url);else{t.title='Pas d\'extrait trouvé pour cette chanson';t.classList.add('none')}
+  }
   catch(e){t.title='Extrait indisponible pour l\'instant (connexion ?)'}
   finally{t.disabled=false;t.classList.remove('busy')}
 }
@@ -2879,7 +2886,7 @@ function renderSetSummary(){
   el.innerHTML=avs+src+mood+(ml?'<span class="pipmode">'+esc(ml)+'</span>':'')+'<svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
 }
 let autoPvT=null;
-function cancelAutoExtract(){if(autoPvT){clearTimeout(autoPvT);autoPvT=null}}
+function cancelAutoExtract(){pvGen++;if(autoPvT){clearTimeout(autoPvT);autoPvT=null}}
 // extrait automatique de 30 s : un seul par chanson tirée ; jamais pour le blind test ni une chanson mystère non révélée,
 // ni pendant l'annonce d'un rebondissement ou une carte de jeu, ni pendant le lecteur.
 function autoExtractPossible(c){
@@ -2895,8 +2902,10 @@ function queueAutoExtract(c,delay){
   if(!autoExtractPossible(c))return false;
   c.autoPvDone=true;partySave();
   if(delay>0){
+    const g=pvGen;
     autoPvT=setTimeout(()=>{
       autoPvT=null;
+      if(g!==pvGen)return;
       if(!party||party.cur!==c)return;
       if($('#player').hidden)autoExtract(c.title,c.artist);
     },delay);
@@ -3326,9 +3335,13 @@ function gameCadeau(to){
 async function gameBlindListen(){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
   stopAudio();
+  const g=pvGen;
   try{
     const url=await previewFor(c.title,c.artist||'');
+    if(g!==pvGen)return;
     if(!party.cur||party.cur!==c)return;
+    if(document.visibilityState!=='visible'||!$('#player').hidden)return;
+    if(!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
     if(!url){blindPill('idle');showToast('Pas d\'extrait trouvé pour cette chanson.');return}
     const t=document.createElement('button');
     playPreview(t,url);
@@ -3569,8 +3582,9 @@ function animatePodium(d,tracks,finish){
       const {el,delay,kind}=entrances.shift();
       if(kind==='party'||t-delay<3000)avAnimate(el,kind);
     }
-    // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan.
-    if(next===0&&t>=reveal)next=1;
+    // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan :
+    // si le premier passage arrive après le roulement, passer directement au feutre puis à la fanfare.
+    if(next===0&&t>=reveal){if(window.KARA_SON)KARA_SON.podium('feutre');next=1}
     if(next<2&&t>=(next?reveal:drum)){
       if(next===0&&window.KARA_SON)KARA_SON.podium('feutre');
       tracks[next++].play().catch(()=>{});
