@@ -4122,7 +4122,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.click("#screen");
   await page.waitForSelector("#screen.result", { timeout: 3000 });
   check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
-  // sans appui : l'animation dure en entier (roue 9 s + gagnant 1,7 s, puis 22 images ~7,7 s et gagnant ~1,3 s)
+  // sans appui : l'animation dure en entier (roue 7 s + gagnant 1,7 s, puis 22 images ~7,7 s et gagnant ~1,3 s)
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; p.seen = []; p.done = []; p.round = []; localStorage.setItem("karaoke-party", JSON.stringify(p));
     // trois chansons par ambiance pour que le défilement des titres ait bien lieu (≥ 3 chansons)
