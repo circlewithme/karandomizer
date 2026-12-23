@@ -2649,6 +2649,8 @@ test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ ba
       sara: { ...baseSong, title: "Sarà", artist: "Test Sara", lang: "", langAuto: true },
       besame: { ...baseSong, title: "Bésame", artist: "Test Besame", lang: "", langAuto: true },
       poco: { ...baseSong, title: "Poco a Poco", artist: "Test Poco", lang: "", langAuto: true },
+      lumiere: { ...baseSong, title: "Lumière", artist: "Test Lumiere", lang: "", langAuto: true },
+      audela: { ...baseSong, title: "Au-delà", artist: "Test Audela", lang: "", langAuto: true },
       dio: { ...baseSong, title: "Holy Diver", artist: "Dio", lang: "", langAuto: true },
     }));
   });
@@ -2674,6 +2676,8 @@ test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ ba
   check(cacheV.v === "3" && !("old" in cacheV.o), "l'ancien cache karaoke-artlang doit être vidé une seule fois (version 3) : " + JSON.stringify(cacheV));
   check(by("Il cielo è sempre un po' più blu").lang === "it" && by("Sarà").lang === "it", "accents italiens : « Il cielo è sempre un po' più blu » et « Sarà » doivent donner it : " + JSON.stringify([by("Il cielo è sempre un po' più blu"), by("Sarà")]));
   check(by("Bésame").lang === "es" && by("Poco a Poco").lang === "es", "espagnol : « Bésame » et « Poco a Poco » doivent donner es : " + JSON.stringify([by("Bésame"), by("Poco a Poco")]));
+  check(by("Lumière").lang === "fr" && by("Lumière").langAuto === true, "« Lumière » (è intérieur) doit donner fr : " + JSON.stringify(by("Lumière")));
+  check(by("Au-delà").lang !== "it", "« Au-delà » ne doit pas donner it : " + JSON.stringify(by("Au-delà")));
   check(by("Holy Diver").lang === "en" && tops.includes(906) && !tops.includes(905), "Dio doit choisir l'artiste exact « Dio » (pas Céline Dion) et donner en : " + JSON.stringify([by("Holy Diver"), searched, tops]));
   // propLang depuis la fiche : ne change pas une chanson au titre clair d'une autre langue, mais suit sur une chanson langAuto sans titre clair
   await tab(page, "catalogue");
@@ -2741,14 +2745,17 @@ test("Fiche chanson : langue modifiable en pilule (téléphone et PC), sans mode
   check(await pill.isVisible(), "pilule Langue visible sans mode développeur");
   const info = await page.evaluate(() => {
     const el = document.querySelector("#sheet-box .flang-pill"), sel = document.querySelector("#sheet-box #f-lang"), r = el.getBoundingClientRect();
+    const p = el.querySelector(".flang-pref"), pr = p.getBoundingClientRect();
     return {
-      txt: el.querySelector(".flang-txt").innerText.replace(/\s+/g, " ").trim(), h: Math.round(r.height), fs: sel ? getComputedStyle(sel).fontSize : "",
+      txt: el.querySelector(".flang-txt b").innerText.trim(), full: el.querySelector(".flang-txt").textContent.replace(/\s+/g, " ").trim(),
+      prefW: pr.width, prefH: pr.height, prefPos: getComputedStyle(p).position, h: Math.round(r.height), fs: sel ? getComputedStyle(sel).fontSize : "",
       opts: sel ? [...sel.options].map((o) => o.textContent) : [], globe: !!el.querySelector('use[href="#i-globe"]'),
       chev: !!el.querySelector(".flang-chev use"), eLang: document.querySelectorAll("#sheet-box #e-lang").length,
       border: getComputedStyle(el).borderTopColor, color: getComputedStyle(el).color, pos: getComputedStyle(sel).position, op: getComputedStyle(sel).opacity,
     };
   });
-  check(info.txt === "Langue : Anglais", "texte « Langue : Anglais » attendu : " + JSON.stringify(info));
+  check(info.txt === "Anglais" && info.full === "Langue : Anglais", "téléphone : seul « Anglais » visible, « Langue : » lu mais caché attendus : " + JSON.stringify(info));
+  check(info.prefW <= 1 && info.prefH <= 1 && info.prefPos === "absolute", "préfixe « Langue : » masqué visuellement sur téléphone attendu : " + JSON.stringify(info));
   check(info.h === 48, "hauteur 48 px téléphone attendue : " + info.h);
   check(info.fs === "16px" && info.opts.join("|") === "Deviner|Français|Anglais|Espagnol|Italien|Allemand|Portugais|Autre", "liste Langue 16 px (Deviner + langues) attendue : " + JSON.stringify(info));
   check(info.globe && info.chev && info.eLang === 0 && info.pos === "absolute" && info.op === "0", "icône globe, chevron, select superposé transparent et absence de #e-lang attendus : " + JSON.stringify(info));
@@ -2758,14 +2765,29 @@ test("Fiche chanson : langue modifiable en pilule (téléphone et PC), sans mode
   check(focus.within && focus.style !== "none" && parseFloat(focus.width) > 0, "anneau de focus visible sur la pilule attendu : " + JSON.stringify(focus));
   await page.selectOption("#sheet-box #f-lang", "it");
   await until(async () => { const s = (await songsOf(page)).s1; return s.lang === "it" && s.langAuto === false; }, 3000, "langue Italien enregistrée");
-  check(/^Langue : Italien$/.test((await pill.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Italien » attendu après choix");
+  check((await pill.locator(".flang-txt b").innerText()).trim() === "Italien", "texte visible « Italien » attendu après choix");
   await until(() => page.evaluate(() => !document.querySelector("#toast").hidden && /Enregistré/.test(document.querySelector("#toast").innerText)), 2000, "toast Enregistré");
   await page.click("#toast [data-toast-act]");
   check((await songsOf(page)).s1.lang === "en" && (await songsOf(page)).s1.langAuto === false, "Annuler doit remettre la langue Anglais d'avant");
-  check(/^Langue : Anglais$/.test((await pill.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Anglais » attendu après Annuler");
+  check((await pill.locator(".flang-txt b").innerText()).trim() === "Anglais", "texte visible « Anglais » attendu après Annuler");
   await page.selectOption("#sheet-box #f-lang", "");
   await until(async () => (await songsOf(page)).s1.langAuto === true, 3000, "Deviner remet langAuto:true");
-  check(/^Langue : Non précisée$/.test((await pill.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Non précisée » attendu après Deviner : " + (await pill.locator(".flang-txt").innerText()));
+  check((await pill.locator(".flang-txt b").innerText()).trim() === "Non précisée", "texte visible « Non précisée » attendu après Deviner : " + (await pill.locator(".flang-txt b").innerText()));
+  // chaque valeur de LANG + Non précisée : texte non coupé à 390×844 et 360×740, préfixe caché, 48 px
+  const langCases = [["fr", "Français"], ["en", "Anglais"], ["es", "Espagnol"], ["it", "Italien"], ["de", "Allemand"], ["pt", "Portugais"], ["other", "Autre"], ["", "Non précisée"]];
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    await page.setViewportSize(vp);
+    for (const [v, label] of langCases) {
+      await page.selectOption("#sheet-box #f-lang", v);
+      await until(async () => { const s = (await songsOf(page)).s1; return v ? (s.lang === v && s.langAuto === false) : s.langAuto === true; }, 3000, "choix " + label);
+      const m = await page.evaluate(() => {
+        const el = document.querySelector("#sheet-box .flang-pill"), txt = el.querySelector(".flang-txt"), b = txt.querySelector("b"), pref = txt.querySelector(".flang-pref"), r = el.getBoundingClientRect(), tr = txt.getBoundingClientRect(), pr = pref.getBoundingClientRect(), br = b.getBoundingClientRect();
+        return { h: Math.round(r.height), label: b.innerText.trim(), cut: txt.scrollWidth > txt.clientWidth + 1 || br.right > tr.right + 1, prefHidden: pr.width <= 1 && pr.height <= 1, inView: r.left >= 0 && r.right <= innerWidth + 1 };
+      });
+      check(m.label === label && m.h === 48 && !m.cut && m.prefHidden && m.inView, `pilule téléphone ${vp.width}×${vp.height} « ${label} » non coupée, préfixe caché, 48 px attendus : ` + JSON.stringify(m));
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.click("#sheet-box [data-close]");
   await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
   // mode développeur : la langue n'est plus dans les Paramètres avancés
@@ -2786,8 +2808,8 @@ test("Fiche chanson : langue modifiable en pilule (téléphone et PC), sans mode
     await until(() => p2.evaluate(() => !document.querySelector("#pane-fiche").hidden && document.querySelector("#pane-fiche #s-title")?.textContent === "Dancing Queen"), 4000, "fiche PC ouverte");
     const pillPc = p2.locator("#pane-fiche .flang-pill");
     check(await pillPc.isVisible(), "pilule Langue visible sur PC sans mode développeur");
-    const pcInfo = await p2.evaluate(() => { const el = document.querySelector("#pane-fiche .flang-pill"), r = el.getBoundingClientRect(); return { txt: el.querySelector(".flang-txt").innerText.replace(/\s+/g, " ").trim(), h: Math.round(r.height), eLang: document.querySelectorAll("#pane-fiche #e-lang").length, adv: document.querySelectorAll("#pane-fiche [data-ftoggle]").length }; });
-    check(pcInfo.txt === "Langue : Anglais" && pcInfo.h === 40 && pcInfo.eLang === 0 && pcInfo.adv === 0, "pilule PC (Anglais, 40 px, sans mode développeur) attendue : " + JSON.stringify(pcInfo));
+    const pcInfo = await p2.evaluate(() => { const el = document.querySelector("#pane-fiche .flang-pill"), r = el.getBoundingClientRect(), p = el.querySelector(".flang-pref"), pr = p.getBoundingClientRect(); return { txt: el.querySelector(".flang-txt").innerText.replace(/\s+/g, " ").trim(), prefW: pr.width, h: Math.round(r.height), eLang: document.querySelectorAll("#pane-fiche #e-lang").length, adv: document.querySelectorAll("#pane-fiche [data-ftoggle]").length }; });
+    check(pcInfo.txt === "Langue : Anglais" && pcInfo.prefW > 1 && pcInfo.h === 40 && pcInfo.eLang === 0 && pcInfo.adv === 0, "pilule PC (« Langue : Anglais » visible, 40 px, sans mode développeur) attendue : " + JSON.stringify(pcInfo));
     await p2.selectOption("#pane-fiche #f-lang", "it");
     await until(async () => { const s = (await songsOf(p2)).s1; return s.lang === "it" && s.langAuto === false; }, 3000, "langue Italien enregistrée sur PC");
     check(/^Langue : Italien$/.test((await pillPc.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Italien » attendu sur PC");

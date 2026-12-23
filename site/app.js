@@ -54,16 +54,16 @@ const LANG={fr:'Français',en:'Anglais',es:'Espagnol',it:'Italien',de:'Allemand'
 const STOP={
  fr:"le la les de des du et je tu il elle on nous vous un une est pas qui que dans pour mon ma mes ton ta tes sur au aux ce cette sans avec quand plus tout tous toi moi mais où amour coeur cœur vie nuit jour encore jamais toujours rien fait faire comme belle bonne bon petit ciel",
  en:"the you i me my a an of in on and is it be your love we to for with all what when this that don't i'm it's can't won't baby night girl boy heart time away like just never let get got go up down out over still look face eyes rain dream young",
- es:"el los las mi y amor corazón corazon te por con vida noche quiero eres tus sin como",
- it:"il che di non mi ti sei amore per ci con della vita sono gli una anima sempre cielo più dici stai bene voglio mamme amori ancora tutto cuore notte sole mare bella ciao io lei noi voi questo",
- es:"el los las mi y amor corazón corazon te por con vida noche quiero eres tus sin como poco tocando bésame besame cambiaré contigo siempre baila bailando mujer amigo nada todo nunca ahora besos",
+ es:"el los las mi y amor corazón corazon te por vida noche quiero eres tus sin como poco tocando bésame besame cambiaré contigo siempre baila bailando mujer amigo nada todo nunca ahora besos",
+ it:"il che di non mi ti sei amore per ci della vita sono gli una anima sempre cielo più dici stai bene voglio mamme amori ancora tutto cuore notte sole mare bella ciao io lei noi voi questo",
  de:"der die das und ich du nicht ein eine mein dich mich liebe ist wir",
  pt:"o os eu você voce não nao meu minha coração saudade"};
 const STOPSET=Object.fromEntries(Object.entries(STOP).map(([k,v])=>[k,new Set(v.split(' '))]));
 // mots communs à plusieurs langues : jamais comptés pour aucune
 const AMBIG=new Set(['la','de','que','un','una','tu','te','me','mi','se','no','el','a']);
 const FR_CHAR=/[éêâîôûçëïœ]/,FR_SUFFIX=/(?:ée?s?|er|ez|ons?|aient?|ais|ait|ions|iez|ment|tion|sion|oire|aire|ance|ence|eux|aux|eau|elle|ette|ique|able|ible|isme|iste|eur|euse)$/;
-const FR_END_WORDS=new Set(['à','où','là','déjà','voilà','holà']);
+const FR_END_WORDS=new Set(['à','où','là','déjà','delà','deçà','voilà','holà']);
+function frAccentWord(w){return FR_CHAR.test(w)||(w.length>1&&/è/.test(w)&&!/è$/.test(w))}
 // renvoie {l, sc, margin} : l n'est rempli que si un gagnant strict existe (au moins faible) ; clair = sc ≥ 2 et marge ≥ 2
 function guessTitleLangStrong(t){
   t=String(t||'').toLowerCase();
@@ -77,7 +77,7 @@ function guessTitleLangStrong(t){
     if(pre==='c'&&w==='mon')continue;
     if(AMBIG.has(w))continue;
     if(STOPSET.it.has(w))sc.it+=2;
-    else if(STOPSET.fr.has(w)||FR_CHAR.test(w)||FR_SUFFIX.test(w))sc.fr+=2;
+    else if(STOPSET.fr.has(w)||frAccentWord(w)||FR_SUFFIX.test(w))sc.fr+=2;
   }
   if(/\b\w+'(s|t|re|ll|ve|m|d)\b/.test(t))sc.en+=2;
   let frAcc=false;
@@ -87,8 +87,8 @@ function guessTitleLangStrong(t){
     if(x==='è')sc.it+=2;
     else if(/[àèùòì]$/.test(x)&&!FR_END_WORDS.has(x))sc.it+=2;
     else if(/[òì]/.test(x))sc.it+=2;
-    // accent français typique (+1 une fois), sauf dans un mot espagnol/italien reconnu (ex. bésame)
-    if(FR_CHAR.test(x)&&!STOPSET.es.has(x)&&!STOPSET.it.has(x))frAcc=true;
+    // accent français typique (+1 une fois), sauf dans un mot espagnol/italien reconnu (ex. bésame) ; è intérieur compte français
+    if(frAccentWord(x)&&!STOPSET.es.has(x)&&!STOPSET.it.has(x))frAcc=true;
     if(AMBIG.has(x))continue;
     for(const k in STOPSET)if(STOPSET[k].has(x))sc[k]++;
   }
@@ -484,7 +484,7 @@ function renderFiche(){
   const used=[...new Set(all().map(x=>x.style).filter(Boolean))],st=[...STYLES,...used.filter(x=>!STYLES.includes(x))];if(style&&!st.includes(style))st.push(style);
   const meta=[style||'',(id&&s.sung)?'Chantée '+s.sung+' fois':''].filter(Boolean);
   const langLabel=lang?(LANG[lang]||LANG.other):'Non précisée';
-  const langPill='<div class="btn fsmall fnokar flang-pill"><svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg><span class="flang-txt">Langue : <b>'+esc(langLabel)+'</b></span><svg class="ic flang-chev" aria-hidden="true"><use href="#i-caret-right"></use></svg><select id="f-lang" aria-label="Langue">'+[['','Deviner']].concat(Object.entries(LANG)).map(([k,v])=>'<option value="'+k+'"'+(lang===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div>';
+  const langPill='<div class="btn fsmall fnokar flang-pill"><svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg><span class="flang-txt"><span class="sr flang-pref">Langue : </span><b>'+esc(langLabel)+'</b></span><svg class="ic flang-chev" aria-hidden="true"><use href="#i-caret-right"></use></svg><select id="f-lang" aria-label="Langue">'+[['','Deviner']].concat(Object.entries(LANG)).map(([k,v])=>'<option value="'+k+'"'+(lang===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div>';
   const heart=id?'<button class="fheart'+(fav?' on':'')+'" type="button" data-ffav aria-pressed="'+fav+'" aria-label="Favori"><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg></button>':'';
   let h=(pane?'':'<div class="grab" aria-hidden="true"></div>')
     +'<div class="fhead">'+pic({title:title,art:safeImg(art)},'fpic')+'<div class="fhead-txt"><h2 id="s-title">'+esc(title||'Nouvelle chanson')+'</h2><p class="fartist" id="f-artist">'+esc(artist||'Artiste inconnu')+'</p>'+(meta.length?'<p class="fmeta">'+esc(meta.join(' · '))+'</p>':'')+langPill+'</div>'
@@ -1099,6 +1099,7 @@ async function lookup(id){
   if(dzSafe&&dz.year&&dzStyleOk){ // Deezer sûr avec année et style reconnu : aucun appel iTunes
     const u={...songs[id]};
     if(dz.swap&&s.artist){u.title=s.artist;u.artist=s.title}
+    if(!u.artist&&dz.best)u.artist=dz.best.artist;
     const nowY=new Date().getFullYear(),curY=Number.isInteger(u.year)&&u.year>=1900&&u.year<=nowY?u.year:null;
     const y=curY&&dz.year?Math.min(curY,dz.year):(dz.year||curY);
     if(!u.yearMine&&y&&u.year!==y)u.year=y;
