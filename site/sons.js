@@ -9,9 +9,8 @@
 (function(){
   'use strict';
   const EFFETS=['clac','tic-1','tic-2','ding','bip-1','bip-2','bip-3','bip-4','tada','points','joker','rebond','defi-reussi','defi-rate'];
-  const SANS_BAISSE=new Set(['tic-1','tic-2','bip-1','bip-2','bip-3','bip-4']);
   const KEY_MUSIQUE='karaoke-musique',KEY_SONS='karaoke-son';
-  const VOL_MUSIQUE=0.75,VOL_EFFET=0.8,BAISSE=0.3,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,RETOUR_BAISSE=0.6,ATTENTE_TAMPON=150;
+  const VOL_MUSIQUE=0.75,VOL_EFFET=0.8,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,ATTENTE_TAMPON=150;
   const TEST=!!(window.KARA_TEST&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
   if(TEST)window.KARA_SON_LOG=[];
   function log(nom){if(TEST&&window.KARA_SON_LOG)window.KARA_SON_LOG.push(nom)}
@@ -29,7 +28,6 @@
   let actx=null,webAudio=false,webMusique=false,gainMusique=null,audioInit=false;
   const tampons={},chargement={},echecWeb={},repli={},decalages={};
   let debloque=false,joue=false,niveau=0,rampT=null;
-  let baisseJusqu=0,baisseActive=false,baisseT=null;
 
   function setNiveau(v){
     niveau=v;
@@ -122,26 +120,7 @@
     const d=modele.duration;
     return (isFinite(d)&&d>0)?d:0.3;
   }
-  function programmeBaisse(){
-    if(baisseT){clearTimeout(baisseT);baisseT=null}
-    const attente=Math.max(10,baisseJusqu-performance.now());
-    baisseT=setTimeout(()=>{
-      baisseT=null;
-      if(!joue){baisseActive=false;return}
-      if(baisseJusqu>performance.now()){programmeBaisse();return}
-      baisseActive=false;
-      rampe(VOL_MUSIQUE,RETOUR_BAISSE);
-    },attente);
-  }
-  function baisser(duree){
-    if(!joue)return;
-    const ms=Math.max(60,Math.min(60000,(isFinite(duree)&&duree>0?duree:0.3)*1000));
-    const fin=performance.now()+ms;
-    if(fin>baisseJusqu)baisseJusqu=fin;
-    if(!baisseActive){baisseActive=true;rampe(VOL_MUSIQUE*BAISSE,0.08)}
-    programmeBaisse();
-  }
-  function jouerTampon(nom,vol,duck){
+  function jouerTampon(nom,vol){
     if(!webAudio||!actx||!tampons[nom])return;
     try{
       const src=actx.createBufferSource();
@@ -152,8 +131,6 @@
       reprendreContexte();
       const decalage=decalages[nom]||0;
       src.start(0,decalage);
-      const duree=Math.max(0.05,(tampons[nom].duration||0.3)-decalage);
-      if(duck)baisser(duree);
     }catch(e){}
   }
   function play(nom,options){
@@ -162,9 +139,8 @@
       if(typeof bloque==='function'&&bloque())return;
       log(nom);
       const vol=options&&typeof options.vol==='number'&&isFinite(options.vol)?Math.max(0,Math.min(1,options.vol)):VOL_EFFET;
-      const duck=!(options&&options.duck===false)&&!SANS_BAISSE.has(nom);
       if(webAudio&&actx){
-        if(tampons[nom]&&!echecWeb[nom]){jouerTampon(nom,vol,duck);return}
+        if(tampons[nom]&&!echecWeb[nom]){jouerTampon(nom,vol);return}
         if(!echecWeb[nom]){
           const p=chargement[nom]||chargerTampon(nom);
           let abandonne=false;
@@ -172,23 +148,19 @@
           Promise.resolve(p).then(buf=>{
             clearTimeout(minuteur);
             if(abandonne||!buf||!tampons[nom])return;
-            jouerTampon(nom,vol,duck);
+            jouerTampon(nom,vol);
           }).catch(()=>{});
           return;
         }
-        if(echecWeb[nom]){
-          const duree=jouerRepli(nom,vol);
-          if(duck)baisser(duree);
-        }
+        if(echecWeb[nom])jouerRepli(nom,vol);
         return;
       }
-      const duree=jouerRepli(nom,vol);
-      if(duck)baisser(duree);
+      jouerRepli(nom,vol);
     }catch(e){}
   }
   function demarrerMusique(){
     if(joue||!musique)return;
-    joue=true;baisseActive=false;if(baisseT){clearTimeout(baisseT);baisseT=null}
+    joue=true;
     log('musique:on');
     try{
       reprendreContexte();
@@ -199,7 +171,7 @@
   }
   function arreterMusique(immediat){
     if(!joue)return;
-    joue=false;baisseActive=false;if(baisseT){clearTimeout(baisseT);baisseT=null}
+    joue=false;
     log('musique:off');
     if(immediat){
       if(rampT){clearInterval(rampT);rampT=null}

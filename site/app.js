@@ -617,7 +617,7 @@ function closeSheet(){
 }
 
 function setView(v){
-  stopAudio();
+  stopAudio(false,STOP_SLOW);
   cancelAutoExtract();
   let goAmis=false;
   if(v==='ajouter')v='catalogue';
@@ -784,8 +784,43 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 
 /* recherche iTunes */
 // fondu : le son monte en 1,5 s au début, descend sur les 2,5 dernières secondes, et s'éteint en douceur quand on l'arrête
-function fadeTo(a,v,ms,done){const from=a.volume,t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/Math.max(1,ms));try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
-function stopAudio(quiet){if(!quiet)cancelAutoExtract();clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')});if(!quiet&&window.KARA_SON)KARA_SON.update()}
+function fadeTo(a,v,ms,done){
+  const from=a.volume,t0=performance.now(),dur=Math.max(1,ms);
+  const id=(a.__fade=(a.__fade||0)+1);
+  let raf=null,fallback=null,fini=false;
+  const finish=()=>{
+    if(fini)return;fini=true;
+    if(raf)cancelAnimationFrame(raf);
+    clearTimeout(fallback);
+    try{a.volume=Math.max(0,Math.min(1,v))}catch(e){}
+    if(done)done();
+  };
+  const step=now=>{
+    if(fini||a.__fade!==id)return;
+    const k=Math.min(1,(now-t0)/dur);
+    try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}
+    if(k<1)raf=requestAnimationFrame(step);else finish();
+  };
+  // filet : même page cachée ou rAF ralenti, le fondu se termine et s'arrête (au plus tard ~1,15 s pour 1 s, < 1,5 s)
+  fallback=setTimeout(()=>{if(a.__fade===id)finish()},dur+150);
+  raf=requestAnimationFrame(step);
+}
+const STOP_FAST=350,STOP_SLOW=1000;
+function stopAudio(quiet,fadeMs){
+  if(!quiet)cancelAutoExtract();
+  clearTimeout(gBtTimer);gBtTimer=null;
+  if(audio){
+    const a=audio,ms=fadeMs===undefined?STOP_FAST:Math.max(0,fadeMs);
+    audio=null;a.ontimeupdate=null;
+    if(ms<=0){try{a.pause()}catch(e){}}
+    else fadeTo(a,0,ms,()=>{try{a.pause()}catch(e){}});
+  }
+  playing='';
+  document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')});
+  if(!quiet&&window.KARA_SON)KARA_SON.update();
+}
+// quitter la page / onglet du navigateur / téléphone verrouillé : l'extrait s'éteint en fondu (~1 s) et ne reprend pas
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopAudio(false,STOP_SLOW)});
 function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio(true);const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=()=>stopAudio();if(window.KARA_SON)KARA_SON.update()}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
@@ -5553,7 +5588,7 @@ if(app){
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connecte-toi avec ton e-mail et ton mot de passe.';g.after(n)}
   // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
-  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset();if(window.KARA_SON)KARA_SON.update()});
+  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false){stopAudio(false,STOP_SLOW);partyReset()}if(window.KARA_SON)KARA_SON.update()});
   if(A)A.addListener('backButton',()=>{
     if(tvSaisie&&tvSaisie()){}
     else if(askNo)askNo();

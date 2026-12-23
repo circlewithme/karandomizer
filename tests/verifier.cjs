@@ -608,19 +608,81 @@ test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) 
 });
 
 test("Extrait audio : coupé quand on change d'onglet", async ({ base }) => {
-  const { ctx, page } = await newPhone(base, SEED);
-  await page.evaluate(() => {
-    window.__ap = { play: 0, pause: 0 };
+  const instrumenter = (page) => page.evaluate(() => {
+    window.__ap = { play: 0, pause: 0, audios: [], active: [] };
     const P = HTMLMediaElement.prototype, pause = P.pause;
-    P.play = function () { window.__ap.play++; return Promise.resolve(); };
-    P.pause = function () { window.__ap.pause++; return pause.call(this); };
+    P.play = function () {
+      if (/test-extrait/.test(String(this.src || ""))) {
+        window.__ap.play++;
+        window.__ap.audios.push(this);
+        if (!window.__ap.active.includes(this)) window.__ap.active.push(this);
+      }
+      return Promise.resolve();
+    };
+    P.pause = function () {
+      if (/test-extrait/.test(String(this.src || ""))) {
+        window.__ap.pause++;
+        window.__ap.active = window.__ap.active.filter((x) => x !== this);
+      }
+      return pause.call(this);
+    };
   });
-  await page.click("#spot");
-  await page.waitForSelector("#screen.result");
-  await until(() => page.evaluate(() => window.__ap.play > 0), 6000, "extrait audio lancé au tirage");
-  await tab(page, "catalogue");
-  await until(() => page.evaluate(() => window.__ap.pause > 0), 2500, "extrait audio mis en pause au changement d'onglet");
-  await ctx.close();
+  const etat = (page) => page.evaluate(() => {
+    const a = window.__ap.audios[0];
+    return { play: window.__ap.play, pause: window.__ap.pause, active: window.__ap.active.length, n: window.__ap.audios.length, vol: a ? a.volume : null };
+  });
+  // 1) Changement d'onglet de l'appli pendant l'extrait : fondu ~1 s puis pause, sans reprise au retour
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await instrumenter(page);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await until(async () => { const e = await etat(page); return e.n > 0 && e.vol > 0.25; }, 6000, "extrait audio lancé et volume monté au tirage");
+    const av = await etat(page);
+    await tab(page, "catalogue");
+    const t0 = Date.now();
+    await page.waitForTimeout(400);
+    const mid = await etat(page);
+    check(mid.vol < av.vol - 0.01 && mid.vol > 0 && mid.active === 1, "changement d'onglet : le volume de l'extrait doit décroître progressivement (fondu ~1 s) : " + JSON.stringify([av, mid]));
+    await until(async () => (await etat(page)).active === 0, 1600, "extrait audio mis en pause après ~1 s de fondu");
+    const fin = await etat(page), elapsed = Date.now() - t0;
+    check(elapsed >= 700 && elapsed <= 1600, "l'extrait doit se mettre en pause après un fondu d'environ 1 s : " + elapsed + " ms");
+    check(fin.vol <= 0.02 && fin.pause >= 1, "extrait éteint (volume 0 et pause) après le fondu : " + JSON.stringify(fin));
+    await tab(page, "tirage");
+    await page.waitForTimeout(500);
+    const apres = await etat(page);
+    check(apres.active === 0 && apres.play === av.play && apres.n === av.n, "l'extrait ne doit pas reprendre au retour sur l'onglet : " + JSON.stringify(apres));
+    await ctx.close();
+  }
+  // 2) Page cachée simulée (visibilitychange → hidden) : même fondu ~1 s, pause, aucune reprise au retour
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await instrumenter(page);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await until(async () => { const e = await etat(page); return e.n > 0 && e.vol > 0.25; }, 6000, "extrait audio lancé et volume monté (page cachée)");
+    const av = await etat(page);
+    const t0 = Date.now();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(400);
+    const mid = await etat(page);
+    check(mid.vol < av.vol - 0.01 && mid.vol > 0 && mid.active === 1, "page cachée : le volume de l'extrait doit décroître progressivement : " + JSON.stringify([av, mid]));
+    await until(async () => (await etat(page)).active === 0, 1600, "extrait en pause après ~1 s de fondu page cachée");
+    const fin = await etat(page), elapsed = Date.now() - t0;
+    check(elapsed >= 700 && elapsed <= 1700, "page cachée : pause attendue après ~1 s (au plus tard 1,5 s) : " + elapsed + " ms");
+    check(fin.vol <= 0.02 && fin.pause >= 1, "page cachée : extrait éteint après le fondu : " + JSON.stringify(fin));
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(500);
+    const apres = await etat(page);
+    check(apres.active === 0 && apres.play === av.play, "l'extrait ne doit pas reprendre au retour sur la page : " + JSON.stringify(apres));
+    await ctx.close();
+  }
 });
 
 test("Accueil du Tirage : aucun défilement vertical sur téléphone", async ({ base }) => {
