@@ -5137,6 +5137,66 @@ test("Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécom
   await ctx.close();
 });
 
+test("Mode télé : lecteur, petite image 640×360 agrandie (#18)", async ({ base }) => {
+  const lancer = async (page, ctx) => {
+    await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
+      const v = (id, t, c) => ({ id: { videoId: id }, snippet: { title: t, channelTitle: c } });
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [v("bbbbbbbbbb2", "Chanson (Karaoke Version)", "Sing King")] }) });
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector("#player:not([hidden])");
+    await until(async () => (await page.locator("#player iframe").count()) && /bbbbbbbbbb2/.test(await page.locator("#player iframe").getAttribute("src")), 8000, "vidéo karaoké choisie");
+  };
+  const mesures = (page) => page.evaluate(() => {
+    const box = document.querySelector("#player"), v = box.querySelector(".pl-video"), f = v.querySelector("iframe");
+    if (!f) return null;
+    const fr = f.getBoundingClientRect(), vr = v.getBoundingClientRect(), c = box.querySelector(".pl-cover");
+    const cr = c ? c.getBoundingClientRect() : null;
+    return {
+      lay: box.dataset.lay, ow: f.offsetWidth, oh: f.offsetHeight, scale: v.style.getPropertyValue("--pl-ytscale"), tr: getComputedStyle(f).transform,
+      f: { l: fr.left, t: fr.top, r: fr.right, b: fr.bottom }, v: { l: vr.left, t: vr.top, r: vr.right, b: vr.bottom, w: vr.width, h: vr.height },
+      cover: cr ? { l: cr.left - vr.left, t: cr.top - vr.top, w: cr.width - vr.width, h: cr.height - vr.height } : null,
+    };
+  });
+  // télé 960×540 : iframe 640×360 agrandie, rectangle affiché = .pl-video à ±2 px, décor inchangé
+  const tv = await newPhone(base + "?tv=1", SEED, { ytKey: "cle-test" }, { viewport: { width: 960, height: 540 }, reducedMotion: "no-preference" });
+  await lancer(tv.page, tv.ctx);
+  await until(() => tv.page.evaluate(() => document.querySelector("#player").dataset.lay === "tv"), 3000, "disposition télé");
+  const m = await mesures(tv.page);
+  check(m.lay === "tv" && m.ow === 640 && m.oh === 360, "iframe télé 640×360 attendue : " + JSON.stringify([m.lay, m.ow, m.oh]));
+  check(["l", "r"].every((k) => Math.abs(m.f[k] - m.v[k]) <= 2) && ["t", "b"].every((k) => Math.abs(m.f[k] - m.v[k]) <= 2), "image agrandie doit remplir .pl-video à ±2 px : " + JSON.stringify(m));
+  check(parseFloat(m.scale) > 1 && /^matrix\(/.test(m.tr), "agrandissement de l'iframe attendu : " + JSON.stringify([m.scale, m.tr]));
+  await tv.page.setViewportSize({ width: 1455, height: 875 });
+  await tv.page.waitForTimeout(200);
+  const m2 = await mesures(tv.page);
+  check(m2 && m2.ow === 640 && m2.oh === 360 && Math.abs(parseFloat(m2.scale) - m2.v.w / 640) < 0.001 && ["l", "r", "t", "b"].every((k) => Math.abs(m2.f[k] - m2.v[k]) <= 2), "après redimensionnement, l'iframe reste 640×360 et remplit toujours la vidéo : " + JSON.stringify(m2));
+  // le rideau .pl-cover (frère de l'iframe) reste sur .pl-video, coin YouTube libre (clip-path) intact
+  await tv.page.mouse.click(720, 430);
+  await until(async () => { const c = await tv.page.locator("#player .pl-cover").getAttribute("data-mode"); return c === "play" || c === "go"; }, 6000, "lecture lancée");
+  const m3 = await mesures(tv.page);
+  const clip = await tv.page.evaluate(() => getComputedStyle(document.querySelector("#player .pl-cover")).clipPath);
+  check(m3.cover && ["l", "t", "w", "h"].every((k) => Math.abs(m3.cover[k]) <= 1) && /polygon/.test(clip) && /150px/.test(clip), "le rideau .pl-cover reste sur .pl-video avec son coin YouTube libre : " + JSON.stringify([m3.cover, clip]));
+  await tv.ctx.close();
+  // ordinateur 1280×800 : pas de 640 forcé, l'iframe garde la taille de .pl-video
+  const pc = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 1280, height: 800 } });
+  await lancer(pc.page, pc.ctx);
+  await until(() => pc.page.evaluate(() => document.querySelector("#player").dataset.lay === "pc"), 3000, "disposition ordinateur");
+  const p = await mesures(pc.page);
+  check(p.lay === "pc" && p.scale === "" && p.ow !== 640 && Math.abs(p.ow - Math.round(p.v.w)) <= 2 && Math.abs(p.oh - Math.round(p.v.h)) <= 2, "ordinateur : l'iframe garde la taille de .pl-video (pas de 640 forcé) : " + JSON.stringify([p.lay, p.ow, p.oh, p.v.w, p.v.h, p.scale]));
+  await pc.ctx.close();
+  // téléphone couché 844×390 : idem, pas de 640 forcé
+  const ph = await newPhone(base, SEED, { ytKey: "cle-test" }, { viewport: { width: 844, height: 390 }, reducedMotion: "reduce", hasTouch: true });
+  await lancer(ph.page, ph.ctx);
+  await until(() => ph.page.evaluate(() => document.querySelector("#player").dataset.lay === "phone"), 3000, "disposition téléphone");
+  const q = await mesures(ph.page);
+  check(q.lay === "phone" && q.scale === "" && q.ow !== 640 && Math.abs(q.ow - Math.round(q.v.w)) <= 2 && Math.abs(q.oh - Math.round(q.v.h)) <= 2, "téléphone : l'iframe garde la taille de .pl-video (pas de 640 forcé) : " + JSON.stringify([q.lay, q.ow, q.oh, q.v.w, q.v.h, q.scale]));
+  await ph.ctx.close();
+});
+
 test("Mode télé : lecteur à 1812×895 — cadre entier, barre à chaque touche, aucun élément parasite", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytKey: "cle-test" }, { viewport: { width: 1812, height: 895 }, reducedMotion: "no-preference" });
   await ctx.route("https://www.googleapis.com/youtube/**", (route) => {
@@ -6978,6 +7038,7 @@ const SHARD_GROUPES = {
   2: [
     "Disco : icônes seules à l'endroit, dans leur quartier, couleurs alternées",
     "Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécommande",
+    "Mode télé : lecteur, petite image 640×360 agrandie (#18)",
     "Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et mouvement réduit",
     "Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, comptage aux deux tiers, rideau Bravo",
     "Profil : Options développeur cachées (7 appuis sur Version), aperçu et masquer",
