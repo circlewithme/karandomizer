@@ -4122,7 +4122,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.click("#screen");
   await page.waitForSelector("#screen.result", { timeout: 3000 });
   check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
-  // sans appui : l'animation dure en entier (roue 9 s + gagnant 1,7 s, puis 22 images ~7,7 s et gagnant ~1,3 s)
+  // sans appui : l'animation dure en entier (roue 6,5 s + gagnant 1,7 s, puis 20 titres sur 6,5 s et gagnant ~1,3 s)
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; p.seen = []; p.done = []; p.round = []; localStorage.setItem("karaoke-party", JSON.stringify(p));
     // trois chansons par ambiance pour que le défilement des titres ait bien lieu (≥ 3 chansons)
@@ -4148,7 +4148,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   check(/Et ce sera…/.test(await page.locator("#screen .drum.winner .lab").innerText()), "libellé « Et ce sera… » attendu sur le gagnant");
   await page.waitForSelector("#screen.result", { timeout: 12000 });
   const duree = Date.now() - t3;
-  check(duree >= 14000 && duree < 32000, "durées de l'animation ralentie attendues (" + duree + " ms)");
+  check(duree >= 12000 && duree < 30000, "durées de l'animation ralentie attendues (" + duree + " ms)");
   const amp = await page.locator("#screen .bulbs .bulb").first().evaluate((e) => ({ nom: getComputedStyle(e).animationName, duree: getComputedStyle(e).animationDuration }));
   check(amp.nom === "bulbBlink" && amp.duree === "1.2s", "les ampoules de la pochette devraient clignoter en 1,2 s : " + JSON.stringify(amp));
   await ctx.close();

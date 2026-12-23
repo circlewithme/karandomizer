@@ -294,24 +294,27 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (9 s : élan 0-1 s, accélération 1-3 s, pointe 3-6 s, ralentissement 6-9 s, ralentie en #108)
+// Rythme commun roue + défilé (#108) : recul pour l'élan, départ très rapide, pointe, long ralentissement qui traîne
+const SPIN_PH=[[0.5,0,-0.12,'back'],[1,-0.12,1,'smooth'],[1,1,1,'lin'],[4,1,0,'tail']];
+const SPIN_T=SPIN_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
+function spinVel(t){let s=0;for(const [d,a,b,k] of SPIN_PH){if(t<=s+d){const u=(t-s)/d;
+  if(k==='tail')return a*Math.pow(1-u,2.6);
+  const f=k==='back'?Math.sin(u*Math.PI/2):k==='smooth'?u*u*(3-2*u):u;
+  return a+(b-a)*f}s+=d}return 0}
+// tables de position cumulée (0 → total), avec recul (roue) ou sans recul (défilé : vitesse ≥ 0)
+function spinTable(clamp){const N=600,pos=[0];let acc=0;for(let i=1;i<=N;i++){const t=SPIN_T*(i-.5)/N;let v=spinVel(t);if(clamp&&v<0)v=0;acc+=v*SPIN_T/N;pos.push(acc)}return pos}
+const SPIN_POS=spinTable(false),SPIN_POS_FWD=spinTable(true);
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (6,5 s : recul, accélération rapide, pointe, longue descente ; ralentie en #108)
 function spinOn(sc,sec,i,title){
-  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=9000,SPIN_DIST=5.95;
+  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=SPIN_T*1000;
   return new Promise(res=>{
     const STEP=360/sec.length,base=(360-i*STEP)%360;
-    // Pointe visée : 2 tours par seconde (720°/s). Le nombre de tours est calculé pour s'en approcher au plus près (entre ~1,9 et ~2,1 tours/s).
-    const SPIN_PEAK=720;
-    const turns=Math.max(1,Math.round((SPIN_DIST*SPIN_PEAK-base)/360));
+    // Pointe visée : 3 tours par seconde. Le nombre de tours suit la distance du rythme commun (SPIN_POS), angle gagnant compris.
+    const tot=SPIN_POS[SPIN_POS.length-1];
+    const turns=Math.max(2,Math.round(3*tot));
     const target=360*turns+base;
-    // Vitesse de pointe V = target/5.95 (degrés/s) : 0,15 V (élan 1 s, jusqu'à 0,3 V) + 1,3 V (1 à 3 s, de 0,3 V à V) + 3 V (pointe 3 s) + 1,5 V (ralentissement 3 s, de V à 0) = 5,95 V.
-    const V=target/SPIN_DIST;
-    const spinFrames=(a,s)=>[
-      {offset:0,transform:'rotate('+(a+s*0)+'deg)',easing:'cubic-bezier(.333,0,.667,.333)'}, // 0-1 s : élan doux jusqu'à 0,3 V
-      {offset:1/9,transform:'rotate('+(a+s*0.15*V)+'deg)',easing:'cubic-bezier(.333,.154,.667,.487)'}, // 1-3 s : accélération régulière jusqu'à la pointe V
-      {offset:3/9,transform:'rotate('+(a+s*1.45*V)+'deg)',easing:'linear'}, // 3-6 s : pointe V constante
-      {offset:6/9,transform:'rotate('+(a+s*4.45*V)+'deg)',easing:'cubic-bezier(.333,.667,.667,1)'}, // 6-9 s : ralentissement régulier jusqu'à 0
-      {offset:1,transform:'rotate('+(a+s*target)+'deg)'}
-    ];
+    // 61 images clés échantillonnées sur la position cumulée (easing linéaire entre elles).
+    const spinFrames=(a,s)=>Array.from({length:61},(_,j)=>({offset:j/60,transform:'rotate('+(a+s*(j===60?target:SPIN_POS[Math.round(j/60*600)]/tot*target))+'deg)'}));
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
@@ -339,16 +342,16 @@ function spinOn(sc,sec,i,title){
       if(singer)avAnimate(singer,'sing');
       animWait(person?3000:1700).then(()=>{avStop(singer);res()});
     };
-    // Web Animations : la roue tourne vraiment 9 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 14 s
-    safety=setTimeout(()=>finish(false),14000);
+    // Web Animations : la roue tourne vraiment 6,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 12 s
+    safety=setTimeout(()=>finish(false),12000);
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
       if(!w.animate){
         // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
         const ease=SPIN_EASE;
-        w.style.transition='transform 9s '+ease;
-        faces.forEach(face=>{face.style.transition='transform 9s '+ease});
+        w.style.transition='transform 6.5s '+ease;
+        faces.forEach(face=>{face.style.transition='transform 6.5s '+ease});
         w.getBoundingClientRect();
         w.style.transform='rotate('+target+'deg)';
         faces.forEach((face,j)=>{face.style.transform='rotate('+(-(j*STEP+target))+'deg)'});
@@ -356,11 +359,11 @@ function spinOn(sc,sec,i,title){
         w.addEventListener('transitionend',onEnd);
         return;
       }
-      anim=w.animate(spinFrames(0,1),{duration:SPIN_MS,fill:'forwards'});
+      anim=w.animate(spinFrames(0,1),{duration:SPIN_MS,easing:'linear',fill:'forwards'});
       // Les libellés restent toujours à l'endroit : contre-rotation exacte, mêmes images clés et même durée que la roue (fin : rotate(-(a+target))).
       faces.forEach((face,j)=>{
         const a=j*STEP;
-        fAnims.push(face.animate(spinFrames(-a,-1),{duration:SPIN_MS,fill:'forwards'}));
+        fAnims.push(face.animate(spinFrames(-a,-1),{duration:SPIN_MS,easing:'linear',fill:'forwards'}));
       });
       anim.finished.then(()=>finish(false),()=>{});
     });
@@ -2837,30 +2840,50 @@ async function partyDraw(pid,sameSinger){
     }
     party.seen=[...(party.seen||[]),pick.key].slice(-3000);
     if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!(mkey(pick) in DZ_MOODS))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
-    // 3. les titres défilent, ralentissent, puis « Et ce sera… » (22 images, comme avant la refonte)
+    // 3. les titres défilent au même rythme que la roue, puis « Et ce sera… » (#108 : 20 changements de titre sur 6,5 s)
     try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
     if(!reduce&&fresh.length>=3){
       const who=many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'';
       await new Promise(res=>{
-        const STEPS=22;let step=0,prev=null,timer=null,raf=null,safety=null,done=false;
-        const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(safety);if(raf)cancelAnimationFrame(raf);res()};
-        safety=setTimeout(finish,15000); // filet de sécurité (onglet masqué)
-        const frame=()=>{
-          if(skipAnim)return finish();
-          const last=step===STEPS;let r=s;
-          if(!last){do{r=fresh[Math.floor(Math.random()*fresh.length)]}while(fresh.length>2&&(r===prev||r===s))}
-          prev=r;
-          const inner='<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+(last?'Et ce sera…':step>STEPS-6?'Ça ralentit…':'Tirage…')+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div><p class="anim-hint">'+animHint()+'</p>';
-          if(step===0)phaseSwap(sc,'screen anim shuffle','<div class="phase-content">'+inner+'</div>');
+        const NT=20;let shown=0,curR=null,prev=null,ralentit=false,won=false,first=true,raf=null,safety=null,done=false;
+        const finish=()=>{if(done)return;done=true;clearTimeout(safety);if(raf)cancelAnimationFrame(raf);res()};
+        safety=setTimeout(finish,12000); // filet de sécurité (onglet masqué)
+        const draw=inner=>{
+          if(first){phaseSwap(sc,'screen anim shuffle','<div class="phase-content">'+inner+'</div>');first=false}
           else{
             const pc=[...sc.children].find(x=>x.classList.contains('phase-content'));
-            if(pc)pc.innerHTML=inner;else sc.innerHTML='<div class="phase-content">'+inner+'</div>'
+            if(pc)pc.innerHTML=inner;else sc.innerHTML='<div class="phase-content">'+inner+'</div>';
           }
-          if(last){sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(1300).then(finish);return}
-          const t=step/STEPS;step++;timer=setTimeout(frame,180+Math.round(Math.pow(t,2.4)*620));
         };
-        const watch=()=>{if(skipAnim)return finish();raf=requestAnimationFrame(watch)};watch();
-        frame();
+        const frameHTML=(r,lab,last)=>'<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+lab+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div><p class="anim-hint">'+animHint()+'</p>';
+        const t0=performance.now();
+        const tick=()=>{
+          if(done)return;
+          if(skipAnim)return finish();
+          const t=(performance.now()-t0)/1000;
+          if(t>=SPIN_T){
+            if(!won){
+              won=true;
+              draw(frameHTML(s,'Et ce sera…',true));
+              sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}
+              animWait(1300).then(finish);
+            }
+            return;
+          }
+          const idx=Math.floor(SPIN_POS_FWD[Math.min(600,Math.round(t/SPIN_T*600))]/SPIN_POS_FWD[600]*NT);
+          const ral=t>=2.5;
+          if(!curR||idx>shown||ral!==ralentit){
+            if(!curR||idx>shown){
+              let r=s;
+              do{r=fresh[Math.floor(Math.random()*fresh.length)]}while(fresh.length>2&&(r===prev||r===s));
+              prev=r;curR=r;shown=idx;
+            }
+            ralentit=ral;
+            draw(frameHTML(curR,ral?'Ça ralentit…':'Tirage…',false));
+          }
+          raf=requestAnimationFrame(tick);
+        };
+        tick();
       });
     }
     party.cur=pick;partySave();justDrawn=!reduce&&!skipAnim;
