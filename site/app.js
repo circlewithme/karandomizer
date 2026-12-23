@@ -2901,15 +2901,16 @@ async function partyDraw(pid,sameSinger){
           const idx=Math.min(NT-1,Math.floor(DRUM_POS[Math.min(600,Math.round(t/DRUM_T*600))]/DRUM_POS[600]*NT));
           const ral=t>=2.5;
           const newTitle=!curR||idx>shown;
-          if(newTitle||ral!==ralentit){
-            if(newTitle){
-              let r=s;
-              do{r=fresh[Math.floor(Math.random()*fresh.length)]}while(fresh.length>2&&(r===prev||r===s));
-              prev=r;curR=r;shown=idx;
-            }
-            ralentit=ral;
+          if(newTitle){
+            let r=s;
+            do{r=fresh[Math.floor(Math.random()*fresh.length)]}while(fresh.length>2&&(r===prev||r===s));
+            prev=r;curR=r;shown=idx;ralentit=ral;
             draw(frameHTML(curR,ral?'Ça ralentit…':'Tirage…',false));
-            if(newTitle){const gap=now-lastChange;lastChange=now;speedText(gap)}
+            const gap=now-lastChange;lastChange=now;speedText(gap);
+          }else if(ral!==ralentit){
+            // Seul le libellé change : pas de reconstruction du HTML (évite un saut d'affichage à 2,5 s).
+            ralentit=ral;
+            const lab=sc.querySelector('.drum .lab');if(lab)lab.textContent=ral?'Ça ralentit…':'Tirage…';
           }
           raf=requestAnimationFrame(tick);
         };
