@@ -2782,7 +2782,6 @@ function musicCtx(){
   if(playing||audio)return false;
   if($('#gpodium'))return false;
   if(gainEl)return false;
-  if(partyBusy)return false;
   if(party&&party.cur)return false;
   if(document.querySelector('.ask.gov, .anno-stage'))return false;
   return true;
@@ -2854,7 +2853,7 @@ async function partyDraw(pid,sameSinger){
   const p=pid?party.people.find(x=>x.id===pid):sameSinger&&party.cur?party.people.find(x=>x.id===party.cur.p):many?nextSinger():party.people[0];if(!p)return;
   partyBusy=true;sc.setAttribute('aria-busy','true');updateChrome();
   let tadaFinal=false;
-  if(window.KARA_SON){KARA_SON.play('clac');KARA_SON.update()}
+  if(window.KARA_SON)KARA_SON.play('clac');
   try{
     // 1. la roue choisit qui chante (à plusieurs)
     if(many&&!pid&&!sameSinger&&!reduce)await spinOn(sc,wheelPeople(party.people),party.people.indexOf(p),'Qui chante&#8239;?');

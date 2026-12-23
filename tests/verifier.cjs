@@ -6868,15 +6868,24 @@ test("Son : bruitages du tirage", async ({ base }) => {
 });
 
 test("Son : musique", async ({ base }) => {
-  const { ctx, page } = await newPhone(base, SEED);
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
   const lireLog = () => page.evaluate(() => window.KARA_SON_LOG || []);
   // premier geste sur l'accueil : la musique démarre
   await page.mouse.click(8, 200);
   await until(async () => (await lireLog()).includes("musique:on"), 3000, "musique:on après le premier clic sur l'accueil");
-  // tirage : la musique s'arrête
+  // tirage : la musique continue pendant l'animation (roue, défilement), elle ne s'arrête qu'au résultat
   await page.click("#spot");
-  await page.waitForSelector("#screen.result");
-  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:on"); return i >= 0 && l.slice(i + 1).includes("musique:off"); }, 3000, "musique:off au tirage");
+  await page.waitForTimeout(350);
+  const pendant = await lireLog();
+  check(!pendant.slice(pendant.lastIndexOf("musique:on") + 1).includes("musique:off"), "la musique ne doit pas s'arrêter pendant l'animation du tirage : " + JSON.stringify(pendant));
+  check((await page.locator("#screen.result").count()) === 0, "le résultat ne doit pas encore être affiché pendant l'animation");
+  await page.waitForSelector("#screen.result", { timeout: 30000 });
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:on"); return i >= 0 && l.slice(i + 1).includes("musique:off"); }, 3000, "musique:off à l'affichage du résultat");
+  {
+    const l = await lireLog();
+    const on = l.lastIndexOf("musique:on"), off = l.lastIndexOf("musique:off"), clac = l.lastIndexOf("clac");
+    check(clac > on && off > clac, "musique:off doit venir après le clac du tirage (au résultat), pas au clac : " + JSON.stringify(l));
+  }
   // retour à l'accueil du Tirage : la musique reprend
   await page.click("#t-tirage");
   await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:off"); return i >= 0 && l.slice(i + 1).includes("musique:on"); }, 4000, "musique:on au retour à l'accueil");

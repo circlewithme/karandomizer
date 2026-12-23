@@ -9,6 +9,7 @@
 (function(){
   'use strict';
   const EFFETS=['clac','tic-1','tic-2','ding','bip-1','bip-2','bip-3','bip-4','tada','points','joker','rebond','defi-reussi','defi-rate'];
+  const SANS_BAISSE=new Set(['tic-1','tic-2','bip-1','bip-2','bip-3','bip-4']);
   const KEY_MUSIQUE='karaoke-musique',KEY_SONS='karaoke-son';
   const VOL_MUSIQUE=0.75,VOL_EFFET=0.8,BAISSE=0.3,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,RETOUR_BAISSE=0.6,ATTENTE_TAMPON=150;
   const TEST=!!(window.KARA_TEST&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
@@ -140,7 +141,7 @@
     if(!baisseActive){baisseActive=true;rampe(VOL_MUSIQUE*BAISSE,0.08)}
     programmeBaisse();
   }
-  function jouerTampon(nom,vol){
+  function jouerTampon(nom,vol,duck){
     if(!webAudio||!actx||!tampons[nom])return;
     try{
       const src=actx.createBufferSource();
@@ -152,7 +153,7 @@
       const decalage=decalages[nom]||0;
       src.start(0,decalage);
       const duree=Math.max(0.05,(tampons[nom].duration||0.3)-decalage);
-      baisser(duree);
+      if(duck)baisser(duree);
     }catch(e){}
   }
   function play(nom,options){
@@ -161,8 +162,9 @@
       if(typeof bloque==='function'&&bloque())return;
       log(nom);
       const vol=options&&typeof options.vol==='number'&&isFinite(options.vol)?Math.max(0,Math.min(1,options.vol)):VOL_EFFET;
+      const duck=!(options&&options.duck===false)&&!SANS_BAISSE.has(nom);
       if(webAudio&&actx){
-        if(tampons[nom]&&!echecWeb[nom]){jouerTampon(nom,vol);return}
+        if(tampons[nom]&&!echecWeb[nom]){jouerTampon(nom,vol,duck);return}
         if(!echecWeb[nom]){
           const p=chargement[nom]||chargerTampon(nom);
           let abandonne=false;
@@ -170,18 +172,18 @@
           Promise.resolve(p).then(buf=>{
             clearTimeout(minuteur);
             if(abandonne||!buf||!tampons[nom])return;
-            jouerTampon(nom,vol);
+            jouerTampon(nom,vol,duck);
           }).catch(()=>{});
           return;
         }
         if(echecWeb[nom]){
           const duree=jouerRepli(nom,vol);
-          baisser(duree);
+          if(duck)baisser(duree);
         }
         return;
       }
       const duree=jouerRepli(nom,vol);
-      baisser(duree);
+      if(duck)baisser(duree);
     }catch(e){}
   }
   function demarrerMusique(){
