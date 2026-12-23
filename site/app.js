@@ -9,7 +9,7 @@ const tvUi=()=>document.documentElement.classList.contains('tv');
 const pcTwo=()=>!tvUi()&&matchMedia('(min-width:1024px) and (pointer:fine)').matches;
 function syncPcClass(){document.documentElement.classList.toggle('pc2',pcTwo())}
 syncPcClass();
-addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()});
+addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize();if(typeof placeSndbar==='function')placeSndbar()});
 try{matchMedia('(min-width:1024px) and (pointer:fine)').addEventListener('change',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()})}catch(e){}
 /* change le contenu de l'écran du tirage (les transitions CSS font apparaître le nouveau contenu en fondu) */
 function phaseSwap(sc,cls,html){sc.className=cls;sc.innerHTML=html}
@@ -320,6 +320,7 @@ function spinOn(sc,sec,i,title){
       const person=sec[i]&&sec[i].person;
       if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin'+(person?' wwin-person':'')+'">'+sec[i].win+'</div>');
       try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
+      if(!skipped&&!prefersReduced()&&window.KARA_SON)KARA_SON.play('ding');
       if(skipped)return res();
       const singer=person&&box.querySelector('.wwin .av');
       if(singer)avAnimate(singer,'sing');
@@ -327,7 +328,33 @@ function spinOn(sc,sec,i,title){
     };
     // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 9 s
     safety=setTimeout(()=>finish(false),9000);
-    const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
+    let lastAng=0,cumAng=0,lastTick=0,flip=0;
+    const readAngle=()=>{
+      try{
+        const tr=getComputedStyle(w).transform;
+        if(!tr||tr==='none')return null;
+        let a=NaN,b=NaN,m=/^matrix\(([^)]+)\)/.exec(tr);
+        if(m){const p=m[1].split(',');a=parseFloat(p[0]);b=parseFloat(p[1])}
+        else{m=/^matrix3d\(([^)]+)\)/.exec(tr);if(!m)return null;const p=m[1].split(',');a=parseFloat(p[0]);b=parseFloat(p[1])}
+        if(!isFinite(a)||!isFinite(b))return null;
+        return Math.atan2(b,a)*180/Math.PI;
+      }catch(e){return null}
+    };
+    const watch=()=>{
+      if(done)return;
+      if(skipAnim)return finish(true);
+      if(!prefersReduced()){
+        const ang=readAngle();
+        if(ang!==null){
+          let d=ang-lastAng;if(d>180)d-=360;else if(d<-180)d+=360;
+          cumAng+=d;lastAng=ang;
+          const st=Math.floor(cumAng/STEP);
+          if(st>lastTick){lastTick=st;flip++;if(window.KARA_SON)KARA_SON.play(flip%2?'tic-1':'tic-2')}
+        }
+      }
+      raf=requestAnimationFrame(watch);
+    };
+    watch();
     requestAnimationFrame(()=>{
       if(done)return;
       if(!w.animate){
@@ -591,6 +618,7 @@ function closeSheet(){
 
 function setView(v){
   stopAudio();
+  cancelAutoExtract();
   let goAmis=false;
   if(v==='ajouter')v='catalogue';
   if(v==='amis'){profState.sec='amis';profState.pcSec='amis';v='reglages';goAmis=true}
@@ -604,6 +632,7 @@ function setView(v){
   if(goAmis&&pcTwo()&&!tvUi())openProfSection('amis');else scrollTo(0,0);
   if(tvFocus)tvFocus();
   if(tvUi()&&v==='catalogue'){const b=$('#empty-state:not([hidden]) .btn.main')||$('#list .card');if(b)try{b.focus({preventScroll:true})}catch(e){}}
+  if(window.KARA_SON)KARA_SON.update();
 }
 function renderPaneEmpty(){
   const pane=$('#pane-fiche');if(!pane)return;
@@ -756,8 +785,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 /* recherche iTunes */
 // fondu : le son monte en 1,5 s au début, descend sur les 2,5 dernières secondes, et s'éteint en douceur quand on l'arrête
 function fadeTo(a,v,ms,done){const from=a.volume,t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/Math.max(1,ms));try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
-function stopAudio(){clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
-function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio();const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=stopAudio}
+function stopAudio(quiet){clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')});if(!quiet&&window.KARA_SON)KARA_SON.update()}
+function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio(true);const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=()=>stopAudio();if(window.KARA_SON)KARA_SON.update()}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
 function bulbsRing(W,H,d,base){
@@ -2168,7 +2197,7 @@ try{party=JSON.parse(localStorage.getItem('karaoke-party')||'null')}catch(e){}
 if(!party||!Array.isArray(party.people))party=null;
 function partySave(){try{if(party)localStorage.setItem('karaoke-party',JSON.stringify(party));else localStorage.removeItem('karaoke-party')}catch(e){}}
 // remet le tirage et les personnes à zéro (invités retirés, tours, chansons déjà tirées)
-function doPartyReset(){stopAudio();pendingGain=null;closeGameOverlays();sheetReturn='';party=null;partySave();closePlayer();closeNoVideo();closeSheet();renderParty();showScreen()}
+function doPartyReset(){cancelAutoExtract();stopAudio();pendingGain=null;closeGameOverlays();sheetReturn='';party=null;partySave();closePlayer();closeNoVideo();closeSheet();renderParty();showScreen();if(window.KARA_SON)KARA_SON.update()}
 function partyReset(){if(partyBusy){skipAnim=true;resetPending=true;return}doPartyReset()}
 // petite fenêtre « Oui / Non » (à la place de l'ancien double appui « Confirmer »)
 let askNo=null;
@@ -2661,6 +2690,7 @@ function gameRewardSong(){
 // réponse des participants au défi d'une chanson comptée : « Réussi » = +20 points et un joker par personne créditée
 // (plafond 3 en main), « Raté » = rien de plus (chant et découverte gardés)
 function gameDefiResolve(rows,ok){
+  if(window.KARA_SON)KARA_SON.play(ok?'defi-reussi':'defi-rate');
   for(const row of rows||[]){
     if(!row||!row.defiPending)continue;
     delete row.defiPending;
@@ -2746,7 +2776,26 @@ function resultPill(p,many){
   const mine=p.kind==='me'&&!(profile&&profile.pseudo);
   return '<span class="tagpill has-av">'+avatarHTML(personOf(p),'av32')+(mine?'À toi de chanter&#8239;!':'C\'est à toi, '+esc(whoName(p))+'&#8239;!')+'</span>';
 }
-function updateHomeBar(){const b=$('#home-bar');if(b)b.hidden=!!(partyBusy||(party&&party.cur))}
+function musicCtx(){
+  if(!$('#player').hidden)return false;
+  if(playing||audio)return false;
+  if($('#gpodium'))return false;
+  if(gainEl)return false;
+  if(partyBusy)return false;
+  if(party&&party.cur)return false;
+  if(document.querySelector('.ask.gov, .anno-stage'))return false;
+  return true;
+}
+function placeSndbar(){
+  const bar=$('#sndbar'),nav=document.querySelector('nav.tabs'),ti=$('#tirage'),main=document.querySelector('main');
+  if(!bar||!nav||!ti||!main)return;
+  if(tvUi()||innerWidth>=761){bar.style.bottom='';bar.style.removeProperty('--snd-bottom');ti.style.removeProperty('--snd-reserve');return}
+  const nr=nav.getBoundingClientRect(),bottom=Math.max(0,innerHeight-nr.top)+16;
+  bar.style.bottom=bottom+'px';
+  const mp=parseFloat(getComputedStyle(main).paddingBottom)||0;
+  ti.style.setProperty('--snd-reserve',Math.max(0,bottom+48+8-mp)+'px');
+}
+function updateHomeBar(){const b=$('#home-bar'),h=!!(partyBusy||(party&&party.cur));if(b)b.hidden=h;const s=$('#sndbar');if(s)s.hidden=h;placeSndbar()}
 function updateChrome(){updateHomeBar();renderRank()}
 /* mini-classement de l'accueil : seulement quand le moteur de jeu a créé party.game.scores */
 function tourPillHTML(){
@@ -2778,14 +2827,16 @@ function renderSetSummary(){
   const ml=gameOn()?modeLabel(party.game.mode):'';
   el.innerHTML=avs+src+mood+(ml?'<span class="pipmode">'+esc(ml)+'</span>':'')+'<svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
 }
-let autoPv=null;
+let autoPv=null,autoPvT=null;
+function cancelAutoExtract(){if(autoPvT){clearTimeout(autoPvT);autoPvT=null}}
 async function partyDraw(pid,sameSinger){
-  if(partyBusy)return;partyEnsure();stopAudio();skipAnim=false;
+  if(partyBusy)return;cancelAutoExtract();partyEnsure();stopAudio();skipAnim=false;
   // soirée déjà terminée (tours changés ou participant retiré après un tour fini) : jamais de tour en trop
   if(!sameSinger&&soireeFinie()){endSoiree();return}
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,many=party.people.length>1;
   const p=pid?party.people.find(x=>x.id===pid):sameSinger&&party.cur?party.people.find(x=>x.id===party.cur.p):many?nextSinger():party.people[0];if(!p)return;
   partyBusy=true;sc.setAttribute('aria-busy','true');updateChrome();
+  if(window.KARA_SON){KARA_SON.play('clac');KARA_SON.update()}
   try{
     // 1. la roue choisit qui chante (à plusieurs)
     if(many&&!pid&&!sameSinger&&!reduce)await spinOn(sc,wheelPeople(party.people),party.people.indexOf(p),'Qui chante&#8239;?');
@@ -2843,6 +2894,7 @@ async function partyDraw(pid,sameSinger){
             if(pc)pc.innerHTML=inner;else sc.innerHTML='<div class="phase-content">'+inner+'</div>'
           }
           if(last){sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(1300).then(finish);return}
+          if(window.KARA_SON)KARA_SON.play('bip-'+(1+step%4));
           const t=step/STEPS;step++;timer=setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
         };
         const watch=()=>{if(skipAnim)return finish();raf=requestAnimationFrame(watch)};watch();
@@ -2857,7 +2909,11 @@ async function partyDraw(pid,sameSinger){
     partyBusy=false;sc.removeAttribute('aria-busy');
     if(resetPending){resetPending=false;autoPv=null;doPartyReset();return}
     showScreen();renderParty();
-    if(autoPv){const a=autoPv;autoPv=null;autoExtract(a.title,a.artist)}
+    const curFin=party&&party.cur;
+    const tada=!!(curFin&&!curFin.none&&!skipAnim&&!reduce&&!rebondWaiting(curFin));
+    if(tada&&window.KARA_SON)KARA_SON.play('tada');
+    if(autoPv){const a=autoPv;autoPv=null;if(tada)autoPvT=setTimeout(()=>{autoPvT=null;autoExtract(a.title,a.artist)},1200);else autoExtract(a.title,a.artist)}
+    if(window.KARA_SON)KARA_SON.update();
     const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   }
 }
@@ -2875,6 +2931,7 @@ function partyDone(){
   if(gain&&gain.some(r=>r&&r.defiPending))party.defiPending={rows:defiSaveRows(gain)};
   party.cur=null;partySave();showScreen();renderParty();
   if(gain&&gain.length)pendingGain=gain;
+  if(window.KARA_SON)KARA_SON.update();
 }
 /* confettis statiques des écrans de fête (#33) : posés en haut et en bas, jamais sur le texte (aucune animation) */
 const PARTY_CONFETTI='<span class="confetti c-a" style="left:3%;top:5%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:9%;width:12px;height:12px"></span><span class="confetti c-c" style="left:17%;top:4%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:24%;top:7%;width:10px;height:10px"></span><span class="confetti c-a round" style="left:66%;top:4%;width:12px;height:12px"></span><span class="confetti c-d" style="left:73%;top:8%;width:16px;height:8px;transform:rotate(22deg)"></span><span class="confetti c-b round" style="left:80%;top:4%;width:12px;height:12px"></span><span class="confetti c-a" style="left:88%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:95%;top:14%;width:12px;height:12px"></span><span class="confetti c-a" style="left:4%;top:84%;width:12px;height:12px;transform:rotate(-18deg)"></span><span class="confetti c-c round" style="left:10%;top:88%;width:10px;height:10px"></span><span class="confetti c-d" style="left:16%;top:91%;width:16px;height:8px;transform:rotate(16deg)"></span><span class="confetti c-a round" style="left:71%;top:88%;width:12px;height:12px"></span><span class="confetti c-b" style="left:78%;top:91%;width:12px;height:16px;transform:rotate(-28deg)"></span><span class="confetti c-c round" style="left:86%;top:86%;width:10px;height:10px"></span><span class="confetti c-d round" style="left:93%;top:91%;width:12px;height:12px"></span>';
@@ -2891,6 +2948,7 @@ function showGain(list){
   gainRows=list.slice();gainIdx=0;
   const d=document.createElement('div');d.id='ggain';d.className='ask gpts';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
   document.body.appendChild(d);gainEl=d;
+  if(window.KARA_SON)KARA_SON.update();
   d.addEventListener('click',()=>nextGain());
   gainAsk=()=>nextGain();askNo=gainAsk;
   document.addEventListener('keydown',gainKey,true);
@@ -2906,6 +2964,10 @@ function renderGain(){
   avStop(gainEl.querySelector('.av96'));
   gainEl.innerHTML=gainEntryHTML(row);
   avAnimate(gainEl.querySelector('.av96'),'sing');
+  if(window.KARA_SON){
+    KARA_SON.play('points');
+    if(row.joker)setTimeout(()=>{if(gainEl)KARA_SON.play('joker')},400);
+  }
   clearTimeout(gainTimer);gainTimer=setTimeout(nextGain,4000);
   if(tvUi())try{gainEl.focus({preventScroll:true})}catch(e){}
 }
@@ -2921,6 +2983,7 @@ function closeGain(){
   if(gainEl){avStop(gainEl.querySelector('.av96'));gainEl.remove();gainEl=null;}
   if(askNo===gainAsk)askNo=null;
   gainAsk=null;
+  if(window.KARA_SON)KARA_SON.update();
 }
 function partyScreen(sc){
   partyEnsure();
@@ -2952,6 +3015,7 @@ function partyScreen(sc){
   // rebondissement pas encore réglé : annonce plein écran (#33) à la place du résultat
   if(game&&c.rebond&&rebondWaiting(c)){
     setScreen(sc,'screen ganno-screen','<div class="anno-stage">'+rebondAnnoHTML(c,p)+'</div>');
+    if(window.KARA_SON&&!c.rebondSnd){c.rebondSnd=true;partySave();KARA_SON.play('rebond')}
     if(tvUi()){const f=sc.querySelector('[data-gbwinner], [data-gcadeau], [data-groue], [data-gack]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
     justDrawn=false;return;
   }
@@ -3100,6 +3164,7 @@ async function useJokerForCurrent(p,type){
   const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
   if(type==='autre'){
     if(!gameUseJoker(p.id,'autre'))return;
+    if(window.KARA_SON)KARA_SON.play('joker');
     partySave();skipAnim=false;await partyDraw(p.id,true);return;
   }
   if(type==='choix'){openChoix(p);return}
@@ -3120,11 +3185,13 @@ async function useJokerForCurrent(p,type){
     if(j===null||j===undefined||j==='cancel')return;
     if(!party.cur||party.cur!==cur||!party.people.some(x=>x.id===j))return;
     if(!gameUseJoker(p.id,'ami'))return;
+    if(window.KARA_SON)KARA_SON.play('joker');
     cur.duo=j;partySave();showScreen();renderParty();return;
   }
   if(type==='bouclier'){
     if(!cur.defi){showToast('Le bouclier sert quand un défi tombe.');return}
     if(!gameUseJoker(p.id,'bouclier'))return;
+    if(window.KARA_SON)KARA_SON.play('joker');
     delete cur.defi;partySave();showScreen();renderParty();
   }
 }
@@ -3152,6 +3219,7 @@ async function openChoix(p){
   const k=+v;if(!out[k])return;
   if(!party.cur||party.cur!==cur)return;
   if(!gameUseJoker(p.id,'choix'))return;
+  if(window.KARA_SON)KARA_SON.play('joker');
   const s=out[k],pick=makePick(p,s);
   // la nouvelle chanson garde le défi et le rebondissement de la chanson remplacée (pas de bouclier gratuit)
   if(cur.special)pick.special=cur.special;
@@ -3309,7 +3377,7 @@ async function startDrawVideo(){
       +(hasShield?'<button class="btn" type="button" data-gv="shield">'+ic('shield')+'Bouclier</button>':'')
       +'</div></div>';
     const r=await gameOverlay({cls:'gcard defi-win',html,focusSel:'[data-gv="ok"]'});
-    if(r==='shield'){if(gameUseJoker(p.id,'bouclier')){delete c.defi;partySave();showScreen();renderParty()}}
+    if(r==='shield'){if(gameUseJoker(p.id,'bouclier')){if(window.KARA_SON)KARA_SON.play('joker');delete c.defi;partySave();showScreen();renderParty()}}
     else if(r!=='ok')return;
     if(!party||party.cur!==c)return;
   }
@@ -3433,6 +3501,7 @@ function closePodium(){
   if(disposePodium){disposePodium();disposePodium=null}
   if(askNo===podiumAsk)askNo=null;
   podiumAsk=null;
+  if(window.KARA_SON)KARA_SON.update();
 }
 function showPodium(rows,{instant=false}={}){
   closePodium();
@@ -3440,12 +3509,13 @@ function showPodium(rows,{instant=false}={}){
   const d=document.createElement('div');d.id='gpodium';d.className='ask gpodium';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
   d.tabIndex=-1;d.setAttribute('aria-labelledby','pod-title');d.innerHTML=podiumHTML(rows);
   document.body.appendChild(d);
+  if(window.KARA_SON)KARA_SON.update();
   podiumAsk=()=>{};askNo=podiumAsk; // Retour ne ferme pas le podium : seul « Nouvelle soirée » remet la soirée à zéro
   const sound=d.querySelector('.pod-sound'),button=d.querySelector('[data-gpnew]'),more=d.querySelector('.pod-more');
   const playing=!instant&&!prefersReduced()&&rows.length>=2;
   const tracks=playing?['tambour','victoire'].map(name=>new Audio('sons/'+name+'.mp3')):[];
   let muted=false,stop=null;
-  try{muted=localStorage.getItem('karaoke-son')==='0'}catch(e){}
+  try{muted=window.KARA_SON?!KARA_SON.sonsOn():localStorage.getItem('karaoke-son')==='0'}catch(e){}
   function volume(){
     sound.setAttribute('aria-label',muted?'Remettre le son':'Couper le son');
     sound.classList.toggle('muted',muted);
@@ -3464,7 +3534,7 @@ function showPodium(rows,{instant=false}={}){
   d.addEventListener('click',e=>{
     if(e.target.closest('.pod-sound')){
       muted=!muted;volume();
-      try{localStorage.setItem('karaoke-son',muted?'0':'1')}catch(err){}
+      if(window.KARA_SON)KARA_SON.setSons(!muted);else try{localStorage.setItem('karaoke-son',muted?'0':'1')}catch(err){}
       if(stop)d.focus({preventScroll:true});
     }else if(stop)finish();
     else if(e.target.closest('[data-gpnew]'))partyReset();
@@ -4573,7 +4643,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function ytSkip20(a){return [...new Set((Array.isArray(a)?a:[]).filter(x=>YT_ID.test(String(x||''))))].slice(-20)}
 function ytNoVideo(y){if(y&&y.key)noVideo(y.key)}
 function openPlayer(s,fromDraw){
-  if(!s||!s.title)return;stopAudio();
+  if(!s||!s.title)return;cancelAutoExtract();stopAudio();
   const key=songKey(s),mid=ytMine(s),ms=mid&&songs[mid]?songs[mid]:null;
   let msLink=ms?ytId(ms.link):'',sLink=ytId(s.link),own=msLink||sLink;
   let ownMine=!!own&&(msLink?ms.linkMine===true:s.linkMine===true);
@@ -4604,6 +4674,7 @@ function openPlayer(s,fromDraw){
   else if(!yt.list&&ytKey())ytFind();
   else if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)ytNoVideo(yt);
   else if(!yt.vid&&!ytKey())ytNoVideo(yt);
+  if(window.KARA_SON)KARA_SON.update();
 }
 async function ytVerify(y){
   const id=y&&y.pending;if(!id)return;
@@ -4906,6 +4977,7 @@ function closePlayer(){
     // points gagnés (#33) : seulement quand le lecteur s'est fermé, jamais pendant la vidéo ;
     // s'il y a un défi, la carte « Défi réussi ? » vient d'abord (finishGain)
     if(pendingGain){const q=pendingGain;pendingGain=null;finishGain(q)}
+    if(window.KARA_SON)KARA_SON.update();
   };
   if(prefersReduced()){finish();return}
   b.classList.add('closing');playerCloseT=setTimeout(finish,180);
@@ -5001,7 +5073,10 @@ $('#player').addEventListener('click',async e=>{
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden&&$('#saisie').hidden){e.stopImmediatePropagation();const P=$('#player');if(fsEl()===P){exitFull();return}const m=$('#novideo');if(m&&!m.hidden)closeNoVideo();closePlayer()}},true);
 
 /* démarrage */
+if(window.KARA_SON){KARA_SON.setContexte(musicCtx);KARA_SON.setBloque(()=>!$('#player').hidden)}
 loadLocal();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{placeSndbar()}catch(e){}}).catch(()=>{});
+addEventListener('load',()=>{try{placeSndbar()}catch(e){}});
 loadArtistIdeasCache();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
@@ -5186,13 +5261,20 @@ if(app){
     };
     tvFocus=allowTab=>{const b=tvMain(allowTab!==false);if(b)b.focus({preventScroll:true})};
     // accueil : flèche bas depuis la roulette -> « Réglages du tirage » (et flèche haut pour revenir)
+    // puis flèche droite : « Réglages du tirage » -> Musique -> Sons, flèche gauche pour revenir
     document.addEventListener('keydown',e=>{
-      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp'&&e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
       if(!$('#player').hidden||!$('#sheet').hidden||tvSet.open||askNo||!$('#novideo').hidden)return;
-      const a=document.activeElement,spot=$('#screen #spot'),set=$('#set-open');
-      if(!spot||!set||!tvVis(spot)||!tvVis(set))return;
-      if(e.key==='ArrowDown'&&a===spot){e.preventDefault();set.focus({preventScroll:true})}
-      else if(e.key==='ArrowUp'&&a===set){e.preventDefault();spot.focus({preventScroll:true})}
+      const a=document.activeElement,spot=$('#screen #spot'),set=$('#set-open'),snd=$('#sndbar');
+      const canSpot=!!spot&&tvVis(spot),canSet=!!set&&tvVis(set),canSnd=!!snd&&!snd.hidden&&tvVis(snd);
+      if(e.key==='ArrowDown'&&canSpot&&canSet&&a===spot){e.preventDefault();set.focus({preventScroll:true});return}
+      if(e.key==='ArrowUp'&&canSpot&&canSet&&a===set){e.preventDefault();spot.focus({preventScroll:true});return}
+      if(!canSnd)return;
+      const mus=$('#snd-mus'),fx=$('#snd-fx');
+      if(e.key==='ArrowRight'&&canSet&&a===set&&mus){e.preventDefault();mus.focus({preventScroll:true})}
+      else if(e.key==='ArrowRight'&&a===mus&&fx){e.preventDefault();fx.focus({preventScroll:true})}
+      else if(e.key==='ArrowLeft'&&a===fx&&mus){e.preventDefault();mus.focus({preventScroll:true})}
+      else if(e.key==='ArrowLeft'&&a===mus&&canSet){e.preventDefault();set.focus({preventScroll:true})}
     },true);
     // au lancement, quelques essais (la page et le tirage peuvent arriver après) : d'abord l'action principale,
     // puis l'onglet actif en dernier recours ; on s'arrête dès qu'un élément a le focus
@@ -5421,7 +5503,7 @@ if(app){
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connecte-toi avec ton e-mail et ton mot de passe.';g.after(n)}
   // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
-  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
+  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset();if(window.KARA_SON)KARA_SON.update()});
   if(A)A.addListener('backButton',()=>{
     if(tvSaisie&&tvSaisie()){}
     else if(askNo)askNo();

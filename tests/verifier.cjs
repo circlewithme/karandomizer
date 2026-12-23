@@ -6707,6 +6707,233 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await C.ctx.close();
 });
 
+/* ---------- #91 Bande son : boutons Musique / Sons de l'accueil, réglages, bruitages, musique, télé ---------- */
+test("Son : boutons de l'accueil", async ({ base }) => {
+  const overlap = (a, b) => !!(a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5);
+  const mesurer = (page) => page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+    return { mus: r("#snd-mus"), fx: r("#snd-fx"), set: r("#set-open"), spot: r("#spot"), tabs: r("nav.tabs"), rank: r("#rank-wrap .rank"), ti: r("#tirage"), sh: document.documentElement.scrollHeight, ih: innerHeight, iw: innerWidth };
+  });
+  const cases = [
+    { label: "390×844", url: base, opts: { viewport: { width: 390, height: 844 } }, size: 48, phone: true },
+    { label: "360×740", url: base, opts: { viewport: { width: 360, height: 740 } }, size: 48, phone: true },
+    { label: "PC 1280×800", url: base, opts: { viewport: { width: 1280, height: 800 } }, size: 40 },
+    { label: "télé 960×540", url: base + "?tv=1", opts: { viewport: { width: 960, height: 540 } }, size: 48, tv: true },
+  ];
+  for (const c of cases) {
+    const { ctx, page } = await newPhone(c.url, SEED, null, c.opts);
+    check(await page.locator("#sndbar").isVisible(), "boutons Musique et Sons visibles sur l'accueil (" + c.label + ")");
+    check((await page.locator("#snd-mus").getAttribute("aria-label")) === "Musique" && (await page.locator("#snd-fx").getAttribute("aria-label")) === "Sons", "libellés Musique et Sons attendus (" + c.label + ")");
+    const m = await mesurer(page);
+    check(Math.abs(m.mus.w - c.size) <= 0.5 && Math.abs(m.mus.h - c.size) <= 0.5 && Math.abs(m.fx.w - c.size) <= 0.5 && Math.abs(m.fx.h - c.size) <= 0.5, "taille " + c.size + " px attendue pour Musique et Sons (" + c.label + ") : " + JSON.stringify([m.mus, m.fx]));
+    check(!overlap(m.mus, m.fx) && m.fx.l - m.mus.r >= 7.5 && (c.tv ? Math.abs(m.fx.l - m.mus.r - 24) <= 0.5 : Math.abs(m.fx.l - m.mus.r - 8) <= 0.5), "écart " + (c.tv ? 24 : 8) + " px entre Musique et Sons (" + c.label + ") : " + (m.fx.l - m.mus.r));
+    check(!overlap(m.mus, m.set) && !overlap(m.fx, m.set), "les boutons ne doivent pas chevaucher « Réglages du tirage » (" + c.label + ") : " + JSON.stringify({ mus: m.mus, set: m.set }));
+    check(!overlap(m.mus, m.spot) && !overlap(m.fx, m.spot), "les boutons ne doivent pas chevaucher le disque (" + c.label + ")");
+    check(!overlap(m.mus, m.tabs) && !overlap(m.fx, m.tabs), "les boutons ne doivent pas chevaucher les onglets (" + c.label + ")");
+    check(m.mus.l >= 0 && m.fx.r <= m.iw && m.mus.t >= 0 && m.mus.b <= m.ih, "boutons dans la fenêtre (" + c.label + ")");
+    if (c.phone) {
+      check(Math.abs(m.iw - m.fx.r - 16) <= 0.5, "boutons à 16 px du bord droit (" + c.label + ") : " + (m.iw - m.fx.r));
+      const g = m.tabs.t - m.mus.b;
+      check(g >= 8 && g <= 24, "boutons juste au-dessus des onglets (" + c.label + ") : écart " + g);
+      check(m.sh <= m.ih, "l'accueil tient dans 100dvh avec les boutons (" + c.label + ") : " + m.sh + " > " + m.ih);
+      // avec le bandeau d'aperçu
+      await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = false; });
+      await page.waitForTimeout(150);
+      const mp = await mesurer(page);
+      check(mp.sh <= mp.ih, "l'accueil tient dans 100dvh avec bandeau d'aperçu et boutons (" + c.label + ") : " + mp.sh + " > " + mp.ih);
+      check(!overlap(mp.mus, mp.set) && !overlap(mp.fx, mp.set) && !overlap(mp.mus, mp.spot) && !overlap(mp.fx, mp.spot) && !overlap(mp.mus, mp.tabs) && !overlap(mp.fx, mp.tabs), "sans chevauchement avec le bandeau d'aperçu (" + c.label + ") : " + JSON.stringify({ mus: mp.mus, set: mp.set, spot: mp.spot }));
+    } else if (c.tv) {
+      check(Math.abs(m.iw - m.fx.r - 48) <= 0.5 && Math.abs(m.ih - m.fx.b - 28) <= 0.5, "marges télé 48/28 px attendues : " + JSON.stringify([m.iw - m.fx.r, m.ih - m.fx.b]));
+      check(Math.abs(m.fx.b - m.set.b) <= 0.5 && Math.abs(m.mus.b - m.set.b) <= 0.5, "boutons sur la ligne de « Réglages du tirage » à la télé");
+    } else {
+      const cy = (r) => (r.t + r.b) / 2;
+      check(Math.abs(cy(m.mus) - cy(m.set)) <= 0.5 && Math.abs(cy(m.fx) - cy(m.set)) <= 0.5, "boutons sur la même ligne que « Réglages du tirage » sur ordinateur");
+      check(Math.abs(m.ti.r - m.fx.r) <= 0.5, "boutons alignés sur le bord droit du contenu (ordinateur) : " + m.fx.r + " vs " + m.ti.r);
+    }
+    await ctx.close();
+  }
+  // classement de la soirée sur téléphone (avec et sans bandeau d'aperçu) : aucun chevauchement, l'accueil tient toujours
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }, { id: "g3", kind: "guest", name: "Tom", avatar: "chouette", fond: "violet" }],
+    round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 50, g1: 85, g2: 60, g3: 30 }, jokers: { me: ["autre", "choix"], g1: ["bouclier", "autre"], g2: ["autre"], g3: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2 },
+  };
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    for (const preview of [false, true]) {
+      const { ctx, page } = await newPhone(base, SEED, { ytKey: "" }, { viewport: vp });
+      await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+      await page.reload();
+      await page.waitForSelector("#rank-wrap .rk-row");
+      if (preview) await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = false; });
+      await page.waitForTimeout(150);
+      const m = await mesurer(page);
+      const lbl = vp.width + "×" + vp.height + (preview ? ", bandeau d'aperçu" : "");
+      check(!overlap(m.mus, m.set) && !overlap(m.fx, m.set), "avec classement : pas de chevauchement avec « Réglages du tirage » (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx, set: m.set }));
+      check(!overlap(m.mus, m.spot) && !overlap(m.fx, m.spot), "avec classement : pas de chevauchement avec le disque (" + lbl + ")");
+      check(!overlap(m.mus, m.tabs) && !overlap(m.fx, m.tabs), "avec classement : pas de chevauchement avec les onglets (" + lbl + ")");
+      check(!overlap(m.mus, m.rank) && !overlap(m.fx, m.rank), "avec classement : pas de chevauchement avec le classement (" + lbl + ")");
+      check(m.sh <= m.ih, "avec classement : l'accueil tient dans 100dvh (" + lbl + ") : " + m.sh + " > " + m.ih);
+      check(m.set.b <= m.mus.t - 7.5, "avec classement : écart d'au moins 8 px entre « Réglages du tirage » et les boutons (" + lbl + ") : " + JSON.stringify({ set: m.set.b, mus: m.mus.t }));
+      await ctx.close();
+    }
+  }
+  // cachés sur le résultat d'un tirage et dans Mes chansons / Profil
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés sur le résultat d'un tirage");
+    await tab(page, "catalogue");
+    await page.waitForSelector("#v-catalogue:not([hidden])");
+    check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés dans Mes chansons");
+    await tab(page, "reglages");
+    await page.waitForSelector("#v-reglages:not([hidden])");
+    check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés dans Profil");
+    await ctx.close();
+  }
+});
+
+test("Son : réglages enregistrés", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "true" && (await page.locator("#snd-fx").getAttribute("aria-pressed")) === "true", "Musique et Sons allumés par défaut");
+  check(!(await page.locator("#snd-mus").evaluate((e) => e.classList.contains("off"))) && !(await page.locator("#snd-fx").evaluate((e) => e.classList.contains("off"))), "aucune classe off par défaut");
+  await page.click("#snd-mus");
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-mus").evaluate((e) => e.classList.contains("off"))), "Musique coupée : aria-pressed=false et classe off attendus");
+  check((await page.evaluate(() => localStorage.getItem("karaoke-musique"))) === "0", "clé karaoke-musique = 0 attendue");
+  await page.reload();
+  await page.waitForSelector("#snd-mus");
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-mus").evaluate((e) => e.classList.contains("off"))), "Musique toujours coupée après rechargement");
+  await page.click("#snd-fx");
+  check((await page.locator("#snd-fx").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-fx").evaluate((e) => e.classList.contains("off"))), "Sons coupés : aria-pressed=false et classe off attendus");
+  check((await page.evaluate(() => localStorage.getItem("karaoke-son"))) === "0", "clé karaoke-son = 0 attendue");
+  check((await page.locator("#snd-fx use").getAttribute("href")) === "#i-speaker-slash", "icône haut-parleur barré attendue quand les Sons sont coupés");
+  await page.reload();
+  await page.waitForSelector("#snd-fx");
+  check((await page.locator("#snd-fx").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-fx use").getAttribute("href")) === "#i-speaker-slash", "Sons toujours coupés après rechargement");
+  await page.click("#snd-fx");
+  check((await page.locator("#snd-fx").getAttribute("aria-pressed")) === "true" && (await page.evaluate(() => localStorage.getItem("karaoke-son"))) === "1" && (await page.locator("#snd-fx use").getAttribute("href")) === "#i-speaker-high", "Sons rallumés : état et icône haut-parleur attendus");
+  await page.click("#snd-mus");
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "true" && (await page.evaluate(() => localStorage.getItem("karaoke-musique"))) === "1", "Musique rallumée : état et clé attendus");
+  await ctx.close();
+});
+
+test("Son : bruitages du tirage", async ({ base }) => {
+  const lireLog = (page) => page.evaluate(() => window.KARA_SON_LOG || []);
+  // à plusieurs participants, sans mouvement réduit : clac, tics, ding, bips, ta-da
+  // (toutes les chansons en Émotion : la roue d'ambiance garde ≥ 3 chansons pour le défilement des titres)
+  {
+    const SEED_SON = Object.fromEntries(Object.entries(SEED).map(([k, s]) => [k, { ...s, mood: "doux", moodMine: true }]));
+    const { ctx, page } = await newPhone(base, SEED_SON, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await setRand(page, []);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result", { timeout: 30000 });
+    await page.waitForTimeout(200);
+    const log = await lireLog(page);
+    check(log.includes("clac"), "clac attendu au tirage : " + JSON.stringify(log));
+    check(log.some((x) => x === "tic-1" || x === "tic-2"), "tics de la roue attendus : " + JSON.stringify(log));
+    check(log.includes("ding"), "ding de fin de roue attendu : " + JSON.stringify(log));
+    check(log.some((x) => /^bip-[1-4]$/.test(x)), "bips du défilement des titres attendus : " + JSON.stringify(log));
+    check(log.includes("tada"), "ta-da de la chanson révélée attendu : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  // Sons coupés : aucun bruitage journalisé (la musique a son propre journal)
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await page.evaluate(() => localStorage.setItem("karaoke-son", "0"));
+    await page.reload();
+    await page.waitForSelector("#spot");
+    await setRand(page, []);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result", { timeout: 30000 });
+    await page.waitForTimeout(200);
+    const log = (await lireLog(page)).filter((x) => !/^musique:/.test(x));
+    check(log.length === 0, "Sons coupés : aucun bruitage ne doit être journalisé : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  // mouvement réduit : ni tic, ni bip, ni ta-da (le clac reste)
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setRand(page, []);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.waitForTimeout(150);
+    const log = await lireLog(page);
+    check(log.includes("clac"), "clac attendu même en mouvement réduit : " + JSON.stringify(log));
+    const mauvais = log.filter((x) => /^(tic-|bip-)/.test(x) || x === "tada" || x === "ding");
+    check(mauvais.length === 0, "mouvement réduit : ni tic, ni bip, ni ding, ni ta-da : " + JSON.stringify(mauvais));
+    await ctx.close();
+  }
+});
+
+test("Son : musique", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  const lireLog = () => page.evaluate(() => window.KARA_SON_LOG || []);
+  // premier geste sur l'accueil : la musique démarre
+  await page.mouse.click(8, 200);
+  await until(async () => (await lireLog()).includes("musique:on"), 3000, "musique:on après le premier clic sur l'accueil");
+  // tirage : la musique s'arrête
+  await page.click("#spot");
+  await page.waitForSelector("#screen.result");
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:on"); return i >= 0 && l.slice(i + 1).includes("musique:off"); }, 3000, "musique:off au tirage");
+  // retour à l'accueil du Tirage : la musique reprend
+  await page.click("#t-tirage");
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:off"); return i >= 0 && l.slice(i + 1).includes("musique:on"); }, 4000, "musique:on au retour à l'accueil");
+  // dans Mes chansons la musique reste, ouvrir le lecteur la coupe, le fermer la remet
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await page.waitForSelector('#sheet-box[data-kind="song"] [data-yt="s1"]');
+  const avant = (await lireLog()).length;
+  await page.click('#sheet-box [data-yt="s1"]');
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:on"); return i >= 0 && l.slice(i + 1).includes("musique:off"); }, 3000, "musique:off à l'ouverture du lecteur");
+  check((await lireLog()).slice(avant).filter((x) => x === "musique:off").length === 1, "une seule coupure à l'ouverture du lecteur");
+  await closePlayerByEscape(page);
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:off"); return i >= 0 && l.slice(i + 1).includes("musique:on"); }, 3000, "musique:on à la fermeture du lecteur");
+  await ctx.close();
+  // Musique coupée : jamais de démarrage
+  {
+    const c2 = await newPhone(base, SEED);
+    await c2.page.evaluate(() => localStorage.setItem("karaoke-musique", "0"));
+    await c2.page.reload();
+    await c2.page.waitForSelector("#spot");
+    await c2.page.mouse.click(8, 200);
+    await c2.page.click("#spot");
+    await c2.page.waitForSelector("#screen.result");
+    await c2.page.waitForTimeout(700);
+    const log = await c2.page.evaluate(() => window.KARA_SON_LOG || []);
+    check(!log.includes("musique:on"), "Musique coupée : jamais musique:on : " + JSON.stringify(log));
+    await c2.ctx.close();
+  }
+});
+
+test("Son : télé", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  const actif = (id) => page.evaluate((x) => !!document.activeElement && document.activeElement.id === x, id);
+  await until(() => actif("spot"), 6000, "focus initial sur « Tirer au sort » à la télé");
+  await page.keyboard.press("ArrowDown");
+  await until(() => actif("set-open"), 2000, "flèche bas vers « Réglages du tirage »");
+  await page.keyboard.press("ArrowRight");
+  await until(() => actif("snd-mus"), 2000, "flèche droite vers Musique");
+  await page.keyboard.press("ArrowRight");
+  await until(() => actif("snd-fx"), 2000, "flèche droite vers Sons");
+  await page.keyboard.press("ArrowLeft");
+  await until(() => actif("snd-mus"), 2000, "flèche gauche revient sur Musique");
+  await page.keyboard.press("ArrowLeft");
+  await until(() => actif("set-open"), 2000, "flèche gauche revient sur « Réglages du tirage »");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => document.querySelector("#snd-mus").getAttribute("aria-pressed") === "false" && localStorage.getItem("karaoke-musique") === "0"), 3000, "OK sur Musique coupe la musique");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => document.querySelector("#snd-fx").getAttribute("aria-pressed") === "false" && localStorage.getItem("karaoke-son") === "0"), 3000, "OK sur Sons coupe les sons");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => document.querySelector("#snd-mus").getAttribute("aria-pressed") === "true" && localStorage.getItem("karaoke-musique") === "1"), 3000, "OK sur Musique rallume la musique");
+  await ctx.close();
+});
+
 if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
   const shot = async (page, name) => {

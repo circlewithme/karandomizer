@@ -2093,3 +2093,37 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .tv .last-tour-box{width:min(100%,480px);padding:var(--space-6) var(--space-7)}
 .tv .last-tour h2{font-size:var(--tf5)}
 .tv .last-tour p{font-size:var(--tf2)}
+
+/* ======================================================================
+   #91 Bande son : boutons ronds Musique et Sons de l'accueil du Tirage
+   (verre prune allumé, prune sombre barré quand coupé ; maquettes lot #91)
+   ====================================================================== */
+.sndbar{position:fixed;right:var(--space-4);bottom:calc(var(--snd-bottom, var(--navh)) + env(safe-area-inset-bottom) + var(--space-4));z-index:5;display:flex;align-items:center;gap:var(--space-2)}
+.sndbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);padding:0;border:1.5px solid transparent;border-radius:var(--radius-full);background:var(--btn-glass-bg);color:var(--glass-ink);box-shadow:var(--btn-glass-shadow);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
+.sndbtn .ic{width:46%;height:46%}
+.sndbtn.off{background:var(--btn-dark-bg);color:var(--text-muted);box-shadow:var(--btn-dark-shadow)}
+#snd-mus.off::after{content:"";position:absolute;left:50%;top:50%;width:58%;height:2.5px;border-radius:var(--radius-full);background:currentColor;box-shadow:0 0 0 1.5px var(--dark-2);transform:translate(-50%,-50%) rotate(-45deg);pointer-events:none}
+.sndbtn:not(.off):active{transform:translateY(2px);box-shadow:var(--btn-glass-shadow-down)}
+.sndbtn.off:active{transform:translateY(2px);box-shadow:var(--btn-dark-shadow-down)}
+/* télé : 48 px, 24 px d'écart, marge de sécurité droite (48 px) et basse (28 px), sur la ligne de « Réglages du tirage » */
+.tv .sndbar{right:var(--layout-tv-safe);bottom:var(--layout-tv-safe-y);gap:var(--space-5)}
+.tv .sndbar .sndbtn{width:var(--target-tv);height:var(--target-tv)}
+.tv .sndbtn:focus{box-shadow:var(--btn-glass-shadow),var(--focus-ring)}
+.tv .sndbtn.off:focus{box-shadow:var(--btn-dark-shadow),var(--focus-ring)}
+.tv .sndbtn:not(.off):active:focus{box-shadow:var(--btn-glass-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+.tv .sndbtn.off:active:focus{box-shadow:var(--btn-dark-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
+/* ordinateur : 40 px, 8 px d'écart, sur la ligne de « Réglages du tirage », au bord droit du contenu */
+@media(min-width:761px){
+  html:not(.tv) .sndbar{position:absolute;right:calc(var(--space-5) * -1);bottom:0;z-index:5}
+  html:not(.tv) .sndbar .sndbtn{width:var(--target-pc);height:var(--target-pc)}
+  html:not(.tv) .tirage:not(.has-rank) .tirage-main:has(#screen.idle.home){max-width:none}
+}
+@media(max-width:760px){
+  html:not(.tv) #v-tirage .tirage:has(#sndbar:not([hidden])){padding-bottom:var(--snd-reserve,0px)}
+  /* classement sur téléphone : un peu plus compact pour laisser la place aux boutons Musique/Sons (jamais de chevauchement) */
+  html:not(.tv) .tirage.has-rank .disco-home{max-width:calc(clamp(224px,calc(100dvh - 520px),300px) * .74)}
+  html:not(.tv) .tirage.has-rank .rk-av .av{width:var(--space-6);height:var(--space-6)}
+  html:not(.tv) .tirage.has-rank .rk-row.first{margin-top:var(--space-3)}
+  html:not(.tv) .tirage.has-rank .rk-crown{top:calc(var(--space-5) * -1)}
+  html:not(.tv) .tirage.has-rank .rank-title{margin:0}
+}
