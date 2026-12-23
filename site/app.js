@@ -294,22 +294,22 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (7 s : élan 0-1 s, accélération 1-3 s, pointe 3-5 s, ralentissement 5-7 s, ralentie en #108)
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (9 s : élan 0-1 s, accélération 1-3 s, pointe 3-6 s, ralentissement 6-9 s, ralentie en #108)
 function spinOn(sc,sec,i,title){
-  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=7000;
+  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=9000,SPIN_DIST=5.95;
   return new Promise(res=>{
     const STEP=360/sec.length,base=(360-i*STEP)%360;
     // Pointe visée : 2 tours par seconde (720°/s). Le nombre de tours est calculé pour s'en approcher au plus près (entre ~1,9 et ~2,1 tours/s).
     const SPIN_PEAK=720;
-    const turns=Math.max(1,Math.round((4.45*SPIN_PEAK-base)/360));
+    const turns=Math.max(1,Math.round((SPIN_DIST*SPIN_PEAK-base)/360));
     const target=360*turns+base;
-    // Vitesse de pointe V = target/4.45 (degrés/s) : 0,15 V (élan 1 s, jusqu'à 0,3 V) + 1,3 V (1 à 3 s, de 0,3 V à V) + 2 V (pointe 2 s) + 1 V (ralentissement 2 s, de V à 0) = 4,45 V.
-    const V=target/4.45;
+    // Vitesse de pointe V = target/5.95 (degrés/s) : 0,15 V (élan 1 s, jusqu'à 0,3 V) + 1,3 V (1 à 3 s, de 0,3 V à V) + 3 V (pointe 3 s) + 1,5 V (ralentissement 3 s, de V à 0) = 5,95 V.
+    const V=target/SPIN_DIST;
     const spinFrames=(a,s)=>[
       {offset:0,transform:'rotate('+(a+s*0)+'deg)',easing:'cubic-bezier(.333,0,.667,.333)'}, // 0-1 s : élan doux jusqu'à 0,3 V
-      {offset:1/7,transform:'rotate('+(a+s*0.15*V)+'deg)',easing:'cubic-bezier(.333,.154,.667,.487)'}, // 1-3 s : accélération régulière jusqu'à la pointe V
-      {offset:3/7,transform:'rotate('+(a+s*1.45*V)+'deg)',easing:'linear'}, // 3-5 s : pointe V constante
-      {offset:5/7,transform:'rotate('+(a+s*3.45*V)+'deg)',easing:'cubic-bezier(.333,.667,.667,1)'}, // 5-7 s : ralentissement régulier jusqu'à 0
+      {offset:1/9,transform:'rotate('+(a+s*0.15*V)+'deg)',easing:'cubic-bezier(.333,.154,.667,.487)'}, // 1-3 s : accélération régulière jusqu'à la pointe V
+      {offset:3/9,transform:'rotate('+(a+s*1.45*V)+'deg)',easing:'linear'}, // 3-6 s : pointe V constante
+      {offset:6/9,transform:'rotate('+(a+s*4.45*V)+'deg)',easing:'cubic-bezier(.333,.667,.667,1)'}, // 6-9 s : ralentissement régulier jusqu'à 0
       {offset:1,transform:'rotate('+(a+s*target)+'deg)'}
     ];
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
@@ -339,16 +339,16 @@ function spinOn(sc,sec,i,title){
       if(singer)avAnimate(singer,'sing');
       animWait(person?3000:1700).then(()=>{avStop(singer);res()});
     };
-    // Web Animations : la roue tourne vraiment 7 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 12 s
-    safety=setTimeout(()=>finish(false),12000);
+    // Web Animations : la roue tourne vraiment 9 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 14 s
+    safety=setTimeout(()=>finish(false),14000);
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
       if(!w.animate){
         // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
         const ease=SPIN_EASE;
-        w.style.transition='transform 7s '+ease;
-        faces.forEach(face=>{face.style.transition='transform 7s '+ease});
+        w.style.transition='transform 9s '+ease;
+        faces.forEach(face=>{face.style.transition='transform 9s '+ease});
         w.getBoundingClientRect();
         w.style.transform='rotate('+target+'deg)';
         faces.forEach((face,j)=>{face.style.transform='rotate('+(-(j*STEP+target))+'deg)'});
