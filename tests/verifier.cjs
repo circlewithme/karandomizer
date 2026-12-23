@@ -2386,7 +2386,7 @@ test("Import : infos des chansons", async ({ base }) => {
       localStorage.removeItem("karaoke-recheck");
       localStorage.removeItem("karaoke-recheck-bilan");
       localStorage.removeItem("karaoke-artlang");
-      localStorage.removeItem("karaoke-langfix");
+      localStorage.removeItem("karaoke-langfix2");
       const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
       localStorage.setItem("karaoke-songs", JSON.stringify({
         a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
@@ -2403,10 +2403,10 @@ test("Import : infos des chansons", async ({ base }) => {
     const by = (t) => list.find((s) => s.title === t);
     check(by("Fan").lang === "fr" && by("Fan").langAuto === true && by("Lucie").lang === "fr" && by("Lucie").langAuto === true, "Fan et Lucie (Pascal Obispo, langue vide) doivent passer à fr par les titres Deezer : " + JSON.stringify([by("Fan"), by("Lucie")]));
     check(by("Choisie").lang === "en" && by("Choisie").langAuto === false, "langue choisie à la main (en, langAuto:false) ne doit jamais changer");
-    check(by("Deja Devinee").lang === "de" && by("Deja Devinee").langAuto === true, "langue déjà devinée non vide (de) ne doit jamais changer");
+    check(by("Deja Devinee").lang === "fr" && by("Deja Devinee").langAuto === true, "langue devinée (de) revue et corrigée en fr par les titres Deezer attendue : " + JSON.stringify(by("Deja Devinee")));
     check(by("Mixte").lang === "", "artiste aux titres mélangés (< 60 %) doit rester sans langue : " + JSON.stringify(by("Mixte")));
     check(calls.pa === 1 && calls.pt === 1, "un seul appel Deezer par artiste (Pascal Obispo, même pour Fan et Lucie) attendu : " + JSON.stringify(calls));
-    check(calls.mi === 1 && calls.mt === 1 && calls.ch === 0 && calls.de === 0, "titres mélangés : 1 appel ; aucune recherche pour langue existante ou choisie à la main : " + JSON.stringify(calls));
+    check(calls.mi === 1 && calls.mt === 1 && calls.ch === 0 && calls.de === 1, "titres mélangés : 1 appel ; aucune recherche pour langue choisie à la main ; 1 pour la langue devinée revue : " + JSON.stringify(calls));
     const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-artlang") || "{}"));
     check(cache["pascal obispo"] && cache["pascal obispo"].l === "fr" && cache["artiste mixte"] && cache["artiste mixte"].l === "", "cache karaoke-artlang (fr et '' pour le mélange) attendu : " + JSON.stringify(cache));
     await ctx.close();
@@ -2428,7 +2428,7 @@ test("Import : infos des chansons", async ({ base }) => {
     });
     await page.evaluate(() => {
       localStorage.removeItem("karaoke-artlang");
-      localStorage.removeItem("karaoke-langfix");
+      localStorage.removeItem("karaoke-langfix2");
       localStorage.removeItem("karaoke-recheck-bilan");
       localStorage.setItem("karaoke-recheck", "1");
       const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
@@ -2439,7 +2439,7 @@ test("Import : infos des chansons", async ({ base }) => {
     });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("#screen");
-    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix") === "1"), 12000, "langFixAll terminé");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix2") === "1"), 12000, "langFixAll terminé");
     let list = Object.values(await songsOf(page));
     check(list.every((s) => s.lang === "fr" && s.langAuto === true), "langFixAll : Fan et Lucie doivent passer à fr : " + JSON.stringify(list));
     check(calls.s === 1 && calls.t === 1, "langFixAll : un seul appel search/artist et top pour Pascal Obispo attendu : " + JSON.stringify(calls));
@@ -2457,7 +2457,7 @@ test("Import : infos des chansons", async ({ base }) => {
     list = Object.values(await songsOf(page));
     check(list.every((s) => s.lang === ""), "langFixAll ne doit pas se relancer une seconde fois : " + JSON.stringify(list.map((s) => s.lang)));
     check(calls.s === 1 && calls.t === 1, "aucun nouvel appel Deezer au rechargement après langFixAll : " + JSON.stringify(calls));
-    check((await page.evaluate(() => localStorage.getItem("karaoke-langfix"))) === "1", "le drapeau karaoke-langfix doit rester posé");
+    check((await page.evaluate(() => localStorage.getItem("karaoke-langfix2"))) === "1", "le drapeau karaoke-langfix2 doit rester posé");
     await ctx.close();
   }
   // 12) lookup (import) : langue vide remplie par artistLangDz, une seule fois pour deux chansons du même artiste
@@ -2513,7 +2513,7 @@ test("Import : infos des chansons", async ({ base }) => {
     });
     await page.evaluate(() => {
       localStorage.removeItem("karaoke-artlang");
-      localStorage.removeItem("karaoke-langfix");
+      localStorage.removeItem("karaoke-langfix2");
       localStorage.removeItem("karaoke-recheck-bilan");
       localStorage.setItem("karaoke-recheck", "1");
       const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
@@ -2524,16 +2524,92 @@ test("Import : infos des chansons", async ({ base }) => {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector("#screen");
     await page.waitForTimeout(500);
-    let st = await page.evaluate(() => ({ flag: localStorage.getItem("karaoke-langfix"), lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, cache: localStorage.getItem("karaoke-artlang") }));
+    let st = await page.evaluate(() => ({ flag: localStorage.getItem("karaoke-langfix2"), lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, cache: localStorage.getItem("karaoke-artlang") }));
     check(st.flag === null && st.lang === "" && st.cache === null, "langFixAll en erreur Deezer : ni drapeau ni langue ni cache en erreur attendus : " + JSON.stringify(st));
     check(calls.s >= 1 && calls.t === 0, "erreur Deezer : search/artist tenté sans top attendu : " + JSON.stringify(calls));
     fail = false;
     await page.evaluate(() => window.dispatchEvent(new Event("online")));
-    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix") === "1"), 10000, "langFixAll réussi après retour de Deezer");
-    st = await page.evaluate(() => ({ lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, auto: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.langAuto, flag: localStorage.getItem("karaoke-langfix"), cache: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}")["pascal obispo"] }));
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix2") === "1"), 10000, "langFixAll réussi après retour de Deezer");
+    st = await page.evaluate(() => ({ lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, auto: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.langAuto, flag: localStorage.getItem("karaoke-langfix2"), cache: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}")["pascal obispo"] }));
     check(st.lang === "fr" && st.auto === true && st.flag === "1" && calls.t === 1 && st.cache && st.cache.l === "fr", "langFixAll après retour Deezer : fr, cache et drapeau attendus : " + JSON.stringify(st) + " " + JSON.stringify(calls));
     await ctx.close();
   }
+});
+
+test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, null, { langfix: true });
+  const searched = [], tops = [];
+  await ctx.route("https://api.deezer.com/**", (route) => {
+    const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+    let d = { data: [] };
+    if (u.pathname === "/search/artist") {
+      searched.push(q);
+      if (/eddie cochran/i.test(q)) d = { data: [{ id: 901, name: "Eddie Cochran" }] };
+      else if (/toto cutugno/i.test(q)) d = { data: [{ id: 902, name: "Toto Cutugno" }] };
+      else if (/ritchie valens/i.test(q)) d = { data: [{ id: 903, name: "Ritchie Valens" }] };
+    } else if (u.pathname === "/artist/901/top") {
+      tops.push(901);
+      d = { data: ["I Love You", "You Are My Sunshine", "My Way", "The Night Is Young", "I Want To Be With You"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/902/top") {
+      tops.push(902);
+      d = { data: ["L'italiano", "Amore no", "Sei la mia vita", "Vita mia", "Tu sei l'unica"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/903/top") {
+      tops.push(903);
+      d = { data: ["I Love You", "You Are My Sunshine", "My Way", "The Night Is Young", "I Want To Be With You"].map((t) => ({ title: t })) };
+    }
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify(d)})` });
+  });
+  await ctx.route("https://itunes.apple.com/**", (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` });
+  });
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem("karaoke-recheck", "1");
+    localStorage.removeItem("karaoke-langfix2");
+    localStorage.removeItem("karaoke-artlang");
+    localStorage.removeItem("karaoke-recheck-bilan");
+    const baseSong = { diff: 2, style: "Pop", year: 2020, mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+    localStorage.setItem("karaoke-songs", JSON.stringify({
+      cmon: { ...baseSong, title: "C'mon Everybody", artist: "Eddie Cochran", lang: "fr", langAuto: true },
+      italiano: { ...baseSong, title: "L'italiano", artist: "Toto Cutugno", lang: "", langAuto: true },
+      bamba: { ...baseSong, title: "La Bamba", artist: "Ritchie Valens", lang: "", langAuto: true },
+      quand: { ...baseSong, title: "Quand la musique est bonne", artist: "Jean-Jacques Goldman", lang: "", langAuto: true },
+      jeveux: { ...baseSong, title: "Je veux", artist: "Zaz", lang: "", langAuto: true },
+      manuelle: { ...baseSong, title: "Something Else", artist: "Artiste Manuel", lang: "fr", langAuto: false },
+    }));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#screen");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix2") === "1"), 20000, "langFixAll (revue des langues automatiques) terminé");
+  let list = Object.values(await songsOf(page));
+  const by = (t) => list.find((s) => s.title === t);
+  check(by("C'mon Everybody").lang === "en" && by("C'mon Everybody").langAuto === true, "C'mon Everybody (langue devinée fr revue) doit passer à en par les titres Deezer de l'artiste : " + JSON.stringify(by("C'mon Everybody")));
+  check(by("L'italiano").lang === "it" && by("L'italiano").langAuto === true, "L'italiano doit être en it (top Deezer italien) : " + JSON.stringify(by("L'italiano")));
+  check(by("La Bamba").lang === "en" && by("La Bamba").langAuto === true, "La Bamba doit être en en, jamais fr : " + JSON.stringify(by("La Bamba")));
+  check(by("Quand la musique est bonne").lang === "fr" && by("Quand la musique est bonne").langAuto === true, "Quand la musique est bonne doit être fr : " + JSON.stringify(by("Quand la musique est bonne")));
+  check(by("Je veux").lang === "fr" && by("Je veux").langAuto === true, "Je veux / Zaz doit être fr (titre faible après artiste) : " + JSON.stringify(by("Je veux")));
+  check(by("Something Else").lang === "fr" && by("Something Else").langAuto === false, "langue fr avec langAuto:false sur titre anglais ne doit jamais changer");
+  check(!searched.some((q) => /goldman/i.test(q)), "Quand la musique est bonne (titre clair) doit être fr sans appel Deezer : " + JSON.stringify(searched));
+  check(searched.some((q) => /eddie cochran/i.test(q)) && tops.includes(901), "C'mon Everybody doit interroger Deezer (artiste + top) : " + JSON.stringify([searched, tops]));
+  check(searched.some((q) => /toto cutugno/i.test(q)) && tops.includes(902), "L'italiano doit interroger le top Deezer italien : " + JSON.stringify([searched, tops]));
+  check(searched.some((q) => /ritchie valens/i.test(q)) && tops.includes(903), "La Bamba doit interroger Deezer (artiste + top) : " + JSON.stringify([searched, tops]));
+  check(searched.some((q) => /zaz/i.test(q)), "Je veux doit interroger l'artiste Zaz puis retomber sur le titre faible : " + JSON.stringify(searched));
+  // langFixAll ne tourne qu'une fois : on remet une langue fausse, le drapeau karaoke-langfix2 empêche une nouvelle revue au rechargement
+  const topsBefore = tops.length, searchedBefore = searched.length;
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+    s.cmon.lang = "de"; s.cmon.langAuto = true;
+    localStorage.setItem("karaoke-songs", JSON.stringify(s));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#screen");
+  await page.waitForTimeout(800);
+  list = Object.values(await songsOf(page));
+  check(list.find((s) => s.title === "C'mon Everybody").lang === "de", "langFixAll ne doit pas se relancer une seconde fois (langue laissée telle quelle) : " + JSON.stringify(list.find((s) => s.title === "C'mon Everybody")));
+  check(tops.length === topsBefore && searched.length === searchedBefore, "aucun nouvel appel Deezer au rechargement avec karaoke-langfix2 posé : " + JSON.stringify([searched, tops]));
+  check((await page.evaluate(() => localStorage.getItem("karaoke-langfix2"))) === "1", "le drapeau karaoke-langfix2 doit rester posé");
+  await ctx.close();
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
@@ -7042,7 +7118,7 @@ test("Options développeur : Vérifier les infos", async ({ base }) => {
     localStorage.clear();
     localStorage.setItem("karaoke-dev", "1");
     localStorage.setItem("karaoke-recheck", "1");
-    localStorage.setItem("karaoke-langfix", "1");
+    localStorage.setItem("karaoke-langfix2", "1");
     localStorage.setItem("karaoke-recheck-bilan", JSON.stringify({ n: 5, at: Date.now() }));
     localStorage.setItem("karaoke-artlang", JSON.stringify({ "pascal obispo": { l: "", at: Date.now() }, "artiste ok": { l: "fr", at: Date.now() } }));
     const baseSong = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
@@ -7061,7 +7137,7 @@ test("Options développeur : Vérifier les infos", async ({ base }) => {
   await page.click("#recheck-btn");
   check((await page.locator("#recheck-msg").textContent()) === "Vérification lancée. Suis l'avancement dans À propos.", "message de lancement attendu : " + (await page.locator("#recheck-msg").textContent()));
   const after = await page.evaluate(() => ({
-    r: localStorage.getItem("karaoke-recheck"), l: localStorage.getItem("karaoke-langfix"), b: localStorage.getItem("karaoke-recheck-bilan"),
+    r: localStorage.getItem("karaoke-recheck"), l: localStorage.getItem("karaoke-langfix2"), b: localStorage.getItem("karaoke-recheck-bilan"),
     art: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}"), line: document.querySelector("#recheck-line").textContent,
   }));
   check(after.r === null && after.l === null && after.b === null, "les drapeaux et le bilan doivent être effacés au clic : " + JSON.stringify(after));
@@ -7073,7 +7149,7 @@ test("Options développeur : Vérifier les infos", async ({ base }) => {
   await until(() => page.evaluate(() => document.querySelector("#recheck-line").textContent === "Vérification des infos : 1 sur 2"), 8000, "la ligne d'À propos avance à 1 sur 2");
   release2();
   await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 10000, "revérification manuelle terminée");
-  await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix") === "1"), 5000, "langFixAll enchaîné après la revérification");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix2") === "1"), 5000, "langFixAll enchaîné après la revérification");
   const final = await page.evaluate(() => ({ line: document.querySelector("#recheck-line").textContent, songs: JSON.parse(localStorage.getItem("karaoke-songs") || "{}") }));
   check(final.line === "Infos vérifiées : 2 chansons corrigées", "bilan final après relance attendu : " + final.line);
   check(final.songs.a.year === 1990 && final.songs.a.style === "Rock" && /mzstatic/.test(final.songs.a.art || "") && final.songs.b.year === 1985 && final.songs.b.style === "Pop", "les infos doivent être revérifiées : " + JSON.stringify([final.songs.a, final.songs.b]));

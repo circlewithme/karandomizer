@@ -55,28 +55,58 @@ const STOP={
  fr:"le la les de des du et je tu il elle on nous vous un une est pas qui que dans pour mon ma mes ton ta tes sur au aux ce cette sans avec quand plus tout tous toi moi mais où amour coeur cœur vie nuit jour encore jamais toujours rien fait faire comme belle bonne bon petit ciel",
  en:"the you i me my a an of in on and is it be your love we to for with all what when this that don't i'm it's can't won't baby night girl boy heart time away like just never let get got go up down out over still look face eyes rain dream young",
  es:"el los las mi y amor corazón corazon te por con vida noche quiero eres tus sin como",
- it:"il che di non mi ti sei amore per ci con della vita sono gli una",
+ it:"il che di non mi ti sei amore per ci con della vita sono gli una anima",
  de:"der die das und ich du nicht ein eine mein dich mich liebe ist wir",
  pt:"o os eu você voce não nao meu minha coração saudade"};
 const STOPSET=Object.fromEntries(Object.entries(STOP).map(([k,v])=>[k,new Set(v.split(' '))]));
-function guessTitleLang(t){
+// mots communs à plusieurs langues : jamais comptés pour aucune
+const AMBIG=new Set(['la','de','que','un','una','tu','te','me','mi','se','no','el']);
+const FR_CHAR=/[éèêàçùœîâûëïü]/,FR_SUFFIX=/(?:ée?s?|er|ez|ons?|aient?|ais|ait|ions|iez|ment|tion|sion|oire|aire|ance|ence|eux|aux|eau|elle|ette|ique|able|ible|isme|iste|eur|euse)$/;
+// renvoie {l, sc, margin} : l n'est rempli que si un gagnant strict existe (au moins faible) ; clair = sc ≥ 2 et marge ≥ 2
+function guessTitleLangStrong(t){
   t=String(t||'').toLowerCase();
-  if(/[şğı]/.test(t))return'other';
+  if(/[şğı]/.test(t))return{l:'other',sc:2,margin:2};
   const sc={fr:0,en:0,es:0,it:0,de:0,pt:0};
-  if(/(^|[\s(])(l|d|j|qu|c|m|t|s|n)['’]\p{L}/u.test(t))sc.fr+=2;
-  if(/[éèêàçùœ]/.test(t))sc.fr+=1;if(/[ñ¿¡]/.test(t))sc.es+=2;if(/[ãõ]/.test(t))sc.pt+=2;if(/[äöüß]/.test(t))sc.de+=2;if(/[ìò]/.test(t))sc.it+=1;
+  // élision française seulement devant un mot français ; devant un mot italien elle compte pour l'italien ; jamais c'mon
+  const re=/(^|[\s(])(l|d|j|qu|c|m|t|s|n)['’]([\p{L}][\p{L}’'-]*)/gu;
+  for(const m of t.matchAll(re)){
+    const pre=m[2],w=m[3].toLowerCase();
+    if(pre==='c'&&w==='mon')continue;
+    if(AMBIG.has(w))continue;
+    if(STOPSET.it.has(w))sc.it+=2;
+    else if(STOPSET.fr.has(w)||FR_CHAR.test(w)||FR_SUFFIX.test(w))sc.fr+=2;
+  }
+  if(FR_CHAR.test(t))sc.fr+=1;
+  if(/[ñ¿¡]/.test(t))sc.es+=2;if(/[ãõ]/.test(t))sc.pt+=2;if(/[äöüß]/.test(t))sc.de+=2;if(/[ìò]/.test(t))sc.it+=1;
   if(/\b\w+'(s|t|re|ll|ve|m|d)\b/.test(t))sc.en+=2;
-  for(const w of t.split(/[^\p{L}'’]+/u).filter(Boolean))for(const k in STOPSET)if(STOPSET[k].has(w.replace('’',"'")))sc[k]++;
-  const r=Object.entries(sc).sort((a,b)=>b[1]-a[1]);
-  return r[0][1]>=1&&r[0][1]>r[1][1]?r[0][0]:'';
+  for(const w of t.split(/[^\p{L}'’]+/u).filter(Boolean)){
+    const x=w.replace('’',"'");if(AMBIG.has(x))continue;
+    for(const k in STOPSET)if(STOPSET[k].has(x))sc[k]++;
+  }
+  const r=Object.entries(sc).sort((a,b)=>b[1]-a[1]),margin=r[0][1]-r[1][1];
+  const l=r[0][1]>=1&&margin>=1?r[0][0]:'';
+  return{l,sc:r[0][1],margin};
 }
+function guessTitleLang(t){return guessTitleLangStrong(t).l}
 function artistLang(artist,exceptId){
   const a=norm(artist);if(!a)return'';const c={};
   for(const [id,s] of Object.entries(songs))if(id!==exceptId&&s.lang&&norm(s.artist)===a)c[s.lang]=(c[s.lang]||0)+(s.langAuto?1:3);
   const r=Object.entries(c).sort((x,y)=>y[1]-x[1]);return r.length?r[0][0]:'';
 }
-function localLangFor(s,id){return guessTitleLang(s.title)||(s.style==='Variété française'?'fr':'')||artistLang(s.artist,id)||''}
-function withLang(id,s){if((s.lang===undefined||s.lang==='')&&s.langAuto!==false)return{...s,lang:localLangFor(s,id),langAuto:true};return s}
+// langue locale synchrone (démarrage / withLang) : titre (faible compris), style, catalogue ; jamais Deezer ici
+// ordre local (sans Deezer) : titre clair, style Variété française, langue de l'artiste au catalogue ; le titre faible vient après Deezer
+function langLocalStrong(s){
+  const g=guessTitleLangStrong(s.title);
+  if(g.l&&g.sc>=2&&g.margin>=2)return g.l;
+  if(s.style==='Variété française')return 'fr';
+  return '';
+}
+function langLocalChoice(s,id){
+  const strong=langLocalStrong(s);if(strong)return{l:strong,weak:''};
+  const al=artistLang(s.artist,id);if(al)return{l:al,weak:''};
+  return{l:'',weak:guessTitleLang(s.title)||''};
+}
+function withLang(id,s){if((s.lang===undefined||s.lang==='')&&s.langAuto!==false)return{...s,lang:langLocalChoice(s,id).l,langAuto:true};return s}
 
 function era(y){if(!y)return'';if(y<1970)return'old';return String(Math.floor(y/10)*10)}
 function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x[1]:''}
@@ -994,25 +1024,36 @@ function artistLangDz(artist,knownId){
     raw.then(v=>{if(!done){done=true;clearTimeout(t);resolve(v)}});
   });
 }
-function applyArtistLangToEmpty(artist,lang){
+function langEligible(s,review){return review?s.langAuto===true:(!s.lang&&s.langAuto!==false)}
+function applyArtistLangToEligible(artist,lang,review){
   const cle=norm(artist);if(!cle||!lang)return false;
   let ch=false;
-  for(const [id,s] of Object.entries(songs))if(norm(s.artist)===cle&&!s.lang&&s.langAuto!==false){put(id,{...s,lang,langAuto:true});ch=true}
+  for(const [id,s] of Object.entries(songs)){
+    if(norm(s.artist)!==cle||!langEligible(s,review))continue;
+    if(langLocalStrong(s))continue; // titre clair ou style prioritaire
+    if(s.lang===lang)continue;
+    put(id,{...s,lang,langAuto:true});ch=true;
+  }
   return ch;
 }
-async function fillLangDz(id,artistId,guard){
-  const s=songs[id];if(!s||s.lang||s.langAuto===false)return false;
+// ordre : titre clair → style Variété française → artistLang (catalogue) → artistLangDz → titre faible → ''
+// review=true : revoit aussi une langue devinée non vide (langAuto===true) ; '' recalculé ne l'efface jamais
+async function fillLangFor(id,artistId,guard,review){
+  const s=songs[id];if(!s||!langEligible(s,review))return false;
+  const c=langLocalChoice(s,id);
+  if(c.l){
+    if(s.lang!==c.l)put(id,{...s,lang:c.l,langAuto:true});
+    return true;
+  }
   const l=await artistLangDz(s.artist,artistId);
   if(l===null)return null;
-  if(!l)return false;
   if(guard&&!guard())return false;
-  return applyArtistLangToEmpty(s.artist,l);
-}
-async function fillLang(id,artistId,guard){
-  const s=songs[id];if(!s||s.lang||s.langAuto===false)return false;
-  const g=localLangFor(s,id);
-  if(g){put(id,{...s,lang:g,langAuto:true});return true}
-  return fillLangDz(id,artistId,guard);
+  if(l)return applyArtistLangToEligible(s.artist,l,review);
+  if(c.weak){
+    const cur=songs[id];if(!cur||!langEligible(cur,review))return false;
+    if(!cur.lang||review){if(cur.lang!==c.weak||cur.langAuto!==true)put(id,{...cur,lang:c.weak,langAuto:true});return true}
+  }
+  return false;
 }
 async function lookup(id){
   const s=songs[id];if(!s)return;
@@ -1048,12 +1089,11 @@ async function lookup(id){
   const y=oldestYear(s,swapForYear,res,dzSafe?dz.year:null);
   if(!u.yearMine&&y)u.year=y;
   if(!u.styleMine&&style&&u.style!==style&&!(style==='Autre'&&u.style&&u.style!=='Autre'))u.style=style;
-  if(!u.lang&&u.langAuto!==false){const g=localLangFor(u,id);if(g){u.lang=g;u.langAuto=true}}
   delete u.seq;put(id,u);if(!u.mood)autoMood(id);
   if(!songs[id])return;
   if(!songs[id].lang&&songs[id].langAuto!==false){
     // ne fait pas attendre la file d'import : la langue Deezer arrive plus tard par put
-    try{fillLang(id,dz&&dz.artistId,()=>!!songs[id]).catch(()=>{})}catch(e){}
+    try{fillLangFor(id,dz&&dz.artistId,()=>!!songs[id],false).catch(()=>{})}catch(e){}
   }
 }
 // passage automatique une fois par appareil : recalculer année et style (jamais à la main) et compléter la pochette absente, sans toucher au reste
@@ -1164,7 +1204,7 @@ async function recheckAll(){
           }
         }
         if(songs[id]){
-          try{await fillLang(id,dz&&dz.artistId,()=>accUid===uid0&&!emptySongs())}catch(e){}
+          try{await fillLangFor(id,dz&&dz.artistId,()=>accUid===uid0&&!emptySongs(),true)}catch(e){}
           if(accUid!==uid0||emptySongs())return;
           if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
         }
@@ -1194,6 +1234,7 @@ function recheckManual(){
   try{
     localStorage.removeItem('karaoke-recheck');
     localStorage.removeItem('karaoke-langfix');
+    localStorage.removeItem('karaoke-langfix2');
     localStorage.removeItem('karaoke-recheck-bilan');
     const o=JSON.parse(localStorage.getItem('karaoke-artlang')||'{}')||{};
     const keep={};for(const [k,v] of Object.entries(o))if(v&&typeof v.l==='string'&&v.l!=='')keep[k]=v;
@@ -1206,35 +1247,35 @@ function recheckManual(){
   if(msg)msg.textContent='Vérification lancée. Suis l\'avancement dans À propos.';
   try{recheckAll()}catch(e){}
 }
-// passage unique séparé pour les appareils où la revérification est déjà terminée : ne remplit que les langues vides, sans rien afficher
+// passage unique séparé pour les appareils où la revérification est déjà terminée : revoit les langues automatiques (vides ou devinées), sans rien afficher
 let langFixBusy=false;
 async function langFixAll(){
   if(langFixBusy)return;
   if(TEST&&TEST.langfix!==true)return; // en test local : seulement si le test le demande (KARA_TEST.langfix)
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
   if(Date.now()<recheckFailUntil)return;
-  let rf=null,lf=null;try{rf=localStorage.getItem('karaoke-recheck');lf=localStorage.getItem('karaoke-langfix')}catch(e){}
+  let rf=null,lf=null;try{rf=localStorage.getItem('karaoke-recheck');lf=localStorage.getItem('karaoke-langfix2')}catch(e){}
   if(lf==='1'||rf!=='1')return;
   const uid0=accUid,emptySongs=()=>!Object.keys(songs).length,offline=()=>!/^https?:$/.test(location.protocol)||navigator.onLine===false;
   if(emptySongs())return;
-  const todo=Object.keys(songs).filter(id=>{const s=songs[id];return s&&!s.lang&&s.langAuto!==false});
-  if(!todo.length){try{localStorage.setItem('karaoke-langfix','1')}catch(e){}return;}
+  const todo=Object.keys(songs).filter(id=>{const s=songs[id];return s&&s.langAuto===true});
+  if(!todo.length){try{localStorage.setItem('karaoke-langfix2','1')}catch(e){}return;}
   langFixBusy=true;
   try{
     for(const id of Object.keys(songs)){
       if(accUid!==uid0||emptySongs()||offline())return;
-      const s=songs[id];if(!s||s.lang||s.langAuto===false)continue;
+      const s=songs[id];if(!s||s.langAuto!==true)continue;
       for(;;){
         if(accUid!==uid0||emptySongs()||offline())return;
         if(!pendingList().length&&!qRun&&!itQ.length&&!itRunning)break;
         await wait(1500);
       }
-      let res=null;try{res=await fillLang(id,null,()=>accUid===uid0&&!emptySongs())}catch(e){res=null}
+      let res=null;try{res=await fillLangFor(id,null,()=>accUid===uid0&&!emptySongs(),true)}catch(e){res=null}
       if(res===null){ // pas de réponse Deezer (pause, erreur, délai) : attendre la fin de la pause puis un 2e essai
         if(accUid!==uid0||emptySongs()||offline())return;
         if(Date.now()<dzInfoPause){const w=dzInfoPause-Date.now();if(w>0)await wait(w+50)}
         if(accUid!==uid0||emptySongs()||offline())return;
-        try{res=await fillLang(id,null,()=>accUid===uid0&&!emptySongs())}catch(e){res=null}
+        try{res=await fillLangFor(id,null,()=>accUid===uid0&&!emptySongs(),true)}catch(e){res=null}
         if(res===null){ // toujours pas de réponse : ne pas poser le drapeau, même délai de 10 min que recheckAll
           if(accUid!==uid0||emptySongs()||offline())return;
           recheckFailUntil=Date.now()+10*60000;return;
@@ -1243,7 +1284,7 @@ async function langFixAll(){
       if(accUid!==uid0||emptySongs()||offline())return;
     }
     if(accUid!==uid0||emptySongs()||offline())return;
-    try{localStorage.setItem('karaoke-langfix','1')}catch(e){}
+    try{localStorage.setItem('karaoke-langfix2','1')}catch(e){}
   }finally{langFixBusy=false}
 }
 function showQueue(){
