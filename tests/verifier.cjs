@@ -7108,6 +7108,87 @@ test("Son : pas d'extrait pendant la carte défi ni l'annonce", async ({ base })
   }
 });
 
+test("Son : musique du podium", async ({ base }) => {
+  const podiumLog = (page) => page.evaluate(() => (window.KARA_SON_LOG || []).filter((x) => String(x).startsWith("podium:")));
+  const openPodium = async (page, reload) => {
+    if (reload) { await page.reload(); await page.waitForSelector("#screen"); }
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.waitForSelector(".ask.gwin");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium");
+  };
+  // 1) Cérémonie animée : groove au départ, feutre au tambour, fête à la fin, puis off et retour de la musique de menu
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove attendu au départ de la cérémonie : " + JSON.stringify(await podiumLog(page)));
+    await page.clock.fastForward(7000);
+    let lg = await podiumLog(page);
+    check(lg.includes("podium:feutre") && !lg.includes("podium:fete"), "musique du podium : feutre attendu au tambour : " + JSON.stringify(lg));
+    await page.clock.fastForward(5000);
+    await page.clock.fastForward(5000);
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 3000, "musique du podium : fête attendue à la fin de la cérémonie");
+    lg = await podiumLog(page);
+    check(lg.join(",") === "podium:groove,podium:feutre,podium:fete", "musique du podium : ordre groove, feutre, fête attendu : " + JSON.stringify(lg));
+    await page.click("#gpodium [data-gpnew]");
+    await page.waitForSelector("#spot");
+    await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu à la fermeture");
+    lg = await podiumLog(page);
+    check(lg.join(",") === "podium:groove,podium:feutre,podium:fete,podium:off", "musique du podium : off attendu après fête : " + JSON.stringify(lg));
+    const full = await page.evaluate(() => window.KARA_SON_LOG || []);
+    const iOff = full.lastIndexOf("podium:off");
+    check(iOff >= 0 && full.slice(iOff + 1).includes("musique:on"), "la musique de menu doit revenir après la fermeture du podium : " + JSON.stringify(full));
+    await ctx.close();
+  }
+  // 2) Appui pour sauter la cérémonie : fête immédiate (pas de feutre)
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await openPodium(page, false);
+    await page.waitForSelector("#gpodium.pod-playing");
+    check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove avant saut attendu");
+    await page.click("#gpodium .pod-title");
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête immédiate quand on saute la cérémonie");
+    const lg = await podiumLog(page);
+    check(lg.join(",") === "podium:groove,podium:fete", "musique du podium : saut → groove puis fête directement : " + JSON.stringify(lg));
+    await page.click("#gpodium [data-gpnew]");
+    await page.waitForSelector("#spot");
+    await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu après le saut");
+    await ctx.close();
+  }
+  // 3) Mouvement réduit : directement fête à l'affichage final
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await openPodium(page, false);
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête directe en mouvement réduit");
+    const lg = await podiumLog(page);
+    check(lg.join(",") === "podium:fete", "musique du podium : mouvement réduit → directement fête : " + JSON.stringify(lg));
+    await ctx.close();
+  }
+  // 4) Musique coupée (karaoke-musique = 0) : aucune musique du podium, aucune entrée podium:*
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await page.evaluate(() => localStorage.setItem("karaoke-musique", "0"));
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await openPodium(page, false);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.click("#gpodium .pod-title");
+    await page.click("#gpodium [data-gpnew]");
+    await page.waitForSelector("#spot");
+    await page.waitForTimeout(300);
+    const lg = await podiumLog(page);
+    check(lg.length === 0, "Musique coupée : aucune entrée podium:* ne doit être jouée : " + JSON.stringify(lg));
+    await ctx.close();
+  }
+});
+
 if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
   const shot = async (page, name) => {

@@ -11,6 +11,7 @@
   const EFFETS=['clac','tic-1','tic-2','ding','bip-1','bip-2','bip-3','bip-4','tada','points','joker','rebond','defi-reussi','defi-rate'];
   const KEY_MUSIQUE='karaoke-musique',KEY_SONS='karaoke-son';
   const VOL_MUSIQUE=0.75,VOL_EFFET=0.8,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,ATTENTE_TAMPON=150;
+  const PODIUM_VOL=0.42,PODIUM_G='podium-groove',PODIUM_F='podium-fete',PODIUM_NOMS=[PODIUM_G,PODIUM_F];
   const TEST=!!(window.KARA_TEST&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
   if(TEST)window.KARA_SON_LOG=[];
   function log(nom){if(TEST&&window.KARA_SON_LOG)window.KARA_SON_LOG.push(nom)}
@@ -28,6 +29,10 @@
   let actx=null,webAudio=false,webMusique=false,gainMusique=null,audioInit=false;
   const tampons={},chargement={},echecWeb={},repli={},decalages={};
   let debloque=false,joue=false,niveau=0,rampT=null;
+  /* musiques du podium (#91) */
+  let podiumEtat=null,podiumVu=null;
+  const podiumTampons={},podiumChargement={},podiumEchec={},podiumAudio={};
+  const podiumNoeuds={},podiumMinuteurs={};
 
   function setNiveau(v){
     niveau=v;
@@ -81,7 +86,7 @@
       }catch(e){webAudio=false;actx=null}
     }
     if(webAudio)EFFETS.forEach(chargerTampon);
-    else EFFETS.forEach(preparerRepli);
+    else{EFFETS.forEach(preparerRepli);PODIUM_NOMS.forEach(preparerPodiumAudio)}
   }
   function chargerTampon(nom){
     if(tampons[nom])return Promise.resolve(tampons[nom]);
@@ -193,8 +198,11 @@
           if(rampT){clearInterval(rampT);rampT=null}
           if(musique&&!musique.paused){try{musique.pause()}catch(e){};setNiveau(0)}
         }
+        if(webAudio&&actx){try{const p=actx.suspend();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+        pausePodiumRepli();
         return;
       }
+      if(debloque){reprendreContexte();if(determinerModePodium()==='repli')reprendrePodiumRepli()}
       if(doitJouer())demarrerMusique();
       else if(joue)arreterMusique();
       else if(!rampT&&musique&&!musique.paused){try{musique.pause()}catch(e){};setNiveau(0)}
@@ -240,7 +248,7 @@
       const use=fx.querySelector('use');if(use)use.setAttribute('href',on?'#i-speaker-high':'#i-speaker-slash');
     }
   }
-  function setMusique(on){ecrire(KEY_MUSIQUE,on?'1':'0');majBoutons();update()}
+  function setMusique(on){ecrire(KEY_MUSIQUE,on?'1':'0');majBoutons();appliquerPodium();update()}
   function setSons(on){ecrire(KEY_SONS,on?'1':'0');majBoutons();update()}
   function brancherBoutons(){
     const mus=document.getElementById('snd-mus'),fx=document.getElementById('snd-fx');
@@ -250,12 +258,222 @@
   }
   brancherBoutons();
 
+  /* ---------- musiques du podium (#91) : groove fa → feutre → fête ---------- */
+  function chargerPodium(nom){
+    if(podiumTampons[nom])return Promise.resolve(podiumTampons[nom]);
+    if(podiumChargement[nom])return podiumChargement[nom];
+    if(!webAudio||!actx)return Promise.resolve(null);
+    podiumChargement[nom]=fetch('sons/'+nom+'.flac').then(r=>{if(!r.ok)throw new Error('http');return r.arrayBuffer()}).then(ab=>new Promise((res,rej)=>{
+      let fini=false;
+      const ok=b=>{if(fini)return;fini=true;res(b)};
+      const ko=e=>{if(fini)return;fini=true;rej(e)};
+      try{
+        const p=actx.decodeAudioData(ab,ok,ko);
+        if(p&&p.then)p.then(ok,ko);
+      }catch(e){ko(e)}
+    })).then(b=>{podiumTampons[nom]=b;return b}).catch(()=>{podiumEchec[nom]=true;preparerPodiumAudio(nom);return null});
+    return podiumChargement[nom];
+  }
+  function preparerPodiumAudio(nom){
+    if(podiumAudio[nom])return podiumAudio[nom];
+    try{
+      const a=new Audio('sons/'+nom+'.flac');
+      a.loop=true;a.preload='auto';a.volume=0;a.addEventListener('error',()=>{});
+      podiumAudio[nom]=a;
+    }catch(e){}
+    return podiumAudio[nom];
+  }
+  function annulerArretPodium(nom){
+    if(podiumMinuteurs[nom]){clearTimeout(podiumMinuteurs[nom]);podiumMinuteurs[nom]=null}
+  }
+  function arreterNoeudPodium(nom,delai){
+    if(!podiumNoeuds[nom])return;
+    annulerArretPodium(nom);
+    podiumMinuteurs[nom]=setTimeout(()=>{
+      podiumMinuteurs[nom]=null;
+      const x=podiumNoeuds[nom];if(!x)return;
+      delete podiumNoeuds[nom];
+      try{x.src.stop()}catch(e){}
+      try{x.src.disconnect();x.gain.disconnect();if(x.filter)x.filter.disconnect()}catch(e){}
+    },Math.max(0,delai*1000));
+  }
+  function demarrerNoeudPodium(nom){
+    if(podiumNoeuds[nom]){annulerArretPodium(nom);return podiumNoeuds[nom]}
+    if(!webAudio||!actx||!podiumTampons[nom])return null;
+    try{
+      const src=actx.createBufferSource();
+      src.buffer=podiumTampons[nom];src.loop=true;
+      const gain=actx.createGain();gain.gain.value=0;
+      let filter=null;
+      if(nom===PODIUM_G){
+        filter=actx.createBiquadFilter();
+        filter.type='lowpass';filter.frequency.value=20000;filter.Q.value=0.7;
+        src.connect(filter);filter.connect(gain);
+      }else src.connect(gain);
+      gain.connect(actx.destination);
+      src.start(0);
+      podiumNoeuds[nom]={src,gain,filter};
+      return podiumNoeuds[nom];
+    }catch(e){return null}
+  }
+  function rampePodiumLineaire(param,vers,duree){
+    try{
+      const now=actx.currentTime;
+      if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(now);
+      else{param.cancelScheduledValues(now);param.setValueAtTime(param.value,now)}
+      param.linearRampToValueAtTime(vers,now+Math.max(0.01,duree));
+    }catch(e){}
+  }
+  function rampePodiumConstante(param,vers,tau){
+    try{
+      const now=actx.currentTime;
+      if(param.cancelAndHoldAtTime)param.cancelAndHoldAtTime(now);
+      else{param.cancelScheduledValues(now);param.setValueAtTime(param.value,now)}
+      param.setTargetAtTime(vers,now,Math.max(0.01,tau));
+    }catch(e){}
+  }
+  function appliquerPodiumWeb(etat){
+    if(webAudio&&debloque)reprendreContexte();
+    if(etat==='groove'||etat==='feutre'){
+      annulerArretPodium(PODIUM_G);
+      const existe=!!podiumNoeuds[PODIUM_G];
+      const g=demarrerNoeudPodium(PODIUM_G);
+      if(!g)return false;
+      const f=podiumNoeuds[PODIUM_F];
+      if(f){
+        rampePodiumLineaire(f.gain.gain,0,0.25);
+        arreterNoeudPodium(PODIUM_F,0.3);
+      }
+      if(etat==='groove'){
+        if(g.filter)rampePodiumConstante(g.filter.frequency,20000,0.05);
+        if(existe)rampePodiumConstante(g.gain.gain,PODIUM_VOL,0.15);
+        else rampePodiumLineaire(g.gain.gain,PODIUM_VOL,0.3);
+      }else{
+        if(g.filter)rampePodiumConstante(g.filter.frequency,450,0.15);
+        rampePodiumConstante(g.gain.gain,PODIUM_VOL*0.5,0.12);
+      }
+      return true;
+    }
+    if(etat==='fete'){
+      if(!webAudio||!actx||!podiumTampons[PODIUM_F])return false;
+      annulerArretPodium(PODIUM_F);
+      const f=demarrerNoeudPodium(PODIUM_F);
+      if(!f)return false;
+      rampePodiumLineaire(f.gain.gain,PODIUM_VOL,0.25);
+      const g=podiumNoeuds[PODIUM_G];
+      if(g){
+        rampePodiumConstante(g.gain.gain,0,0.25);
+        arreterNoeudPodium(PODIUM_G,1.3);
+      }
+      return true;
+    }
+    for(const nom of PODIUM_NOMS){
+      const n=podiumNoeuds[nom];
+      if(n){
+        rampePodiumLineaire(n.gain.gain,0,0.5);
+        arreterNoeudPodium(nom,0.55);
+      }
+    }
+    return true;
+  }
+  function arreterPodiumAudio(nom,reset){
+    const a=podiumAudio[nom];if(!a)return;
+    try{a.pause();if(reset)a.currentTime=0}catch(e){}
+  }
+  function appliquerPodiumRepli(etat){
+    const visible=document.visibilityState==='visible';
+    if(etat==='groove'||etat==='feutre'){
+      arreterPodiumAudio(PODIUM_F,true);
+      const g=preparerPodiumAudio(PODIUM_G);
+      if(g){
+        g.loop=true;g.volume=etat==='feutre'?PODIUM_VOL*0.5:PODIUM_VOL;
+        if(visible){const p=g.play();if(p&&p.catch)p.catch(()=>{})}
+      }
+    }else if(etat==='fete'){
+      arreterPodiumAudio(PODIUM_G,true);
+      const f=preparerPodiumAudio(PODIUM_F);
+      if(f){
+        f.loop=true;f.volume=PODIUM_VOL;
+        if(visible){const p=f.play();if(p&&p.catch)p.catch(()=>{})}
+      }
+    }else{
+      arreterPodiumAudio(PODIUM_G,true);
+      arreterPodiumAudio(PODIUM_F,true);
+    }
+  }
+  function pausePodiumRepli(){
+    for(const nom of PODIUM_NOMS){const a=podiumAudio[nom];if(a&&!a.paused){try{a.pause()}catch(e){}}}
+  }
+  function reprendrePodiumRepli(){
+    if(!musiqueOn()||document.visibilityState!=='visible'||determinerModePodium()!=='repli')return;
+    if(podiumVu==='groove'||podiumVu==='feutre'){
+      const g=preparerPodiumAudio(PODIUM_G);if(!g)return;
+      g.loop=true;g.volume=podiumVu==='feutre'?PODIUM_VOL*0.5:PODIUM_VOL;
+      if(g.paused){const p=g.play();if(p&&p.catch)p.catch(()=>{})}
+    }else if(podiumVu==='fete'){
+      const f=preparerPodiumAudio(PODIUM_F);if(!f)return;
+      f.loop=true;f.volume=PODIUM_VOL;
+      if(f.paused){const p=f.play();if(p&&p.catch)p.catch(()=>{})}
+    }
+  }
+  function determinerModePodium(){
+    if(!webAudio||!actx)return 'repli';
+    if(podiumEchec[PODIUM_G]||podiumEchec[PODIUM_F])return 'repli';
+    return 'web';
+  }
+  function appliquerPodium(){
+    const etat=podiumEtat;
+    if(!musiqueOn()){
+      if(podiumVu!==null||podiumNoeuds[PODIUM_G]||podiumNoeuds[PODIUM_F]){appliquerPodiumWeb(null);appliquerPodiumRepli(null)}
+      podiumVu=null;
+      return;
+    }
+    if(etat===null){
+      if(podiumVu===null)return;
+      appliquerPodiumWeb(null);
+      appliquerPodiumRepli(null);
+      podiumVu=null;
+      return;
+    }
+    if(podiumVu===etat)return;
+    if(determinerModePodium()==='repli'){
+      appliquerPodiumWeb(null);
+      appliquerPodiumRepli(etat);
+      podiumVu=etat;
+      return;
+    }
+    const besoin=etat==='fete'?[PODIUM_F]:[PODIUM_G];
+    let attend=false;
+    for(const nom of besoin){
+      if(podiumTampons[nom])continue;
+      chargerPodium(nom).then(()=>appliquerPodium());
+      attend=true;
+    }
+    if(attend)return;
+    if(determinerModePodium()==='repli'){
+      appliquerPodiumWeb(null);
+      appliquerPodiumRepli(etat);
+      podiumVu=etat;
+      return;
+    }
+    if(appliquerPodiumWeb(etat))podiumVu=etat;
+  }
+  function podium(etat){
+    if(etat!==null&&etat!=='groove'&&etat!=='feutre'&&etat!=='fete')return;
+    if(etat===podiumEtat)return;
+    podiumEtat=etat;
+    if(!musiqueOn()){appliquerPodium();return}
+    log(etat===null?'podium:off':'podium:'+etat);
+    appliquerPodium();
+  }
+
   window.KARA_SON={
     musiqueOn:musiqueOn,
     sonsOn:sonsOn,
     setMusique:setMusique,
     setSons:setSons,
     play:play,
+    podium:podium,
     update:update,
     setContexte:function(fn){contexte=fn},
     setBloque:function(fn){bloque=fn}

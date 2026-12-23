@@ -3567,7 +3567,10 @@ function animatePodium(d,tracks,finish){
     }
     // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan.
     if(next===0&&t>=reveal)next=1;
-    if(next<2&&t>=(next?reveal:drum))tracks[next++].play().catch(()=>{});
+    if(next<2&&t>=(next?reveal:drum)){
+      if(next===0&&window.KARA_SON)KARA_SON.podium('feutre');
+      tracks[next++].play().catch(()=>{});
+    }
     for(const {el,value,delay} of scores){
       const progress=Math.min(1,Math.max(0,(t-delay)/2480));
       const text=String(Math.floor(value*(1-(1-progress)**2)));
@@ -3586,6 +3589,7 @@ function closePodium(){
   if(disposePodium){disposePodium();disposePodium=null}
   if(askNo===podiumAsk)askNo=null;
   podiumAsk=null;
+  if(window.KARA_SON)KARA_SON.podium(null);
   if(window.KARA_SON)KARA_SON.update();
 }
 function showPodium(rows,{instant=false}={}){
@@ -3612,6 +3616,7 @@ function showPodium(rows,{instant=false}={}){
     tracks.forEach(a=>a.pause());
   }
   function finish(){
+    if(window.KARA_SON)KARA_SON.podium('fete');
     halt();d.classList.remove('pod-playing');
     avAnimate(d.querySelector('.p1 .av'),'party',true);
     button.focus({preventScroll:true});
@@ -3657,6 +3662,7 @@ function showPodium(rows,{instant=false}={}){
   disposePodium=()=>{halt();document.removeEventListener('keydown',key,true);d.remove()};
   volume();
   if(!playing){finish();return}
+  if(window.KARA_SON)KARA_SON.podium('groove');
   d.classList.add('pod-playing');d.focus({preventScroll:true});
   stop=animatePodium(d,tracks,finish);
 }
