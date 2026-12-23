@@ -2360,6 +2360,128 @@ test("Import : infos des chansons", async ({ base }) => {
     check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 2 chansons corrigées", "bilan attendu après Deezer d'abord : " + (await page.locator("#recheck-line").textContent()));
     await ctx.close();
   }
+  // 10) langue à vide : artistLangDz via les titres Deezer (recheckAll), jamais une langue existante ni un choix à la main
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = { pa: 0, pt: 0, mi: 0, mt: 0, ch: 0, de: 0 };
+    const frTitles = ["Fan", "Lucie", "Tombe pour elle", "Millésime", "Sa raison d'être"];
+    const mixedTitles = ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "I don't want to lose you", "You can't stop the rain", "We're never gonna give you up"];
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist") {
+        if (/pascal obispo/i.test(q)) { calls.pa++; d = { data: [{ id: 501, name: "Pascal Obispo" }] }; }
+        else if (/artiste devine/i.test(q)) { calls.de++; d = { data: [{ id: 502, name: "Artiste Devine" }] }; }
+        else if (/artiste choix/i.test(q)) { calls.ch++; d = { data: [{ id: 504, name: "Artiste Choix" }] }; }
+        else if (/artiste mixte/i.test(q)) { calls.mi++; d = { data: [{ id: 503, name: "Artiste Mixte" }] }; }
+      } else if (u.pathname === "/artist/501/top") { calls.pt++; d = { data: frTitles.map((t) => ({ title: t })) }; }
+      else if (u.pathname === "/artist/503/top") { calls.mt++; d = { data: mixedTitles.map((t) => ({ title: t })) }; }
+      else if (u.pathname === "/artist/502/top" || u.pathname === "/artist/504/top") d = { data: frTitles.map((t) => ({ title: t })) };
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.removeItem("karaoke-artlang");
+      localStorage.removeItem("karaoke-langfix");
+      const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
+        b: { ...base, title: "Lucie", artist: "Pascal Obispo", lang: "", langAuto: true },
+        c: { ...base, title: "Choisie", artist: "Artiste Choix", lang: "en", langAuto: false },
+        d: { ...base, title: "Deja Devinee", artist: "Artiste Devine", lang: "de", langAuto: true },
+        e: { ...base, title: "Mixte", artist: "Artiste Mixte", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 20000, "recheckAll avec langues");
+    const list = Object.values(await songsOf(page));
+    const by = (t) => list.find((s) => s.title === t);
+    check(by("Fan").lang === "fr" && by("Fan").langAuto === true && by("Lucie").lang === "fr" && by("Lucie").langAuto === true, "Fan et Lucie (Pascal Obispo, langue vide) doivent passer à fr par les titres Deezer : " + JSON.stringify([by("Fan"), by("Lucie")]));
+    check(by("Choisie").lang === "en" && by("Choisie").langAuto === false, "langue choisie à la main (en, langAuto:false) ne doit jamais changer");
+    check(by("Deja Devinee").lang === "de" && by("Deja Devinee").langAuto === true, "langue déjà devinée non vide (de) ne doit jamais changer");
+    check(by("Mixte").lang === "", "artiste aux titres mélangés (< 60 %) doit rester sans langue : " + JSON.stringify(by("Mixte")));
+    check(calls.pa === 1 && calls.pt === 1, "un seul appel Deezer par artiste (Pascal Obispo, même pour Fan et Lucie) attendu : " + JSON.stringify(calls));
+    check(calls.mi === 1 && calls.mt === 1 && calls.ch === 0 && calls.de === 0, "titres mélangés : 1 appel ; aucune recherche pour langue existante ou choisie à la main : " + JSON.stringify(calls));
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-artlang") || "{}"));
+    check(cache["pascal obispo"] && cache["pascal obispo"].l === "fr" && cache["artiste mixte"] && cache["artiste mixte"].l === "", "cache karaoke-artlang (fr et '' pour le mélange) attendu : " + JSON.stringify(cache));
+    await ctx.close();
+  }
+  // 11) langFixAll : passage unique sur les appareils où recheckAll est déjà terminé, invisible, une seule fois
+  {
+    const { ctx, page } = await newPhone(base, null, { langfix: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = { s: 0, t: 0 };
+    const frTitles = ["Fan", "Lucie", "Tombe pour elle", "Millésime", "Sa raison d'être"];
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist" && /pascal obispo/i.test(q)) { calls.s++; d = { data: [{ id: 601, name: "Pascal Obispo" }] }; }
+      else if (u.pathname === "/artist/601/top") { calls.t++; d = { data: frTitles.map((t) => ({ title: t })) }; }
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-artlang");
+      localStorage.removeItem("karaoke-langfix");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-recheck", "1");
+      const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
+        b: { ...base, title: "Lucie", artist: "Pascal Obispo", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix") === "1"), 12000, "langFixAll terminé");
+    let list = Object.values(await songsOf(page));
+    check(list.every((s) => s.lang === "fr" && s.langAuto === true), "langFixAll : Fan et Lucie doivent passer à fr : " + JSON.stringify(list));
+    check(calls.s === 1 && calls.t === 1, "langFixAll : un seul appel search/artist et top pour Pascal Obispo attendu : " + JSON.stringify(calls));
+    const line = await page.evaluate(() => ({ hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent }));
+    check(line.hidden && line.text === "", "langFixAll ne doit rien afficher dans #recheck-line : " + JSON.stringify(line));
+    // une seule fois : au rechargement les langues vidées ne sont ni rappelées ni remplies par langFixAll
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+      for (const x of Object.values(s)) x.lang = "";
+      localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(700);
+    list = Object.values(await songsOf(page));
+    check(list.every((s) => s.lang === ""), "langFixAll ne doit pas se relancer une seconde fois : " + JSON.stringify(list.map((s) => s.lang)));
+    check(calls.s === 1 && calls.t === 1, "aucun nouvel appel Deezer au rechargement après langFixAll : " + JSON.stringify(calls));
+    check((await page.evaluate(() => localStorage.getItem("karaoke-langfix"))) === "1", "le drapeau karaoke-langfix doit rester posé");
+    await ctx.close();
+  }
+  // 12) lookup (import) : langue vide remplie par artistLangDz, une seule fois pour deux chansons du même artiste
+  {
+    const { ctx, page } = await newPhone(base, null);
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = { s: 0, t: 0 };
+    const frTitles = ["Fan", "Lucie", "Tombe pour elle", "Millésime", "Sa raison d'être"];
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist" && /pascal obispo/i.test(q)) { calls.s++; d = { data: [{ id: 701, name: "Pascal Obispo" }] }; }
+      else if (u.pathname === "/artist/701/top") { calls.t++; d = { data: frTitles.map((t) => ({ title: t })) }; }
+      dzReply(route, d);
+    });
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste\nFan;Pascal Obispo\nLucie;Pascal Obispo\n";
+    await page.setInputFiles("#imp-file", { name: "langue.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 2 && l.every((s) => s.lang === "fr" && s.langAuto === true); }, 15000, "langue remplie par le lookup d'import");
+    check(calls.s === 1 && calls.t === 1, "lookup : un seul appel Deezer pour l'artiste, même avec deux chansons : " + JSON.stringify(calls));
+    await ctx.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
