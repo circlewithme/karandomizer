@@ -88,12 +88,17 @@ function guessTitleLangStrong(t){
   return{l,sc:r[0][1],margin};
 }
 function guessTitleLang(t){return guessTitleLangStrong(t).l}
-function artistLang(artist,exceptId){
+function titleClearLang(t){const g=guessTitleLangStrong(t);return g.l&&g.sc>=2&&g.margin>=2?g.l:''}
+// en revue, ne compter que les langues choisies à la main et celles des titres clairs du même artiste
+function artistLang(artist,exceptId,review){
   const a=norm(artist);if(!a)return'';const c={};
-  for(const [id,s] of Object.entries(songs))if(id!==exceptId&&s.lang&&norm(s.artist)===a)c[s.lang]=(c[s.lang]||0)+(s.langAuto?1:3);
+  for(const [id,s] of Object.entries(songs)){
+    if(id===exceptId||!s.lang||norm(s.artist)!==a)continue;
+    if(review&&s.langAuto!==false&&!titleClearLang(s.title))continue;
+    c[s.lang]=(c[s.lang]||0)+(s.langAuto?1:3);
+  }
   const r=Object.entries(c).sort((x,y)=>y[1]-x[1]);return r.length?r[0][0]:'';
 }
-// langue locale synchrone (démarrage / withLang) : titre (faible compris), style, catalogue ; jamais Deezer ici
 // ordre local (sans Deezer) : titre clair, style Variété française, langue de l'artiste au catalogue ; le titre faible vient après Deezer
 function langLocalStrong(s){
   const g=guessTitleLangStrong(s.title);
@@ -101,12 +106,15 @@ function langLocalStrong(s){
   if(s.style==='Variété française')return 'fr';
   return '';
 }
-function langLocalChoice(s,id){
+function langLocalChoice(s,id,review){
   const strong=langLocalStrong(s);if(strong)return{l:strong,weak:''};
-  const al=artistLang(s.artist,id);if(al)return{l:al,weak:''};
+  const al=artistLang(s.artist,id,review);if(al)return{l:al,weak:''};
   return{l:'',weak:guessTitleLang(s.title)||''};
 }
-function withLang(id,s){if((s.lang===undefined||s.lang==='')&&s.langAuto!==false)return{...s,lang:langLocalChoice(s,id).l,langAuto:true};return s}
+function withLang(id,s){
+  if((s.lang===undefined||s.lang==='')&&s.langAuto!==false){const c=langLocalChoice(s,id);return{...s,lang:c.l||c.weak||'',langAuto:true}}
+  return s;
+}
 
 function era(y){if(!y)return'';if(y<1970)return'old';return String(Math.floor(y/10)*10)}
 function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x[1]:''}
@@ -511,7 +519,7 @@ function ficheSave(id,patch,opts){
   for(const k of Object.keys(patch)){if(patch[k]===undefined)delete n[k];else n[k]=patch[k]}
   put(id,n);
   if('nokar' in patch)syncNoVideoKey(songs[id]);
-  if(opts.propLang&&n.lang){const a=norm(n.artist);if(a)for(const [oid,o] of Object.entries(songs))if(oid!==id&&norm(o.artist)===a&&o.langAuto&&o.lang!==n.lang){undo.push({id:oid,fields:{lang:o.lang}});put(oid,{...o,lang:n.lang,langAuto:true})}}
+  if(opts.propLang&&n.lang){const a=norm(n.artist);if(a)for(const [oid,o] of Object.entries(songs))if(oid!==id&&norm(o.artist)===a&&o.langAuto&&o.lang!==n.lang&&!titleClearLang(o.title)){undo.push({id:oid,fields:{lang:o.lang}});put(oid,{...o,lang:n.lang,langAuto:true})}}
   const doUndo=()=>{
     for(const u of undo){const o=songs[u.id];if(!o)continue;const r={...o};for(const k of Object.keys(u.fields)){if(u.fields[k]===undefined)delete r[k];else r[k]=u.fields[k]}put(u.id,r);if('nokar' in u.fields)syncNoVideoKey(songs[u.id])}
     if(fiche&&fiche.id===id)renderFiche();
@@ -701,7 +709,7 @@ $('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung','recent'].in
 $('#q').addEventListener('input',e=>{
   fC.q=e.target.value;
   const q=fC.q.trim();
-  localFound=q.length<2?[]:CLASSICS.filter(c=>norm(c[0]+' '+c[1]).includes(norm(q))).slice(0,5).map(c=>({title:c[0],artist:c[1],year:c[2],style:c[3],lang:c[4],mood:c[5]}));
+  localFound=q.length<2?[]:CLASSICS.filter(c=>norm(c[0]+' '+c[1]).includes(norm(q))).slice(0,5).map(c=>({title:c[0],artist:c[1],year:c[2],style:c[3],lang:c[4],langAuto:false,mood:c[5]}));
   found=[];searchErr=false;stopAudio();
   const st=$('#s-status');if(st)st.textContent='';
   const rt=$('#s-retry');if(rt)rt.hidden=true;
@@ -963,6 +971,16 @@ async function deezerInfoSafe(s,needStyle){
   clearTimeout(t);return r;
 }
 let artLangCache=null,artLangPending={};
+// version du vote Deezer : vide une seule fois l'ancien cache (titres faibles comptés avant)
+function ensureArtLangVersion(){
+  try{
+    if(localStorage.getItem('karaoke-artlang-v')!=='2'){
+      localStorage.removeItem('karaoke-artlang');
+      localStorage.setItem('karaoke-artlang-v','2');
+      artLangCache=null;
+    }
+  }catch(e){}
+}
 function artLangStore(){
   if(artLangCache)return artLangCache;
   try{const o=JSON.parse(localStorage.getItem('karaoke-artlang')||'{}');artLangCache=o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){artLangCache={}}
@@ -993,7 +1011,7 @@ async function artistLangDzRaw(cle,artist,knownId){
     const cnt={};let total=0;
     for(const x of (Array.isArray(top&&top.data)?top.data:[])){
       const t=String(x&&(x.title_short||x.title)||'');if(!t)continue;
-      const l=guessTitleLang(t);if(l){cnt[l]=(cnt[l]||0)+1;total++}
+      const g=guessTitleLangStrong(t);if(g.l&&g.sc>=2){cnt[g.l]=(cnt[g.l]||0)+1;total++}
     }
     let best='',n=0;for(const [l,v] of Object.entries(cnt))if(v>n){best=l;n=v}
     const out=best&&n>=3&&total&&n/total>=0.6?best:'';
@@ -1040,19 +1058,26 @@ function applyArtistLangToEligible(artist,lang,review){
 // review=true : revoit aussi une langue devinée non vide (langAuto===true) ; '' recalculé ne l'efface jamais
 async function fillLangFor(id,artistId,guard,review){
   const s=songs[id];if(!s||!langEligible(s,review))return false;
-  const c=langLocalChoice(s,id);
+  const c=langLocalChoice(s,id,review);
+  const applyWeak=()=>{
+    if(!c.weak)return false;
+    const cur=songs[id];if(!cur||!langEligible(cur,review))return false;
+    if(cur.lang&&!review)return false;
+    if(cur.lang!==c.weak||cur.langAuto!==true)put(id,{...cur,lang:c.weak,langAuto:true});
+    return true;
+  };
   if(c.l){
     if(s.lang!==c.l)put(id,{...s,lang:c.l,langAuto:true});
     return true;
   }
   const l=await artistLangDz(s.artist,artistId);
-  if(l===null)return null;
+  if(l===null){ // pas de réponse Deezer : appliquer quand même le titre faible s'il existe, la langue sera revue plus tard
+    if(!guard||guard())applyWeak();
+    return null;
+  }
   if(guard&&!guard())return false;
   if(l)return applyArtistLangToEligible(s.artist,l,review);
-  if(c.weak){
-    const cur=songs[id];if(!cur||!langEligible(cur,review))return false;
-    if(!cur.lang||review){if(cur.lang!==c.weak||cur.langAuto!==true)put(id,{...cur,lang:c.weak,langAuto:true});return true}
-  }
+  applyWeak();
   return false;
 }
 async function lookup(id){
@@ -1653,8 +1678,8 @@ function inCatalogue(t,a){
 function mixedIdeas(){
   if(!suggOrder){suggOrder=CLASSICS.map((c,i)=>i);for(let i=suggOrder.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[suggOrder[i],suggOrder[j]]=[suggOrder[j],suggOrder[i]]}}
   const hidden=r=>dismissed.has(norm(r.title)+'|'+norm(r.artist))||inCatalogue(r.title,r.artist);
-  const classics=suggOrder.map(i=>CLASSICS[i]).filter(c=>!dismissed.has(norm(c[0])+'|'+norm(c[1]))&&!inCatalogue(c[0],c[1])).map(c=>({title:c[0],artist:c[1],year:c[2],style:c[3],lang:c[4],mood:c[5]}));
-  const fromHits=(hits||[]).filter(r=>!hidden(r)).map(r=>({title:r.title,artist:r.artist,lang:r.lang,mood:knownMood(r)}));
+  const classics=suggOrder.map(i=>CLASSICS[i]).filter(c=>!dismissed.has(norm(c[0])+'|'+norm(c[1]))&&!inCatalogue(c[0],c[1])).map(c=>({title:c[0],artist:c[1],year:c[2],style:c[3],lang:c[4],langAuto:false,mood:c[5]}));
+  const fromHits=(hits||[]).filter(r=>!hidden(r)).map(r=>({title:r.title,artist:r.artist,lang:r.lang,langAuto:true,mood:knownMood(r)}));
   const fromArtists=artistIdeas.filter(r=>!hidden(r));
   const lists=[classics,fromHits,fromArtists],idx=[0,0,0],out=[],seen={};
   let progressed=true;
@@ -1839,7 +1864,7 @@ async function reclassifyAll(){
 }
 function addSuggestion(r){
   const s={title:r.title,artist:r.artist,year:r.year||null,style:STYLES.includes(r.style)?r.style:(r.style||''),diff:2,link:'',fav:false,sung:0,added:today()};
-  if(r.lang){s.lang=r.lang;s.langAuto=false}
+  if(r.lang){s.lang=r.lang;s.langAuto=r.langAuto===false?false:true}
   if(r.mood){s.mood=r.mood;s.moodAuto=true}
   if(r.art){s.art=r.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
   const nid=newId();put(nid,s);if(!s.mood)autoMood(nid,true);
@@ -2415,7 +2440,7 @@ $('#sheet').addEventListener('click',e=>{
   else if(kind==='profile'&&t.hasAttribute('data-pcrop-no'))cropDone(false);
   else if(kind==='profile'&&t.hasAttribute('data-psave'))accRun(saveProfile);
   else if(kind==='friend'&&t.dataset.borrow!==undefined){const s=friendView.list[+t.dataset.borrow];if(!s||inCatalogue(s.title,s.artist))return;
-    const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
+    const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,langAuto:s.langAuto,mood:s.mood,art:safeImg(s.art)});
     if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
     catKeys=null;renderFriendSongs();showToast('Ajoutée à mes chansons','Modifier',()=>openSheet(nid,{friend:friendView.uid}),false)}
   else if(kind==='friend'&&t.hasAttribute('data-unfriend'))unfriend(friendView.uid);
@@ -4273,7 +4298,7 @@ function openTvFriend(uid){
 function tvBorrow(i){
   const s=tvProf.fdata&&tvProf.fdata[i];if(!s||inCatalogue(s.title,s.artist))return;
   const el=$('#tvprof'),sc0=el?el.querySelector('.tvfbody .tvs-left'):null,top=sc0?sc0.scrollTop:0;
-  const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,mood:s.mood,art:safeImg(s.art)});
+  const nid=addSuggestion({title:s.title,artist:s.artist||'',year:s.year,style:s.style,lang:s.lang,langAuto:s.langAuto,mood:s.mood,art:safeImg(s.art)});
   if(/^https:\/\//.test(s.link||''))put(nid,{...songs[nid],link:s.link});
   catKeys=null;renderTvProf(true);
   const sc=el?el.querySelector('.tvfbody .tvs-left'):null;if(sc)sc.scrollTop=top;
@@ -5415,6 +5440,7 @@ $('#player').addEventListener('click',async e=>{
 /* démarrage */
 loadLocal();
 loadArtistIdeasCache();
+ensureArtLangVersion();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
 showSync();
