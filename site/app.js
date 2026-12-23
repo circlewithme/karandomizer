@@ -2853,6 +2853,7 @@ async function partyDraw(pid,sameSinger){
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,many=party.people.length>1;
   const p=pid?party.people.find(x=>x.id===pid):sameSinger&&party.cur?party.people.find(x=>x.id===party.cur.p):many?nextSinger():party.people[0];if(!p)return;
   partyBusy=true;sc.setAttribute('aria-busy','true');updateChrome();
+  let tadaFinal=false;
   if(window.KARA_SON){KARA_SON.play('clac');KARA_SON.update()}
   try{
     // 1. la roue choisit qui chante (à plusieurs)
@@ -2910,7 +2911,11 @@ async function partyDraw(pid,sameSinger){
             const pc=[...sc.children].find(x=>x.classList.contains('phase-content'));
             if(pc)pc.innerHTML=inner;else sc.innerHTML='<div class="phase-content">'+inner+'</div>'
           }
-          if(last){sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(1300).then(finish);return}
+          if(last){
+            sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}
+            if(!rebondWaiting(pick)&&window.KARA_SON){tadaFinal=true;KARA_SON.play('tada')}
+            animWait(1300).then(finish);return;
+          }
           if(window.KARA_SON)KARA_SON.play('bip-'+(1+step%4));
           const t=step/STEPS;step++;timer=setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
         };
@@ -2928,8 +2933,9 @@ async function partyDraw(pid,sameSinger){
     showScreen();renderParty();
     const curFin=party&&party.cur;
     const tada=!!(curFin&&!curFin.none&&!skipAnim&&!reduce&&!rebondWaiting(curFin));
-    if(tada&&window.KARA_SON)KARA_SON.play('tada');
-    if(autoPv){const a=autoPv;autoPv=null;if(tada)autoPvT=setTimeout(()=>{autoPvT=null;autoExtract(a.title,a.artist)},1200);else autoExtract(a.title,a.artist)}
+    if(!tadaFinal&&tada&&window.KARA_SON)KARA_SON.play('tada');
+    const tadaJoue=tadaFinal||tada;
+    if(autoPv){const a=autoPv;autoPv=null;if(tadaJoue)autoPvT=setTimeout(()=>{autoPvT=null;autoExtract(a.title,a.artist)},tadaFinal?400:1200);else autoExtract(a.title,a.artist)}
     if(window.KARA_SON)KARA_SON.update();
     const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   }
