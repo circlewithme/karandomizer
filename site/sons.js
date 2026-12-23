@@ -10,7 +10,7 @@
   'use strict';
   const EFFETS=['clac','tic-1','tic-2','ding','bip-1','bip-2','bip-3','bip-4','tada','points','joker','rebond','defi-reussi','defi-rate'];
   const KEY_MUSIQUE='karaoke-musique',KEY_SONS='karaoke-son';
-  const VOL_MUSIQUE=0.5,VOL_EFFET=0.8,BAISSE=0.3,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,RETOUR_BAISSE=0.6,ATTENTE_TAMPON=150;
+  const VOL_MUSIQUE=0.75,VOL_EFFET=0.8,BAISSE=0.3,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,RETOUR_BAISSE=0.6,ATTENTE_TAMPON=150;
   const TEST=!!(window.KARA_TEST&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname));
   if(TEST)window.KARA_SON_LOG=[];
   function log(nom){if(TEST&&window.KARA_SON_LOG)window.KARA_SON_LOG.push(nom)}
