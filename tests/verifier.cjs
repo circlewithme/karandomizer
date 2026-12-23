@@ -7556,7 +7556,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   await TV.ctx.close();
 });
 
-// ---------- Choix des vérifications (KARA_ONLY / KARA_LIST) ----------
+// ---------- Choix des vérifications (KARA_ONLY / KARA_LIST / KARA_SHARD) ----------
 // KARA_ONLY="Disco,Soirée" : ne garde que les vérifications dont le nom contient un des morceaux
 // (sans tenir compte des majuscules ni des accents). Absent ou vide : toutes les vérifications.
 const sansAccent = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -7573,15 +7573,173 @@ if (morceaux.length) {
     process.exit(1);
   }
 }
-if (process.env.KARA_LIST) {
-  retenus.forEach((t, i) => console.log(`${i + 1}. ${t.name}`));
-  process.exit(0);
-}
 // L'émulateur Firebase (port 8080/9099) n'est nécessaire qu'aux vérifications qui créent ou lisent un
 // compte en ligne : celles dont le nom commence par « Compte » et, par prudence, toute vérification dont
 // le code appelle un outil qui parle à l'émulateur. En cas de doute, elle compte comme en ayant besoin.
 const OUTILS_EMU = /\b(signUp|welcome|waitOn|uidOf|onlineSongs|rawDoc|resetEmulators)\s*\(/;
 const aBesoinEmu = (t) => t.name.startsWith("Compte") || OUTILS_EMU.test(Function.prototype.toString.call(t.fn));
+
+// KARA_SHARD="i/n" : ne garde que le groupe i sur n des vérifications retenues (après KARA_ONLY).
+// Répartition lisible : toutes celles qui ont besoin de l'émulateur Firebase (ports fixes) sont dans
+// le groupe 1 ; les autres sont réparties dans les groupes 1, 2 et 3 par la table ci-dessous,
+// équilibrée d'après les durées mesurées (le groupe 1 reçoit moins de tests en plus pour compenser
+// le démarrage de l'émulateur et les tests de comptes). Une vérification absente de la table tombe
+// dans le groupe par défaut (groupe 2), sans être oubliée. Pour un n différent de 3, le numéro de
+// groupe de la table est ramené dans 1..n.
+const SHARD_GROUPES = {
+  1: [
+    "Fiche chanson : enregistrement automatique, Annuler, Exclure du tirage, suppression Oui / Non",
+    "Animation du tirage : un appui ou une touche la passe tout de suite",
+    "Tours : fin automatique après 3 tours",
+    "Fiche chanson : l'ambiance proposée en arrière-plan ne coupe pas la saisie en cours",
+    "Mes chansons : recherche unifiée, « Déjà là » et ajout depuis la recherche",
+    "Jeu : règle « pas deux spéciales d'affilée » en Show, désactivable ; Options développeur « Réglages du jeu »",
+    "Avatars : Points gagnés, chant à chaque page puis retour au repos",
+    "Jeu : rebondissements — l'annonce plein écran remplace le résultat tant que le rebond n'est pas réglé, puis « Lancer la vidéo »",
+    "Lecteur : défi 4 s synchrone avec la barre — PC fenêtre (bande toujours visible)",
+    "Playlists Deezer : fenêtre Playlists, ambiance, ajout, recherche, retour aux réglages",
+    "Complétion iTunes : le genre Variété française donne la langue française sans écraser un choix à la main",
+    "Jeu : carte « Défi réussi ? » — Raté sans +20 ni joker, Échap ne ferme pas, Bouclier aucune carte",
+    "Lecteur : recherche YouTube et messages d'erreur selon la réponse",
+    "Tours : changement de durée après un tour fini",
+    "Jeu : « Défi réussi ? » — remise à zéro de la soirée pendant la carte : aucun crédit, aucune carte au redémarrage",
+    "Mes chansons : les idées d'artistes sont mises en cache et ne relancent pas iTunes au 2e affichage",
+    "Jeu : points (chanter, découverte), carte avant la vidéo, carte « Défi réussi ? » à la fermeture du lecteur, joker gagné",
+    "Jeu : « Défi réussi ? » — chœur, une seule carte et tous les chanteurs crédités",
+    "Tours : passer son tour compte",
+    "Jeu : mode Tranquille — 1 joker Autre chanson puis plus de bouton, aucun point, pas de podium",
+    "Filtres du tirage et du catalogue indépendants ; ambiance par la roue ; difficulté dans les filtres avancés",
+    "Jeu : roue et annonces — aucun confetti dans le lecteur, rappel du défi discret",
+    "Jeu : podium (#33) — bonus courage ajouté une seule fois, podium rouvert après rechargement",
+    "Tirage : chaque chanson sort une fois avant de revenir",
+    "Jeu : blind test (#33) — la pastille revient à un état neutre « Extrait terminé » à la fin des 10 s",
+    "Jeu : Terminer la soirée — podium avec bonus courage, puis tout repart à zéro",
+    "Extrait audio : coupé quand on change d'onglet",
+    "Jeu : carte défi (#33) — pastille selon le mode, Bouclier seulement avec le joker, Échap revient au résultat",
+    "Profil PC : chiffres et non connecté",
+    "Sauvegarde : le champ linkMine (lien choisi à la main) est gardé",
+    "Jeu : vol de joker dont la cible n'est plus une participante — chanson normale, annonce jamais bloquée",
+    "Jeu : seul, « Autre chanson » garde le comportement d'avant #32 (pas de pioche dans tout le pool)",
+    "Mode télé : jokers (#33) — focus sur la première carte, Retour ferme, OK utilise",
+    "Ordinateur étroit (900 px) : la fiche reste une feuille",
+    "Mémoire pleine : l'appli prévient au lieu de perdre en silence",
+    "Télé : Profil en liste + choix, focus et Retour",
+    "Compte : création, envoi du catalogue, deuxième appareil, mises à jour en direct",
+    "Compte : connexion Google native dans l'appli Android",
+    "Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé",
+    "Compte : sans mise à jour en direct, la synchronisation marche quand même",
+    "Compte : pseudo unique, avatar, amis, catalogue d'un ami",
+    "Compte : Bienvenue une fois, grille 15 + 8, cadrage Annuler / Utiliser",
+    "Compte : Amis, demandes Accepter, Refuser, Annuler",
+    "Compte : personne ne peut lire le catalogue d'un autre",
+    "Compte : chargement des chansons (ligne et lignes grises) avant la première réponse du compte",
+    "Compte : bandeau hors ligne au-dessus de la liste, sans la bloquer",
+    "Compte : accueil du Profil connecté et déconnexion Oui / Non",
+    "Compte : PC 1280×800, Profil en une page en cartes, Amis en grille",
+    "Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)",
+  ],
+  2: [
+    "Disco : icônes seules à l'endroit, dans leur quartier, couleurs alternées",
+    "Mode télé : lecteur, rideaux Prêt ?/En pause/Bravo !, menu et télécommande",
+    "Lecteur : téléphone paysage, ordinateur (plusieurs tailles), ampoules et mouvement réduit",
+    "Vidéo karaoké : « Tourne ton téléphone », paysage, Autre vidéo, comptage aux deux tiers, rideau Bravo",
+    "Profil : Options développeur cachées (7 appuis sur Version), aperçu et masquer",
+    "Disco : grand groupe, nom complet à midi et deux ambiances disponibles",
+    "Mode télé : écran de démarrage et saisie (dictée, puis clavier de secours)",
+    "Lecteur : deux vidéos illisibles ne bouclent pas (fenêtre « Pas de vidéo »), appui manuel sans autre vidéo = simple message",
+    "Mode télé : carte « Défi réussi ? » — focus sur « Réussi », Retour ne ferme pas, OK répond",
+    "Lecteur : barre et défi 4 s synchrones — PC plein écran",
+    "Lecteur : barre et défi 4 s synchrones — télé",
+    "Jeu : rebondissements — Blind test, Roue de la fortune, Vol de joker",
+    "Lecteur : barre et défi 4 s synchrones — téléphone couché",
+    "Jeu : joker « Au choix » garde le défi et le rebondissement de la chanson remplacée",
+    "Tours : 5 tours et changement en cours",
+    "Jeu : jokers — Autre chanson, Au choix, Appel à un ami, Bouclier",
+    "Accueil du Tirage : classement de la soirée, « Réglages du tirage » visible au-dessus des onglets (téléphone)",
+    "Import d'une playlist YouTube du compte Google",
+    "Jeu : carte « Défi réussi ? » — duo, une seule réponse pour les deux chanteurs",
+    "Jeu : retirer une personne jusqu'à 1 garde party.game (jeu ignoré seul, repris à plusieurs)",
+    "Lecteur ordinateur : titre et artiste non tronqués, avatar de la pastille lisible, fenêtre étroite en PC",
+    "Lecteur : barre de défilement (#63) — temps, clic au milieu, clavier, saut sans comptage",
+    "Accueil du Tirage : aucun défilement vertical sur téléphone",
+    "Tours : Tranquille sans limite",
+    "Lecteur : un rapport de temps antérieur à un saut de la barre ne fait pas compter la chanson",
+    "« Pas de vidéo pour cette chanson » : fenêtre, chanson exclue, autre tirage pour la même personne",
+    "Vidéos karaoké : vidéos non intégrables ou bloquées écartées, mémoire des chaînes",
+    "Jeu : roue de la fortune — chances pondérées (+5 30 %, +10 25 %, +20 5 %, Joker 10 %, Perdu 30 %)",
+    "Vidéo karaoké obligatoire : clips et lives refusés, 2e recherche pour un karaoké, sinon « Pas de vidéo »",
+    "Avatars animaux : 15 animaux, anciens identifiants remplacés, ids SVG uniques",
+    "Sauvegarde : le champ « Exclure du tirage » est gardé",
+    "L'appli s'ouvre aussi en fichier, sans serveur",
+    "Profil : accueil non connecté, écran Connexion et retour",
+    "Mode télé : accueil, réglages en liste + choix, résultat",
+    "Résultat du tirage : pastille, pochette en ampoules, actions (ni Chanté, ni étiquettes)",
+    "Mes chansons : Idées pour vous en une seule liste, sans mode, idée masquée",
+    "Roue des ambiances : pool sans ambiance tiré dans tout le pool (pas de secteur dé)",
+    "Mes chansons : état vide et « Voir les idées »",
+  ],
+  3: [
+    "Lecteur : plein écran PC (barre dans la vidéo, sans bouton ⛶), ampoules et bande à plusieurs tailles",
+    "Soirée : participants, chacun son tour, pas de répétition, ambiance, historique",
+    "Jeu : podium — passer la cérémonie coupe le son, rechargement sans animation",
+    "Mode télé : lecteur à 1812×895 — cadre entier, barre à chaque touche, aucun élément parasite",
+    "Lecteur : « Autre vidéo » choisit la suivante (+ message), vidéo illisible sautée, 2e recherche puis retour à la première, télé OK",
+    "Jeu : rebondissements — Chanson mystère, Le cadeau, Relais, Tous en chœur",
+    "Jeu : défis sans doublon, liste Scène en Show et Délire en Délire, liste qui repart",
+    "Jeu : écran Points gagnés (#33) — fermeture automatique, joker perdu à 3, jamais pendant la vidéo",
+    "Jeu : fréquences — un seul hasard par chanson, rebond 1/5 puis défi 1/4 en Show, rebond 1/6 en Délire",
+    "Import d'une liste CSV + infos iTunes + pochette absente",
+    "Ordinateur : aucune barre de défilement de page (accueil et Mes chansons, avec et sans bandeau d'aperçu)",
+    "Vidéos karaoké (#87) : lien d'une chanson non choisi vérifié (clip ignoré, karaoké joué), linkMine respecté, résultat gardé",
+    "Jeu : gBtTimer annulé quand on désigne le gagnant ou qu'on quitte la soirée (plus de message « Extrait terminé »)",
+    "Jeu : chanson abandonnée avant la vidéo (Autre chanson, Pas de version karaoké) — défi et vol sans effet",
+    "Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et recherche",
+    "Lecteur : téléphone plein écran, cadre d'ampoules sur tout l'écran et vidéo 16:9 centrée (844×390, 915×412, 932×430, 780×360)",
+    "Vidéos karaoké (#87) : anciennes entrées de karaoke-yt2 refiltrées (pick Topic remplacé, choix à la main gardé, liste vide = recherche)",
+    "Tours : rechargement au milieu du dernier tour",
+    "Jeu : « Défi réussi ? » — rechargement pendant la carte : la carte revient, +20 et un joker une seule fois",
+    "Jeu : podium (#33) — 2 participants puis plus de 3 (4e et 5e en lignes dessous)",
+    "Jeu : jokers — plafond de 3 en main, aucun joker gagné en plus par défi, nouvel invité = 1 joker",
+    "Jeu : carte défi (#33) — plus de carte ni de Bouclier une fois la vidéo vraiment démarrée",
+    "Jeu : blind test et mystère masquent titre, artiste, pochette et « Ajouter à mes chansons » (hors catalogue) ; mystère révélé au vrai démarrage",
+    "Réglages du tirage : cartes de mode sans débordement (390 et 360) et fenêtre PC à la taille du contenu",
+    "Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec mémorisé 30 jours et message KaraFun",
+    "Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, ambiance enregistrée",
+    "Sauvegarde puis restauration : rien ne change",
+    "Mode télé : Options développeur (7 appuis sur Version) et Réglages du jeu à la télécommande",
+    "Vidéos karaoké (#87) : exemple Good Charlotte — « - Topic », Vocal Guide et Instrumental sans karaoké écartés, secours Funbox/Easy",
+    "Jokers et classement : cachés seul, affichés avec party.game",
+    "Tours : télé, ligne « Durée de la soirée » au clavier",
+    "Mes chansons : filtres en tuiles Ambiance / Difficulté ; retoucher une tuile choisie revient à Au hasard / toutes",
+    "Bandeau d'aperçu sur une adresse *.netlify.app",
+    "Mode télé : échelle réduite, bandeau d'aperçu compact et état vide sans débordement",
+    "Favori depuis la liste du catalogue",
+    "Appli Android : mode TV, pas de bouton Google, bouton retour",
+    "Ordinateur (1280×800) : accueil et résultat tiennent à l'écran",
+  ],
+};
+const SHARD_DEFAUT = 2;
+const shardBrut = (process.env.KARA_SHARD || "").trim();
+let shard = null;
+if (shardBrut) {
+  const m = /^(\d+)\/(\d+)$/.exec(shardBrut);
+  if (!m || Number(m[1]) < 1 || Number(m[2]) < 1 || Number(m[1]) > Number(m[2])) {
+    console.error(`KARA_SHARD="${process.env.KARA_SHARD}" invalide : attend « i/n » avec 1 ≤ i ≤ n (ex. 2/3).`);
+    process.exit(1);
+  }
+  shard = { i: Number(m[1]), n: Number(m[2]) };
+  const groupeTable = new Map();
+  for (const [g, noms] of Object.entries(SHARD_GROUPES)) for (const nom of noms) groupeTable.set(nom, Number(g));
+  retenus = retenus.filter((t) => {
+    // L'émulateur Firebase ne peut tourner qu'une fois (ports fixes) : toujours le groupe 1.
+    const g = aBesoinEmu(t) ? 1 : groupeTable.get(t.name) || SHARD_DEFAUT;
+    return ((g - 1) % shard.n) + 1 === shard.i;
+  });
+}
+if (process.env.KARA_LIST) {
+  retenus.forEach((t, i) => console.log(`${i + 1}. ${t.name}`));
+  process.exit(0);
+}
 const avecEmulateur = retenus.some(aBesoinEmu);
 
 // ---------- Lancement ----------
@@ -7607,8 +7765,9 @@ const avecEmulateur = retenus.some(aBesoinEmu);
   await browser.close();
   await srv.stop();
   stopEmu();
-  console.log(failed ? `\n${failed} vérification(s) en échec sur ${retenus.length}.` : `\nTout est bon : ${retenus.length} vérifications réussies.`);
-  if (retenus.length !== TESTS.length) console.log(`Mode ciblé : ${retenus.length} vérifications sur ${TESTS.length}. Ce n'est pas la vérification complète.`);
+  console.log(failed ? `\n${failed} vérification(s) en échec sur ${retenus.length}.` : shard ? `\nGroupe ${shard.i}/${shard.n} : ${retenus.length} vérification(s) réussie(s).` : `\nTout est bon : ${retenus.length} vérifications réussies.`);
+  if (shard) console.log(`Groupe ${shard.i}/${shard.n} : ${retenus.length} vérifications sur ${TESTS.length}. Ce n'est pas la vérification complète.`);
+  else if (retenus.length !== TESTS.length) console.log(`Mode ciblé : ${retenus.length} vérifications sur ${TESTS.length}. Ce n'est pas la vérification complète.`);
   process.exit(failed ? 1 : 0);
 })();
 
