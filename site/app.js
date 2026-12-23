@@ -55,18 +55,21 @@ const STOP={
  fr:"le la les de des du et je tu il elle on nous vous un une est pas qui que dans pour mon ma mes ton ta tes sur au aux ce cette sans avec quand plus tout tous toi moi mais où amour coeur cœur vie nuit jour encore jamais toujours rien fait faire comme belle bonne bon petit ciel",
  en:"the you i me my a an of in on and is it be your love we to for with all what when this that don't i'm it's can't won't baby night girl boy heart time away like just never let get got go up down out over still look face eyes rain dream young",
  es:"el los las mi y amor corazón corazon te por con vida noche quiero eres tus sin como",
- it:"il che di non mi ti sei amore per ci con della vita sono gli una anima",
+ it:"il che di non mi ti sei amore per ci con della vita sono gli una anima sempre cielo più dici stai bene voglio mamme amori ancora tutto cuore notte sole mare bella ciao io lei noi voi questo",
+ es:"el los las mi y amor corazón corazon te por con vida noche quiero eres tus sin como poco tocando bésame besame cambiaré contigo siempre baila bailando mujer amigo nada todo nunca ahora besos",
  de:"der die das und ich du nicht ein eine mein dich mich liebe ist wir",
  pt:"o os eu você voce não nao meu minha coração saudade"};
 const STOPSET=Object.fromEntries(Object.entries(STOP).map(([k,v])=>[k,new Set(v.split(' '))]));
 // mots communs à plusieurs langues : jamais comptés pour aucune
-const AMBIG=new Set(['la','de','que','un','una','tu','te','me','mi','se','no','el']);
-const FR_CHAR=/[éèêàçùœîâûëïü]/,FR_SUFFIX=/(?:ée?s?|er|ez|ons?|aient?|ais|ait|ions|iez|ment|tion|sion|oire|aire|ance|ence|eux|aux|eau|elle|ette|ique|able|ible|isme|iste|eur|euse)$/;
+const AMBIG=new Set(['la','de','que','un','una','tu','te','me','mi','se','no','el','a']);
+const FR_CHAR=/[éêâîôûçëïœ]/,FR_SUFFIX=/(?:ée?s?|er|ez|ons?|aient?|ais|ait|ions|iez|ment|tion|sion|oire|aire|ance|ence|eux|aux|eau|elle|ette|ique|able|ible|isme|iste|eur|euse)$/;
+const FR_END_WORDS=new Set(['à','où','là','déjà','voilà','holà']);
 // renvoie {l, sc, margin} : l n'est rempli que si un gagnant strict existe (au moins faible) ; clair = sc ≥ 2 et marge ≥ 2
 function guessTitleLangStrong(t){
   t=String(t||'').toLowerCase();
   if(/[şğı]/.test(t))return{l:'other',sc:2,margin:2};
   const sc={fr:0,en:0,es:0,it:0,de:0,pt:0};
+  if(/[áíóúñ¿¡]/.test(t))sc.es+=2;if(/[ãõ]/.test(t))sc.pt+=2;if(/[äöüß]/.test(t))sc.de+=2;
   // élision française seulement devant un mot français ; devant un mot italien elle compte pour l'italien ; jamais c'mon
   const re=/(^|[\s(])(l|d|j|qu|c|m|t|s|n)['’]([\p{L}][\p{L}’'-]*)/gu;
   for(const m of t.matchAll(re)){
@@ -76,13 +79,20 @@ function guessTitleLangStrong(t){
     if(STOPSET.it.has(w))sc.it+=2;
     else if(STOPSET.fr.has(w)||FR_CHAR.test(w)||FR_SUFFIX.test(w))sc.fr+=2;
   }
-  if(FR_CHAR.test(t))sc.fr+=1;
-  if(/[ñ¿¡]/.test(t))sc.es+=2;if(/[ãõ]/.test(t))sc.pt+=2;if(/[äöüß]/.test(t))sc.de+=2;if(/[ìò]/.test(t))sc.it+=1;
   if(/\b\w+'(s|t|re|ll|ve|m|d)\b/.test(t))sc.en+=2;
-  for(const w of t.split(/[^\p{L}'’]+/u).filter(Boolean)){
-    const x=w.replace('’',"'");if(AMBIG.has(x))continue;
+  let frAcc=false;
+  for(const raw of t.split(/[^\p{L}'’]+/u).filter(Boolean)){
+    const x=raw.replace('’',"'");
+    // accents italiens : « è » seul, mot finissant par à/è/ù/ò/ì (sauf mots français connus), ou ò/ì intérieur
+    if(x==='è')sc.it+=2;
+    else if(/[àèùòì]$/.test(x)&&!FR_END_WORDS.has(x))sc.it+=2;
+    else if(/[òì]/.test(x))sc.it+=2;
+    // accent français typique (+1 une fois), sauf dans un mot espagnol/italien reconnu (ex. bésame)
+    if(FR_CHAR.test(x)&&!STOPSET.es.has(x)&&!STOPSET.it.has(x))frAcc=true;
+    if(AMBIG.has(x))continue;
     for(const k in STOPSET)if(STOPSET[k].has(x))sc[k]++;
   }
+  if(frAcc)sc.fr+=1;
   const r=Object.entries(sc).sort((a,b)=>b[1]-a[1]),margin=r[0][1]-r[1][1];
   const l=r[0][1]>=1&&margin>=1?r[0][0]:'';
   return{l,sc:r[0][1],margin};
@@ -974,9 +984,9 @@ let artLangCache=null,artLangPending={};
 // version du vote Deezer : vide une seule fois l'ancien cache (titres faibles comptés avant)
 function ensureArtLangVersion(){
   try{
-    if(localStorage.getItem('karaoke-artlang-v')!=='2'){
+    if(localStorage.getItem('karaoke-artlang-v')!=='3'){
       localStorage.removeItem('karaoke-artlang');
-      localStorage.setItem('karaoke-artlang-v','2');
+      localStorage.setItem('karaoke-artlang-v','3');
       artLangCache=null;
     }
   }catch(e){}
@@ -1003,7 +1013,7 @@ async function artistLangDzRaw(cle,artist,knownId){
     if(!id){
       const d=await deezer('search/artist',{q:artist,limit:5});
       const list=Array.isArray(d&&d.data)?d.data:[];
-      const hit=list.find(x=>x&&x.id!=null&&norm(x.name)===cle)||list.find(x=>x&&x.id!=null&&sameArtist(artist,[x.name]));
+      const hit=list.find(x=>x&&x.id!=null&&norm(x.name)===cle); // correspondance exacte seulement (pas de « contient »)
       if(hit)id=hit.id;
     }
     if(!id){cache[cle]={l:'',at:Date.now()};saveArtLangStore();return ''}
@@ -1011,7 +1021,7 @@ async function artistLangDzRaw(cle,artist,knownId){
     const cnt={};let total=0;
     for(const x of (Array.isArray(top&&top.data)?top.data:[])){
       const t=String(x&&(x.title_short||x.title)||'');if(!t)continue;
-      const g=guessTitleLangStrong(t);if(g.l&&g.sc>=2){cnt[g.l]=(cnt[g.l]||0)+1;total++}
+      const g=guessTitleLangStrong(t);if(g.l&&g.sc>=2&&g.margin>=2){cnt[g.l]=(cnt[g.l]||0)+1;total++}
     }
     let best='',n=0;for(const [l,v] of Object.entries(cnt))if(v>n){best=l;n=v}
     const out=best&&n>=3&&total&&n/total>=0.6?best:'';
@@ -1259,7 +1269,7 @@ function recheckManual(){
   try{
     localStorage.removeItem('karaoke-recheck');
     localStorage.removeItem('karaoke-langfix');
-    localStorage.removeItem('karaoke-langfix2');
+    localStorage.removeItem('karaoke-langfix3');
     localStorage.removeItem('karaoke-recheck-bilan');
     const o=JSON.parse(localStorage.getItem('karaoke-artlang')||'{}')||{};
     const keep={};for(const [k,v] of Object.entries(o))if(v&&typeof v.l==='string'&&v.l!=='')keep[k]=v;
@@ -1279,12 +1289,12 @@ async function langFixAll(){
   if(TEST&&TEST.langfix!==true)return; // en test local : seulement si le test le demande (KARA_TEST.langfix)
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
   if(Date.now()<recheckFailUntil)return;
-  let rf=null,lf=null;try{rf=localStorage.getItem('karaoke-recheck');lf=localStorage.getItem('karaoke-langfix2')}catch(e){}
+  let rf=null,lf=null;try{rf=localStorage.getItem('karaoke-recheck');lf=localStorage.getItem('karaoke-langfix3')}catch(e){}
   if(lf==='1'||rf!=='1')return;
   const uid0=accUid,emptySongs=()=>!Object.keys(songs).length,offline=()=>!/^https?:$/.test(location.protocol)||navigator.onLine===false;
   if(emptySongs())return;
   const todo=Object.keys(songs).filter(id=>{const s=songs[id];return s&&s.langAuto===true});
-  if(!todo.length){try{localStorage.setItem('karaoke-langfix2','1')}catch(e){}return;}
+  if(!todo.length){try{localStorage.setItem('karaoke-langfix3','1')}catch(e){}return;}
   langFixBusy=true;
   try{
     for(const id of Object.keys(songs)){
@@ -1309,7 +1319,7 @@ async function langFixAll(){
       if(accUid!==uid0||emptySongs()||offline())return;
     }
     if(accUid!==uid0||emptySongs()||offline())return;
-    try{localStorage.setItem('karaoke-langfix2','1')}catch(e){}
+    try{localStorage.setItem('karaoke-langfix3','1')}catch(e){}
   }finally{langFixBusy=false}
 }
 function showQueue(){
