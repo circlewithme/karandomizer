@@ -9,11 +9,11 @@
   html, body { margin: 0; height: 100%; background: #23081d; color: #f6ebf2; font-family: system-ui, -apple-system, Roboto, sans-serif; overflow: hidden; }
   [hidden] { display: none !important; }
   body.playing #menu { display: none; }
-  #menu { height: 100%; padding: 28px 48px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; position: relative; }
-  h1 { color: #ffd23f; font-size: 32px; margin: 0; line-height: 1.1; }
-  #vid-line { font-size: 20px; color: #d8b9cc; }
-  #msg { font-size: 22px; color: #ffd23f; }
-  #buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  #menu { height: 100%; padding: 28px 48px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; position: relative; }
+  h1 { color: #ffd23f; font-size: 28px; margin: 0; line-height: 1.1; }
+  #vid-line { font-size: 18px; color: #d8b9cc; }
+  #msg { font-size: 20px; color: #ffd23f; }
+  #buttons { display: flex; flex-direction: column; gap: 4px; margin-top: 2px; }
   #buttons button { min-height: 64px; padding: 6px 16px; border-radius: 18px; border: 2px solid #a0618c; background: #34112c; color: #f6ebf2; font-family: inherit; font-size: 24px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
   #buttons button .lab { font-weight: 700; line-height: 1.15; }
   #buttons button .exp { font-size: 14px; color: #d8b9cc; font-weight: 400; }
@@ -44,6 +44,7 @@
     <button type="button" data-mode="C"><span class="lab">C. Plein écran YouTube</span><span class="exp">Appuie sur le bouton plein écran du lecteur YouTube (en bas à droite).</span></button>
     <button type="button" data-mode="D"><span class="lab">D. Petite image agrandie</span><span class="exp">YouTube envoie une image plus légère, agrandie à l'écran.</span></button>
     <button type="button" data-mode="E"><span class="lab">E. Plein écran avec décor</span><span class="exp">Plein écran avec une barre et la pastille du défi par-dessus.</span></button>
+    <button type="button" data-mode="F" id="btnF"><span class="lab">F. Kararoulette corrigé</span><span class="exp">Ouvre la nouvelle version (aperçu 110) avec tes chansons.</span></button>
   </div>
   <div id="ind"></div>
 </div>
@@ -225,8 +226,21 @@
     return true;
   };
 
+  function ouvrirApercu() {
+    var songs = null, yt2 = null;
+    try { songs = localStorage.getItem('karaoke-songs'); } catch (e) { songs = null; }
+    try { yt2 = localStorage.getItem('karaoke-yt2'); } catch (e) { yt2 = null; }
+    var json = JSON.stringify({ songs: songs, yt2: yt2 });
+    try {
+      if (window.EssaiNatif && typeof window.EssaiNatif.ouvrirApercu === 'function') window.EssaiNatif.ouvrirApercu(json);
+    } catch (e) { /* rien */ }
+  }
+
   btns.forEach(function (b) {
-    b.addEventListener('click', function () { launch(b.getAttribute('data-mode'), b); });
+    b.addEventListener('click', function () {
+      if (b.getAttribute('data-mode') === 'F') { ouvrirApercu(); return; }
+      launch(b.getAttribute('data-mode'), b);
+    });
   });
 
   document.addEventListener('keydown', function (e) {
@@ -262,7 +276,10 @@
   } else {
     vidLine.hidden = true;
     msg.hidden = false;
-    btns.forEach(function (b) { b.disabled = true; });
+    // F reste actif même sans vidéo mémorisée.
+    btns.forEach(function (b) { if (b.getAttribute('data-mode') !== 'F') b.disabled = true; });
+    var f = document.getElementById('btnF');
+    if (f) f.focus();
   }
 })();
 </script>

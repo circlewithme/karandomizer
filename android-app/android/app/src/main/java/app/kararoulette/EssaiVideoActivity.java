@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -14,6 +15,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -29,6 +31,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.util.ArrayList;
 
 /**
  * Activité d'essai (#18) : affiche la page embarquée essai-video.html pour comparer
@@ -38,8 +41,12 @@ import java.io.InputStream;
  */
 public class EssaiVideoActivity extends AppCompatActivity {
     private static final String BASE = "https://karandomizer.netlify.app/";
+    private static final String APERCU = "https://deploy-preview-110--karandomizer.netlify.app/?tv=1";
+    private static final String APERCU_HOST = "deploy-preview-110--karandomizer.netlify.app";
     private static final long DELAI_PAGE_MS = 8000;
     private static final long DELAI_RETOUR_MS = 1000;
+    private static final long DELAI_TRIPLE_RETOUR_MS = 1500;
+    private static final long DELAI_APPUI_LONG_MS = 800;
 
     private FrameLayout racine;
     private TextView texteChargement;
@@ -47,6 +54,10 @@ public class EssaiVideoActivity extends AppCompatActivity {
     private View customView;
     private WebChromeClient.CustomViewCallback customCallback;
     private boolean pageChargee = false;
+    private volatile String apercuJson = null;
+    private volatile boolean injecter = false;
+    private long appuiRetour = 0;
+    private final ArrayList<Long> retours = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable delaiPage = new Runnable() {
         @Override
@@ -59,6 +70,81 @@ public class EssaiVideoActivity extends AppCompatActivity {
             }
         }
     };
+
+    /** Appelé par la page d'essai (bouton F) : ouvre l'aperçu #110 avec la mémoire du site. */
+    private class Pont {
+        @JavascriptInterface
+        public void ouvrirApercu(String json) {
+            apercuJson = json;
+            injecter = true;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (webView != null) {
+                            webView.setVisibility(View.VISIBLE);
+                            webView.loadUrl(APERCU);
+                        }
+                    } catch (Throwable e) {
+                        toast("Essai vidéo : erreur : " + e);
+                    }
+                }
+            });
+        }
+    }
+
+    private static String hote(String url) {
+        try {
+            Uri u = Uri.parse(url);
+            String h = u.getHost();
+            return h == null ? "" : h;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static boolean estApercu(String url) {
+        String h = hote(url);
+        return h.endsWith("--karandomizer.netlify.app");
+    }
+
+    private void injecterMemoire() {
+        if (webView == null) return;
+        try {
+            StringBuilder js = new StringBuilder("(function(){try{");
+            if (apercuJson != null && apercuJson.length() > 0) {
+                org.json.JSONObject o = new org.json.JSONObject(apercuJson);
+                String songs = o.isNull("songs") ? null : o.optString("songs", null);
+                String yt2 = o.isNull("yt2") ? null : o.optString("yt2", null);
+                if (songs != null) js.append("localStorage.setItem('karaoke-songs',").append(org.json.JSONObject.quote(songs)).append(");");
+                if (yt2 != null) js.append("localStorage.setItem('karaoke-yt2',").append(org.json.JSONObject.quote(yt2)).append(");");
+            }
+            js.append("}catch(e){}location.reload();})()");
+            webView.evaluateJavascript(js.toString(), null);
+        } catch (Throwable e) {
+            toast("Essai vidéo : erreur d'injection : " + e);
+            try { webView.reload(); } catch (Throwable ignore) { /* rien */ }
+        }
+    }
+
+    private void envoyerEchap() {
+        try {
+            if (webView == null) return;
+            webView.evaluateJavascript("(function(){var t=document.activeElement||document.body;t.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true}));})()", null);
+        } catch (Throwable e) { /* rien */ }
+    }
+
+    private void retourMenuEssai() {
+        injecter = false;
+        try {
+            if (webView != null) {
+                webView.setVisibility(View.VISIBLE);
+                webView.loadDataWithBaseURL(BASE, lireAsset("essai-video.html"), "text/html", "utf-8", null);
+            }
+        } catch (Throwable e) {
+            toast("Essai vidéo : erreur : " + e);
+        }
+    }
 
     private void toast(String message) {
         try {
@@ -105,6 +191,7 @@ public class EssaiVideoActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             setContentView(racine);
             immersif();
+            webView.addJavascriptInterface(new Pont(), "EssaiNatif");
 
             WebSettings reglages = webView.getSettings();
             reglages.setJavaScriptEnabled(true);
@@ -119,21 +206,34 @@ public class EssaiVideoActivity extends AppCompatActivity {
                     String scheme = u.getScheme() == null ? "" : u.getScheme();
                     if ("about".equals(scheme) || "data".equals(scheme) || "blob".equals(scheme)) return false;
                     String h = u.getHost() == null ? "" : u.getHost();
-                    boolean dedans = h.equals("karandomizer.netlify.app")
+                    boolean dedans = h.equals("karandomizer.netlify.app") || h.endsWith("--karandomizer.netlify.app")
+                        || h.endsWith(".netlify.app")
                         || h.equals("youtube-nocookie.com") || h.endsWith(".youtube-nocookie.com")
                         || h.equals("youtube.com") || h.endsWith(".youtube.com")
-                        || h.equals("googlevideo.com") || h.endsWith(".googlevideo.com");
+                        || h.equals("googlevideo.com") || h.endsWith(".googlevideo.com")
+                        || h.equals("www.gstatic.com")
+                        || h.equals("fonts.googleapis.com") || h.equals("fonts.gstatic.com")
+                        || h.equals("i.ytimg.com") || h.endsWith(".ytimg.com")
+                        || h.endsWith(".mzstatic.com")
+                        || h.endsWith(".dzcdn.net")
+                        || h.equals("api.deezer.com") || h.equals("itunes.apple.com");
                     // Les autres liens ne s'ouvrent pas.
                     return !dedans;
                 }
 
                 @Override
                 public void onPageFinished(WebView view, String url) {
-                    if (pageChargee) return;
-                    pageChargee = true;
-                    handler.removeCallbacks(delaiPage);
+                    if (injecter && APERCU_HOST.equals(hote(url))) {
+                        injecter = false;
+                        injecterMemoire();
+                        return;
+                    }
+                    if (!pageChargee) {
+                        pageChargee = true;
+                        handler.removeCallbacks(delaiPage);
+                        toast("Essai vidéo : page chargée");
+                    }
                     if (webView != null) webView.setVisibility(View.VISIBLE);
-                    toast("Essai vidéo : page chargée");
                 }
 
                 @Override
@@ -223,6 +323,21 @@ public class EssaiVideoActivity extends AppCompatActivity {
             finish();
             return;
         }
+        String url = null;
+        try { url = webView.getUrl(); } catch (Throwable e) { url = null; }
+        if (url != null && estApercu(url)) {
+            // Sur l'aperçu : Échap à la page (comme Retour en mode télé) ; 3 appuis en moins de 1,5 s ramènent au menu d'essai.
+            long now = SystemClock.uptimeMillis();
+            retours.add(now);
+            while (!retours.isEmpty() && now - retours.get(0) > DELAI_TRIPLE_RETOUR_MS) retours.remove(0);
+            if (retours.size() >= 3) {
+                retours.clear();
+                retourMenuEssai();
+            } else {
+                envoyerEchap();
+            }
+            return;
+        }
         // Filet de sécurité : si la page ne répond pas sous 1 s, on ferme quand même.
         final Runnable fermer = new Runnable() {
             @Override
@@ -248,7 +363,17 @@ public class EssaiVideoActivity extends AppCompatActivity {
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            onBackPressed();
+            if (event.getRepeatCount() == 0) {
+                appuiRetour = SystemClock.uptimeMillis();
+                onBackPressed();
+            } else {
+                String url = null;
+                try { url = webView == null ? null : webView.getUrl(); } catch (Throwable e) { url = null; }
+                if (url != null && estApercu(url) && appuiRetour != Long.MAX_VALUE && SystemClock.uptimeMillis() - appuiRetour > DELAI_APPUI_LONG_MS) {
+                    appuiRetour = Long.MAX_VALUE;
+                    retourMenuEssai();
+                }
+            }
             return true;
         }
         return super.onKeyDown(keyCode, event);
