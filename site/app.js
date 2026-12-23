@@ -296,8 +296,9 @@ document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=tr
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (8 s, ralentie en #108)
 function spinOn(sc,sec,i,title){
+  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)';
   return new Promise(res=>{
-    const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
+    const STEP=360/sec.length,target=360*4+(360-i*STEP)%360;
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
@@ -332,7 +333,7 @@ function spinOn(sc,sec,i,title){
       if(done)return;
       if(!w.animate){
         // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
-        const ease='cubic-bezier(.12,.62,.1,1)';
+        const ease=SPIN_EASE;
         w.style.transition='transform 8s '+ease;
         faces.forEach(face=>{face.style.transition='transform 8s '+ease});
         w.getBoundingClientRect();
@@ -342,11 +343,11 @@ function spinOn(sc,sec,i,title){
         w.addEventListener('transitionend',onEnd);
         return;
       }
-      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:8000,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
+      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:8000,easing:SPIN_EASE,fill:'forwards'});
       // Les libellés restent toujours à l'endroit : contre-rotation exacte, même durée et même courbe que la roue.
       faces.forEach((face,j)=>{
         const a=j*STEP;
-        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:8000,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'}));
+        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:8000,easing:SPIN_EASE,fill:'forwards'}));
       });
       anim.finished.then(()=>finish(false),()=>{});
     });
