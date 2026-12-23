@@ -7016,6 +7016,71 @@ test("Profil : Options développeur cachées (7 appuis sur Version), aperçu et 
   await ctx.close();
 });
 
+test("Options développeur : Vérifier les infos", async ({ base }) => {
+  const fast = () => { const o = window.setTimeout; window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); }; };
+  const { ctx, page } = await newPhone(base, null, { recheck: true, langfix: true });
+  await ctx.addInitScript(fast);
+  await page.evaluate(fast);
+  let release1, release2;
+  const g1 = new Promise((r) => (release1 = r)), g2 = new Promise((r) => (release2 = r));
+  let itCalls = 0;
+  const itRep = (route, results) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` }); };
+  await ctx.route("https://itunes.apple.com/**", async (route) => {
+    const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+    itCalls++;
+    if (itCalls === 1) await g1; else if (itCalls === 2) await g2;
+    let results = [];
+    if (/chanson une/.test(term)) results = [{ trackName: "Chanson Une", artistName: "Artiste Une", releaseDate: "1990-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/u/100x100bb.jpg" }];
+    else if (/chanson deux/.test(term)) results = [{ trackName: "Chanson Deux", artistName: "Artiste Deux", releaseDate: "1985-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/d/100x100bb.jpg" }];
+    itRep(route, results);
+  });
+  await ctx.route("https://api.deezer.com/**", (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"data":[]})` });
+  });
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem("karaoke-dev", "1");
+    localStorage.setItem("karaoke-recheck", "1");
+    localStorage.setItem("karaoke-langfix", "1");
+    localStorage.setItem("karaoke-recheck-bilan", JSON.stringify({ n: 5, at: Date.now() }));
+    localStorage.setItem("karaoke-artlang", JSON.stringify({ "pascal obispo": { l: "", at: Date.now() }, "artiste ok": { l: "fr", at: Date.now() } }));
+    const baseSong = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+    localStorage.setItem("karaoke-songs", JSON.stringify({
+      a: { ...baseSong, title: "Chanson Une", artist: "Artiste Une", year: 2020, lang: "fr", langAuto: true },
+      b: { ...baseSong, title: "Chanson Deux", artist: "Artiste Deux", year: 2021, lang: "en", langAuto: false },
+    }));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.click('#prof-side [data-psec="dev"]');
+  await page.waitForSelector("#prof-sec-dev:not([hidden])");
+  check((await page.locator("#prof-sec-dev").innerText()).includes("Infos des chansons") && (await page.locator("#recheck-btn").innerText()) === "Vérifier les infos", "bloc « Infos des chansons » et bouton attendus dans Options développeur");
+  check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 5 chansons corrigées", "ancien bilan affiché avant le clic attendu : " + (await page.locator("#recheck-line").textContent()));
+  await page.click("#recheck-btn");
+  check((await page.locator("#recheck-msg").textContent()) === "Vérification lancée. Suis l'avancement dans À propos.", "message de lancement attendu : " + (await page.locator("#recheck-msg").textContent()));
+  const after = await page.evaluate(() => ({
+    r: localStorage.getItem("karaoke-recheck"), l: localStorage.getItem("karaoke-langfix"), b: localStorage.getItem("karaoke-recheck-bilan"),
+    art: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}"), line: document.querySelector("#recheck-line").textContent,
+  }));
+  check(after.r === null && after.l === null && after.b === null, "les drapeaux et le bilan doivent être effacés au clic : " + JSON.stringify(after));
+  check(!("pascal obispo" in after.art) && after.art["artiste ok"] && after.art["artiste ok"].l === "fr", "seules les entrées '' du cache karaoke-artlang doivent être retirées : " + JSON.stringify(after.art));
+  check(after.line === "Vérification des infos : 0 sur 2", "la ligne d'À propos doit repartir à 0 sur 2 : " + after.line);
+  await page.click("#recheck-btn");
+  check((await page.locator("#recheck-msg").textContent()) === "Une vérification est déjà en cours.", "message « déjà en cours » attendu pendant le passage : " + (await page.locator("#recheck-msg").textContent()));
+  release1();
+  await until(() => page.evaluate(() => document.querySelector("#recheck-line").textContent === "Vérification des infos : 1 sur 2"), 8000, "la ligne d'À propos avance à 1 sur 2");
+  release2();
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 10000, "revérification manuelle terminée");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix") === "1"), 5000, "langFixAll enchaîné après la revérification");
+  const final = await page.evaluate(() => ({ line: document.querySelector("#recheck-line").textContent, songs: JSON.parse(localStorage.getItem("karaoke-songs") || "{}") }));
+  check(final.line === "Infos vérifiées : 2 chansons corrigées", "bilan final après relance attendu : " + final.line);
+  check(final.songs.a.year === 1990 && final.songs.a.style === "Rock" && /mzstatic/.test(final.songs.a.art || "") && final.songs.b.year === 1985 && final.songs.b.style === "Pop", "les infos doivent être revérifiées : " + JSON.stringify([final.songs.a, final.songs.b]));
+  check(final.songs.b.lang === "en" && final.songs.b.langAuto === false, "la langue choisie à la main doit rester intacte : " + JSON.stringify([final.songs.b.lang, final.songs.b.langAuto]));
+  await ctx.close();
+});
+
 test("Bandeau d'aperçu sur une adresse *.netlify.app", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await ctx.route("https://deploy-preview-42--karandomizer.netlify.app/**", (route) => {

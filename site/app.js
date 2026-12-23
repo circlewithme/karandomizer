@@ -1186,6 +1186,26 @@ async function recheckAll(){
   }
   if(completed){try{langFixAll()}catch(e){}}
 }
+function recheckManual(){
+  const msg=$('#recheck-msg');
+  if(recheckBusy||langFixBusy){if(msg)msg.textContent='Une vérification est déjà en cours.';return}
+  if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){if(msg)msg.textContent='Pas de connexion : réessaie quand tu es en ligne.';return}
+  if(!Object.keys(songs).length){if(msg)msg.textContent='Tu n\'as pas encore de chansons.';return}
+  try{
+    localStorage.removeItem('karaoke-recheck');
+    localStorage.removeItem('karaoke-langfix');
+    localStorage.removeItem('karaoke-recheck-bilan');
+    const o=JSON.parse(localStorage.getItem('karaoke-artlang')||'{}')||{};
+    const keep={};for(const [k,v] of Object.entries(o))if(v&&typeof v.l==='string'&&v.l!=='')keep[k]=v;
+    localStorage.setItem('karaoke-artlang',JSON.stringify(keep));
+    artLangCache=keep;
+  }catch(e){}
+  recheckFailUntil=0;
+  recheckProgress=null;
+  renderRecheck();
+  if(msg)msg.textContent='Vérification lancée. Suis l\'avancement dans À propos.';
+  try{recheckAll()}catch(e){}
+}
 // passage unique séparé pour les appareils où la revérification est déjà terminée : ne remplit que les langues vides, sans rien afficher
 let langFixBusy=false;
 async function langFixAll(){
@@ -5359,6 +5379,7 @@ saveLocal();render();
 showSync();
 for(const id of Object.keys(songs)){if(songs[id].mood==='triste')songs[id]={...songs[id],mood:'doux'};songs[id]=withMood(songs[id])}saveLocal();render();renderSugg();
 $('#reclass').addEventListener('click',reclassifyAll);
+$('#recheck-btn').addEventListener('click',recheckManual);
 loadQ();showQueue();if(pendingList().length)runQueue();
 try{renderRecheck()}catch(e){}
 try{recheckAll()}catch(e){}
