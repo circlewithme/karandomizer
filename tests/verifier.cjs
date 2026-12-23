@@ -4122,7 +4122,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.click("#screen");
   await page.waitForSelector("#screen.result", { timeout: 3000 });
   check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
-  // sans appui : l'animation dure en entier (roue 8 s + gagnant 1,7 s, puis 22 images ~7,7 s et gagnant ~1,3 s)
+  // sans appui : l'animation dure en entier (roue 9 s + gagnant 1,7 s, puis 22 images ~7,7 s et gagnant ~1,3 s)
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; p.seen = []; p.done = []; p.round = []; localStorage.setItem("karaoke-party", JSON.stringify(p));
     // trois chansons par ambiance pour que le défilement des titres ait bien lieu (≥ 3 chansons)
@@ -4137,7 +4137,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   const t3 = Date.now();
   await page.click("#spot");
   // Mesurer à chaque image, sans attendre la fin de l'effet d'apparition.
-  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 14000 });
+  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 16000 });
   const moodStart = await page.evaluate(() => performance.now());
   await page.waitForFunction(() => !document.querySelector("#screen .wwin .wemo"), null, { timeout: 4000 });
   const moodDuration = Math.round(await page.evaluate(() => performance.now()) - moodStart);
@@ -4173,7 +4173,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   check(await board.locator(".disco-slice").count() === 12, "chaque participant doit garder son quartier");
   check(await board.locator(".disco-label").count() === 0, "les quartiers des participants doivent être sans texte");
   check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
-  await board.locator(".wwin").waitFor({ timeout: 14000 });
+  await board.locator(".wwin").waitFor({ timeout: 16000 });
   check(await board.locator(".wwin .av.kav-sing .kav-pose").count() === 1, "le participant choisi chante dans le panneau");
   check(await board.locator(".wwin .av").evaluate(el => el.offsetWidth === 64 && el.offsetHeight === 64), "avatar du gagnant de 64 px sur téléphone");
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");

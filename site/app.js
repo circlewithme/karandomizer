@@ -294,11 +294,19 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (8 s, ralentie en #108)
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (9 s : 1 s d'élan, 4 s pleine vitesse, 4 s de ralentissement, ralentie en #108)
 function spinOn(sc,sec,i,title){
-  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)';
+  const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=9000;
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
+    // Vitesse de pointe v = target/6.5 (degrés/s) : 1 s d'élan (0,5 v), 4 s à pleine vitesse (4 v), 4 s de ralentissement (4 v).
+    const v=target/6.5;
+    const spinFrames=(a,s)=>[
+      {offset:0,transform:'rotate('+(a+s*0)+'deg)',easing:'cubic-bezier(.333,0,.667,.333)'}, // élan (accélération)
+      {offset:1/9,transform:'rotate('+(a+s*0.5*v)+'deg)',easing:'linear'}, // palier pleine vitesse 4 s
+      {offset:5/9,transform:'rotate('+(a+s*4.5*v)+'deg)',easing:'cubic-bezier(.333,.667,.667,1)'}, // ralentissement
+      {offset:1,transform:'rotate('+(a+s*target)+'deg)'}
+    ];
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
@@ -326,16 +334,16 @@ function spinOn(sc,sec,i,title){
       if(singer)avAnimate(singer,'sing');
       animWait(person?3000:1700).then(()=>{avStop(singer);res()});
     };
-    // Web Animations : la roue tourne vraiment 8 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 13 s
-    safety=setTimeout(()=>finish(false),13000);
+    // Web Animations : la roue tourne vraiment 9 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 14 s
+    safety=setTimeout(()=>finish(false),14000);
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
       if(!w.animate){
         // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
         const ease=SPIN_EASE;
-        w.style.transition='transform 8s '+ease;
-        faces.forEach(face=>{face.style.transition='transform 8s '+ease});
+        w.style.transition='transform 9s '+ease;
+        faces.forEach(face=>{face.style.transition='transform 9s '+ease});
         w.getBoundingClientRect();
         w.style.transform='rotate('+target+'deg)';
         faces.forEach((face,j)=>{face.style.transform='rotate('+(-(j*STEP+target))+'deg)'});
@@ -343,11 +351,11 @@ function spinOn(sc,sec,i,title){
         w.addEventListener('transitionend',onEnd);
         return;
       }
-      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:8000,easing:SPIN_EASE,fill:'forwards'});
-      // Les libellés restent toujours à l'endroit : contre-rotation exacte, même durée et même courbe que la roue.
+      anim=w.animate(spinFrames(0,1),{duration:SPIN_MS,fill:'forwards'});
+      // Les libellés restent toujours à l'endroit : contre-rotation exacte, mêmes images clés et même durée que la roue (fin : rotate(-(a+target))).
       faces.forEach((face,j)=>{
         const a=j*STEP;
-        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:8000,easing:SPIN_EASE,fill:'forwards'}));
+        fAnims.push(face.animate(spinFrames(-a,-1),{duration:SPIN_MS,fill:'forwards'}));
       });
       anim.finished.then(()=>finish(false),()=>{});
     });
