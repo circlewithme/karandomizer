@@ -2843,8 +2843,35 @@ function renderSetSummary(){
   const ml=gameOn()?modeLabel(party.game.mode):'';
   el.innerHTML=avs+src+mood+(ml?'<span class="pipmode">'+esc(ml)+'</span>':'')+'<svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
 }
-let autoPv=null,autoPvT=null;
+let autoPvT=null;
 function cancelAutoExtract(){if(autoPvT){clearTimeout(autoPvT);autoPvT=null}}
+// extrait automatique de 30 s : un seul par chanson tirée ; jamais pour le blind test ni une chanson mystère non révélée,
+// ni pendant l'annonce d'un rebondissement ou une carte de jeu, ni pendant le lecteur.
+function autoExtractPossible(c){
+  if(!c||c.none||c.autoPvDone)return false;
+  if(c.rebond&&c.rebond.type==='blindtest')return false;
+  if(c.rebond&&c.rebond.type==='mystere'&&!c.rebond.revealed)return false;
+  if(rebondWaiting(c))return false;
+  if(!$('#player').hidden)return false;
+  if(document.querySelector('.ask.gov'))return false;
+  return true;
+}
+function queueAutoExtract(c,delay){
+  if(!autoExtractPossible(c))return false;
+  c.autoPvDone=true;partySave();
+  if(delay>0){
+    autoPvT=setTimeout(()=>{
+      autoPvT=null;
+      if(!party||party.cur!==c)return;
+      if($('#player').hidden)autoExtract(c.title,c.artist);
+    },delay);
+  }else autoExtract(c.title,c.artist);
+  return true;
+}
+function queueResultAutoExtract(){
+  const c=party&&party.cur;
+  if(c)queueAutoExtract(c,0);
+}
 async function partyDraw(pid,sameSinger){
   if(partyBusy)return;cancelAutoExtract();partyEnsure();stopAudio();skipAnim=false;
   // soirée déjà terminée (tours changés ou participant retiré après un tour fini) : jamais de tour en trop
@@ -2923,18 +2950,14 @@ async function partyDraw(pid,sameSinger){
       });
     }
     party.cur=pick;partySave();justDrawn=!reduce&&!skipAnim;
-    // blind test : seul l'extrait de 10 s joue (pas l'extrait automatique de 30 s du tirage)
-    autoPv=pick.rebond&&pick.rebond.type==='blindtest'?null:{title:pick.title,artist:pick.artist};
-    if(skipAnim){/* le résultat s'affiche tout de suite */}
   }finally{
     partyBusy=false;sc.removeAttribute('aria-busy');
-    if(resetPending){resetPending=false;autoPv=null;doPartyReset();return}
+    if(resetPending){resetPending=false;doPartyReset();return}
     showScreen();renderParty();
     const curFin=party&&party.cur;
     const tada=!!(curFin&&!curFin.none&&!skipAnim&&!reduce&&!rebondWaiting(curFin));
     if(!tadaFinal&&tada&&window.KARA_SON)KARA_SON.play('tada');
-    const tadaJoue=tadaFinal||tada;
-    if(autoPv){const a=autoPv;autoPv=null;if(tadaJoue)autoPvT=setTimeout(()=>{autoPvT=null;autoExtract(a.title,a.artist)},tadaFinal?400:1200);else autoExtract(a.title,a.artist)}
+    if(curFin)queueAutoExtract(curFin,tadaFinal?400:tada?1200:0);
     if(window.KARA_SON)KARA_SON.update();
     const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   }
@@ -3254,15 +3277,15 @@ async function openChoix(p){
   stopAudio();party.seen=[...(party.seen||[]),pick.key].slice(-3000);
   if(!party.round.includes(p.id))party.round.push(p.id);
   party.cur=pick;partySave();showScreen();renderParty();
-  if(!(pick.rebond&&pick.rebond.type==='blindtest'))autoExtract(pick.title,pick.artist);
+  queueAutoExtract(pick,0);
 }
-function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;c.rebond.ack=true;partySave();showScreen();renderParty()}
+function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;c.rebond.ack=true;partySave();showScreen();renderParty();queueResultAutoExtract()}
 function gameCadeau(to){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='cadeau'||c.rebond.to)return;
   const q=partyPerson(to);if(!q||to===c.p)return;
   c.rebond.to=to;c.rebond.ack=true;c.p=to;if(!party.round.includes(to))party.round.push(to);
   if(q.kind==='me'&&!c.id){const m=all().find(x=>songKey(x)===c.key);if(m)c.id=m.id}
-  partySave();showScreen();renderParty();
+  partySave();showScreen();renderParty();queueResultAutoExtract();
 }
 async function gameBlindListen(){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
@@ -3290,6 +3313,7 @@ function gameBlindWinner(id){
   c.rebond.winner=w?id:'';c.rebond.ack=true;
   if(w)gameAward(w.id,GAME_PTS.bonus);
   partySave();showScreen();renderParty();
+  queueResultAutoExtract();
   showToast(w?whoName(w)+' +'+GAME_PTS.bonus+' (blind test)':'Personne n\'a trouvé le titre.');
 }
 function gameRoueSet(i){
@@ -3304,13 +3328,13 @@ function gameRoueSet(i){
 async function gameSpinRoue(){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='roue'||c.rebond.result||partyBusy)return;
   const i=roueIndex(rnd()),sc=$('#screen');
-  if(prefersReduced()){gameRoueSet(i);showScreen();renderParty();return}
+  if(prefersReduced()){gameRoueSet(i);showScreen();renderParty();queueResultAutoExtract();return}
   partyBusy=true;skipAnim=false;sc.setAttribute('aria-busy','true');updateChrome();
   try{await spinOn(sc,wheelRoue(),i,'La roue de la fortune')}
   finally{
     partyBusy=false;sc.removeAttribute('aria-busy');
     if(resetPending){resetPending=false;return}
-    gameRoueSet(i);showScreen();renderParty();
+    gameRoueSet(i);showScreen();renderParty();queueResultAutoExtract();
   }
 }
 /* --- écrans des rebondissements (#33) : annonce plein écran, puis résultat --- */
@@ -3393,6 +3417,8 @@ async function startDrawVideo(){
     // carte défi (#33) : pastille du mode, texte en grand, points + joker, « C'est parti » et « Bouclier » (seulement s'il en a un)
     const del=c.defiList==='delire'||(!c.defiList&&party.game&&party.game.mode==='delire');
     const hasShield=gameHasJoker(p,'bouclier');
+    stopAudio();
+    cancelAutoExtract();
     const html='<div class="ask-box">'
       +'<span class="g-pill soft defi-kind">'+ic(del?'smiley-wink':'star')+(del?'Défi Délire':'Défi Scène')+'</span>'
       +'<div class="defi-text">'+esc(c.defi)+'</div>'

@@ -6943,6 +6943,109 @@ test("Son : télé", async ({ base }) => {
   await ctx.close();
 });
 
+test("Son : pas d'extrait pendant la carte défi ni l'annonce", async ({ base }) => {
+  const scriptInstrument = () => {
+    window.__ext = { play: 0, pause: 0, playing: 0 };
+    const P = HTMLMediaElement.prototype;
+    if (!P.__extOrig) P.__extOrig = { play: P.play, pause: P.pause };
+    P.play = function () {
+      if (/test-extrait/.test(String(this.src || ""))) { window.__ext.play++; window.__ext.playing++; return Promise.resolve(); }
+      return P.__extOrig.play.call(this);
+    };
+    P.pause = function () {
+      if (/test-extrait/.test(String(this.src || ""))) { window.__ext.pause++; window.__ext.playing = Math.max(0, window.__ext.playing - 1); return; }
+      return P.__extOrig.pause.call(this);
+    };
+  };
+  const instrumenter = (page) => page.evaluate(scriptInstrument);
+  const ext = (page) => page.evaluate(() => ({ ...window.__ext }));
+
+  // 1) Carte défi : l'extrait automatique est coupé à l'ouverture, et pas relancé si on ferme sans lancer la vidéo
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await instrumenter(page);
+    await setRand(page, [0, 0, 0, 0.3, 0.5]);
+    const cur = await drawResult(page);
+    check(cur.defi && !cur.rebond, "défi Show attendu pour le tirage défi : " + JSON.stringify(cur));
+    await until(async () => { const e = await ext(page); return e.play === 1 && e.playing === 1; }, 4000, "extrait automatique lancé sur le résultat du défi");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector(".gcard.defi-win");
+    await page.waitForTimeout(500);
+    let e = await ext(page);
+    check(e.playing === 0 && e.pause >= 1, "l'extrait en cours doit être coupé à l'ouverture de la carte défi : " + JSON.stringify(e));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+    check((await page.locator(".gcard").count()) === 0 && (await page.locator("#screen .rtitle").count()) === 1, "Échap ferme la carte défi et revient au résultat");
+    e = await ext(page);
+    check(e.play === 1 && e.playing === 0, "aucun extrait ne doit être relancé après fermeture de la carte sans lancer la vidéo : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // 2) Annonce de rebondissement (relais) : aucun extrait pendant l'annonce, un seul après validation, pas relancé au retour ni après rechargement
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setMode(page, "delire");
+    await instrumenter(page);
+    const cur = await drawRebond(page, 2);
+    check(cur.rebond && cur.rebond.type === "relais", "rebondissement relais attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForTimeout(600);
+    let e = await ext(page);
+    check(e.play === 0, "aucun extrait automatique ne doit partir pendant l'annonce du relais : " + JSON.stringify(e));
+    await page.click("#screen [data-gack]");
+    await until(async () => (await ext(page)).play === 1, 4000, "extrait automatique lancé après validation du relais");
+    await page.waitForTimeout(400);
+    e = await ext(page);
+    check(e.play === 1 && e.playing === 1, "un extrait attendu après validation du relais : " + JSON.stringify(e));
+    // retour sur le résultat (rafraîchissement de l'écran) : pas de second extrait
+    await tab(page, "catalogue");
+    await page.waitForSelector("#v-catalogue:not([hidden])");
+    await tab(page, "tirage");
+    await page.waitForSelector("#screen.result");
+    await page.waitForTimeout(600);
+    e = await ext(page);
+    check(e.play === 1, "un seul extrait par chanson tirée (pas relancé au retour sur le résultat) : " + JSON.stringify(e));
+    // rechargement : pas de nouvel extrait
+    await page.addInitScript(scriptInstrument);
+    await page.reload();
+    await page.waitForSelector("#screen.result");
+    await page.waitForTimeout(800);
+    e = await ext(page);
+    check(e.play === 0, "aucun extrait ne doit être relancé après rechargement de la page : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // 3) Blind test et chanson mystère : aucun extrait automatique de 30 s
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setMode(page, "delire");
+    await instrumenter(page);
+    const curB = await drawRebond(page, 4);
+    check(curB.rebond && curB.rebond.type === "blindtest", "blind test attendu : " + JSON.stringify(curB.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForTimeout(500);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s pendant l'annonce du blind test");
+    await page.click('#screen [data-gbwinner="me"]');
+    await page.waitForSelector("#screen .rtitle");
+    await page.waitForTimeout(600);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s après le choix du gagnant du blind test");
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    // chanson mystère
+    const curM = await drawRebond(page, 0);
+    check(curM.rebond && curM.rebond.type === "mystere", "chanson mystère attendue : " + JSON.stringify(curM.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForTimeout(500);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s pendant l'annonce du mystère");
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    await page.waitForTimeout(700);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s tant que la chanson mystère n'est pas révélée");
+    await ctx.close();
+  }
+});
+
 if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
   const shot = async (page, name) => {
