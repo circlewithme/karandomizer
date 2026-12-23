@@ -331,9 +331,8 @@ function spinOn(sc,sec,i,title){
       if(done)return;done=true;if(raf)cancelAnimationFrame(raf);clearTimeout(safety);
       if(anim){try{anim.cancel()}catch(e){}}
       fAnims.forEach(a=>{try{a.cancel()}catch(e){}});
-      // roue nette à l'arrêt : plus de traînées ni de flou
+      // roue nette à l'arrêt : plus de traînées
       if(speedEl)speedEl.style.opacity='';
-      w.style.filter='';
       w.style.transition='none';w.style.transform='rotate('+(target%360)+'deg)';
       faces.forEach((face,j)=>{face.style.transition='none';face.style.transform='';face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')')});
       faces[i].classList.add('is-winner');
@@ -355,13 +354,12 @@ function spinOn(sc,sec,i,title){
     safety=setTimeout(()=>finish(false),12000);
     const watch=()=>{
       if(done)return;if(skipAnim)return finish(true);
-      // Effet de vitesse léger : traînées proportionnelles à la vitesse ; flou léger sur la roue (jamais sur la télé, qui rame)
+      // Effet de vitesse léger : traînées seules, proportionnelles à la vitesse (pas de flou : sur le groupe SVG qui tourne, Chrome le transformait en image basse résolution → roue pixelisée)
       if(anim&&speedEl){
         const seg=Math.max(0,Math.min(SPIN_T,(anim.currentTime||0)/1000));
         const sp=Math.abs(spinVel(SPIN_PH,seg))*target/tot/360;
         const r=Math.min(1,sp/3.2);
-        speedEl.style.opacity=(.35*r*r).toFixed(3);
-        w.style.filter=tvUi()?'':'blur('+(1.2*r*r).toFixed(2)+'px)';
+        speedEl.style.opacity=(.45*r*r).toFixed(3);
       }
       raf=requestAnimationFrame(watch);
     };watch();
