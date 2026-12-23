@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Essai vidéo</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #23081d; color: #f6ebf2; font-family: system-ui, -apple-system, Roboto, sans-serif; overflow: hidden; }
+  [hidden] { display: none !important; }
+  body.playing #menu { display: none; }
+  #menu { height: 100%; padding: 28px 48px; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; position: relative; }
+  h1 { color: #ffd23f; font-size: 32px; margin: 0; line-height: 1.1; }
+  #vid-line { font-size: 20px; color: #d8b9cc; }
+  #msg { font-size: 22px; color: #ffd23f; }
+  #buttons { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+  #buttons button { min-height: 64px; padding: 6px 16px; border-radius: 18px; border: 2px solid #a0618c; background: #34112c; color: #f6ebf2; font-family: inherit; font-size: 24px; text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 2px; cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
+  #buttons button .lab { font-weight: 700; line-height: 1.15; }
+  #buttons button .exp { font-size: 14px; color: #d8b9cc; font-weight: 400; }
+  #buttons button:focus { outline: 4px solid #ffd23f; outline-offset: 2px; transform: scale(1.03); border-color: #ffd23f; }
+  #buttons button:disabled { opacity: .42; }
+  #ind { position: absolute; left: 16px; bottom: 8px; font-size: 16px; color: #b8a3b0; }
+  #stage iframe.full { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; background: #000; z-index: 5; }
+  #stage iframe.small { position: fixed; left: 50%; top: 50%; margin-left: -320px; margin-top: -180px; width: 640px; height: 360px; border: 0; background: #000; transform-origin: center center; z-index: 5; }
+  #scene { position: fixed; inset: 0; width: 100vw; height: 100vh; background: #000; z-index: 5; overflow: hidden; }
+  #scene iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #000; }
+  #pill { position: absolute; top: 28px; left: 48px; background: #ffd23f; color: #23081d; font-weight: 700; font-size: 20px; padding: 10px 18px; border-radius: 999px; z-index: 2; }
+  #ebar { position: absolute; left: 48px; right: 48px; bottom: 28px; background: rgba(35,8,29,.85); border-top: 2px solid #ffd23f; border-radius: 26px; padding: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; z-index: 2; }
+  #ebar-title { color: #ffd23f; font-size: 24px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ebar-time { color: #f6ebf2; font-size: 24px; font-variant-numeric: tabular-nums; flex: none; }
+  #help, #bad { position: fixed; left: 50%; transform: translateX(-50%); top: 28px; z-index: 20; }
+  #help { background: rgba(35,8,29,.9); border: 2px solid #ffd23f; color: #ffd23f; padding: 12px 24px; border-radius: 999px; font-size: 20px; }
+  #bad { background: #8e0e44; color: #fff; padding: 10px 20px; border-radius: 999px; font-size: 18px; }
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>Essai vidéo</h1>
+  <div id="vid-line"></div>
+  <div id="msg" hidden>Lance d'abord une vidéo dans Kararoulette, puis reviens ici.</div>
+  <div id="buttons">
+    <button type="button" data-mode="A"><span class="lab">A. Comme aujourd'hui</span><span class="exp">Vidéo dans la page, sans plein écran.</span></button>
+    <button type="button" data-mode="B"><span class="lab">B. Plein écran Android</span><span class="exp">La vidéo passe en plein écran toute seule.</span></button>
+    <button type="button" data-mode="C"><span class="lab">C. Plein écran YouTube</span><span class="exp">Appuie sur le bouton plein écran du lecteur YouTube (en bas à droite).</span></button>
+    <button type="button" data-mode="D"><span class="lab">D. Petite image agrandie</span><span class="exp">YouTube envoie une image plus légère, agrandie à l'écran.</span></button>
+    <button type="button" data-mode="E"><span class="lab">E. Plein écran avec décor</span><span class="exp">Plein écran avec une barre et la pastille du défi par-dessus.</span></button>
+  </div>
+  <div id="ind"></div>
+</div>
+<div id="stage"></div>
+<div id="help" hidden>Appuie sur le bouton plein écran de YouTube</div>
+<div id="bad" hidden>Plein écran refusé</div>
+<script>
+(function () {
+  'use strict';
+  var BASE = 'https://www.youtube-nocookie.com/embed/';
+  var ORIGIN = 'https%3A%2F%2Fkarandomizer.netlify.app';
+
+  var menu = document.getElementById('menu');
+  var stage = document.getElementById('stage');
+  var vidLine = document.getElementById('vid-line');
+  var msg = document.getElementById('msg');
+  var ind = document.getElementById('ind');
+  var help = document.getElementById('help');
+  var bad = document.getElementById('bad');
+  var btns = Array.prototype.slice.call(document.querySelectorAll('#buttons button'));
+
+  var chosen = null;
+  var current = null; // { mode, iframe, scene, timer, btn, small }
+  var helpTimer = null;
+  var badTimer = null;
+
+  function validId(id) { return typeof id === 'string' && /^[\w-]{11}$/.test(id); }
+
+  function pickVideo() {
+    var m = /^#v=([\w-]{11})$/.exec(location.hash || '');
+    if (m) return { id: m[1], title: m[1] };
+    var data = null;
+    try {
+      var raw = localStorage.getItem('karaoke-yt2');
+      data = raw ? JSON.parse(raw) : null;
+    } catch (e) { data = null; }
+    if (!data || typeof data !== 'object') return null;
+    var best = null;
+    Object.keys(data).forEach(function (k) {
+      var e = data[k];
+      if (!e || !validId(e.pick)) return;
+      var at = Number(e.at) || 0;
+      if (!best || at > best.at) best = { at: at, e: e };
+    });
+    if (!best) return null;
+    var e = best.e;
+    var title = e.pick;
+    if (Array.isArray(e.list)) {
+      var found = null;
+      for (var i = 0; i < e.list.length; i++) {
+        if (e.list[i] && e.list[i].id === e.pick) { found = e.list[i]; break; }
+      }
+      if (found && typeof found.t === 'string' && found.t) title = found.t;
+    }
+    return { id: e.pick, title: title };
+  }
+
+  function updateInd() {
+    ind.textContent = 'Écran : ' + window.innerWidth + '×' + window.innerHeight + ' · densité ' + window.devicePixelRatio;
+  }
+
+  function stopHelpBad() {
+    if (helpTimer) { clearTimeout(helpTimer); helpTimer = null; }
+    if (badTimer) { clearTimeout(badTimer); badTimer = null; }
+    help.hidden = true;
+    bad.hidden = true;
+  }
+
+  function showHelp() {
+    help.hidden = false;
+    if (helpTimer) clearTimeout(helpTimer);
+    helpTimer = setTimeout(function () { help.hidden = true; helpTimer = null; }, 5000);
+  }
+
+  function showBad() {
+    bad.hidden = false;
+    if (badTimer) clearTimeout(badTimer);
+    badTimer = setTimeout(function () { bad.hidden = true; badTimer = null; }, 3000);
+  }
+
+  function requestFs(el) {
+    var fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!fn) { showBad(); return; }
+    try {
+      var r = fn.call(el);
+      if (r && typeof r.then === 'function') {
+        r.catch(function () { showBad(); });
+      }
+    } catch (e) { showBad(); }
+  }
+
+  function applySmallScale() {
+    if (!current || !current.small || !current.iframe) return;
+    var s = Math.min(window.innerWidth / 640, window.innerHeight / 360);
+    current.iframe.style.transform = 'scale(' + s + ')';
+  }
+
+  function launch(mode, btn) {
+    if (current || !chosen) return;
+    stopHelpBad();
+    var id = chosen.id;
+    var fs = mode === 'C' ? 1 : 0;
+    var src = BASE + id + '?autoplay=1&playsinline=1&rel=0&origin=' + ORIGIN + '&controls=1&fs=' + fs;
+    document.body.classList.add('playing');
+
+    var iframe = document.createElement('iframe');
+    iframe.src = src;
+    iframe.setAttribute('allow', 'autoplay; fullscreen; encrypted-media; picture-in-picture');
+    iframe.setAttribute('allowfullscreen', '');
+    iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    iframe.setAttribute('frameborder', '0');
+    iframe.style.border = '0';
+
+    current = { mode: mode, iframe: iframe, scene: null, timer: null, btn: btn, small: false };
+
+    if (mode === 'E') {
+      var scene = document.createElement('div');
+      scene.id = 'scene';
+      scene.appendChild(iframe);
+      var pill = document.createElement('div');
+      pill.id = 'pill';
+      pill.textContent = '★ Défi · Chante en dansant';
+      scene.appendChild(pill);
+      var bar = document.createElement('div');
+      bar.id = 'ebar';
+      var t = document.createElement('div');
+      t.id = 'ebar-title';
+      t.textContent = chosen.title;
+      var c = document.createElement('div');
+      c.id = 'ebar-time';
+      c.textContent = '00:00';
+      bar.appendChild(t);
+      bar.appendChild(c);
+      scene.appendChild(bar);
+      stage.appendChild(scene);
+      current.scene = scene;
+      var sec = 0;
+      current.timer = setInterval(function () {
+        sec += 1;
+        var mm = String(Math.floor(sec / 60)).padStart(2, '0');
+        var ss = String(sec % 60).padStart(2, '0');
+        c.textContent = mm + ':' + ss;
+      }, 1000);
+      requestFs(scene);
+    } else if (mode === 'D') {
+      iframe.className = 'small';
+      stage.appendChild(iframe);
+      current.small = true;
+      applySmallScale();
+      window.addEventListener('resize', applySmallScale);
+    } else {
+      iframe.className = 'full';
+      stage.appendChild(iframe);
+      if (mode === 'B') requestFs(iframe);
+      if (mode === 'C') showHelp();
+    }
+  }
+
+  window.essaiRetour = function () {
+    if (!current) return false;
+    var c = current;
+    current = null;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        var ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (ex) {
+          var r = ex.call(document);
+          if (r && typeof r.catch === 'function') r.catch(function () {});
+        }
+      }
+    } catch (e) { /* rien */ }
+    if (c.timer) clearInterval(c.timer);
+    if (c.small) window.removeEventListener('resize', applySmallScale);
+    stage.innerHTML = '';
+    stopHelpBad();
+    document.body.classList.remove('playing');
+    if (c.btn && !c.btn.disabled) c.btn.focus();
+    updateInd();
+    return true;
+  };
+
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () { launch(b.getAttribute('data-mode'), b); });
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (current) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        window.essaiRetour();
+      }
+      return;
+    }
+    var list = btns.filter(function (b) { return !b.disabled; });
+    if (!list.length) return;
+    var i = list.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      i = i < 0 ? 0 : (i + 1) % list.length;
+      list[i].focus();
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      i = i < 0 ? 0 : (i - 1 + list.length) % list.length;
+      list[i].focus();
+    }
+  });
+
+  window.addEventListener('resize', updateInd);
+
+  chosen = pickVideo();
+  updateInd();
+  if (chosen) {
+    vidLine.textContent = 'Vidéo : ' + chosen.title;
+    var first = btns[0];
+    if (first) first.focus();
+  } else {
+    vidLine.hidden = true;
+    msg.hidden = false;
+    btns.forEach(function (b) { b.disabled = true; });
+  }
+})();
+</script>
+</body>
+</html>
