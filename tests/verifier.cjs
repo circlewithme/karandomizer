@@ -209,6 +209,9 @@ async function newPhone(base, seed, testOptions, ctxOptions) {
       d = { data: [{ title_short: t, artist: { name: a }, preview: "https://cdnt-preview.dzcdn.net/test-extrait.mp3" }] };
     }
     else if (u.pathname === "/search/playlist") d = { data: [{ id: 555, title: "Disney Hits", nb_tracks: 40, user: { name: "Deezer Editor" }, picture_medium: "" }, { id: 556, title: "trop courte", nb_tracks: 3, user: { name: "x" } }] };
+    // fiche d'un titre / d'un album (complément d'iTunes pendant l'import) : année et genre
+    else if (/^\/track\/\d+$/.test(u.pathname)) d = { id: +u.pathname.split("/")[2], release_date: "1972-05-01", album: { id: 9001, cover_medium: "https://cdn-images.dzcdn.net/images/cover/x/250x250.jpg" } };
+    else if (/^\/album\/\d+$/.test(u.pathname)) d = { id: +u.pathname.split("/")[2], genres: { data: [{ name: "Vocal" }] } };
     route.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify(d)})` });
   });
   await ctx.route("https://*.dzcdn.net/**", (route) => route.fulfill({ status: 404, body: "" }));
@@ -1897,6 +1900,236 @@ test("Complétion iTunes : le genre Variété française donne la langue frança
   check(auto.style === "Variété française" && auto.lang === "fr" && auto.langAuto === true, "genre Variété française : langue Français (auto) attendue : " + JSON.stringify(auto));
   check(manual.style === "Variété française" && manual.lang === "en" && manual.langAuto === false, "un choix de langue à la main ne doit jamais être écrasé : " + JSON.stringify(manual));
   await ctx.close();
+});
+
+test("Import : infos des chansons", async ({ base }) => {
+  // File iTunes accélérée pour ce test (l'espacement normal est de 3,1 s par recherche)
+  const fastTimers = () => {
+    const o = window.setTimeout;
+    window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); };
+  };
+  const itunesReply = (route, results) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+  };
+  const dzReply = (route, d) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify(d)})` });
+  };
+  // 1) découpage des titres de vidéos YouTube (aucune réponse Deezer : rien ne doit être modifié sauf l'inversion par iTunes)
+  {
+    const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const items = [
+      ["Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams, Nile Rodgers", "Daft Punk"],
+      ["Mark Ronson - Uptown Funk (Official Video) ft. Bruno Mars", "Mark Ronson"],
+      ["Luis Fonsi - Despacito ft. Daddy Yankee", "LuisFonsiVEVO"],
+      ["Queen - Bohemian Rhapsody (Official Video Remastered)", "Queen Official"],
+      ["Johnny Hallyday - Allumer le feu (Live au Stade de France 1998)", "Johnny Hallyday"],
+      ["Céline Dion - Pour que tu m'aimes encore (Vidéo officielle remasterisée en HD)", "Céline Dion"],
+      ["Zaz \"Je veux\" (Clip officiel)", "Zaz"],
+      ["Joe Dassin \"Les Champs Elysées\" | Archive INA", "Ina Chansons"],
+      ["Bohemian Rhapsody - Queen | Cover by Pentatonix", "PTXofficial"],
+      ["Adele - Someone Like You | Karaoke Version", "Sing King"],
+      ["Les Lacs du Connemara - Michel Sardou | Karaoké", "Karaoké Hits"],
+    ];
+    const vids = items.map((_, i) => `infos${String(i).padStart(6, "0")}`);
+    await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLinfos", snippet: { title: "Infos test", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: items.length } }] };
+      else if (u.pathname.endsWith("/playlistItems")) d = { items: items.map(([title, ch], i) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: vids[i] } } })) };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term.includes("adele someone like you")) results = [{ trackName: "Someone Like You", artistName: "Adele", releaseDate: "2011-01-24T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/sl/100x100bb.jpg" }];
+      else if (term.includes("queen bohemian rhapsody")) results = [{ trackName: "Bohemian Rhapsody", artistName: "Queen", releaseDate: "1975-10-31T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/br/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => { if (new URL(route.request().url()).pathname === "/search") dzReply(route, { data: [] }); else dzReply(route, {}); });
+    await openProfSec(page, "importer");
+    await page.click("#imp-yt");
+    await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await page.click('#sheet [data-ytimp="1"]');
+    await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 8000, "message de fin d'import YouTube");
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === items.length && l.every((s) => s.meta === "ok" || s.meta === "miss"); }, 30000, "file iTunes terminée pour les 11 vidéos");
+    const list = Object.values(await songsOf(page));
+    const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
+    check(find("Get Lucky", "Daft Punk"), "« Get Lucky … ft. Pharrell » doit donner Get Lucky / Daft Punk : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    check(find("Uptown Funk", "Mark Ronson"), "« Uptown Funk … ft. Bruno Mars » doit donner Uptown Funk / Mark Ronson");
+    check(find("Despacito", "Luis Fonsi"), "« Despacito ft. Daddy Yankee » doit donner Despacito / Luis Fonsi");
+    check(find("Bohemian Rhapsody", "Queen"), "« Queen - Bohemian Rhapsody (Official Video Remastered) » doit donner Bohemian Rhapsody / Queen");
+    check(find("Allumer le feu", "Johnny Hallyday"), "« Allumer le feu (Live …) » doit donner Allumer le feu / Johnny Hallyday");
+    check(find("Pour que tu m'aimes encore", "Céline Dion"), "« Pour que tu m'aimes encore (Vidéo officielle…) » mal découpé");
+    check(find("Je veux", "Zaz"), "« Zaz \"Je veux\" (Clip officiel) » doit donner Je veux / Zaz");
+    check(find("Les Champs Elysées", "Joe Dassin"), "« Joe Dassin \"Les Champs Elysées\" | Archive INA » doit donner Les Champs Elysées / Joe Dassin");
+    check(find("Les Lacs du Connemara", "Michel Sardou"), "« Les Lacs du Connemara - Michel Sardou | Karaoké » mal lu");
+    check(find("Someone Like You", "Adele") && !find("Adele", "Someone Like You"), "« Adele - Someone Like You | Karaoke Version » : inversion par iTunes attendue");
+    check(!list.some((s) => /pentatonix|cover/i.test((s.title || "") + " " + (s.artist || ""))), "Pentatonix et « cover » ne doivent jamais rester : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    check(list.filter((s) => s.title === "Bohemian Rhapsody" && s.artist === "Queen").length === 2, "la reprise doit garder l'artiste d'origine (Bohemian Rhapsody / Queen), dans un ordre corrigé par iTunes si besoin");
+    await ctx.close();
+  }
+  // 2) chaîne « Artiste - Topic »
+  {
+    const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLtopic", snippet: { title: "Topic", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: 1 } }] };
+      else if (u.pathname.endsWith("/playlistItems")) d = { items: [{ snippet: { title: "Bohemian Rhapsody", videoOwnerChannelTitle: "Queen - Topic", resourceId: { videoId: "topic000001" } } }] };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await openProfSec(page, "importer");
+    await page.click("#imp-yt");
+    await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await page.click('#sheet [data-ytimp="1"]');
+    await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 8000, "import chaîne Topic");
+    await until(async () => Object.values(await songsOf(page)).length === 1, 5000, "chanson de la chaîne Topic ajoutée");
+    const s = Object.values(await songsOf(page))[0];
+    check(s.title === "Bohemian Rhapsody" && s.artist === "Queen", "chaîne « Queen - Topic » : Bohemian Rhapsody / Queen attendu : " + JSON.stringify([s.title, s.artist]));
+    await ctx.close();
+  }
+  // 3) année la plus ancienne, Vocal → Crooner, Deezer en secours, yearMine / styleMine respectés
+  {
+    const { ctx, page } = await newPhone(base, null);
+    await ctx.addInitScript(fastTimers);
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term.includes("crying time")) results = [
+        { trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "2021-01-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct1/100x100bb.jpg" },
+        { trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "1972-03-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct2/100x100bb.jpg" },
+      ];
+      else if (term.includes("plus ancien")) results = [{ trackName: "Plus Ancien", artistName: "Artiste Plus", releaseDate: "2021-05-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/pa/100x100bb.jpg" }];
+      else if (term.includes("annee manuelle")) results = [{ trackName: "Annee Manuelle", artistName: "Artiste Manuelle", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/am/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      const tr = (id, t, a, alb) => ({ id, title_short: t, title: t, artist: { name: a }, album: { id: alb, cover_medium: "https://cdn-images.dzcdn.net/images/cover/x/250x250.jpg" } });
+      let d = { data: [] };
+      if (u.pathname === "/search") {
+        if (/une chanson deezer/i.test(q)) d = { data: [tr(4242, "Une chanson Deezer", "Artiste Deezer", 9191)] };
+        else if (/plus ancien/i.test(q)) d = { data: [tr(5151, "Plus Ancien", "Artiste Plus", 9292)] };
+      } else if (u.pathname === "/track/4242") d = { id: 4242, release_date: "1968-05-01", album: { id: 9191 } };
+      else if (u.pathname === "/album/9191") d = { id: 9191, genres: { data: [{ name: "Vocal" }] } };
+      else if (u.pathname === "/track/5151") d = { id: 5151, release_date: "1969-06-01", album: { id: 9292 } };
+      dzReply(route, d);
+    });
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste\nCrying Time;Ray Charles\nUne chanson Deezer;Artiste Deezer\nPlus Ancien;Artiste Plus\nAnnee Manuelle;Artiste Manuelle\n";
+    await page.setInputFiles("#imp-file", { name: "infos.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 4 && l.every((s) => s.meta === "ok"); }, 30000, "infos iTunes / Deezer des 4 chansons");
+    const list = Object.values(await songsOf(page));
+    const by = (t) => list.find((x) => x.title === t);
+    const crying = by("Crying Time");
+    check(crying.year === 1972, "année la plus ancienne (1972 plutôt que 2021) attendue : " + crying.year);
+    check(crying.style === "Crooner", "genre « Vocal » doit donner le style Crooner : " + crying.style);
+    const dz = by("Une chanson Deezer");
+    check(dz.meta === "ok" && dz.year === 1968 && dz.style === "Crooner" && /^https:\/\/cdn-images\.dzcdn\.net\//.test(dz.art || ""), "Deezer en secours (année 1968, style Crooner, pochette dzcdn) attendu : " + JSON.stringify(dz));
+    const oldest = by("Plus Ancien");
+    check(oldest.year === 1969 && oldest.style === "Pop", "l'année Deezer (1969) doit participer au « plus ancien » et le style iTunes Pop rester : " + JSON.stringify([oldest.year, oldest.style]));
+    // champs « Mine » : un lookup ne doit plus les écraser
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+      const id = Object.keys(s).find((k) => s[k].title === "Annee Manuelle");
+      Object.assign(s[id], { year: 1999, style: "Rock", yearMine: true, styleMine: true, meta: "pending", seq: Date.now() });
+      localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await until(async () => { const s = Object.values(await songsOf(page)).find((x) => x.title === "Annee Manuelle"); return s && s.meta === "ok"; }, 10000, "lookup de la chanson aux champs Mine");
+    const mine = Object.values(await songsOf(page)).find((x) => x.title === "Annee Manuelle");
+    check(mine.year === 1999 && mine.style === "Rock" && mine.yearMine === true && mine.styleMine === true, "yearMine / styleMine doivent protéger année et style : " + JSON.stringify([mine.year, mine.style, mine.yearMine, mine.styleMine]));
+    await ctx.close();
+  }
+  // 4) passage automatique unique (recalcul année + style, pochette absente), année Mine respectée, drapeau posé
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term.includes("crying time")) results = [{ trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct/100x100bb.jpg" }];
+      else if (term.includes("annee manuelle")) results = [{ trackName: "Annee Manuelle", artistName: "Artiste Manuelle", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/am/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        r1: { title: "Crying Time", artist: "Ray Charles", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+        r2: { title: "Annee Manuelle", artist: "Artiste Manuelle", year: 1999, style: "Rock", yearMine: true, styleMine: true, diff: 2, lang: "fr", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+      }));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 15000, "passage automatique terminé et drapeau karaoke-recheck posé");
+    let list = Object.values(await songsOf(page));
+    const r1 = list.find((s) => s.title === "Crying Time"), r2 = list.find((s) => s.title === "Annee Manuelle");
+    check(r1.year === 1972 && r1.style === "Crooner", "passage automatique : année 1972 et style Crooner attendus : " + JSON.stringify([r1.year, r1.style]));
+    check(/^https:\/\/is1-ssl\.mzstatic\.com\/.*300x300bb\.jpg$/.test(r1.art || ""), "pochette absente ajoutée par le passage automatique attendue");
+    check(r2.year === 1999 && r2.style === "Rock", "le passage automatique ne doit pas écraser yearMine / styleMine : " + JSON.stringify([r2.year, r2.style]));
+    check(r1.meta === "ok" && r2.meta === "ok", "le passage automatique ne doit pas modifier les métadonnées");
+    // une seule fois : au rechargement suivant, plus aucune recherche iTunes et l'année n'est pas réécrite
+    let calls = 0;
+    page.on("request", (r) => { if (/itunes\.apple\.com/.test(r.url())) calls++; });
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+      for (const x of Object.values(s)) if (x.title === "Crying Time") x.year = 2000;
+      localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(900);
+    list = Object.values(await songsOf(page));
+    check(list.find((s) => s.title === "Crying Time").year === 2000, "le passage automatique ne doit pas se relancer au rechargement suivant");
+    check(calls === 0, "aucune recherche iTunes au rechargement après le passage automatique : " + calls);
+    check((await page.evaluate(() => localStorage.getItem("karaoke-recheck"))) === "1", "le drapeau karaoke-recheck doit rester posé");
+    await ctx.close();
+  }
+  // 5) corrections à la main dans la fiche : yearMine / styleMine posés et gardés par la sauvegarde
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+    await page.click("#sheet-box [data-ftoggle]");
+    await page.waitForSelector("#sheet-box #e-year");
+    await page.fill("#sheet-box #e-year", "1985");
+    await page.locator("#sheet-box #e-year").blur();
+    await until(async () => (await songsOf(page)).s1.year === 1985, 3000, "année modifiée enregistrée");
+    await page.selectOption("#sheet-box #e-style", "Crooner");
+    await until(async () => { const s = (await songsOf(page)).s1; return s.style === "Crooner" && s.yearMine === true && s.styleMine === true; }, 3000, "style modifié et champs Mine posés");
+    await page.click("#sheet-box [data-close]");
+    await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
+    await openProfSec(page, "sauvegarde");
+    const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
+    const a = JSON.parse(fs.readFileSync(await d.path(), "utf8"));
+    const saved = a.songs.find((s) => s.title === "Dancing Queen");
+    check(saved && saved.year === 1985 && saved.style === "Crooner" && saved.yearMine === true && saved.styleMine === true, "yearMine / styleMine absents de la sauvegarde : " + JSON.stringify(saved));
+    await page.evaluate(() => localStorage.setItem("karaoke-songs", "{}"));
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await openProfSec(page, "importer");
+    await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
+    await page.waitForSelector(".ask");
+    await page.click('.ask [data-ask="1"]');
+    await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration de la sauvegarde");
+    const restored = Object.values(await songsOf(page)).find((s) => s.title === "Dancing Queen");
+    check(restored.yearMine === true && restored.styleMine === true && restored.year === 1985 && restored.style === "Crooner", "yearMine / styleMine perdus à la restauration : " + JSON.stringify(restored));
+    await ctx.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
@@ -5650,6 +5883,7 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "Rock", "flèches : choix « Rock » attendu");
   await page.keyboard.press("Enter");
   await until(async () => (await songsOf(page)).s1.style === "Rock", 2000, "style enregistré par OK");
+  check((await songsOf(page)).s1.styleMine === true, "un style choisi à la télé doit poser styleMine : " + JSON.stringify((await songsOf(page)).s1.styleMine));
   check((await page.locator("#tvcat [data-tvcatchoice]").count()) === 0 && await active('#tvcat [data-tvcatadvrow="style"]'), "retour aux paramètres avancés, focus sur Style attendu");
   // Choix Langue : titre visible, lignes compactes à fond, 8 px d'écart, choix sélectionné visible ; Retour en cascade
   await page.keyboard.press("ArrowUp");
