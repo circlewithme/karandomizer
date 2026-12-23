@@ -2220,6 +2220,98 @@ test("Import : infos des chansons", async ({ base }) => {
     check(!end.hidden && end.text === "Infos vérifiées : 1 chanson corrigée" && end.flag === "1" && end.bilan && end.bilan.n === 1 && typeof end.bilan.at === "number", "fin : ligne visible, bilan {n:1,at} et drapeau posé : " + JSON.stringify(end));
     await ctx.close();
   }
+  // 7) des chansons arrivent pendant la passe : elles sont aussi vérifiées avant le bilan
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    let release1, release2;
+    const gate1 = new Promise((r) => (release1 = r)), gate2 = new Promise((r) => (release2 = r));
+    const calls = {};
+    await ctx.route("https://itunes.apple.com/**", async (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (/song one/.test(term)) {
+        calls.one = (calls.one || 0) + 1;
+        if (calls.one === 1) await gate1;
+        results = [{ trackName: "Song One", artistName: "Artist One", releaseDate: "2000-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/o/100x100bb.jpg" }];
+      } else if (/song two/.test(term)) {
+        calls.two = (calls.two || 0) + 1;
+        if (calls.two === 1) await gate2;
+        results = [{ trackName: "Song Two", artistName: "Artist Two", releaseDate: "1980-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/t/100x100bb.jpg" }];
+      }
+      itunesReply(route, results);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { title: "Song One", artist: "Artist One", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => { const el = document.querySelector("#recheck-line"); return !el.hidden && el.textContent === "Vérification des infos : 0 sur 1"; }), 5000, "compteur initial 0 sur 1");
+    await openProfSec(page, "importer");
+    const add = { app: "ce-soir-je-chante", version: 1, songs: [{ title: "Song Two", artist: "Artist Two", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" }] };
+    await page.setInputFiles("#imp-file", { name: "deux.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(add)) });
+    await page.waitForSelector(".ask");
+    await page.click('.ask [data-ask="1"]');
+    await until(async () => Object.keys(await songsOf(page)).length === 2, 5000, "Song Two restaurée pendant la passe");
+    release1();
+    await until(() => page.evaluate(() => document.querySelector("#recheck-line").textContent === "Vérification des infos : 1 sur 2"), 8000, "compteur 1 sur 2 après l'arrivée de Song Two");
+    release2();
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 10000, "bilan après la 2e passe");
+    const list = Object.values(await songsOf(page));
+    const one = list.find((s) => s.title === "Song One"), two = list.find((s) => s.title === "Song Two");
+    check(one.year === 2000 && one.style === "Rock", "Song One re-vérifiée attendue (2000 / Rock) : " + JSON.stringify([one.year, one.style]));
+    check(two.year === 1980 && two.style === "Pop" && /thumb\/t\//.test(two.art || ""), "Song Two arrivée pendant la passe doit aussi être vérifiée (1980, pochette) : " + JSON.stringify([two.year, two.style, two.art]));
+    const bilan = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-recheck-bilan") || "null"));
+    check(bilan && bilan.n === 2, "bilan n=2 après la 2e passe attendu : " + JSON.stringify(bilan));
+    check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 2 chansons corrigées", "texte final après la 2e passe attendu : " + (await page.locator("#recheck-line").textContent()));
+    await ctx.close();
+  }
+  // 8) liste vidée pendant la passe : ni drapeau '1' ni bilan
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    let release;
+    const gate = new Promise((r) => (release = r));
+    await ctx.route("https://itunes.apple.com/**", async (route) => {
+      await gate;
+      itunesReply(route, []);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { title: "Alpha", artist: "Art A", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+        b: { title: "Beta", artist: "Art B", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => { const el = document.querySelector("#recheck-line"); return !el.hidden && /^Vérification des infos : 0 sur 2$/.test(el.textContent); }), 5000, "compteur initial 0 sur 2");
+    await tab(page, "catalogue");
+    for (let i = 0; i < 2; i++) {
+      await until(async () => (await page.locator("#list button[data-id]").count()) > 0, 3000, "chanson dans la liste");
+      await page.locator("#list button[data-id]").first().click();
+      await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+      await page.click("#sheet-box [data-fdel]");
+      await page.waitForSelector(".ask");
+      await page.click('.ask [data-ask="1"]');
+      await until(async () => !(await page.locator("#sheet").isVisible()), 3000, "fiche fermée après suppression");
+      await until(async () => Object.keys(await songsOf(page)).length === 1 - i, 3000, "suppression enregistrée");
+    }
+    check(Object.keys(await songsOf(page)).length === 0, "liste vidée pendant la passe attendue");
+    release();
+    await page.waitForTimeout(400);
+    const st = await page.evaluate(() => ({ flag: localStorage.getItem("karaoke-recheck"), bilan: localStorage.getItem("karaoke-recheck-bilan"), hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent }));
+    check(st.flag === null && st.bilan === null, "liste vidée pendant la passe : ni drapeau '1' ni bilan attendus : " + JSON.stringify(st));
+    check(st.hidden && st.text === "", "la ligne doit être masquée après sortie sans bilan : " + JSON.stringify(st));
+    await ctx.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {

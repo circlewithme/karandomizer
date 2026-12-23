@@ -984,7 +984,7 @@ function applyRecheck(id,s,it,dz){
   if(!changed)return false;
   delete u.seq;put(id,u);return true;
 }
-let recheckBusy=false,recheckProgress=null;
+let recheckBusy=false,recheckProgress=null,recheckFailUntil=0;
 function recheckBilanText(n){
   n=Number(n)||0;
   if(!n)return 'Infos vérifiées : tout était déjà juste';
@@ -1009,49 +1009,77 @@ async function recheckAll(){
   if(recheckBusy)return;
   if(TEST&&TEST.recheck!==true)return; // en test local : seulement si le test le demande (KARA_TEST.recheck)
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+  if(Date.now()<recheckFailUntil)return;
   let raw=null;try{raw=localStorage.getItem('karaoke-recheck')}catch(e){}
   if(raw==='1')return;
   let done=[],corrections=0;if(raw){try{const o=JSON.parse(raw);if(o&&Array.isArray(o.done)){done=o.done.slice();corrections=Number(o.n)||0}}catch(e){}}
-  const ids=Object.keys(songs);if(!ids.length)return;
-  const total=ids.length;
-  let processed=0;for(const id of ids){const s=songs[id];if(s&&done.includes(songKey(s)))processed++;}
+  const uid0=accUid,emptySongs=()=>!Object.keys(songs).length;
+  if(emptySongs())return;
   recheckBusy=true;
+  let offlinePause=false;
+  const showProgress=()=>{
+    const ids=Object.keys(songs),total=ids.length;if(!total)return;
+    let processed=0;for(const id of ids){const s=songs[id];if(s&&done.includes(songKey(s)))processed++;}
+    recheckProgress={processed,total};renderRecheck();
+  };
   try{
-    if(processed<total){recheckProgress={processed,total};renderRecheck();}
     const saveProg=()=>{try{localStorage.setItem('karaoke-recheck',JSON.stringify({done,n:corrections}))}catch(e){}};
     let fails=0;
-    for(const id of ids){
-      const s=songs[id];if(!s)continue;const k=songKey(s);if(done.includes(k))continue;
-      for(;;){
-        if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return; // hors ligne : on garde le dernier compteur affiché, reprise plus tard
-        if(!pendingList().length&&!qRun&&!itQ.length&&!itRunning)break;
-        await wait(1500); // en attente de la file d'import : le dernier compteur reste affiché
-      }
-      try{
-        const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
-        if(songs[id]){
-          const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
-          if(songs[id]&&applyRecheck(id,s,it,dz))corrections++;
+    showProgress();
+    for(;;){
+      if(accUid!==uid0||emptySongs())return;
+      const ids=Object.keys(songs);
+      for(const id of ids){
+        if(accUid!==uid0||emptySongs())return;
+        const s=songs[id];if(!s)continue;const k=songKey(s);if(done.includes(k))continue;
+        for(;;){
+          if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;} // hors ligne : on garde le dernier compteur affiché, reprise plus tard
+          if(!pendingList().length&&!qRun&&!itQ.length&&!itRunning)break;
+          await wait(1500); // en attente de la file d'import : le dernier compteur reste affiché
+          if(accUid!==uid0||emptySongs())return;
         }
-        fails=0;
-      }catch(e){
-        fails++;if(fails>=3)return;await wait(60000);
-        try{
-          if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
-          const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
-          if(songs[id]){
-            const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
-            if(songs[id]&&applyRecheck(id,s,it,dz))corrections++;
+        if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
+        let ok=false;
+        while(!ok){
+          try{
+            const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
+            if(accUid!==uid0||emptySongs())return;
+            if(songs[id]){
+              const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
+              if(accUid!==uid0||emptySongs())return;
+              if(songs[id]){
+                const before=songKey(songs[id]);
+                if(applyRecheck(id,s,it,dz))corrections++;
+                // une inversion titre/artiste éventuelle ajoute aussi la nouvelle clé au passage fait
+                const after=songs[id]&&songKey(songs[id]);
+                if(after&&after!==before&&!done.includes(after))done.push(after);
+              }
+            }
+            fails=0;ok=true;
+          }catch(e){
+            if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
+            fails++;
+            if(fails>=3){recheckFailUntil=Date.now()+10*60000;return;} // pas de nouvelle tentative avant 10 minutes (l'événement online peut relancer)
+            await wait(60000);
+            if(accUid!==uid0||emptySongs())return;
+            if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
           }
-          fails=0;
-        }catch(e2){return}
+        }
+        if(!done.includes(k))done.push(k);
+        saveProg();
+        showProgress();
       }
-      done.push(k);processed++;saveProg();
-      if(recheckProgress){recheckProgress={processed,total};renderRecheck();}
+      if(accUid!==uid0||emptySongs())return;
+      const remaining=Object.keys(songs).filter(id=>songs[id]&&!done.includes(songKey(songs[id])));
+      if(!remaining.length)break;
+      showProgress(); // de nouvelles chansons sont arrivées pendant la passe : on refait une passe sur celles-là
     }
+    if(accUid!==uid0||emptySongs())return;
     try{localStorage.setItem('karaoke-recheck-bilan',JSON.stringify({n:corrections,at:Date.now()}));localStorage.setItem('karaoke-recheck','1')}catch(e){}
-    recheckProgress=null;renderRecheck();
-  }finally{recheckBusy=false}
+  }finally{
+    recheckBusy=false;
+    if(!offlinePause){recheckProgress=null;renderRecheck();}
+  }
 }
 function showQueue(){
   const pend=pendingList().length,box=$('#queue'),done=Math.max(0,qTotal-pend);
@@ -5189,7 +5217,7 @@ $('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
 try{renderRecheck()}catch(e){}
 try{recheckAll()}catch(e){}
-addEventListener('online',()=>{try{recheckAll()}catch(e){}});
+addEventListener('online',()=>{try{recheckFailUntil=0;recheckAll()}catch(e){}});
 if(accUid&&canSync)loadFb();
 
 
