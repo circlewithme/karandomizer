@@ -294,7 +294,7 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (8 s, comme avant la refonte)
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (8 s, ralentie en #108)
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
