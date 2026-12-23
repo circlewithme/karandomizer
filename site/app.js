@@ -298,7 +298,7 @@ document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter
 function spinOn(sc,sec,i,title){
   const SPIN_EASE='cubic-bezier(.45,.05,.2,1)';
   return new Promise(res=>{
-    const STEP=360/sec.length,target=360*4+(360-i*STEP)%360;
+    const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
