@@ -2182,6 +2182,44 @@ test("Import : infos des chansons", async ({ base }) => {
     check(restored.yearMine === true && restored.styleMine === true && restored.year === 1985 && restored.style === "Crooner", "yearMine / styleMine perdus à la restauration : " + JSON.stringify(restored));
     await ctx.close();
   }
+  // 6) liste vide au démarrage puis import : la revérification démarre sans rechargement, compteur et bilan dans À propos
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = {};
+    await ctx.route("https://itunes.apple.com/**", async (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      const key = /chanson a/.test(term) ? "a" : /chanson b/.test(term) ? "b" : "";
+      if (key) {
+        calls[key] = (calls[key] || 0) + 1;
+        if (key === "a" && calls.a >= 2) results = [{ trackName: "Chanson A", artistName: "Artiste A", releaseDate: "1970-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ca/100x100bb.jpg" }];
+        else if (key === "b") results = [{ trackName: "Chanson B", artistName: "Artiste B", releaseDate: "1990-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/cb/100x100bb.jpg" }];
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      itunesReply(route, results);
+    });
+    const empty = await page.evaluate(() => ({ hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent, flag: localStorage.getItem("karaoke-recheck") }));
+    check(empty.hidden && empty.text === "" && empty.flag === null, "liste vide au démarrage : ligne cachée et aucun drapeau attendu : " + JSON.stringify(empty));
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste\nChanson A;Artiste A\nChanson B;Artiste B\n";
+    await page.setInputFiles("#imp-file", { name: "recheck.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    const seen = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 20000) {
+      const st = await page.evaluate(() => { const el = document.querySelector("#recheck-line"); return { hidden: el.hidden, text: el.textContent }; });
+      if (!st.hidden && st.text && !seen.includes(st.text)) seen.push(st.text);
+      if (seen.some((t) => /^Infos vérifiées/.test(t))) break;
+      await page.waitForTimeout(30);
+    }
+    check(seen.some((t) => /^Vérification des infos : \d+ sur 2$/.test(t)), "compteur « Vérification des infos : x sur 2 » attendu pendant la revérification : " + JSON.stringify(seen));
+    check(seen.some((t) => t === "Vérification des infos : 1 sur 2"), "le compteur doit avancer après chaque chanson (1 sur 2 attendu) : " + JSON.stringify(seen));
+    check(seen.some((t) => t === "Infos vérifiées : 1 chanson corrigée"), "bilan au singulier « Infos vérifiées : 1 chanson corrigée » attendu : " + JSON.stringify(seen));
+    const end = await page.evaluate(() => ({ hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent, flag: localStorage.getItem("karaoke-recheck"), bilan: JSON.parse(localStorage.getItem("karaoke-recheck-bilan") || "null") }));
+    check(!end.hidden && end.text === "Infos vérifiées : 1 chanson corrigée" && end.flag === "1" && end.bilan && end.bilan.n === 1 && typeof end.bilan.at === "number", "fin : ligne visible, bilan {n:1,at} et drapeau posé : " + JSON.stringify(end));
+    await ctx.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {

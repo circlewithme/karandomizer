@@ -984,39 +984,73 @@ function applyRecheck(id,s,it,dz){
   if(!changed)return false;
   delete u.seq;put(id,u);return true;
 }
-let recheckBusy=false;
+let recheckBusy=false,recheckProgress=null;
+function recheckBilanText(n){
+  n=Number(n)||0;
+  if(!n)return 'Infos vérifiées : tout était déjà juste';
+  return 'Infos vérifiées : '+n+' chanson'+(n>1?'s':'')+' corrigée'+(n>1?'s':'');
+}
+function recheckLineText(){
+  if(recheckProgress)return 'Vérification des infos : '+recheckProgress.processed+' sur '+recheckProgress.total;
+  let b=null;try{b=JSON.parse(localStorage.getItem('karaoke-recheck-bilan')||'null')}catch(e){}
+  if(b&&Number.isFinite(+b.at)&&Number.isFinite(+b.n)){
+    if(Date.now()-(+b.at)<7*864e5)return recheckBilanText(b.n);
+    try{localStorage.removeItem('karaoke-recheck-bilan')}catch(e){}
+  }
+  let raw=null;try{raw=localStorage.getItem('karaoke-recheck')}catch(e){}
+  if(raw&&raw!=='1'){try{const o=JSON.parse(raw);if(o&&Array.isArray(o.done)&&o.done.length){const total=Object.keys(songs).length;if(total)return 'Vérification des infos : '+o.done.length+' sur '+total}}catch(e){}}
+  return '';
+}
+function renderRecheck(){
+  const el=$('#recheck-line');if(!el)return;
+  const t=recheckLineText();el.textContent=t;el.hidden=!t;
+}
 async function recheckAll(){
   if(recheckBusy)return;
   if(TEST&&TEST.recheck!==true)return; // en test local : seulement si le test le demande (KARA_TEST.recheck)
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
   let raw=null;try{raw=localStorage.getItem('karaoke-recheck')}catch(e){}
   if(raw==='1')return;
-  let done=[];if(raw){try{const o=JSON.parse(raw);if(o&&Array.isArray(o.done))done=o.done.slice()}catch(e){}}
-  if(!all().length)return;
+  let done=[],corrections=0;if(raw){try{const o=JSON.parse(raw);if(o&&Array.isArray(o.done)){done=o.done.slice();corrections=Number(o.n)||0}}catch(e){}}
+  const ids=Object.keys(songs);if(!ids.length)return;
+  const total=ids.length;
+  let processed=0;for(const id of ids){const s=songs[id];if(s&&done.includes(songKey(s)))processed++;}
   recheckBusy=true;
   try{
+    if(processed<total){recheckProgress={processed,total};renderRecheck();}
+    const saveProg=()=>{try{localStorage.setItem('karaoke-recheck',JSON.stringify({done,n:corrections}))}catch(e){}};
     let fails=0;
-    for(const id of Object.keys(songs)){
+    for(const id of ids){
       const s=songs[id];if(!s)continue;const k=songKey(s);if(done.includes(k))continue;
       for(;;){
-        if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+        if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return; // hors ligne : on garde le dernier compteur affiché, reprise plus tard
         if(!pendingList().length&&!qRun&&!itQ.length&&!itRunning)break;
-        await wait(1500);
+        await wait(1500); // en attente de la file d'import : le dernier compteur reste affiché
       }
       try{
         const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
-        if(!songs[id]){done.push(k);continue}
-        const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
-        if(songs[id])applyRecheck(id,s,it,dz);
+        if(songs[id]){
+          const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
+          if(songs[id]&&applyRecheck(id,s,it,dz))corrections++;
+        }
         fails=0;
       }catch(e){
         fails++;if(fails>=3)return;await wait(60000);
-        try{const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);if(!songs[id]){done.push(k);continue}const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);if(songs[id])applyRecheck(id,s,it,dz);fails=0}
-        catch(e2){return}
+        try{
+          if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+          const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
+          if(songs[id]){
+            const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
+            if(songs[id]&&applyRecheck(id,s,it,dz))corrections++;
+          }
+          fails=0;
+        }catch(e2){return}
       }
-      done.push(k);try{localStorage.setItem('karaoke-recheck',JSON.stringify({done}))}catch(e){}
+      done.push(k);processed++;saveProg();
+      if(recheckProgress){recheckProgress={processed,total};renderRecheck();}
     }
-    try{localStorage.setItem('karaoke-recheck','1')}catch(e){}
+    try{localStorage.setItem('karaoke-recheck-bilan',JSON.stringify({n:corrections,at:Date.now()}));localStorage.setItem('karaoke-recheck','1')}catch(e){}
+    recheckProgress=null;renderRecheck();
   }finally{recheckBusy=false}
 }
 function showQueue(){
@@ -1049,6 +1083,7 @@ async function runQueue(){
     showQueue();
   }
   qRun=false;if(!pendingList().length){qNote=''}showQueue();
+  if(!pendingList().length){try{recheckAll()}catch(e){}}
 }
 $('#q-acts').addEventListener('click',e=>{
   const t=e.target.closest('button[data-q]');if(!t)return;const a=t.dataset.q;
@@ -1673,7 +1708,7 @@ function pullNow(){
   if(!fbUser||!fbRef)return Promise.resolve();
   if(pulling)return pulling;
   const user=fbUser;
-  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null}})();
+  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null;if(Object.keys(songs).length){try{recheckAll()}catch(e){}}}})();
   return pulling;
 }
 async function onRemote(snap,user){
@@ -1691,6 +1726,7 @@ async function onRemote(snap,user){
   syncBase=remote;songs=applyOps(remote,extra);saveSync();saveLocal(true);render();
   syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');
   if(extra.length)scheduleSync(300);else syncNote='';
+  if(Object.keys(songs).length){try{recheckAll()}catch(e){}}
 }
 async function syncNow(){
   if(!fbUser||!fbRef)return;
@@ -1965,6 +2001,7 @@ function renderProf(){
   }
   const sync=$('#acc-sync');if(sync)sync.hidden=!on;
   const ver=$('#acc-verify');if(ver)ver.hidden=!(on&&!fbUser.emailVerified&&(fbUser.providerData||[]).some(p=>p.providerId==='password'));
+  renderRecheck();
   view.dataset.on=on?'1':'0';
   renderLogin();
   if(!$('#prof-amis').hidden)renderAmis();
@@ -5150,7 +5187,9 @@ showSync();
 for(const id of Object.keys(songs)){if(songs[id].mood==='triste')songs[id]={...songs[id],mood:'doux'};songs[id]=withMood(songs[id])}saveLocal();render();renderSugg();
 $('#reclass').addEventListener('click',reclassifyAll);
 loadQ();showQueue();if(pendingList().length)runQueue();
+try{renderRecheck()}catch(e){}
 try{recheckAll()}catch(e){}
+addEventListener('online',()=>{try{recheckAll()}catch(e){}});
 if(accUid&&canSync)loadFb();
 
 
