@@ -294,7 +294,7 @@ function animWait(ms){
 }
 document.addEventListener('pointerdown',()=>{if(partyBusy&&!skipAnim)skipAnim=true},true);
 document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter'||e.key===' '||e.key==='Spacebar'||e.keyCode===23))skipAnim=true},true);
-// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (4,5 s, comme avant la refonte)
+// affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (8 s, comme avant la refonte)
 function spinOn(sc,sec,i,title){
   return new Promise(res=>{
     const STEP=360/sec.length,target=360*6+(360-i*STEP)%360;
@@ -325,16 +325,16 @@ function spinOn(sc,sec,i,title){
       if(singer)avAnimate(singer,'sing');
       animWait(person?3000:1700).then(()=>{avStop(singer);res()});
     };
-    // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 9 s
-    safety=setTimeout(()=>finish(false),9000);
+    // Web Animations : la roue tourne vraiment 8 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 13 s
+    safety=setTimeout(()=>finish(false),13000);
     const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
     requestAnimationFrame(()=>{
       if(done)return;
       if(!w.animate){
         // Repli sans Web Animations : mêmes transitions CSS pour la roue et la contre-rotation des libellés.
         const ease='cubic-bezier(.12,.62,.1,1)';
-        w.style.transition='transform 4.5s '+ease;
-        faces.forEach(face=>{face.style.transition='transform 4.5s '+ease});
+        w.style.transition='transform 8s '+ease;
+        faces.forEach(face=>{face.style.transition='transform 8s '+ease});
         w.getBoundingClientRect();
         w.style.transform='rotate('+target+'deg)';
         faces.forEach((face,j)=>{face.style.transform='rotate('+(-(j*STEP+target))+'deg)'});
@@ -342,11 +342,11 @@ function spinOn(sc,sec,i,title){
         w.addEventListener('transitionend',onEnd);
         return;
       }
-      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
+      anim=w.animate([{transform:'rotate(0deg)'},{transform:'rotate('+target+'deg)'}],{duration:8000,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'});
       // Les libellés restent toujours à l'endroit : contre-rotation exacte, même durée et même courbe que la roue.
       faces.forEach((face,j)=>{
         const a=j*STEP;
-        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:4500,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'}));
+        fAnims.push(face.animate([{transform:'rotate('+(-a)+'deg)'},{transform:'rotate('+(-(a+target))+'deg)'}],{duration:8000,easing:'cubic-bezier(.12,.62,.1,1)',fill:'forwards'}));
       });
       anim.finished.then(()=>finish(false),()=>{});
     });
@@ -2830,7 +2830,7 @@ async function partyDraw(pid,sameSinger){
       await new Promise(res=>{
         const STEPS=22;let step=0,prev=null,timer=null,raf=null,safety=null,done=false;
         const finish=()=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(safety);if(raf)cancelAnimationFrame(raf);res()};
-        safety=setTimeout(finish,9000); // filet de sécurité (onglet masqué)
+        safety=setTimeout(finish,15000); // filet de sécurité (onglet masqué)
         const frame=()=>{
           if(skipAnim)return finish();
           const last=step===STEPS;let r=s;
@@ -2843,7 +2843,7 @@ async function partyDraw(pid,sameSinger){
             if(pc)pc.innerHTML=inner;else sc.innerHTML='<div class="phase-content">'+inner+'</div>'
           }
           if(last){sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(1300).then(finish);return}
-          const t=step/STEPS;step++;timer=setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
+          const t=step/STEPS;step++;timer=setTimeout(frame,180+Math.round(Math.pow(t,2.4)*620));
         };
         const watch=()=>{if(skipAnim)return finish();raf=requestAnimationFrame(watch)};watch();
         frame();
