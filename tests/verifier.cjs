@@ -2312,6 +2312,54 @@ test("Import : infos des chansons", async ({ base }) => {
     check(st.hidden && st.text === "", "la ligne doit être masquée après sortie sans bilan : " + JSON.stringify(st));
     await ctx.close();
   }
+  // 9) revérification : Deezer d'abord ; Deezer sûr avec année → pas d'appel iTunes et année ancienne conservée
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const itTerms = [];
+    let dzSearch = 0, dzTrack = 0, dzAlbum = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      itTerms.push(term);
+      let results = [];
+      if (/no match/.test(term)) results = [{ trackName: "No Match", artistName: "Artiste B", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/nm/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search") {
+        dzSearch++;
+        if (/oldie/i.test(q)) d = { data: [{ id: 777, title_short: "Oldie", title: "Oldie", artist: { name: "Artiste A" }, album: { id: 8888, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } }] };
+      } else if (u.pathname === "/track/777") {
+        dzTrack++;
+        d = { id: 777, release_date: "2005-06-01", album: { id: 8888, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } };
+      } else if (u.pathname === "/album/8888") {
+        dzAlbum++;
+        d = { id: 8888, genres: { data: [{ name: "Pop" }] } };
+      }
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { title: "Oldie", artist: "Artiste A", year: 1960, style: "Rock", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+        b: { title: "No Match", artist: "Artiste B", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 15000, "revérification Deezer d'abord terminée");
+    const list = Object.values(await songsOf(page));
+    const oldie = list.find((s) => s.title === "Oldie"), noMatch = list.find((s) => s.title === "No Match");
+    check(dzSearch >= 1 && dzTrack >= 1 && dzAlbum >= 1 && oldie.year === 1960 && oldie.style === "Pop" && /cdn-images\.dzcdn\.net/.test(oldie.art || ""), "Oldie : Deezer sûr (année Deezer 2005) doit garder l'année 1960, prendre le style Pop et la pochette dzcdn : " + JSON.stringify(oldie));
+    check(itTerms.length === 1 && /no match/.test(itTerms[0]) && !itTerms.some((t) => /oldie/.test(t)), "aucune requête iTunes pour Oldie (Deezer sûr avec année) ; une seule pour No Match attendue : " + JSON.stringify(itTerms));
+    check(noMatch.year === 1972 && noMatch.style === "Rock" && /mzstatic\.com/.test(noMatch.art || ""), "No Match : sans résultat Deezer, iTunes doit corriger année, style et pochette : " + JSON.stringify(noMatch));
+    check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 2 chansons corrigées", "bilan attendu après Deezer d'abord : " + (await page.locator("#recheck-line").textContent()));
+    await ctx.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {

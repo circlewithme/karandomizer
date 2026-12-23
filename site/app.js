@@ -968,11 +968,15 @@ async function lookup(id){
   delete u.seq;put(id,u);if(!u.mood)autoMood(id);
 }
 // passage automatique une fois par appareil : recalculer année et style (jamais à la main) et compléter la pochette absente, sans toucher au reste
-function applyRecheck(id,s,it,dz){
-  const itSafe=!!(it.best&&it.bs>=5),dzSafe=!!(dz&&dz.bs>=5);
+function applyRecheck(id,s,it,dz,deezerOnly){
+  const itSafe=!deezerOnly&&!!(it&&it.best&&it.bs>=5),dzSafe=!!(dz&&dz.bs>=5);
   if(!itSafe&&!dzSafe)return false;
   const u={...songs[id]},swap=itSafe?it.swap:dz.swap;
-  const y=oldestYear(s,swap,it.res,dzSafe?dz.year:null);
+  let y;
+  if(deezerOnly){ // Deezer seul : garder une année actuelle plausible plus ancienne que l'année Deezer (réédition)
+    const nowY=new Date().getFullYear(),cur=Number.isInteger(u.year)&&u.year>=1900&&u.year<=nowY?u.year:null,dy=Number.isInteger(dz.year)?dz.year:null;
+    y=cur&&dy?Math.min(cur,dy):(dy||cur||null);
+  }else y=oldestYear(s,swap,it.res,dzSafe?dz.year:null);
   let style='';
   if(itSafe)style=it.best.style||'';
   if(!itSafe)style=dzSafe?(dz.style||''):'';
@@ -1039,30 +1043,35 @@ async function recheckAll(){
           if(accUid!==uid0||emptySongs())return;
         }
         if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
-        let ok=false;
-        while(!ok){
-          try{
-            const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
-            if(accUid!==uid0||emptySongs())return;
-            if(songs[id]){
-              const it=pickBestSong(s,res),dz=await deezerInfoSafe(s,!s.styleMine);
+        let dz=null;try{dz=await deezerInfoSafe(s,!s.styleMine)}catch(e){dz=null} // les erreurs Deezer ne comptent pas comme échecs
+        if(accUid!==uid0||emptySongs())return;
+        const applyIt=(it,deezerOnly)=>{
+          if(!songs[id])return;
+          const before=songKey(songs[id]);
+          if(applyRecheck(id,s,it,dz,deezerOnly))corrections++;
+          // une inversion titre/artiste éventuelle ajoute aussi la nouvelle clé au passage fait
+          const after=songs[id]&&songKey(songs[id]);
+          if(after&&after!==before&&!done.includes(after))done.push(after);
+        };
+        if(dz&&dz.bs>=5&&dz.year){ // Deezer sûr avec une année : pas d'appel iTunes pour cette chanson
+          applyIt(null,true);
+          fails=0;
+        }else{
+          let ok=false;
+          while(!ok){
+            try{
+              const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15,'',2)).filter(r=>r.trackName).map(fromItunes);
               if(accUid!==uid0||emptySongs())return;
-              if(songs[id]){
-                const before=songKey(songs[id]);
-                if(applyRecheck(id,s,it,dz))corrections++;
-                // une inversion titre/artiste éventuelle ajoute aussi la nouvelle clé au passage fait
-                const after=songs[id]&&songKey(songs[id]);
-                if(after&&after!==before&&!done.includes(after))done.push(after);
-              }
+              applyIt(pickBestSong(s,res),false);
+              fails=0;ok=true;
+            }catch(e){
+              if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
+              fails++;
+              if(fails>=3){recheckFailUntil=Date.now()+10*60000;return;} // pas de nouvelle tentative avant 10 minutes (l'événement online peut relancer)
+              await wait(60000);
+              if(accUid!==uid0||emptySongs())return;
+              if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
             }
-            fails=0;ok=true;
-          }catch(e){
-            if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
-            fails++;
-            if(fails>=3){recheckFailUntil=Date.now()+10*60000;return;} // pas de nouvelle tentative avant 10 minutes (l'événement online peut relancer)
-            await wait(60000);
-            if(accUid!==uid0||emptySongs())return;
-            if(!/^https?:$/.test(location.protocol)||navigator.onLine===false){offlinePause=true;return;}
           }
         }
         if(!done.includes(k))done.push(k);
