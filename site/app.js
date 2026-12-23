@@ -3608,7 +3608,7 @@ function showPodium(rows,{instant=false}={}){
   function volume(){
     sound.setAttribute('aria-label',muted?'Remettre le son':'Couper le son');
     sound.classList.toggle('muted',muted);
-    tracks.forEach(a=>{a.volume=.42;a.muted=muted});
+    tracks.forEach(a=>{a.volume=.8;a.muted=muted});
   }
   function halt(){
     if(stop){stop();stop=null}
