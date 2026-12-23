@@ -483,9 +483,11 @@ function renderFiche(){
   const art=id?(s.art||''):(e.draft.art||'');
   const used=[...new Set(all().map(x=>x.style).filter(Boolean))],st=[...STYLES,...used.filter(x=>!STYLES.includes(x))];if(style&&!st.includes(style))st.push(style);
   const meta=[style||'',(id&&s.sung)?'Chantée '+s.sung+' fois':''].filter(Boolean);
+  const langLabel=lang?(LANG[lang]||LANG.other):'Non précisée';
+  const langPill='<div class="btn fsmall fnokar flang-pill"><svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg><span class="flang-txt">Langue : <b>'+esc(langLabel)+'</b></span><svg class="ic flang-chev" aria-hidden="true"><use href="#i-caret-right"></use></svg><select id="f-lang" aria-label="Langue">'+[['','Deviner']].concat(Object.entries(LANG)).map(([k,v])=>'<option value="'+k+'"'+(lang===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></div>';
   const heart=id?'<button class="fheart'+(fav?' on':'')+'" type="button" data-ffav aria-pressed="'+fav+'" aria-label="Favori"><svg class="ic" aria-hidden="true"><use href="#i-heart"></use></svg></button>':'';
   let h=(pane?'':'<div class="grab" aria-hidden="true"></div>')
-    +'<div class="fhead">'+pic({title:title,art:safeImg(art)},'fpic')+'<div class="fhead-txt"><h2 id="s-title">'+esc(title||'Nouvelle chanson')+'</h2><p class="fartist" id="f-artist">'+esc(artist||'Artiste inconnu')+'</p>'+(meta.length?'<p class="fmeta">'+esc(meta.join(' · '))+'</p>':'')+'</div>'
+    +'<div class="fhead">'+pic({title:title,art:safeImg(art)},'fpic')+'<div class="fhead-txt"><h2 id="s-title">'+esc(title||'Nouvelle chanson')+'</h2><p class="fartist" id="f-artist">'+esc(artist||'Artiste inconnu')+'</p>'+(meta.length?'<p class="fmeta">'+esc(meta.join(' · '))+'</p>':'')+langPill+'</div>'
     +(pane?heart:'<div class="fhead-side"><button class="iconbtn" type="button" data-close aria-label="Fermer">'+IC.x+'</button>'+heart+'</div>')+'</div>';
   if(id)h+='<button class="btn main big" type="button" data-yt="'+esc(id)+'">'+IC.play+'Lancer la vidéo</button>';
   const showAdv=devOn||!id, advOpen=e.open&&showAdv;
@@ -495,7 +497,6 @@ function renderFiche(){
     h+='<div class="fblock"><button class="btn fsmall fadv" type="button" data-ftoggle aria-expanded="'+advOpen+'"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg><span>Paramètres avancés</span><svg class="car'+(advOpen?' up':'')+'" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>';
     if(advOpen){
       h+='<div class="fedit">'
-        +'<label>Langue<select id="e-lang">'+[['','Deviner']].concat(Object.entries(LANG)).map(([k,v])=>'<option value="'+k+'"'+(lang===k?' selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>'
         +'<label>Titre<input type="text" id="e-title" autocomplete="off" value="'+esc(title)+'"></label>'
         +'<label>Artiste<input type="text" id="e-artist" autocomplete="off" value="'+esc(artist)+'"></label>'
         +'<div class="grid2"><label>Année<input type="number" id="e-year" inputmode="numeric" min="1900" max="2100" value="'+esc(year)+'"></label><label>Style<select id="e-style"><option value="">À définir</option>'+st.map(x=>'<option'+(x===style?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></label></div>'
@@ -790,10 +791,10 @@ function ficheInput(e){
 function ficheChange(e){
   const box=e.currentTarget&&e.currentTarget.id==='pane-fiche'?e.currentTarget:$('#sheet-box');
   if(!box||!fiche||box.dataset.kind!=='song')return;
-  if(e.target.id==='e-lang'){
+  if(e.target.id==='f-lang'){
     const k=e.target.value;
-    if(fiche.id){ficheSave(fiche.id,{lang:k||undefined,langAuto:!k},{propLang:!!k});const s=fq('#e-lang');if(s)s.focus({preventScroll:true})}
-    else{fiche.draft.lang=k;renderFiche()}
+    if(fiche.id){ficheSave(fiche.id,{lang:k||undefined,langAuto:!k},{propLang:!!k});const s=fq('#f-lang');if(s)try{s.focus({preventScroll:true})}catch(x){}}
+    else{fiche.draft.lang=k;renderFiche();const s=fq('#f-lang');if(s)try{s.focus({preventScroll:true})}catch(x){}}
     return;
   }
   if(/^e-(title|artist|year|style)$/.test(e.target.id||''))saveBlock();
@@ -1092,39 +1093,52 @@ async function fillLangFor(id,artistId,guard,review){
 }
 async function lookup(id){
   const s=songs[id];if(!s)return;
-  const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15)).filter(r=>r.trackName).map(fromItunes);
+  const dz=await deezerInfoSafe(s,true); // Deezer d'abord (style demandé pour savoir s'il est reconnu)
   if(!songs[id])return;
-  const it=pickBestSong(s,res);
-  const itOk=!!(it.best&&it.bs>=2);
-  const itMeta=itOk?(norm(s.artist)&&it.bs>=4?'ok':'check'):'miss';
-  const needStyle=!s.styleMine&&!(itOk&&it.best.style&&it.best.style!=='Autre');
-  const dz=await deezerInfoSafe(s,needStyle);
-  if(!songs[id])return;
-  const u={...songs[id]},dzSafe=!!(dz&&dz.bs>=5);let style='';
-  if(itOk){
-    if(it.swap){u.title=s.artist;u.artist=s.title}
-    if(!u.artist)u.artist=it.best.artist;
-    style=it.best.style||'';
-    if(it.best.art)u.art=it.best.art;
-    u.meta=itMeta;u.itunes=it.best.title+' — '+it.best.artist;
-  }else u.meta='miss';
-  if(dzSafe){
-    if(itMeta!=='ok'){
-      if(dz.swap&&!it.swap){u.title=s.artist;u.artist=s.title}
-      if(dz.style&&dz.style!=='Autre')style=dz.style;else if(!style||style==='Autre')style=dz.style||style;
-      if(dz.art)u.art=dz.art;
-      u.meta='ok';
-      if(!u.itunes&&dz.best)u.itunes=dz.best.title+' — '+dz.best.artist;
-    }else{
-      if((!style||style==='Autre')&&dz.style)style=dz.style;
-      if(!u.art&&dz.art)u.art=dz.art;
+  const dzSafe=!!(dz&&dz.bs>=5),dzStyleOk=!!(dz&&dz.style&&dz.style!=='Autre');
+  if(dzSafe&&dz.year&&dzStyleOk){ // Deezer sûr avec année et style reconnu : aucun appel iTunes
+    const u={...songs[id]};
+    if(dz.swap&&s.artist){u.title=s.artist;u.artist=s.title}
+    const nowY=new Date().getFullYear(),curY=Number.isInteger(u.year)&&u.year>=1900&&u.year<=nowY?u.year:null;
+    const y=curY&&dz.year?Math.min(curY,dz.year):(dz.year||curY);
+    if(!u.yearMine&&y&&u.year!==y)u.year=y;
+    if(!u.styleMine)u.style=dz.style;
+    if(!u.art&&dz.art)u.art=dz.art;
+    u.meta='ok';if(dz.best)u.itunes=dz.best.title+' — '+dz.best.artist;
+    delete u.seq;put(id,u);if(!u.mood)autoMood(id);
+  }else{
+    // sinon iTunes comme aujourd'hui, en réutilisant le résultat Deezer déjà obtenu
+    const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15)).filter(r=>r.trackName).map(fromItunes);
+    if(!songs[id])return;
+    const it=pickBestSong(s,res);
+    const itOk=!!(it.best&&it.bs>=2);
+    const itMeta=itOk?(norm(s.artist)&&it.bs>=4?'ok':'check'):'miss';
+    const u={...songs[id]};let style='';
+    if(itOk){
+      if(it.swap){u.title=s.artist;u.artist=s.title}
+      if(!u.artist)u.artist=it.best.artist;
+      style=it.best.style||'';
+      if(it.best.art)u.art=it.best.art;
+      u.meta=itMeta;u.itunes=it.best.title+' — '+it.best.artist;
+    }else u.meta='miss';
+    if(dzSafe){
+      if(itMeta!=='ok'){
+        if(dz.swap&&!it.swap){u.title=s.artist;u.artist=s.title}
+        if(dz.style&&dz.style!=='Autre')style=dz.style;else if(!style||style==='Autre')style=dz.style||style;
+        if(dz.art)u.art=dz.art;
+        u.meta='ok';
+        if(!u.itunes&&dz.best)u.itunes=dz.best.title+' — '+dz.best.artist;
+      }else{
+        if((!style||style==='Autre')&&dz.style)style=dz.style;
+        if(!u.art&&dz.art)u.art=dz.art;
+      }
     }
+    const swapForYear=itMeta!=='miss'?it.swap:(dzSafe?dz.swap:it.swap);
+    const y=oldestYear(s,swapForYear,res,dzSafe?dz.year:null);
+    if(!u.yearMine&&y)u.year=y;
+    if(!u.styleMine&&style&&u.style!==style&&!(style==='Autre'&&u.style&&u.style!=='Autre'))u.style=style;
+    delete u.seq;put(id,u);if(!u.mood)autoMood(id);
   }
-  const swapForYear=itMeta!=='miss'?it.swap:(dzSafe?dz.swap:it.swap);
-  const y=oldestYear(s,swapForYear,res,dzSafe?dz.year:null);
-  if(!u.yearMine&&y)u.year=y;
-  if(!u.styleMine&&style&&u.style!==style&&!(style==='Autre'&&u.style&&u.style!=='Autre'))u.style=style;
-  delete u.seq;put(id,u);if(!u.mood)autoMood(id);
   if(!songs[id])return;
   if(!songs[id].lang&&songs[id].langAuto!==false){
     // ne fait pas attendre la file d'import : la langue Deezer arrive plus tard par put

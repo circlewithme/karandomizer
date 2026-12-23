@@ -1512,11 +1512,12 @@ test("Fiche chanson : enregistrement automatique, Annuler, Exclure du tirage, su
   check((await page.locator("#sheet-box [data-ftoggle]").getAttribute("aria-expanded")) === "true" && (await page.locator("#e-title").isVisible()) && (await page.locator("#e-artist").isVisible()), "champs titre et artiste dépliés attendus");
   check((await page.locator("#e-link, #sheet-box label:has-text('Lien de la vidéo')").count()) === 0, "le champ du lien vidéo ne doit plus exister");
   // langue : liste déroulante 16 px avec « Deviner » puis les langues
-  const langSel = await page.evaluate(() => { const s = document.querySelector("#sheet-box #e-lang"); return s ? { tag: s.tagName, fs: getComputedStyle(s).fontSize, opts: [...s.options].map((o) => o.textContent) } : null; });
-  check(langSel && langSel.tag === "SELECT" && langSel.fs === "16px" && langSel.opts[0] === "Deviner" && langSel.opts.includes("Français") && langSel.opts.includes("Anglais"), "liste déroulante Langue 16 px avec Deviner + langues attendue : " + JSON.stringify(langSel));
-  await page.selectOption("#sheet-box #e-lang", "fr");
+  check((await page.locator("#sheet-box #e-lang").count()) === 0, "la langue ne doit plus être dans les paramètres avancés");
+  const langSel = await page.evaluate(() => { const s = document.querySelector("#sheet-box #f-lang"); return s ? { tag: s.tagName, fs: getComputedStyle(s).fontSize, opts: [...s.options].map((o) => o.textContent) } : null; });
+  check(langSel && langSel.tag === "SELECT" && langSel.fs === "16px" && langSel.opts[0] === "Deviner" && langSel.opts.includes("Français") && langSel.opts.includes("Anglais"), "pilule Langue avec liste 16 px (Deviner + langues) attendue : " + JSON.stringify(langSel));
+  await page.selectOption("#sheet-box #f-lang", "fr");
   check((await song("s1")).lang === "fr" && (await song("s1")).langAuto === false, "langue choisie enregistrée tout de suite");
-  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "e-lang"), "le focus doit rester sur la liste Langue après le choix");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "f-lang"), "le focus doit rester sur la liste Langue après le choix");
   await page.fill("#e-title", "Dancing Queen (live)");
   await page.locator("#e-title").blur();
   await until(async () => (await song("s1")).title === "Dancing Queen (live)", 2000, "titre enregistré à la fin de la saisie");
@@ -2534,6 +2535,55 @@ test("Import : infos des chansons", async ({ base }) => {
     check(st.lang === "fr" && st.auto === true && st.flag === "1" && calls.t === 1 && st.cache && st.cache.l === "fr", "langFixAll après retour Deezer : fr, cache et drapeau attendus : " + JSON.stringify(st) + " " + JSON.stringify(calls));
     await ctx.close();
   }
+  // 14) import : Deezer d'abord quand il est sûr avec année et style reconnu
+  {
+    const { ctx, page } = await newPhone(base, null);
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const itTerms = [];
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      itTerms.push(term);
+      let results = [];
+      if (/dz sans style/.test(term)) results = [{ trackName: "Dz Sans Style", artistName: "Artiste Sans Style", releaseDate: "1990-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/dss/100x100bb.jpg" }];
+      else if (/sans deezer/.test(term)) results = [{ trackName: "Sans Deezer", artistName: "Artiste Sans", releaseDate: "1977-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/sd/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      const tr = (id, t, a, alb) => ({ id, title_short: t, title: t, artist: { name: a }, album: { id: alb, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } });
+      let d = { data: [] };
+      if (u.pathname === "/search") {
+        if (/dz complete/i.test(q)) d = { data: [tr(1001, "Dz Complete", "Artiste Dz", 2001)] };
+        else if (/dz ancien/i.test(q)) d = { data: [tr(1002, "Dz Ancien", "Artiste Ancien", 2002)] };
+        else if (/dz sans style/i.test(q)) d = { data: [tr(1003, "Dz Sans Style", "Artiste Sans Style", 2003)] };
+      } else if (u.pathname === "/track/1001") d = { id: 1001, release_date: "1975-03-01", album: { id: 2001, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } };
+      else if (u.pathname === "/album/2001") d = { id: 2001, genres: { data: [{ name: "Vocal" }] } };
+      else if (u.pathname === "/track/1002") d = { id: 1002, release_date: "2000-06-01", album: { id: 2002 } };
+      else if (u.pathname === "/album/2002") d = { id: 2002, genres: { data: [{ name: "Pop" }] } };
+      else if (u.pathname === "/track/1003") d = { id: 1003, release_date: "1988-02-01", album: { id: 2003 } };
+      else if (u.pathname === "/album/2003") d = { id: 2003, genres: { data: [] } };
+      dzReply(route, d);
+    });
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste;Année;Langue\nDz Complete;Artiste Dz;;fr\nDz Ancien;Artiste Ancien;1960;fr\nDz Sans Style;Artiste Sans Style;;fr\nSans Deezer;Artiste Sans;;fr\n";
+    await page.setInputFiles("#imp-file", { name: "deezer.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 4 && l.every((s) => s.meta === "ok"); }, 30000, "import Deezer d'abord terminé");
+    const list = Object.values(await songsOf(page)), by = (t) => list.find((s) => s.title === t);
+    const complete = by("Dz Complete");
+    check(complete.meta === "ok" && complete.year === 1975 && complete.style === "Crooner" && /cdn-images\.dzcdn\.net/.test(complete.art || ""), "Deezer sûr (année+style) : année 1975, style Crooner, pochette Deezer attendus : " + JSON.stringify(complete));
+    check(!itTerms.some((t) => /dz complete/i.test(t)), "aucune requête iTunes pour Dz Complete (Deezer sûr avec année et style) : " + JSON.stringify(itTerms));
+    const ancien = by("Dz Ancien");
+    check(ancien.year === 1960 && ancien.style === "Pop" && /dzcdn/.test(ancien.art || ""), "Dz Ancien : année du fichier 1960 conservée malgré Deezer 2000, style Pop Deezer : " + JSON.stringify(ancien));
+    check(!itTerms.some((t) => /dz ancien/i.test(t)), "aucune requête iTunes pour Dz Ancien : " + JSON.stringify(itTerms));
+    const sansStyle = by("Dz Sans Style");
+    check(sansStyle.year === 1988 && sansStyle.style === "Rock" && /mzstatic/.test(sansStyle.art || ""), "Dz Sans Style : Deezer sûr sans style → iTunes appelé, année la plus ancienne (1988), style Rock iTunes : " + JSON.stringify(sansStyle));
+    check(itTerms.some((t) => /dz sans style/i.test(t)), "iTunes doit être appelé quand Deezer est sûr sans style : " + JSON.stringify(itTerms));
+    const sansDz = by("Sans Deezer");
+    check(sansDz.year === 1977 && sansDz.style === "Pop" && /mzstatic/.test(sansDz.art || ""), "Deezer absent → iTunes seul (1977, Pop) : " + JSON.stringify(sansDz));
+    check(itTerms.some((t) => /sans deezer/i.test(t)), "iTunes doit être appelé quand Deezer est absent : " + JSON.stringify(itTerms));
+    await ctx.close();
+  }
 });
 
 test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ base }) => {
@@ -2630,8 +2680,8 @@ test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ ba
   await page.click('#list button[data-id="p1"]');
   await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche p1 ouverte");
   await page.click("#sheet-box [data-ftoggle]");
-  await page.waitForSelector("#sheet-box #e-lang");
-  await page.selectOption("#sheet-box #e-lang", "de");
+  await page.waitForSelector("#sheet-box #f-lang");
+  await page.selectOption("#sheet-box #f-lang", "de");
   await until(async () => { const s = await songsOf(page); return s.p1.lang === "de" && s.p1.langAuto === false; }, 3000, "langue de p1 modifiée par la fiche");
   const afterProp = await songsOf(page);
   check(afterProp.p2.lang === "fr" && afterProp.p2.langAuto === true, "propLang ne doit pas changer une chanson au titre clair d'une autre langue : " + JSON.stringify(afterProp.p2));
@@ -2678,6 +2728,70 @@ test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ ba
     await until(async () => { const s = await songsOf(page); return s.weak && s.weak.lang === "fr" && s.weak.langAuto === true; }, 6000, "titre faible appliqué malgré Deezer en panne");
     check((await page.evaluate(() => localStorage.getItem("karaoke-langfix3"))) === null, "Deezer en panne : le drapeau karaoke-langfix3 ne doit pas être posé (revue plus tard)");
     await ctx.close();
+  }
+});
+
+test("Fiche chanson : langue modifiable en pilule (téléphone et PC), sans mode développeur", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  check((await page.locator("#sheet-box [data-ftoggle]").count()) === 0 && (await page.locator("#sheet-box #e-title").count()) === 0, "hors mode développeur : pas de Paramètres avancés");
+  const pill = page.locator("#sheet-box .flang-pill");
+  check(await pill.isVisible(), "pilule Langue visible sans mode développeur");
+  const info = await page.evaluate(() => {
+    const el = document.querySelector("#sheet-box .flang-pill"), sel = document.querySelector("#sheet-box #f-lang"), r = el.getBoundingClientRect();
+    return {
+      txt: el.querySelector(".flang-txt").innerText.replace(/\s+/g, " ").trim(), h: Math.round(r.height), fs: sel ? getComputedStyle(sel).fontSize : "",
+      opts: sel ? [...sel.options].map((o) => o.textContent) : [], globe: !!el.querySelector('use[href="#i-globe"]'),
+      chev: !!el.querySelector(".flang-chev use"), eLang: document.querySelectorAll("#sheet-box #e-lang").length,
+      border: getComputedStyle(el).borderTopColor, color: getComputedStyle(el).color, pos: getComputedStyle(sel).position, op: getComputedStyle(sel).opacity,
+    };
+  });
+  check(info.txt === "Langue : Anglais", "texte « Langue : Anglais » attendu : " + JSON.stringify(info));
+  check(info.h === 48, "hauteur 48 px téléphone attendue : " + info.h);
+  check(info.fs === "16px" && info.opts.join("|") === "Deviner|Français|Anglais|Espagnol|Italien|Allemand|Portugais|Autre", "liste Langue 16 px (Deviner + langues) attendue : " + JSON.stringify(info));
+  check(info.globe && info.chev && info.eLang === 0 && info.pos === "absolute" && info.op === "0", "icône globe, chevron, select superposé transparent et absence de #e-lang attendus : " + JSON.stringify(info));
+  // focus : anneau jaune sur la pilule
+  await page.locator("#sheet-box #f-lang").focus();
+  const focus = await page.evaluate(() => { const el = document.querySelector("#sheet-box .flang-pill"), cs = getComputedStyle(el); return { within: el.matches(":focus-within"), style: cs.outlineStyle, width: cs.outlineWidth }; });
+  check(focus.within && focus.style !== "none" && parseFloat(focus.width) > 0, "anneau de focus visible sur la pilule attendu : " + JSON.stringify(focus));
+  await page.selectOption("#sheet-box #f-lang", "it");
+  await until(async () => { const s = (await songsOf(page)).s1; return s.lang === "it" && s.langAuto === false; }, 3000, "langue Italien enregistrée");
+  check(/^Langue : Italien$/.test((await pill.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Italien » attendu après choix");
+  await until(() => page.evaluate(() => !document.querySelector("#toast").hidden && /Enregistré/.test(document.querySelector("#toast").innerText)), 2000, "toast Enregistré");
+  await page.click("#toast [data-toast-act]");
+  check((await songsOf(page)).s1.lang === "en" && (await songsOf(page)).s1.langAuto === false, "Annuler doit remettre la langue Anglais d'avant");
+  check(/^Langue : Anglais$/.test((await pill.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Anglais » attendu après Annuler");
+  await page.selectOption("#sheet-box #f-lang", "");
+  await until(async () => (await songsOf(page)).s1.langAuto === true, 3000, "Deviner remet langAuto:true");
+  check(/^Langue : Non précisée$/.test((await pill.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Non précisée » attendu après Deviner : " + (await pill.locator(".flang-txt").innerText()));
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
+  // mode développeur : la langue n'est plus dans les Paramètres avancés
+  await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche rouverte en mode développeur");
+  await page.click("#sheet-box [data-ftoggle]");
+  check((await page.locator("#sheet-box #e-title").isVisible()) && (await page.locator("#sheet-box #e-lang").count()) === 0 && (await page.locator("#sheet-box #f-lang").count()) === 1, "Langue retirée des Paramètres avancés, pilule #f-lang présente");
+  await ctx.close();
+  // PC 1280×800 : même pilule dans le volet, hauteur 40 px
+  {
+    const { ctx: c2, page: p2 } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
+    await tab(p2, "catalogue");
+    await p2.click('#list button[data-id="s1"]');
+    await until(() => p2.evaluate(() => !document.querySelector("#pane-fiche").hidden && document.querySelector("#pane-fiche #s-title")?.textContent === "Dancing Queen"), 4000, "fiche PC ouverte");
+    const pillPc = p2.locator("#pane-fiche .flang-pill");
+    check(await pillPc.isVisible(), "pilule Langue visible sur PC sans mode développeur");
+    const pcInfo = await p2.evaluate(() => { const el = document.querySelector("#pane-fiche .flang-pill"), r = el.getBoundingClientRect(); return { txt: el.querySelector(".flang-txt").innerText.replace(/\s+/g, " ").trim(), h: Math.round(r.height), eLang: document.querySelectorAll("#pane-fiche #e-lang").length, adv: document.querySelectorAll("#pane-fiche [data-ftoggle]").length }; });
+    check(pcInfo.txt === "Langue : Anglais" && pcInfo.h === 40 && pcInfo.eLang === 0 && pcInfo.adv === 0, "pilule PC (Anglais, 40 px, sans mode développeur) attendue : " + JSON.stringify(pcInfo));
+    await p2.selectOption("#pane-fiche #f-lang", "it");
+    await until(async () => { const s = (await songsOf(p2)).s1; return s.lang === "it" && s.langAuto === false; }, 3000, "langue Italien enregistrée sur PC");
+    check(/^Langue : Italien$/.test((await pillPc.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Italien » attendu sur PC");
+    await c2.close();
   }
 });
 
@@ -6296,8 +6410,8 @@ test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, am
   await tab(page, "catalogue");
   await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Dancing Queen" && await page.locator("#pane-fiche").isVisible(), 3000, "fiche PC en mode développeur");
   await page.click("#pane-fiche [data-ftoggle]");
-  const pcAdv = await page.evaluate(() => ({ lang: document.querySelector("#pane-fiche #e-lang")?.tagName, fs: document.querySelector("#pane-fiche #e-lang") ? getComputedStyle(document.querySelector("#pane-fiche #e-lang")).fontSize : "", title: !!document.querySelector("#pane-fiche #e-title"), link: document.querySelectorAll("#pane-fiche #e-link").length }));
-  check(pcAdv.lang === "SELECT" && pcAdv.fs === "16px" && pcAdv.title && pcAdv.link === 0, "paramètres avancés PC (Langue en liste 16 px, Titre, sans lien) attendus : " + JSON.stringify(pcAdv));
+  const pcAdv = await page.evaluate(() => ({ eLang: document.querySelectorAll("#pane-fiche #e-lang").length, lang: document.querySelector("#pane-fiche #f-lang")?.tagName, fs: document.querySelector("#pane-fiche #f-lang") ? getComputedStyle(document.querySelector("#pane-fiche #f-lang")).fontSize : "", title: !!document.querySelector("#pane-fiche #e-title"), link: document.querySelectorAll("#pane-fiche #e-link").length }));
+  check(pcAdv.eLang === 0 && pcAdv.lang === "SELECT" && pcAdv.fs === "16px" && pcAdv.title && pcAdv.link === 0, "paramètres avancés PC (sans Langue #e-lang, pilule #f-lang 16 px, Titre, sans lien) attendus : " + JSON.stringify(pcAdv));
   // 1280 → 900 px : plus de volet, puis retour à 1280 : la feuille ouverte passe dans le volet, jamais deux fiches
   await page.setViewportSize({ width: 900, height: 800 });
   await until(() => page.evaluate(() => !document.documentElement.classList.contains("pc2") && document.querySelector("#pane-fiche").hidden && document.querySelector("#sheet").hidden), 3000, "volet masqué à 900 px");
