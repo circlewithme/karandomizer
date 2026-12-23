@@ -41,8 +41,9 @@ import java.util.ArrayList;
  */
 public class EssaiVideoActivity extends AppCompatActivity {
     private static final String BASE = "https://karandomizer.netlify.app/";
-    private static final String APERCU = "https://deploy-preview-110--karandomizer.netlify.app/?tv=1";
     private static final String APERCU_HOST = "deploy-preview-110--karandomizer.netlify.app";
+    private static final String APERCU_ICONE = "https://deploy-preview-110--karandomizer.netlify.app/icon.svg";
+    private static final String APERCU_PAGE = "https://deploy-preview-110--karandomizer.netlify.app/?tv=1";
     private static final long DELAI_PAGE_MS = 8000;
     private static final long DELAI_RETOUR_MS = 1000;
     private static final long DELAI_TRIPLE_RETOUR_MS = 1500;
@@ -56,6 +57,7 @@ public class EssaiVideoActivity extends AppCompatActivity {
     private boolean pageChargee = false;
     private volatile String apercuJson = null;
     private volatile boolean injecter = false;
+    private volatile boolean attendreCopie = false;
     private long appuiRetour = 0;
     private final ArrayList<Long> retours = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -75,16 +77,21 @@ public class EssaiVideoActivity extends AppCompatActivity {
     private class Pont {
         @JavascriptInterface
         public void ouvrirApercu(String json) {
-            apercuJson = json;
-            injecter = true;
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        if (webView != null) {
-                            webView.setVisibility(View.VISIBLE);
-                            webView.loadUrl(APERCU);
-                        }
+                        if (webView == null) return;
+                        String u = webView.getUrl();
+                        // Le pont n'agit que depuis la page d'essai (pas depuis l'aperçu ni un autre site).
+                        if (u == null || !u.startsWith(BASE)) return;
+                        apercuJson = json;
+                        injecter = true;
+                        attendreCopie = false;
+                        webView.setVisibility(View.VISIBLE);
+                        // Petite ressource de la même origine que l'aperçu, sans app.js : on écrit la mémoire du site
+                        // AVANT que l'appli de l'aperçu ne démarre et n'écrase la copie.
+                        webView.loadUrl(APERCU_ICONE);
                     } catch (Throwable e) {
                         toast("Essai vidéo : erreur : " + e);
                     }
@@ -119,12 +126,33 @@ public class EssaiVideoActivity extends AppCompatActivity {
                 if (songs != null) js.append("localStorage.setItem('karaoke-songs',").append(org.json.JSONObject.quote(songs)).append(");");
                 if (yt2 != null) js.append("localStorage.setItem('karaoke-yt2',").append(org.json.JSONObject.quote(yt2)).append(");");
             }
-            js.append("}catch(e){}location.reload();})()");
-            webView.evaluateJavascript(js.toString(), null);
+            js.append("return 'ok';}catch(e){return 'err:'+(e&&e.message||e);}})()");
+            webView.evaluateJavascript(js.toString(), value -> {
+                injecter = false;
+                boolean ok = value != null && value.contains("ok") && !value.contains("err");
+                if (!ok) toast("Essai : copie des chansons impossible");
+                attendreCopie = ok;
+                try {
+                    if (webView != null) webView.loadUrl(APERCU_PAGE);
+                } catch (Throwable e) {
+                    toast("Essai vidéo : erreur : " + e);
+                }
+            });
         } catch (Throwable e) {
-            toast("Essai vidéo : erreur d'injection : " + e);
-            try { webView.reload(); } catch (Throwable ignore) { /* rien */ }
+            injecter = false;
+            toast("Essai : copie des chansons impossible");
+            try { if (webView != null) webView.loadUrl(APERCU_PAGE); } catch (Throwable ignore) { /* rien */ }
         }
+    }
+
+    private void compterChansons() {
+        try {
+            if (webView == null) return;
+            webView.evaluateJavascript("Object.keys(JSON.parse(localStorage.getItem('karaoke-songs')||'{}')).length", value -> {
+                String n = value == null ? "0" : value.replace("\"", "").trim();
+                toast("Essai : " + n + " chansons copiées");
+            });
+        } catch (Throwable e) { /* rien */ }
     }
 
     private void envoyerEchap() {
@@ -136,6 +164,7 @@ public class EssaiVideoActivity extends AppCompatActivity {
 
     private void retourMenuEssai() {
         injecter = false;
+        attendreCopie = false;
         try {
             if (webView != null) {
                 webView.setVisibility(View.VISIBLE);
@@ -206,8 +235,7 @@ public class EssaiVideoActivity extends AppCompatActivity {
                     String scheme = u.getScheme() == null ? "" : u.getScheme();
                     if ("about".equals(scheme) || "data".equals(scheme) || "blob".equals(scheme)) return false;
                     String h = u.getHost() == null ? "" : u.getHost();
-                    boolean dedans = h.equals("karandomizer.netlify.app") || h.endsWith("--karandomizer.netlify.app")
-                        || h.endsWith(".netlify.app")
+                    boolean dedans = h.equals("karandomizer.netlify.app") || h.equals(APERCU_HOST)
                         || h.equals("youtube-nocookie.com") || h.endsWith(".youtube-nocookie.com")
                         || h.equals("youtube.com") || h.endsWith(".youtube.com")
                         || h.equals("googlevideo.com") || h.endsWith(".googlevideo.com")
@@ -223,10 +251,14 @@ public class EssaiVideoActivity extends AppCompatActivity {
 
                 @Override
                 public void onPageFinished(WebView view, String url) {
-                    if (injecter && APERCU_HOST.equals(hote(url))) {
-                        injecter = false;
+                    String h = hote(url);
+                    if (injecter && APERCU_HOST.equals(h) && url != null && url.contains("icon.svg")) {
                         injecterMemoire();
                         return;
+                    }
+                    if (attendreCopie && APERCU_HOST.equals(h)) {
+                        attendreCopie = false;
+                        compterChansons();
                     }
                     if (!pageChargee) {
                         pageChargee = true;
@@ -279,9 +311,15 @@ public class EssaiVideoActivity extends AppCompatActivity {
 
                 @Override
                 public boolean onConsoleMessage(ConsoleMessage msg) {
-                    if (msg != null && msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
-                        toast("Erreur page : " + msg.message() + " (ligne " + msg.lineNumber() + ")");
-                    }
+                    if (msg == null || msg.messageLevel() != ConsoleMessage.MessageLevel.ERROR) return false;
+                    String m = msg.message() == null ? "" : msg.message();
+                    // Le tiroir Netlify des aperçus (app.netlify.com) est bloqué par notre CSP : normal, sans effet.
+                    if (m.contains("app.netlify.com")) return false;
+                    // Les erreurs de la page d'essai seulement (pas celles de l'aperçu ni d'une autre page).
+                    String u = null;
+                    try { u = webView == null ? null : webView.getUrl(); } catch (Throwable e) { u = null; }
+                    if (u != null && estApercu(u)) return false;
+                    toast("Erreur page : " + m + " (ligne " + msg.lineNumber() + ")");
                     return false;
                 }
             });
