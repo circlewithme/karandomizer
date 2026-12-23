@@ -2482,6 +2482,58 @@ test("Import : infos des chansons", async ({ base }) => {
     check(calls.s === 1 && calls.t === 1, "lookup : un seul appel Deezer pour l'artiste, même avec deux chansons : " + JSON.stringify(calls));
     await ctx.close();
   }
+  // 13) langFixAll : Deezer en erreur → pas de drapeau ; Deezer revenu → langue remplie et drapeau posé
+  {
+    const { ctx, page } = await newPhone(base, null, { langfix: true });
+    // horloge accélérée : les attentes de pause (60 s) passent vite et Date.now suit quand le minuteur arrive à son terme
+    await ctx.addInitScript(() => {
+      const o = window.setTimeout, realNow = Date.now.bind(Date);
+      let off = 0;
+      window.setTimeout = function (fn, ms, ...a) {
+        if (ms < 30000) return o.call(window, fn, ms, ...a);
+        const wrapped = function (...args) { off += ms; return fn.apply(this, args); };
+        return o.call(window, wrapped, 20, ...a);
+      };
+      Date.now = () => realNow() + off;
+    });
+    let fail = true;
+    const calls = { s: 0, t: 0 };
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist" && /pascal obispo/i.test(q)) {
+        calls.s++;
+        d = fail ? { error: { type: "Exception", message: "Erreur test", code: 500 } } : { data: [{ id: 801, name: "Pascal Obispo" }] };
+      } else if (u.pathname === "/artist/801/top") {
+        calls.t++;
+        d = { data: ["Fan", "Lucie", "Tombe pour elle", "Millésime", "Sa raison d'être"].map((t) => ({ title: t })) };
+      }
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-artlang");
+      localStorage.removeItem("karaoke-langfix");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-recheck", "1");
+      const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(500);
+    let st = await page.evaluate(() => ({ flag: localStorage.getItem("karaoke-langfix"), lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, cache: localStorage.getItem("karaoke-artlang") }));
+    check(st.flag === null && st.lang === "" && st.cache === null, "langFixAll en erreur Deezer : ni drapeau ni langue ni cache en erreur attendus : " + JSON.stringify(st));
+    check(calls.s >= 1 && calls.t === 0, "erreur Deezer : search/artist tenté sans top attendu : " + JSON.stringify(calls));
+    fail = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix") === "1"), 10000, "langFixAll réussi après retour de Deezer");
+    st = await page.evaluate(() => ({ lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, auto: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.langAuto, flag: localStorage.getItem("karaoke-langfix"), cache: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}")["pascal obispo"] }));
+    check(st.lang === "fr" && st.auto === true && st.flag === "1" && calls.t === 1 && st.cache && st.cache.l === "fr", "langFixAll après retour Deezer : fr, cache et drapeau attendus : " + JSON.stringify(st) + " " + JSON.stringify(calls));
+    await ctx.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {

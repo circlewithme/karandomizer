@@ -968,23 +968,31 @@ async function artistLangDzRaw(cle,artist,knownId){
     let best='',n=0;for(const [l,v] of Object.entries(cnt))if(v>n){best=l;n=v}
     const out=best&&n>=3&&total&&n/total>=0.6?best:'';
     cache[cle]={l:out,at:Date.now()};saveArtLangStore();return out;
-  }catch(e){dzInfoPause=Date.now()+60000;return ''}
+  }catch(e){
+    // pas de réponse : on met Deezer de côté sauf si simplement hors ligne ou file://
+    if(navigator.onLine!==false&&/^https?:$/.test(location.protocol))dzInfoPause=Date.now()+60000;
+    return null;
+  }
 }
 // langue d'un artiste d'après ses meilleurs titres Deezer (au moins 3 titres et ≥ 60 % des titres reconnus), cache 30 jours par artiste normalisé
+// renvoie null si Deezer n'a pas répondu (pause, erreur, délai, hors ligne), '' s'il a répondu sans langue nette
 function artistLangDz(artist,knownId){
   const cle=norm(artist);if(!cle)return Promise.resolve('');
-  if(Date.now()<dzInfoPause)return Promise.resolve('');
+  if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return Promise.resolve(null);
+  if(Date.now()<dzInfoPause)return Promise.resolve(null);
   const cache=artLangStore(),c=cache[cle];
   if(c&&Date.now()-(+c.at||0)<30*864e5)return Promise.resolve(typeof c.l==='string'?c.l:'');
-  if(artLangPending[cle])return artLangPending[cle];
-  let t=null;
-  const p=Promise.race([
-    artistLangDzRaw(cle,artist,knownId),
-    new Promise(res=>{t=setTimeout(()=>res(''),15000)})
-  ]).then(v=>{clearTimeout(t);return v},()=>{clearTimeout(t);return ''});
-  artLangPending[cle]=p;
-  p.then(()=>{delete artLangPending[cle]},()=>{delete artLangPending[cle]});
-  return p;
+  let raw=artLangPending[cle];
+  if(!raw){
+    const p=artistLangDzRaw(cle,artist,knownId);
+    raw=p.then(v=>{if(artLangPending[cle]===raw)delete artLangPending[cle];return v},()=>{if(artLangPending[cle]===raw)delete artLangPending[cle];return null});
+    artLangPending[cle]=raw; // gardé jusqu'à la vraie fin : pas de second search+top après le délai de 15 s
+  }
+  return new Promise(resolve=>{
+    let done=false;
+    const t=setTimeout(()=>{if(!done){done=true;resolve(null)}},15000);
+    raw.then(v=>{if(!done){done=true;clearTimeout(t);resolve(v)}});
+  });
 }
 function applyArtistLangToEmpty(artist,lang){
   const cle=norm(artist);if(!cle||!lang)return false;
@@ -995,6 +1003,7 @@ function applyArtistLangToEmpty(artist,lang){
 async function fillLangDz(id,artistId,guard){
   const s=songs[id];if(!s||s.lang||s.langAuto===false)return false;
   const l=await artistLangDz(s.artist,artistId);
+  if(l===null)return null;
   if(!l)return false;
   if(guard&&!guard())return false;
   return applyArtistLangToEmpty(s.artist,l);
@@ -1043,7 +1052,8 @@ async function lookup(id){
   delete u.seq;put(id,u);if(!u.mood)autoMood(id);
   if(!songs[id])return;
   if(!songs[id].lang&&songs[id].langAuto!==false){
-    try{await fillLang(id,dz&&dz.artistId,()=>!!songs[id])}catch(e){}
+    // ne fait pas attendre la file d'import : la langue Deezer arrive plus tard par put
+    try{fillLang(id,dz&&dz.artistId,()=>!!songs[id]).catch(()=>{})}catch(e){}
   }
 }
 // passage automatique une fois par appareil : recalculer année et style (jamais à la main) et compléter la pochette absente, sans toucher au reste
@@ -1182,6 +1192,7 @@ async function langFixAll(){
   if(langFixBusy)return;
   if(TEST&&TEST.langfix!==true)return; // en test local : seulement si le test le demande (KARA_TEST.langfix)
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+  if(Date.now()<recheckFailUntil)return;
   let rf=null,lf=null;try{rf=localStorage.getItem('karaoke-recheck');lf=localStorage.getItem('karaoke-langfix')}catch(e){}
   if(lf==='1'||rf!=='1')return;
   const uid0=accUid,emptySongs=()=>!Object.keys(songs).length,offline=()=>!/^https?:$/.test(location.protocol)||navigator.onLine===false;
@@ -1198,7 +1209,17 @@ async function langFixAll(){
         if(!pendingList().length&&!qRun&&!itQ.length&&!itRunning)break;
         await wait(1500);
       }
-      try{await fillLang(id,null,()=>accUid===uid0&&!emptySongs())}catch(e){}
+      let res=null;try{res=await fillLang(id,null,()=>accUid===uid0&&!emptySongs())}catch(e){res=null}
+      if(res===null){ // pas de réponse Deezer (pause, erreur, délai) : attendre la fin de la pause puis un 2e essai
+        if(accUid!==uid0||emptySongs()||offline())return;
+        if(Date.now()<dzInfoPause){const w=dzInfoPause-Date.now();if(w>0)await wait(w+50)}
+        if(accUid!==uid0||emptySongs()||offline())return;
+        try{res=await fillLang(id,null,()=>accUid===uid0&&!emptySongs())}catch(e){res=null}
+        if(res===null){ // toujours pas de réponse : ne pas poser le drapeau, même délai de 10 min que recheckAll
+          if(accUid!==uid0||emptySongs()||offline())return;
+          recheckFailUntil=Date.now()+10*60000;return;
+        }
+      }
       if(accUid!==uid0||emptySongs()||offline())return;
     }
     if(accUid!==uid0||emptySongs()||offline())return;
