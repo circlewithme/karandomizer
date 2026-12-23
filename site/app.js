@@ -297,13 +297,14 @@ document.addEventListener('keydown',e=>{if(partyBusy&&!skipAnim&&(e.key==='Enter
 // Rythme commun roue + défilé (#108) : recul pour l'élan, départ très rapide, pointe, long ralentissement qui traîne
 const SPIN_PH=[[0.5,0,-0.12,'back'],[1,-0.12,1,'smooth'],[1,1,1,'lin'],[4,1,0,'tail']];
 const SPIN_T=SPIN_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
-function spinVel(t){let s=0;for(const [d,a,b,k] of SPIN_PH){if(t<=s+d){const u=(t-s)/d;
-  if(k==='tail')return a*Math.pow(1-u,2.6);
+function spinVel(t,tail=2.6){let s=0;for(const [d,a,b,k] of SPIN_PH){if(t<=s+d){const u=(t-s)/d;
+  if(k==='tail')return a*Math.pow(1-u,tail);
   const f=k==='back'?Math.sin(u*Math.PI/2):k==='smooth'?u*u*(3-2*u):u;
   return a+(b-a)*f}s+=d}return 0}
 // tables de position cumulée (0 → total), avec recul (roue) ou sans recul (défilé : vitesse ≥ 0)
-function spinTable(clamp){const N=600,pos=[0];let acc=0;for(let i=1;i<=N;i++){const t=SPIN_T*(i-.5)/N;let v=spinVel(t);if(clamp&&v<0)v=0;acc+=v*SPIN_T/N;pos.push(acc)}return pos}
-const SPIN_POS=spinTable(false),SPIN_POS_FWD=spinTable(true);
+// Exposant de la phase 'tail' : 2,6 pour la roue (longue traîne) ; 1 pour le défilé (ralentissement régulier, sinon le dernier titre dure trop)
+function spinTable(clamp,tail){const N=600,pos=[0];let acc=0;for(let i=1;i<=N;i++){const t=SPIN_T*(i-.5)/N;let v=spinVel(t,tail);if(clamp&&v<0)v=0;acc+=v*SPIN_T/N;pos.push(acc)}return pos}
+const SPIN_POS=spinTable(false),SPIN_POS_FWD=spinTable(true,1);
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (6,5 s : recul, accélération rapide, pointe, longue descente ; ralentie en #108)
 function spinOn(sc,sec,i,title){
   const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=SPIN_T*1000;
@@ -2840,7 +2841,8 @@ async function partyDraw(pid,sameSinger){
     }
     party.seen=[...(party.seen||[]),pick.key].slice(-3000);
     if(pl&&!pick.mood&&pick.artist&&ambAvailable()&&!(mkey(pick) in moodCache)&&!(mkey(pick) in DZ_MOODS))askMoods([pick]).then(()=>{const m=knownMood(pick);if(m&&party&&party.cur&&party.cur.key===pick.key){party.cur.mood=m;partySave();showScreen()}});
-    // 3. les titres défilent au même rythme que la roue, puis « Et ce sera… » (#108 : 20 changements de titre sur 6,5 s)
+    // 3. les titres défilent au même rythme que la roue, puis « Et ce sera… » (#108 : 20 changements de titre sur 6,5 s ; le 20e est le gagnant)
+    // Défilé : ralentissement régulier (exposant 1) pour que les derniers titres arrivent à intervalles qui grandissent, sans traîne trop longue.
     try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
     if(!reduce&&fresh.length>=3){
       const who=many?'<div class="singer">'+avatarHTML(personOf(p),'av-row')+'<p>'+singerLine(p)+'</p></div>':'';
@@ -2870,7 +2872,7 @@ async function partyDraw(pid,sameSinger){
             }
             return;
           }
-          const idx=Math.floor(SPIN_POS_FWD[Math.min(600,Math.round(t/SPIN_T*600))]/SPIN_POS_FWD[600]*NT);
+          const idx=Math.min(NT-1,Math.floor(SPIN_POS_FWD[Math.min(600,Math.round(t/SPIN_T*600))]/SPIN_POS_FWD[600]*NT));
           const ral=t>=2.5;
           if(!curR||idx>shown||ral!==ralentit){
             if(!curR||idx>shown){
