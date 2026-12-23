@@ -1973,7 +1973,40 @@ test("Import : infos des chansons", async ({ base }) => {
     check(list.filter((s) => s.title === "Bohemian Rhapsody" && s.artist === "Queen").length === 2, "la reprise doit garder l'artiste d'origine (Bohemian Rhapsody / Queen), dans un ordre corrigé par iTunes si besoin");
     await ctx.close();
   }
-  // 2) chaîne « Artiste - Topic »
+  // 2) guillemets sans tiret et avec tiret avant le guillemet
+  {
+    const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const items = [
+      ['Daft Punk - "Get Lucky"', "Daft Punk"],
+      ["Queen – « Bohemian Rhapsody »", "Queen Official"],
+      ['Zaz "Je veux" (Clip officiel)', "Zaz"],
+    ];
+    await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLquotes", snippet: { title: "Guillemets", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: items.length } }] };
+      else if (u.pathname.endsWith("/playlistItems")) d = { items: items.map(([title, ch], i) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: `quotes0000${i}` } } })) };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await openProfSec(page, "importer");
+    await page.click("#imp-yt");
+    await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await page.click('#sheet [data-ytimp="1"]');
+    await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 8000, "import guillemets");
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 3 && l.every((s) => s.meta === "miss"); }, 15000, "file terminée pour les guillemets");
+    const list = Object.values(await songsOf(page));
+    const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
+    check(find("Get Lucky", "Daft Punk"), "« Daft Punk - \"Get Lucky\" » doit donner Get Lucky / Daft Punk : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    check(find("Bohemian Rhapsody", "Queen"), "« Queen – « Bohemian Rhapsody » » doit donner Bohemian Rhapsody / Queen");
+    check(find("Je veux", "Zaz"), "« Zaz \"Je veux\" (Clip officiel) » doit donner Je veux / Zaz");
+    check(!list.some((s) => /["“”«»]|^[-–—]|[-–—]$/.test(s.artist || "") || /["“”«»]/.test(s.title || "")), "guillemets et tirets collés ne doivent pas rester dans les titres ou artistes : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    await ctx.close();
+  }
+  // 3) chaîne « Artiste - Topic »
   {
     const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
     await ctx.addInitScript(fastTimers);
@@ -2001,6 +2034,7 @@ test("Import : infos des chansons", async ({ base }) => {
   {
     const { ctx, page } = await newPhone(base, null);
     await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
     await ctx.route("https://itunes.apple.com/**", (route) => {
       const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
       let results = [];
@@ -2010,6 +2044,7 @@ test("Import : infos des chansons", async ({ base }) => {
       ];
       else if (term.includes("plus ancien")) results = [{ trackName: "Plus Ancien", artistName: "Artiste Plus", releaseDate: "2021-05-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/pa/100x100bb.jpg" }];
       else if (term.includes("annee manuelle")) results = [{ trackName: "Annee Manuelle", artistName: "Artiste Manuelle", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/am/100x100bb.jpg" }];
+      else if (term.includes("deja rock")) results = [{ trackName: "Deja Rock", artistName: "Artiste Rock", releaseDate: "1980-01-01T00:00:00Z", primaryGenreName: "Genre Inconnu", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/dr/100x100bb.jpg" }];
       itunesReply(route, results);
     });
     await ctx.route("https://api.deezer.com/**", (route) => {
@@ -2025,9 +2060,20 @@ test("Import : infos des chansons", async ({ base }) => {
       dzReply(route, d);
     });
     await openProfSec(page, "importer");
-    const csv = "Titre;Artiste\nCrying Time;Ray Charles\nUne chanson Deezer;Artiste Deezer\nPlus Ancien;Artiste Plus\nAnnee Manuelle;Artiste Manuelle\n";
+    const suffixRows = [
+      ["Radio Test - Radio Edit", "Radio Test"],
+      ["Single Test - Single Version", "Single Test"],
+      ["Original Test - Original Mix", "Original Test"],
+      ["Extended Test - Extended Mix", "Extended Test"],
+      ["Album Test - Album Version", "Album Test"],
+      ["Remastered Test - Remastered 2011", "Remastered Test"],
+      ["Remaster Test - 2011 Remaster", "Remaster Test"],
+      ["Live Test - Live", "Live Test"],
+      ["Mono Test - Mono", "Mono Test"],
+    ];
+    const csv = "Titre;Artiste;Style\nCrying Time;Ray Charles;\nUne chanson Deezer;Artiste Deezer;\nPlus Ancien;Artiste Plus;\nAnnee Manuelle;Artiste Manuelle;\nDeja Rock;Artiste Rock;Rock\n" + suffixRows.map(([row]) => row + ";Artiste Test;").join("\n") + "\n";
     await page.setInputFiles("#imp-file", { name: "infos.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 4 && l.every((s) => s.meta === "ok"); }, 30000, "infos iTunes / Deezer des 4 chansons");
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 14 && l.every((s) => s.meta === "ok" || s.meta === "miss"); }, 40000, "infos iTunes / Deezer des 14 chansons");
     const list = Object.values(await songsOf(page));
     const by = (t) => list.find((x) => x.title === t);
     const crying = by("Crying Time");
@@ -2037,6 +2083,9 @@ test("Import : infos des chansons", async ({ base }) => {
     check(dz.meta === "ok" && dz.year === 1968 && dz.style === "Crooner" && /^https:\/\/cdn-images\.dzcdn\.net\//.test(dz.art || ""), "Deezer en secours (année 1968, style Crooner, pochette dzcdn) attendu : " + JSON.stringify(dz));
     const oldest = by("Plus Ancien");
     check(oldest.year === 1969 && oldest.style === "Pop", "l'année Deezer (1969) doit participer au « plus ancien » et le style iTunes Pop rester : " + JSON.stringify([oldest.year, oldest.style]));
+    for (const [row, want] of suffixRows) check(by(want) && by(want).artist === "Artiste Test", "suffixe de version à retirer sur « " + row + " » (titre attendu « " + want + " ») : " + JSON.stringify(list.map((s) => s.title).filter((t) => !/^(Crying Time|Une chanson Deezer|Plus Ancien|Annee Manuelle|Deja Rock)$/.test(t))));
+    const dejaRock = by("Deja Rock");
+    check(dejaRock && dejaRock.style === "Rock" && dejaRock.meta === "ok", "un style existant Rock ne doit pas être écrasé par « Autre » (genre iTunes inconnu) : " + JSON.stringify(dejaRock));
     // champs « Mine » : un lookup ne doit plus les écraser
     await page.evaluate(() => {
       const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
@@ -2060,6 +2109,7 @@ test("Import : infos des chansons", async ({ base }) => {
       let results = [];
       if (term.includes("crying time")) results = [{ trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct/100x100bb.jpg" }];
       else if (term.includes("annee manuelle")) results = [{ trackName: "Annee Manuelle", artistName: "Artiste Manuelle", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/am/100x100bb.jpg" }];
+      else if (term.includes("deja rock")) results = [{ trackName: "Deja Rock", artistName: "Artiste Rock", releaseDate: "1980-01-01T00:00:00Z", primaryGenreName: "Genre Inconnu", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/dr/100x100bb.jpg" }];
       itunesReply(route, results);
     });
     await page.evaluate(() => {
@@ -2067,17 +2117,19 @@ test("Import : infos des chansons", async ({ base }) => {
       localStorage.setItem("karaoke-songs", JSON.stringify({
         r1: { title: "Crying Time", artist: "Ray Charles", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
         r2: { title: "Annee Manuelle", artist: "Artiste Manuelle", year: 1999, style: "Rock", yearMine: true, styleMine: true, diff: 2, lang: "fr", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+        r3: { title: "Deja Rock", artist: "Artiste Rock", year: 1970, style: "Rock", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-03", meta: "ok" },
       }));
     });
     await page.reload();
     await page.waitForSelector("#screen");
     await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 15000, "passage automatique terminé et drapeau karaoke-recheck posé");
     let list = Object.values(await songsOf(page));
-    const r1 = list.find((s) => s.title === "Crying Time"), r2 = list.find((s) => s.title === "Annee Manuelle");
+    const r1 = list.find((s) => s.title === "Crying Time"), r2 = list.find((s) => s.title === "Annee Manuelle"), r3 = list.find((s) => s.title === "Deja Rock");
     check(r1.year === 1972 && r1.style === "Crooner", "passage automatique : année 1972 et style Crooner attendus : " + JSON.stringify([r1.year, r1.style]));
     check(/^https:\/\/is1-ssl\.mzstatic\.com\/.*300x300bb\.jpg$/.test(r1.art || ""), "pochette absente ajoutée par le passage automatique attendue");
     check(r2.year === 1999 && r2.style === "Rock", "le passage automatique ne doit pas écraser yearMine / styleMine : " + JSON.stringify([r2.year, r2.style]));
-    check(r1.meta === "ok" && r2.meta === "ok", "le passage automatique ne doit pas modifier les métadonnées");
+    check(r3.style === "Rock", "le passage automatique ne doit pas écraser un style Rock par « Autre » : " + r3.style);
+    check(r1.meta === "ok" && r2.meta === "ok" && r3.meta === "ok", "le passage automatique ne doit pas modifier les métadonnées");
     // une seule fois : au rechargement suivant, plus aucune recherche iTunes et l'année n'est pas réécrite
     let calls = 0;
     page.on("request", (r) => { if (/itunes\.apple\.com/.test(r.url())) calls++; });

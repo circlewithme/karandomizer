@@ -920,13 +920,13 @@ async function deezerInfo(s,needStyle){
     return{best,bs:picked.bs,swap:picked.swap,year,style,art,res};
   }catch(e){dzInfoPause=Date.now()+60000;return null}
 }
-// garde-fou : une panne de Deezer ne retarde jamais fortement la file iTunes (5 s au plus, puis Deezer est mis de côté 1 minute)
+// garde-fou : une panne de Deezer ne retarde jamais fortement la file iTunes (15 s au plus ; un simple dépassement du délai ne met pas Deezer en pause)
 async function deezerInfoSafe(s,needStyle){
   if(Date.now()<dzInfoPause||!/^https?:$/.test(location.protocol)||navigator.onLine===false)return null;
   let t=null;
   const r=await Promise.race([
     deezerInfo(s,needStyle),
-    new Promise(res=>{t=setTimeout(()=>{dzInfoPause=Date.now()+60000;res(null)},5000)})
+    new Promise(res=>{t=setTimeout(()=>res(null),15000)})
   ]);
   clearTimeout(t);return r;
 }
@@ -963,7 +963,7 @@ async function lookup(id){
   const swapForYear=itMeta!=='miss'?it.swap:(dzSafe?dz.swap:it.swap);
   const y=oldestYear(s,swapForYear,res,dzSafe?dz.year:null);
   if(!u.yearMine&&y)u.year=y;
-  if(!u.styleMine&&style)u.style=style;
+  if(!u.styleMine&&style&&u.style!==style&&!(style==='Autre'&&u.style&&u.style!=='Autre'))u.style=style;
   if(u.meta!=='miss'&&style==='Variété française'&&(!u.lang||u.langAuto)){u.lang='fr';u.langAuto=true}
   delete u.seq;put(id,u);if(!u.mood)autoMood(id);
 }
@@ -979,7 +979,7 @@ function applyRecheck(id,s,it,dz){
   else if(dzSafe&&(!style||style==='Autre')&&dz.style)style=dz.style;
   let changed=false;
   if(!u.yearMine&&y&&u.year!==y){u.year=y;changed=true}
-  if(!u.styleMine&&style&&u.style!==style){u.style=style;changed=true}
+  if(!u.styleMine&&style&&u.style!==style&&!(style==='Autre'&&u.style&&u.style!=='Autre')){u.style=style;changed=true}
   if(!u.art){const art=(itSafe&&it.best.art)||(dzSafe&&dz.art)||'';if(art){u.art=art;changed=true}}
   if(!changed)return false;
   delete u.seq;put(id,u);return true;
@@ -1064,10 +1064,14 @@ function stripVersions(t){
   // « feat. / ft. / featuring » en fin de titre (hors parenthèses) : on retire la fin, jamais tout ce qui suit un tiret
   t=t.replace(/\s+(?:feat\.?|ft\.?|featuring)\s+[^\(\)\[\]]*$/i,'');
   t=t.replace(/\s*[\(\[][^\)\]]*$/,m=>VERSION_RE.test(m)?'':m);
-  // « - suffixe » seulement si le suffixe commence par un mot de version ou est une année seule
+  // « - suffixe » : retiré s'il commence par un mot de version, s'il est une année seule, ou s'il est court (≤ 4 mots) avec un mot de version ;
+  // jamais s'il contient « feat/ft/featuring » (cas « Artiste - Titre ft. X » : le titre doit rester)
   t=t.replace(/\s+-\s+([^-]*)$/,(m,inner)=>{
-    const x=inner.trim(),first=(x.split(/[\s(\[]/)[0]||'');
-    return VERSION_RE.test(first)||/^\d{4}$/.test(x)?'':m;
+    const x=inner.trim();if(!x)return m;
+    if(/\b(?:feat\.?|ft\.?|featuring)\b/i.test(x))return m;
+    const words=x.split(/\s+/).filter(Boolean),first=(words[0]||'').replace(/^[(\[]|[)\]]$/g,'');
+    const starts=VERSION_RE.test(first)||/^\d{4}$/.test(x),has=words.some(w=>VERSION_RE.test(w));
+    return starts||(words.length<=4&&has)?'':m;
   });
   return t.replace(/\s+/g,' ').trim();
 }
@@ -5172,9 +5176,9 @@ function fromYtVideo(title,channel){
   covCut(/\s+[-–—]\s*(?:cover|reprise)\s+(?:by|par)\s+[^|()\[\]]*/gi);
   covCut(/\s+\b(?:cover|reprise)\s+(?:by|par)\s+[^|()\[\]]*$/gi);
   t=stripVersions(t.split('|')[0]).trim();
-  // forme Artiste "Titre" / Artiste « Titre » / Artiste “Titre”
+  // forme Artiste "Titre" / Artiste « Titre » / Artiste “Titre” (seulement sans tiret avant le guillemet ouvrant)
   const qm=t.match(/^(.+?)\s*["“«]\s*(.+?)\s*["”»]\s*$/);
-  if(qm){const a=qm[1].replace(/["“”«»]/g,'').replace(/\s+/g,' ').trim(),b=qm[2].replace(/["“”«»]/g,'').replace(/\s+/g,' ').trim();if(a&&b)return{title:b,artist:a}}
+  if(qm&&!/(?:^|\s)[-–—](?:\s|$)/.test(qm[1])){const a=qm[1].replace(/["“”«»]/g,'').replace(/\s+/g,' ').trim(),b=qm[2].replace(/["“”«»]/g,'').replace(/\s+/g,' ').trim();if(a&&b)return{title:b,artist:a}}
   const tt=t.replace(/["“”«»]/g,'').replace(/\s+/g,' ').trim(),parts=tt.split(/\s+[-–—]\s+/),ch=norm(ytChannelArtist(channel));
   if(parts.length>=2){const a=parts[0].trim(),b=parts.slice(1).join(' - ').trim(),na=norm(a),nb=norm(b);
     if(ch&&!cover&&nb&&(ch.includes(nb)||nb.includes(ch))&&!(na&&(ch.includes(na)||na.includes(ch))))return{title:a,artist:b};
