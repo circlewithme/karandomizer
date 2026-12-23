@@ -2098,7 +2098,7 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
    #91 Bande son : boutons ronds Musique et Sons de l'accueil du Tirage
    (verre prune allumé, prune sombre barré quand coupé ; maquettes lot #91)
    ====================================================================== */
-.sndbar{position:fixed;right:var(--space-4);bottom:calc(var(--snd-bottom, var(--navh)) + env(safe-area-inset-bottom) + var(--space-4));z-index:5;display:flex;align-items:center;gap:var(--space-2)}
+.sndbar{position:fixed;right:var(--space-4);bottom:calc(var(--navh) + env(safe-area-inset-bottom) + var(--space-4));z-index:5;display:flex;align-items:center;gap:var(--space-2)}
 .sndbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:none;width:var(--target-touch);height:var(--target-touch);padding:0;border:1.5px solid transparent;border-radius:var(--radius-full);background:var(--btn-glass-bg);color:var(--glass-ink);box-shadow:var(--btn-glass-shadow);cursor:pointer;font:inherit;-webkit-tap-highlight-color:transparent}
 .sndbtn .ic{width:46%;height:46%}
 .sndbtn.off{background:var(--btn-dark-bg);color:var(--text-muted);box-shadow:var(--btn-dark-shadow)}
@@ -2114,9 +2114,10 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .tv .sndbtn.off:active:focus{box-shadow:var(--btn-dark-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
 /* ordinateur : 40 px, 8 px d'écart, sur la ligne de « Réglages du tirage », au bord droit du contenu */
 @media(min-width:761px){
-  html:not(.tv) .sndbar{position:absolute;right:calc(var(--space-5) * -1);bottom:0;z-index:5}
+  html:not(.tv) .sndbar{position:absolute;right:0;bottom:0;z-index:5}
   html:not(.tv) .sndbar .sndbtn{width:var(--target-pc);height:var(--target-pc)}
-  html:not(.tv) .tirage:not(.has-rank) .tirage-main:has(#screen.idle.home){max-width:none}
+  /* classement PC dans une colonne étroite : « Réglages du tirage » se resserre pour laisser les boutons à sa droite */
+  html:not(.tv) .tirage.has-rank .setbtn{max-width:min(280px,calc(100% - 148px))}
 }
 @media(max-width:760px){
   html:not(.tv) #v-tirage .tirage:has(#sndbar:not([hidden])){padding-bottom:var(--snd-reserve,0px)}

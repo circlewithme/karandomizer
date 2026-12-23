@@ -49,6 +49,9 @@
     };
     rampT=setInterval(pas,30);
   }
+  function reprendreContexte(){
+    try{ if(actx&&actx.state!=='running'){const p=actx.resume();if(p&&p.catch)p.catch(()=>{})} }catch(e){}
+  }
   function initAudio(){
     if(audioInit)return;
     audioInit=true;
@@ -58,7 +61,7 @@
       try{
         actx=new AC();
         webAudio=true;
-        try{const p=actx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}
+        reprendreContexte();
         try{
           const src=actx.createMediaElementSource(musique);
           gainMusique=actx.createGain();
@@ -141,7 +144,7 @@
           const g=actx.createGain();
           g.gain.value=vol;
           src.connect(g);g.connect(actx.destination);
-          if(actx.state==='suspended'){const p=actx.resume();if(p&&p.catch)p.catch(()=>{})}
+          reprendreContexte();
           src.start(0);
           duree=tampons[nom].duration||0.3;
         }catch(e){duree=jouerRepli(nom,vol)}
@@ -156,17 +159,21 @@
     joue=true;baisseActive=false;if(baisseT){clearTimeout(baisseT);baisseT=null}
     log('musique:on');
     try{
-      if(webAudio&&actx&&actx.state==='suspended'){const p=actx.resume();if(p&&p.catch)p.catch(()=>{})}
+      reprendreContexte();
       const p=musique.play();
       if(p&&p.catch)p.catch(()=>{});
     }catch(e){}
     rampe(VOL_MUSIQUE,FONDU_ENTREE);
   }
-  function arreterMusique(){
+  function arreterMusique(immediat){
     if(!joue)return;
     joue=false;baisseActive=false;if(baisseT){clearTimeout(baisseT);baisseT=null}
     log('musique:off');
-    rampe(0,FONDU_SORTIE);
+    if(immediat){
+      if(rampT){clearInterval(rampT);rampT=null}
+      setNiveau(0);
+      if(musique){try{musique.pause()}catch(e){}}
+    }else rampe(0,FONDU_SORTIE);
   }
   function doitJouer(){
     if(!musiqueOn()||!debloque)return false;
@@ -176,14 +183,22 @@
   }
   function update(){
     try{
+      if(document.visibilityState!=='visible'){
+        if(joue)arreterMusique(true);
+        else{
+          if(rampT){clearInterval(rampT);rampT=null}
+          if(musique&&!musique.paused){try{musique.pause()}catch(e){};setNiveau(0)}
+        }
+        return;
+      }
       if(doitJouer())demarrerMusique();
       else if(joue)arreterMusique();
+      else if(!rampT&&musique&&!musique.paused){try{musique.pause()}catch(e){};setNiveau(0)}
     }catch(e){}
   }
   function debloquer(){
-    if(debloque)return;
-    debloque=true;
-    initAudio();
+    if(!debloque){debloque=true;initAudio()}
+    reprendreContexte();
     update();
   }
   document.addEventListener('pointerdown',debloquer,true);
@@ -203,8 +218,9 @@
         if(p&&p.then)p.then(()=>{
           if(debloque)return;
           debloque=true;initAudio();update();
+          if(!joue&&musique&&!musique.paused){try{musique.pause()}catch(e){};setNiveau(0)}
         }).catch(()=>{});
-        else{debloque=true;update()}
+        else{debloque=true;update();if(!joue&&musique&&!musique.paused){try{musique.pause()}catch(e){};setNiveau(0)}}
       }catch(e){}
     },3200);
   }

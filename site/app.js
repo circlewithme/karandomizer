@@ -785,7 +785,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 /* recherche iTunes */
 // fondu : le son monte en 1,5 s au début, descend sur les 2,5 dernières secondes, et s'éteint en douceur quand on l'arrête
 function fadeTo(a,v,ms,done){const from=a.volume,t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/Math.max(1,ms));try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
-function stopAudio(quiet){clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')});if(!quiet&&window.KARA_SON)KARA_SON.update()}
+function stopAudio(quiet){if(!quiet)cancelAutoExtract();clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')});if(!quiet&&window.KARA_SON)KARA_SON.update()}
 function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio(true);const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=()=>stopAudio();if(window.KARA_SON)KARA_SON.update()}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
@@ -2690,7 +2690,8 @@ function gameRewardSong(){
 // réponse des participants au défi d'une chanson comptée : « Réussi » = +20 points et un joker par personne créditée
 // (plafond 3 en main), « Raté » = rien de plus (chant et découverte gardés)
 function gameDefiResolve(rows,ok){
-  if(window.KARA_SON)KARA_SON.play(ok?'defi-reussi':'defi-rate');
+  const pending=(rows||[]).some(row=>row&&row.defiPending);
+  if(pending&&window.KARA_SON)KARA_SON.play(ok?'defi-reussi':'defi-rate');
   for(const row of rows||[]){
     if(!row||!row.defiPending)continue;
     delete row.defiPending;
@@ -2789,7 +2790,23 @@ function musicCtx(){
 function placeSndbar(){
   const bar=$('#sndbar'),nav=document.querySelector('nav.tabs'),ti=$('#tirage'),main=document.querySelector('main');
   if(!bar||!nav||!ti||!main)return;
-  if(tvUi()||innerWidth>=761){bar.style.bottom='';bar.style.removeProperty('--snd-bottom');ti.style.removeProperty('--snd-reserve');return}
+  const clear=()=>{bar.style.bottom='';bar.style.right='';ti.style.removeProperty('--snd-reserve')};
+  if(tvUi()||bar.hidden||$('#v-tirage').hidden){clear();return}
+  if(innerWidth>=761){
+    ti.style.removeProperty('--snd-reserve');
+    bar.style.bottom='';
+    const tr=ti.getBoundingClientRect(),mr=bar.parentElement.getBoundingClientRect();
+    let right=mr.right-tr.right;
+    const rank=$('#rank-wrap');
+    if(rank&&!rank.hidden){
+      const rr=rank.getBoundingClientRect(),bw=bar.offsetWidth||88,bh=bar.offsetHeight||40,top=mr.bottom-bh;
+      const collision=rr.width>0&&rr.height>0&&tr.right-bw<rr.right-0.5&&tr.right>rr.left+0.5&&top<rr.bottom-0.5&&mr.bottom>rr.top+0.5;
+      if(collision)right=-(parseFloat(getComputedStyle(ti).paddingRight)||0);
+    }
+    bar.style.right=right+'px';
+    return;
+  }
+  bar.style.right='';
   const nr=nav.getBoundingClientRect(),bottom=Math.max(0,innerHeight-nr.top)+16;
   bar.style.bottom=bottom+'px';
   const mp=parseFloat(getComputedStyle(main).paddingBottom)||0;
@@ -3197,6 +3214,7 @@ async function useJokerForCurrent(p,type){
 }
 async function openChoix(p){
   const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
+  cancelAutoExtract();
   stopAudio();
   const arr=poolFor(p).filter(s=>songKey(s)!==cur.key),out=[];
   while(out.length<3&&arr.length){const i=Math.floor(rnd()*arr.length);out.push(arr.splice(i,1)[0])}
@@ -3225,6 +3243,7 @@ async function openChoix(p){
   if(cur.special)pick.special=cur.special;
   if(cur.defi){pick.defi=cur.defi;pick.defiList=cur.defiList;pick.defiIdx=cur.defiIdx}
   if(cur.rebond)pick.rebond=JSON.parse(JSON.stringify(cur.rebond));
+  if(cur.rebondSnd)pick.rebondSnd=true;
   if(cur.duo)pick.duo=cur.duo;
   if(cur.committed)pick.committed=true;
   stopAudio();party.seen=[...(party.seen||[]),pick.key].slice(-3000);
