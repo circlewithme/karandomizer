@@ -7189,6 +7189,187 @@ test("Son : musique du podium", async ({ base }) => {
   }
 });
 
+test("Son : bruitages des annonces et du podium", async ({ base }) => {
+  const lireLog = (page) => page.evaluate(() => window.KARA_SON_LOG || []);
+  const openPodium = async (page, reload) => {
+    if (reload) { await page.reload(); await page.waitForSelector("#screen"); }
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.waitForSelector(".ask.gwin");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium");
+  };
+  // 1) Carte défi : defi-carte à l'ouverture
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setRand(page, [0, 0, 0, 0.3, 0.5]);
+    const cur = await drawResult(page);
+    check(cur.defi, "défi Show attendu : " + JSON.stringify(cur));
+    check(!(await lireLog(page)).includes("defi-carte"), "defi-carte ne doit pas jouer avant l'ouverture de la carte : " + JSON.stringify(await lireLog(page)));
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector(".gcard.defi-win");
+    check((await lireLog(page)).includes("defi-carte"), "defi-carte attendu à l'ouverture de la carte défi : " + JSON.stringify(await lireLog(page)));
+    await page.keyboard.press("Escape");
+    await ctx.close();
+  }
+  // 2) « Dernier tour ! » : dernier-tour à l'affichage de l'annonce
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.evaluate(() => {
+      const p = {
+        people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+        round: ["me", "g1"], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+        game: { mode: "show", scores: { me: 20, g1: 10 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2, tours: 3, tour: 2, lastSaid: false },
+      };
+      localStorage.setItem("karaoke-party", JSON.stringify(p));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.waitForSelector(".ask.last-tour", { timeout: 3000 });
+    check((await lireLog(page)).includes("dernier-tour"), "dernier-tour attendu à l'affichage de « Dernier tour ! » : " + JSON.stringify(await lireLog(page)));
+    await ctx.close();
+  }
+  // 3) Choix dans les annonces : cadeau, blind test, vol → choix ; relais et mystère → pas de choix
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setMode(page, "delire");
+    let cur = await drawRebond(page, 1);
+    check(cur.rebond && cur.rebond.type === "cadeau", "cadeau attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    let avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gcadeau]");
+    await until(async () => (await partyOf(page)).cur.rebond.to, 3000, "bénéficiaire choisi");
+    check((await lireLog(page)).slice(avant).includes("choix"), "choix attendu au choix du cadeau : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 4);
+    check(cur.rebond && cur.rebond.type === "blindtest", "blind test attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click('#screen [data-gbwinner="me"]');
+    await page.waitForSelector("#screen .rtitle");
+    check((await lireLog(page)).slice(avant).includes("choix"), "choix attendu au choix du gagnant du blind test : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 6);
+    check(cur.rebond && cur.rebond.type === "vol", "vol de joker attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    check((await lireLog(page)).slice(avant).includes("choix"), "choix attendu à la validation du vol de joker : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 2);
+    check(cur.rebond && cur.rebond.type === "relais", "relais attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    check(!(await lireLog(page)).slice(avant).includes("choix"), "pas de son choix pour la validation du relais : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 0);
+    check(cur.rebond && cur.rebond.type === "mystere", "mystère attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    check(!(await lireLog(page)).slice(avant).includes("choix"), "pas de son choix pour la validation du mystère : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await ctx.close();
+  }
+  // 4) Podium animé : à 3 → podium-3e puis podium-2e ; à 2 → seulement podium-2e ; cérémonie sautée → aucun
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.clock.fastForward(600);
+    let log = await lireLog(page);
+    check(log.includes("podium-3e") && !log.includes("podium-2e"), "podium à 3 : podium-3e attendu au départ, pas encore podium-2e : " + JSON.stringify(log));
+    await page.clock.fastForward(5600);
+    log = await lireLog(page);
+    check(log.includes("podium-2e") && log.indexOf("podium-3e") < log.indexOf("podium-2e"), "podium à 3 : podium-2e attendu après podium-3e : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.clock.fastForward(600);
+    const log = await lireLog(page);
+    check(log.includes("podium-2e") && !log.includes("podium-3e"), "podium à 2 : seulement podium-2e attendu : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.click("#gpodium .pod-title");
+    await page.clock.fastForward(6000);
+    const log = await lireLog(page);
+    check(!log.includes("podium-2e") && log.filter((x) => x === "podium-3e").length <= 1, "cérémonie sautée : pas de podium-2e ni de son rejoué : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  // 5) Sons coupés : aucun des nouveaux bruitages
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await page.click("#snd-fx");
+    check((await page.evaluate(() => localStorage.getItem("karaoke-son"))) === "0", "Sons coupés attendus");
+    await setRand(page, [0, 0, 0, 0.3, 0.5]);
+    const cur = await drawResult(page);
+    check(cur.defi, "défi Show attendu (Sons coupés)");
+    let avant = (await lireLog(page)).length;
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector(".gcard.defi-win");
+    await page.keyboard.press("Escape");
+    check(!(await lireLog(page)).slice(avant).includes("defi-carte"), "Sons coupés : pas de defi-carte : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    await setMode(page, "delire");
+    const cur2 = await drawRebond(page, 1);
+    check(cur2.rebond && cur2.rebond.type === "cadeau", "cadeau attendu (Sons coupés)");
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gcadeau]");
+    await until(async () => (await partyOf(page)).cur.rebond.to, 3000, "bénéficiaire choisi (Sons coupés)");
+    check(!(await lireLog(page)).slice(avant).includes("choix"), "Sons coupés : pas de choix : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await page.evaluate(() => {
+      const p = {
+        people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+        round: ["me", "g1"], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+        game: { mode: "show", scores: { me: 20, g1: 10 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2, tours: 3, tour: 2, lastSaid: false },
+      };
+      localStorage.setItem("karaoke-party", JSON.stringify(p));
+    });
+    await page.reload();
+    await page.waitForSelector(".ask.last-tour", { timeout: 3000 });
+    const log = await lireLog(page);
+    check(!["defi-carte", "dernier-tour", "choix", "podium-3e", "podium-2e"].some((x) => log.includes(x)), "Sons coupés : dernier-tour absent : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.click("#snd-fx");
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.clock.fastForward(6000);
+    const log = await lireLog(page);
+    check(!log.includes("podium-3e") && !log.includes("podium-2e"), "Sons coupés : aucun son d'entrée du podium : " + JSON.stringify(log));
+    await ctx.close();
+  }
+});
+
 if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
   fs.mkdirSync(SHOTS_DIR, { recursive: true });
   const shot = async (page, name) => {

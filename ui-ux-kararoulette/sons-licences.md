@@ -12,6 +12,6 @@ Extraits des aperçus haute qualité, découpés, niveaux ajustés, fondus et co
 
 ## Bruitages fabriqués pour Kararoulette
 
-`clac`, `tic-1`, `tic-2`, `ding`, `bip-1` … `bip-4`, `tada`, `points`, `joker`, `rebond`, `defi-reussi`, `defi-rate` : synthèse par `outils/sons/kit.py`, aucune source tierce, libre d'usage pour le projet.
+`clac`, `tic-1`, `tic-2`, `ding`, `bip-1` … `bip-4`, `tada`, `points`, `joker`, `rebond`, `defi-reussi`, `defi-rate`, `defi-carte`, `dernier-tour`, `choix`, `podium-3e`, `podium-2e` : synthèse par `outils/sons/kit.py` et `outils/sons/sons2.py`, aucune source tierce, libre d'usage pour le projet.
 
 `site/sons/podium-groove.flac` et `site/sons/podium-fete.flac` : musiques du podium (4 mesures « groove B » transposé en fa, 8 mesures « fête B »), synthèse par `outils/sons/podium.py` et `outils/sons/podium_fa.py`, aucune source tierce, libre d'usage pour le projet.

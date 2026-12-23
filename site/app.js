@@ -3314,10 +3314,11 @@ async function openChoix(p){
   party.cur=pick;partySave();showScreen();renderParty();
   queueAutoExtract(pick,0);
 }
-function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;c.rebond.ack=true;partySave();showScreen();renderParty();queueResultAutoExtract()}
+function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;if(c.rebond.type==='vol'&&window.KARA_SON)KARA_SON.play('choix');c.rebond.ack=true;partySave();showScreen();renderParty();queueResultAutoExtract()}
 function gameCadeau(to){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='cadeau'||c.rebond.to)return;
   const q=partyPerson(to);if(!q||to===c.p)return;
+  if(window.KARA_SON)KARA_SON.play('choix');
   c.rebond.to=to;c.rebond.ack=true;c.p=to;if(!party.round.includes(to))party.round.push(to);
   if(q.kind==='me'&&!c.id){const m=all().find(x=>songKey(x)===c.key);if(m)c.id=m.id}
   partySave();showScreen();renderParty();queueResultAutoExtract();
@@ -3343,6 +3344,7 @@ function blindPill(state){
 }
 function gameBlindWinner(id){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
+  if(window.KARA_SON)KARA_SON.play('choix');
   stopAudio();clearTimeout(gBtTimer);
   const w=id?partyPerson(id):null;
   c.rebond.winner=w?id:'';c.rebond.ack=true;
@@ -3454,6 +3456,7 @@ async function startDrawVideo(){
     const hasShield=gameHasJoker(p,'bouclier');
     stopAudio();
     cancelAutoExtract();
+    if(window.KARA_SON)KARA_SON.play('defi-carte');
     const html='<div class="ask-box">'
       +'<span class="g-pill soft defi-kind">'+ic(del?'smiley-wink':'star')+(del?'Défi Délire':'Défi Scène')+'</span>'
       +'<div class="defi-text">'+esc(c.defi)+'</div>'
@@ -3557,7 +3560,8 @@ function animatePodium(d,tracks,finish){
       {opacity:1,transform:`translate(${x*.92}vw,5vh) rotateX(370deg) rotate(405deg)`,offset:.66},
       {opacity:0,transform:`translate(${x}vw,63vh) rotateX(720deg) rotate(665deg)`}],3300+i*19%980,reveal+360+i%9*32,'none','linear');
   });
-  let frame,next=0;
+  const arrivees=third?[{t:0,nom:'podium-3e'},{t:drum-6500,nom:'podium-2e'}]:[{t:drum-6500,nom:'podium-2e'}];
+  let frame,next=0,idxArrivee=0;
   function tick(now){
     const t=now-start;
     if(t>=reveal+5000){finish();return}
@@ -3570,6 +3574,15 @@ function animatePodium(d,tracks,finish){
     if(next<2&&t>=(next?reveal:drum)){
       if(next===0&&window.KARA_SON)KARA_SON.podium('feutre');
       tracks[next++].play().catch(()=>{});
+    }
+    if(idxArrivee<arrivees.length){
+      while(idxArrivee<arrivees.length){
+        const entree=arrivees[idxArrivee];
+        const limite=idxArrivee<arrivees.length-1?arrivees[idxArrivee+1].t:reveal;
+        if(t>=limite){idxArrivee++;continue}
+        if(t>=entree.t){if(window.KARA_SON)KARA_SON.play(entree.nom);idxArrivee++}
+        break;
+      }
     }
     for(const {el,value,delay} of scores){
       const progress=Math.min(1,Math.max(0,(t-delay)/2480));
@@ -3710,6 +3723,7 @@ function showLastTour(){
   const d=document.createElement('div');d.className='ask last-tour';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
   d.innerHTML='<div class="last-tour-box"><h2>Dernier tour&#8239;!</h2><p>Chacun chante encore une fois,<br>puis place au podium.</p></div>';
   document.body.appendChild(d);lastTourEl=d;
+  if(window.KARA_SON)KARA_SON.play('dernier-tour');
   lastTourAsk=()=>closeLastTour();askNo=lastTourAsk;
   d.addEventListener('click',()=>closeLastTour());
   document.addEventListener('keydown',lastTourKey,true);
