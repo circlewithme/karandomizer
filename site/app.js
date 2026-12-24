@@ -2004,7 +2004,7 @@ async function saveProfile(){
   try{await withTimeout(b.commit(),20000)}
   catch(e){setProfMsg(e&&e.code==='permission-denied'?'Ce pseudo est déjà pris : essaie une variante.':'Enregistrement impossible pour l\'instant'+errCode(e)+'.','warning-circle','bad');return}
   profile={pseudo,cle,avatar:avatar||'',fond:fond||'',photo:photo||''};saveProfileCache();
-  if(tv){tvProf.kind='main';tvProf.row='profil';tvProf.choices=false;tvProf.editGrid=false;renderSocial();renderTvProf(true);showSync('Profil enregistré : '+pseudo+'.')}
+  if(tv){if(profEdit&&profEdit.first){closeTvProf()}else{tvProf.kind='main';tvProf.row='profil';tvProf.choices=false;tvProf.editGrid=false;renderTvProf(true)}renderSocial();showSync('Profil enregistré : '+pseudo+'.')}
   else{closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.')}
 }
 $('#sheet').addEventListener('input',e=>{
@@ -2284,10 +2284,10 @@ for(const [id,m] of Object.entries(window.KARA_DZ_META||{}))if(!dzMeta[id])dzMet
 // pochette et nombre de titres des playlists proposées (une demande par playlist, une seule fois par mois)
 async function loadDzMeta(){
   if(dzMetaBusy)return;const todo=DZ_PLAYLISTS.map(p=>p[0]).filter(id=>!dzMeta[id]||Date.now()-dzMeta[id].at>30*864e5);if(!todo.length)return;
-  dzMetaBusy=true;
-  try{for(const id of todo){try{const d=await deezer('playlist/'+id,{});dzMeta[id]={at:Date.now(),pic:safeImg(d.picture_medium),n:+d.nb_tracks||0};try{localStorage.setItem('karaoke-dzmeta',JSON.stringify(dzMeta))}catch(e){}
+  dzMetaBusy=true;let got=false;
+  try{for(const id of todo){try{const d=await deezer('playlist/'+id,{});dzMeta[id]={at:Date.now(),pic:safeImg(d.picture_medium),n:+d.nb_tracks||0};got=true;try{localStorage.setItem('karaoke-dzmeta',JSON.stringify(dzMeta))}catch(e){}
     if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='party-songs')renderPartySheet('songs');if(typeof tvPl!=='undefined'&&tvPl.open)renderTvPl()}catch(e){break}await pauseMs(250)}}
-  finally{dzMetaBusy=false;if(typeof tvPl!=='undefined'&&tvPl.open)try{renderTvPl()}catch(e){}}
+  finally{dzMetaBusy=false;if(got&&typeof tvPl!=='undefined'&&tvPl.open)try{renderTvPl()}catch(e){}}
 }
 try{dzCache=JSON.parse(localStorage.getItem('karaoke-deezer')||'{}')||{}}catch(e){dzCache={}}
 // si la connexion coupe ou si Deezer demande de ralentir (« Quota limit exceeded »), on patiente puis on réessaie (3 essais)
@@ -3689,7 +3689,7 @@ function closeTvSet(){
 function tvSetBack(){if(!tvSet.open)return false;if(tvSet.choices){tvSet.choices=false;renderTvSet();return true}closeTvSet();return true}
 function tvSetChoose(v){
   if(v.indexOf('person:')===0)return;
-  if(v.indexOf('rm:')===0){removePerson(v.slice(3));tvSet.choices=true;renderTvSet();return}
+  if(v.indexOf('rm:')===0){const list=[...document.querySelectorAll('#tvset [data-tvchoice^="rm:"]')].map(b=>b.dataset.tvchoice),i=list.indexOf(v),next=i>=0&&list[i+1]?list[i+1]:'addguest';removePerson(v.slice(3));tvSet.choices=true;tvSet.focusSel='[data-tvchoice="'+next+'"]';renderTvSet();return}
   if(v.indexOf('addfriend:')===0){addFriendToParty(v.slice(10));tvSet.choices=true;tvSet.focusSel='[data-tvchoice="addguest"]';renderTvSet();return}
   if(v==='addguest'){if(typeof tvOpenSaisie==='function')tvOpenSaisie($('#p-guest'));return}
   if(v==='cats'){party.source='cats';partySave();renderParty();showScreen();tvSet.choices=true;renderTvSet();return}
@@ -3768,7 +3768,8 @@ function tvPlPreview(){
 }
 function renderTvPl(forceKey){
   const el=$('#tvpl');if(!el||!tvPl.open)return;
-  partyEnsure();loadDzMeta();
+  partyEnsure();
+  const hadFocusInside=!!(document.activeElement&&el.contains(document.activeElement));
   const aKey=tvPlAFocus();
   const key=forceKey!==undefined?forceKey:(aKey||tvPl.focusKey||'');
   tvPl.focusKey=key;
@@ -3797,7 +3798,8 @@ function renderTvPl(forceKey){
   if(key.indexOf('foot:')===0)b=[...el.querySelectorAll('.tvs-foot button')][+key.slice(5)]||null;
   else if(key)b=el.querySelector('[data-tvplkey="'+key.replace(/"/g,'\\"')+'"]');
   if(!b)b=el.querySelector('[data-tvplkey^="pl:"]')||el.querySelector('[data-tvplkey="search"]')||el.querySelector('.tvs-foot button');
-  if(b){tvPl.focusKey=b.dataset&&b.dataset.tvplkey?b.dataset.tvplkey:key;try{b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}catch(e){}}
+  const S=$('#saisie'),saisieOpen=!!(S&&!S.hidden);
+  if(b&&!saisieOpen&&(forceKey!==undefined||hadFocusInside)){tvPl.focusKey=b.dataset&&b.dataset.tvplkey?b.dataset.tvplkey:key;try{b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}catch(e){}}
 }
 function openTvPlaylists(){
   partyEnsure();stopAudio();
@@ -3841,6 +3843,7 @@ $('#tvpl').addEventListener('change',e=>{
   if(!tvPl.open||e.target.id!=='dz-q')return;
   const v=(e.target.value||'').trim();
   if(v.length>=2){tvPl.focusKey='search';searchDz()}
+  setTimeout(()=>{const S=$('#saisie');if(tvPl.open&&(!S||S.hidden)){const b=$('#tvpl [data-tvplkey="search"]');if(b)try{b.focus({preventScroll:true})}catch(x){}}},0);
 });
 $('#tvpl').addEventListener('keydown',e=>{
   if(!tvPl.open)return;
@@ -4106,6 +4109,7 @@ function tvProfBack(){
   if(!tvProf.open)return false;
   if(tvProf.kind==='edit'){
     if(tvProf.editGrid){tvProf.editGrid=false;renderTvProf(true);return true}
+    if(profEdit&&profEdit.first){closeTvProf();return true}
     tvProf.kind='main';tvProf.row=fbUser?'profil':'compte';tvProf.choices=false;tvProf.editGrid=false;tvProf.editRow='pseudo';renderTvProf(true);return true;
   }
   if(tvProf.kind==='friend'){tvProf.kind='amis';tvProf.choices=false;tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';renderTvProf(true);return true}
@@ -4231,6 +4235,7 @@ $('#tvprof').addEventListener('input',e=>{
     const pv=$('#tvprof .tvp-preview .tvp-name');if(pv)pv.textContent=e.target.value;
     const rv=$('#tvprof [data-tvpropeditrow="pseudo"] .lval');if(rv)rv.textContent=e.target.value;
     clearTimeout(pseudoTimer);setProfCheck('Vérification…','info');pseudoTimer=setTimeout(checkPseudo,400);
+    setTimeout(()=>{if(tvProf.open&&tvProf.kind==='edit'){const r=$('#tvprof [data-tvpropeditrow="pseudo"]');if(r)try{r.focus({preventScroll:true})}catch(x){}}},0);
   }
 });
 $('#tvprof').addEventListener('change',e=>{
@@ -4390,13 +4395,13 @@ function tvCatFilterVal(k){
   return '';
 }
 function tvCatFilterChoices(k){
-  const F=tvCatFilterSource(),A=all(),cnt=f=>{const m={};for(const s of A){const v=f(s);m[v]=(m[v]||0)+1}return m};
-  if(k==='mood'){const c=cnt(s=>s.mood||'');return {head:'Ambiance',items:[['','Au hasard',0],['festif','Ça danse',c.festif||0],['energie','Ça envoie',c.energie||0],['doux','Émotion',c.doux||0]].map(([v,l,n])=>({v,label:l,count:v?n:null,on:(F.mood||'')===v,ico:moodTvIco(v)}))}}
-  if(k==='diff'){const c=cnt(s=>String(s.diff||''));return {head:'Difficulté',items:[['','Toutes',null],['1','Facile',c['1']||0],['2','Moyen',c['2']||0],['3','Difficile',c['3']||0]].map(([v,l,n])=>({v,label:l,count:n,on:String(F.diff||'')===v,ico:tvfDmics(+v||0)}))}}
-  if(k==='era'){const c=cnt(s=>era(s.year)||'');return {head:'Époque',items:ERAS.map(([v,l])=>({v,label:l,count:v?(c[v]||0):null,on:(F.era||'')===v}))}}
-  if(k==='lang'){const c=cnt(s=>s.lang||'none');return {head:'Langue',items:['',...Object.keys(LANG),'none'].map(v=>{const l=v===''?'Toutes':v==='none'?'Non précisée':v==='other'?'Autres langues':LANG[v];return {v,label:l,count:v===''?null:(c[v]||0),on:(F.lang||'')===v}})}}
-  if(k==='style'){const c=cnt(s=>s.style||'');const st=Object.keys(c).filter(Boolean).sort((a,b)=>c[b]-c[a]||cmp(a,b));return {head:'Style',items:[['','Tous les styles',null]].concat(st.map(x=>[x,x,c[x]])).map(([v,l,n])=>({v,label:l,count:n,on:(F.style||'')===v}))}}
-  if(k==='fav'){const f=A.filter(s=>s.fav).length;return {head:'Favoris seulement',items:[['0','Non',A.length-f],['1','Oui',f]].map(([v,l,n])=>({v,label:l,count:n,on:!!F.fav===(v==='1')}))}}
+  const F=tvCatFilterSource(),A=all(),noCount=tvCat.filterFor==='T'&&party&&party.source==='pl',N=n=>noCount?null:n,cnt=f=>{const m={};for(const s of A){const v=f(s);m[v]=(m[v]||0)+1}return m};
+  if(k==='mood'){const c=cnt(s=>s.mood||'');return {head:'Ambiance',items:[['','Au hasard',0],['festif','Ça danse',c.festif||0],['energie','Ça envoie',c.energie||0],['doux','Émotion',c.doux||0]].map(([v,l,n])=>({v,label:l,count:v?N(n):null,on:(F.mood||'')===v,ico:moodTvIco(v)}))}}
+  if(k==='diff'){const c=cnt(s=>String(s.diff||''));return {head:'Difficulté',items:[['','Toutes',null],['1','Facile',c['1']||0],['2','Moyen',c['2']||0],['3','Difficile',c['3']||0]].map(([v,l,n])=>({v,label:l,count:N(n),on:String(F.diff||'')===v,ico:tvfDmics(+v||0)}))}}
+  if(k==='era'){const c=cnt(s=>era(s.year)||'');return {head:'Époque',items:ERAS.map(([v,l])=>({v,label:l,count:v?N(c[v]||0):null,on:(F.era||'')===v}))}}
+  if(k==='lang'){const c=cnt(s=>s.lang||'none');return {head:'Langue',items:['',...Object.keys(LANG),'none'].map(v=>{const l=v===''?'Toutes':v==='none'?'Non précisée':v==='other'?'Autres langues':LANG[v];return {v,label:l,count:v===''?null:N(c[v]||0),on:(F.lang||'')===v}})}}
+  if(k==='style'){const c=cnt(s=>s.style||'');const st=Object.keys(c).filter(Boolean).sort((a,b)=>c[b]-c[a]||cmp(a,b));return {head:'Style',items:[['','Tous les styles',null]].concat(st.map(x=>[x,x,c[x]])).map(([v,l,n])=>({v,label:l,count:N(n),on:(F.style||'')===v}))}}
+  if(k==='fav'){const f=A.filter(s=>s.fav).length;return {head:'Favoris seulement',items:[['0','Non',A.length-f],['1','Oui',f]].map(([v,l,n])=>({v,label:l,count:N(n),on:!!F.fav===(v==='1')}))}}
   return {head:'Tri',items:[['title','Titre'],['artist','Artiste'],['recent','Ajoutées récemment'],['sung','Les plus chantées']].map(([v,l])=>({v,label:l,on:(F.sort||'title')===v}))};
 }
 function tvCatFicheChoices(k){
@@ -4521,7 +4526,7 @@ function tvCatBack(){
   const el=$('#tvcat');if(el){el.hidden=true;el.innerHTML='';}
   tvCatInert(false);
   if(typeof tvProf!=='undefined'&&tvProf.open){renderTvProf(true);return true}
-  if(filt==='T'&&typeof tvSet!=='undefined'&&tvSet.open){tvSet.row='filters';tvSet.choices=false;renderTvSet();return true}
+  if(filt==='T'&&typeof tvSet!=='undefined'&&tvSet.open){['header.top','nav.tabs','#tirage'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=true});tvSet.row='filters';tvSet.choices=false;renderTvSet();return true}
   let target=null;
   if(kind==='fiche')target=[...document.querySelectorAll('#list button[data-id]')].find(b=>b.dataset.id===ret)||$('#list button[data-id]')||$('#empty-state .btn.main');
   else target=$('#tv-filters')||$('#tv-search');

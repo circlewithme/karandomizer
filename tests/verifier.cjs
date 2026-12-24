@@ -6656,8 +6656,17 @@ test("Télé : Filtres du tirage depuis les Réglages (compteurs, Favoris, retou
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "1" && (await page.evaluate(() => document.querySelector("#sheet").hidden)), "choix Oui sélectionné, focus gardé dans les choix, sans #sheet");
   await page.click("#tvcat [data-tvcatclose]");
   await until(() => page.locator("#tvcat").isHidden(), 2000, "écran Filtres fermé");
-  const back = await page.evaluate(() => ({ tvset: !document.querySelector("#tvset").hidden, focus: document.activeElement && document.activeElement.dataset.tvrow, val: document.querySelector('#tvset [data-tvrow="filters"] .lval').innerText, sheet: document.querySelector("#sheet").hidden, inert: document.querySelector("#tvset").inert }));
-  check(back.tvset && back.focus === "filters" && /1 actif/.test(back.val) && back.sheet && !back.inert, "retour aux Réglages du tirage, focus Filtres avancés, valeur à jour : " + JSON.stringify(back));
+  const back = await page.evaluate(() => ({ tvset: !document.querySelector("#tvset").hidden, focus: document.activeElement && document.activeElement.dataset.tvrow, val: document.querySelector('#tvset [data-tvrow="filters"] .lval').innerText, sheet: document.querySelector("#sheet").hidden, inert: document.querySelector("#tvset").inert, bgInert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert && document.querySelector("#tirage").inert }));
+  check(back.tvset && back.focus === "filters" && /1 actif/.test(back.val) && back.sheet && !back.inert && back.bgInert, "retour aux Réglages du tirage, focus Filtres avancés, valeur à jour, en-tête/onglets/tiroir inertes : " + JSON.stringify(back));
+  // en mode Playlist : Difficulté masquée et aucun compteur dans les Filtres du tirage
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("karaoke-party") || "null") || { people: [{ id: "me", kind: "me", name: "Toi" }], round: [], done: [], cur: null, seen: [] }; p.source = "pl"; p.pls = ["7280809544"]; localStorage.setItem("karaoke-party", JSON.stringify(p)); });
+  await page.reload(); await page.waitForSelector("#screen"); await page.waitForTimeout(150);
+  await page.click("#set-open"); await page.waitForSelector("#tvset:not([hidden])");
+  await page.click('#tvset [data-tvrow="filters"]'); await page.keyboard.press("ArrowRight"); await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  const plF = await page.evaluate(() => ({ rows: [...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => b.dataset.tvcatrow), counts: document.querySelectorAll("#tvcat .crow-count").length, choices: document.querySelectorAll("#tvcat [data-tvcatchoice]").length }));
+  check(plF.rows.join(",") === "lang,era,style,fav" && plF.counts === 0 && plF.choices >= 4, "Filtres du tirage en mode Playlist : pas de Difficulté ni de compteurs : " + JSON.stringify(plF));
+  await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(100);
   await ctx.close();
 });
 
@@ -6680,7 +6689,10 @@ test("Télé : Qui chante ? — retirer, ajouter un invité par la saisie", asyn
   await until(async () => !(await partyOf(page)).people.some((x) => x.id === "g1"), 3000, "Léa retirée");
   p = await people();
   check(!p.choices.includes("rm:g1") && p.choices.includes("rm:g2") && (await page.evaluate(() => document.activeElement.dataset.tvchoice)) === "rm:g2", "liste mise à jour, focus sur le suivant : " + JSON.stringify(p.choices));
-  await page.evaluate(() => document.querySelector('#tvset [data-tvchoice="addguest"]').focus());
+  await page.keyboard.press("Enter");
+  await until(async () => !(await partyOf(page)).people.some((x) => x.id === "g2"), 3000, "Karim retiré");
+  p = await people();
+  check(p.choices.join(",") === "addguest" && p.staticRow === 1 && (await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "addguest", "après le dernier retrait, focus sur « Ajouter un invité » : " + JSON.stringify(p.choices));
   await page.keyboard.press("Enter");
   await page.waitForSelector("#saisie:not([hidden])");
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
@@ -6701,12 +6713,13 @@ test("Télé : Qui chante ? — retirer, ajouter un invité par la saisie", asyn
 
 test("Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Réglages", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
-  await ctx.route("https://api.deezer.com/**", (route) => {
+  await ctx.route("https://api.deezer.com/**", async (route) => {
     const u = new URL(route.request().url()), cb = u.searchParams.get("callback");
     let d = { data: [], total: 0 };
     if (u.pathname === "/playlist/7280809544/tracks") d = { data: [{ readable: true, title_short: "Halo", artist: { name: "Beyoncé" } }, { readable: true, title_short: "Take on Me", artist: { name: "a-ha" } }], total: 2 };
     else if (u.pathname === "/search/playlist") d = { data: [{ id: 555, title: "Disney Hits", nb_tracks: 40, user: { name: "Deezer Editor" }, picture_medium: "" }] };
     else if (u.pathname.indexOf("/playlist/") === 0) { const id = u.pathname.split("/")[2]; d = { id, title: "Playlist " + id, nb_tracks: 50, picture_medium: "" }; }
+    if (u.pathname === "/playlist/700895155/tracks") await new Promise((r) => setTimeout(r, 900));
     route.fulfill({ contentType: "text/javascript", body: cb + "(" + JSON.stringify(d) + ")" });
   });
   await page.click("#set-open");
@@ -6747,14 +6760,24 @@ test("Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Régla
   await page.click('#kb-rows [data-kb="use"]');
   await until(() => page.locator("#saisie").isHidden(), 3000, "saisie de recherche fermée");
   await until(async () => /Playlists trouvées/.test(await page.locator("#tvpl .tvs-left").innerText()) && (await page.locator('#tvpl [data-tvplkey="f:0"]').count()) === 1, 4000, "résultat Disney Hits sous « Playlists trouvées »");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvplkey)) === "search", "après la saisie du champ de recherche, focus sur « Chercher une playlist »");
   await page.click('#tvpl [data-tvplkey="f:0"]');
   await until(async () => (await partyOf(page)).pls.includes("555"), 3000, "playlist trouvée ajoutée");
   i = await info();
   check(/Choisir 2 playlists/.test(i.foot) && /Disney Hits/.test(i.preview) && /OK pour la retirer de ta sélection/.test(i.preview), "playlist trouvée cochée, aperçu et bouton à jour : " + JSON.stringify({ foot: i.foot, preview: i.preview }));
+  // saisie ouverte : un redessin asynchrone de #tvpl ne doit pas voler le focus hors de #saisie
+  await page.click('#tvpl [data-tvplkey="pl:700895155"]');
+  await page.click('#tvpl [data-tvplkey="search"]');
+  await page.waitForSelector("#saisie:not([hidden])");
+  await page.waitForTimeout(1200);
+  const keepFocus = await page.evaluate(() => ({ inSaisie: !!document.querySelector("#saisie").contains(document.activeElement), hidden: document.querySelector("#saisie").hidden, pls: (JSON.parse(localStorage.getItem("karaoke-party") || "{}").pls || []) }));
+  check(keepFocus.inSaisie && !keepFocus.hidden && keepFocus.pls.includes("700895155"), "le redessin de #tvpl garde le focus dans #saisie : " + JSON.stringify(keepFocus));
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#saisie").isHidden(), 2000, "saisie de recherche refermée");
   await page.click("#tvpl [data-tvplclose]");
   await until(() => page.locator("#tvpl").isHidden(), 2000, "écran Playlists fermé");
   const back = await page.evaluate(() => ({ tvset: !document.querySelector("#tvset").hidden, focus: document.activeElement && document.activeElement.dataset.tvrow, val: document.querySelector('#tvset [data-tvrow="songs"] .lval').innerText, sheet: document.querySelector("#sheet").hidden }));
-  check(back.tvset && back.focus === "songs" && /2 playlists/.test(back.val) && back.sheet, "retour aux Réglages, focus Chansons, valeur à jour : " + JSON.stringify(back));
+  check(back.tvset && back.focus === "songs" && /3 playlists/.test(back.val) && back.sheet, "retour aux Réglages, focus Chansons, valeur à jour : " + JSON.stringify(back));
   await ctx.close();
 });
 
@@ -6891,9 +6914,10 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   check(ed.avCells === 0, "la grille d'avatars n'apparaît pas sur la ligne Pseudo");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#saisie:not([hidden])");
-  await page.keyboard.press("Escape");
+  if (await page.locator("#dict-view").isVisible()) await page.click("#dict-use");
+  else await page.click('#kb-rows [data-kb="use"]');
   await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
-  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow === "pseudo"), 2000, "focus revenu sur Pseudo");
+  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow === "pseudo"), 2000, "focus revenu sur la ligne Pseudo après validation");
   // Avatar : flèche droite entre dans la grille (15), OK choisit et met à jour l'aperçu
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow)) === "avatar", "focus sur Avatar");
@@ -6963,6 +6987,49 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await ctx.close();
   await A.ctx.close();
   await C.ctx.close();
+});
+
+test("Compte : Télé, Bienvenue ! — « Plus tard » et « C'est parti » ferment #tvprof", async ({ base }) => {
+  const loginTv = async (page, email) => {
+    await tab(page, "reglages");
+    await page.waitForSelector("#tvprof:not([hidden])");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('#tvprof [data-tvproflogin="email"]');
+    await page.evaluate(([e, p]) => { document.querySelector("#acc-email").value = e; document.querySelector("#acc-pass").value = p; document.querySelector("#acc-submit").click(); }, [email, PASS]);
+    await page.waitForSelector("#tvprof [data-tvpropeditrow]", { timeout: 15000 });
+  };
+  // 1) « Plus tard » : le premier écran Bienvenue se ferme entièrement, sans enregistrer de profil
+  const A = await newPhone(base, SEED);
+  await signUp(A.page, "bien1@exemple.fr", PASS, true);
+  await waitOn(A.page, 15000, "compte bien1 créé");
+  const T1 = await newPhone(base + "?tv=1", null, null, { viewport: { width: 960, height: 540 } });
+  await loginTv(T1.page, "bien1@exemple.fr");
+  const w1 = await T1.page.evaluate(() => ({ title: document.querySelector("#tvprof .tvset-title").innerText, save: document.querySelector("#tvprof [data-tvpeditsave]").innerText.trim(), cancel: document.querySelector("#tvprof [data-tvpeditcancel]").innerText.trim(), bgInert: document.querySelector("header.top").inert && document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert, sheet: document.querySelector("#sheet").hidden }));
+  check(w1.title === "Bienvenue !" && w1.save === "C'est parti" && w1.cancel === "Plus tard" && w1.bgInert && w1.sheet, "écran Bienvenue télé attendu (C'est parti / Plus tard, fond inert, sans #sheet) : " + JSON.stringify(w1));
+  await T1.page.click("#tvprof [data-tvpeditcancel]");
+  await until(() => T1.page.locator("#tvprof").isHidden(), 4000, "« Plus tard » ferme #tvprof");
+  const closed1 = await T1.page.evaluate(() => ({ tvprof: document.querySelector("#tvprof").hidden, sheet: document.querySelector("#sheet").hidden, bg: !document.querySelector("header.top").inert && !document.querySelector("#v-reglages").inert && !document.querySelector("#screen").inert, focusBack: !!document.querySelector("#t-tirage") }));
+  check(closed1.tvprof && closed1.sheet && closed1.bg, "« Plus tard » ferme #tvprof et réactive le fond : " + JSON.stringify(closed1));
+  const uidA = await uidOf(T1.page);
+  check((await rawDoc("profils/" + uidA)) === null, "« Plus tard » n'enregistre pas de profil");
+  await T1.ctx.close(); await A.ctx.close();
+  // 2) « C'est parti » : choisit un avatar puis enregistre et ferme #tvprof
+  const B = await newPhone(base, SEED);
+  await signUp(B.page, "bien2@exemple.fr", PASS, true);
+  await waitOn(B.page, 15000, "compte bien2 créé");
+  const T2 = await newPhone(base + "?tv=1", null, null, { viewport: { width: 960, height: 540 } });
+  await loginTv(T2.page, "bien2@exemple.fr");
+  await T2.page.keyboard.press("ArrowDown");
+  await T2.page.waitForSelector("#tvprof [data-tvpeditav]");
+  await T2.page.keyboard.press("ArrowRight");
+  await T2.page.keyboard.press("Enter");
+  const picked = await T2.page.evaluate(() => { const b = document.querySelector('#tvprof [data-tvpeditav][aria-pressed="true"]'); return b && b.dataset.tvpeditav; });
+  await T2.page.click("#tvprof [data-tvpeditsave]");
+  await until(() => T2.page.locator("#tvprof").isHidden(), 8000, "« C'est parti » ferme #tvprof");
+  const uidB = await uidOf(T2.page);
+  const profB = await rawDoc("profils/" + uidB);
+  check(profB && profB.pseudo === "bien2" && profB.avatar === picked && await T2.page.evaluate(() => document.querySelector("#sheet").hidden && !document.querySelector("header.top").inert && !document.querySelector("#v-reglages").inert), "« C'est parti » enregistre le profil et ferme #tvprof : " + JSON.stringify({ pseudo: profB && profB.pseudo, avatar: profB && profB.avatar, picked }));
+  await T2.ctx.close(); await B.ctx.close();
 });
 
 if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
