@@ -311,6 +311,14 @@ body:has(#sheet:not([hidden])){overflow:hidden}
 .fdel{background:transparent;border:var(--fiche-border) solid var(--neutral-500);color:var(--neutral-200);box-shadow:none}
 .fnokar{background:transparent;border:var(--fiche-border) solid var(--neutral-500);color:var(--neutral-200);box-shadow:none}
 .fnokar.on,.fnokar[aria-pressed=true]{background:transparent;border:var(--fiche-border) solid var(--accent);color:var(--accent);box-shadow:none;text-shadow:none}
+.flang-pill{position:relative;overflow:hidden;align-self:flex-start;margin-top:var(--space-2);cursor:pointer;max-width:100%}
+.flang-pill select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0;margin:0;font-size:16px}
+.flang-pill select:focus-visible{outline:0}
+.flang-pill:focus-within{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px}
+.flang-pill .flang-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.flang-pill .flang-chev{transform:rotate(90deg)}
+html.pc2:not(.tv) .flang-pill .flang-pref{position:static;width:auto;height:auto;overflow:visible;clip:auto;white-space:nowrap}
+@media(max-width:380px){.fhead{gap:var(--space-2)}.flang-pill{padding:0 var(--space-3)}}
 .factions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2)}
 .fadv,.fdel,.fnokar{justify-self:start;align-self:start}
 .eit{display:grid;gap:var(--space-3)}
@@ -1512,6 +1520,10 @@ button.tvfrow:focus{outline:0;background:var(--bg-elevated);box-shadow:inset 0 0
 #v-reglages #prof-sec-apropos .secblock:not(:last-child)>.inforow,#v-reglages #prof-sec-apropos .secblock:not(:last-child)>.status{font-size:var(--text-pc-2);font-weight:var(--weight-strong);color:var(--text);opacity:1;line-height:var(--leading-normal)}
 #about-msg.ok{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-pc-1);font-weight:var(--weight-regular);color:var(--text-muted);line-height:var(--leading-normal)}
 #about-msg.ok .ic{flex:none;width:var(--space-4);height:var(--space-4);color:var(--state-success)}
+#recheck-line{display:block;min-height:0;margin:0;font-size:var(--text-size-2);font-weight:var(--weight-regular);color:var(--text-muted);line-height:var(--leading-normal);overflow-wrap:anywhere}
+#v-reglages #prof-sec-apropos #recheck-line{font-size:var(--text-pc-2);font-weight:var(--weight-regular);color:var(--text-muted);opacity:1}
+html.pc2:not(.tv) #prof-sec-apropos #recheck-line{grid-column:1/-1;justify-self:start;min-height:0;font-size:var(--text-pc-2);font-weight:var(--weight-regular);color:var(--text-muted);line-height:var(--leading-normal)}
+html.tv #recheck-line{display:none!important}
 /* --- Importer, Sauvegarde, À propos, Options développeur --- */
 .impwrap,.savewrap,.aboutwrap,.devwrap{display:flex;flex-direction:column;gap:var(--space-5)}
 .secblock{display:flex;flex-direction:column;gap:var(--space-2)}

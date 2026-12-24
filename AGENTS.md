@@ -29,7 +29,7 @@ Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait fo
 - `npm test` → `node tests/verifier.cjs` (Playwright + émulateur Firebase ; nécessite
   Java 21 et `firebase-tools`).
 - `KARA_LIST=1 npm test` (PowerShell : `$env:KARA_LIST=1; npm test`) affiche les noms
-  numérotés des vérifications (124 aujourd'hui, 125 avec `KARA_SHOTS`) et sort sans rien lancer.
+  numérotés des vérifications (128 aujourd'hui, 129 avec `KARA_SHOTS`) et sort sans rien lancer.
 - `KARA_ONLY=... npm test` (`$env:KARA_ONLY="Favori,Soirée"; npm test`) ne lance que les
   vérifications dont le nom contient un des morceaux (sans majuscules ni accents).
   L'émulateur Firebase ne démarre que si une vérification retenue en a besoin.

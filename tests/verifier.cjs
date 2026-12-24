@@ -209,6 +209,9 @@ async function newPhone(base, seed, testOptions, ctxOptions) {
       d = { data: [{ title_short: t, artist: { name: a }, preview: "https://cdnt-preview.dzcdn.net/test-extrait.mp3" }] };
     }
     else if (u.pathname === "/search/playlist") d = { data: [{ id: 555, title: "Disney Hits", nb_tracks: 40, user: { name: "Deezer Editor" }, picture_medium: "" }, { id: 556, title: "trop courte", nb_tracks: 3, user: { name: "x" } }] };
+    // fiche d'un titre / d'un album (complément d'iTunes pendant l'import) : année et genre
+    else if (/^\/track\/\d+$/.test(u.pathname)) d = { id: +u.pathname.split("/")[2], release_date: "1972-05-01", album: { id: 9001, cover_medium: "https://cdn-images.dzcdn.net/images/cover/x/250x250.jpg" } };
+    else if (/^\/album\/\d+$/.test(u.pathname)) d = { id: +u.pathname.split("/")[2], genres: { data: [{ name: "Vocal" }] } };
     route.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify(d)})` });
   });
   await ctx.route("https://*.dzcdn.net/**", (route) => route.fulfill({ status: 404, body: "" }));
@@ -1571,11 +1574,12 @@ test("Fiche chanson : enregistrement automatique, Annuler, Exclure du tirage, su
   check((await page.locator("#sheet-box [data-ftoggle]").getAttribute("aria-expanded")) === "true" && (await page.locator("#e-title").isVisible()) && (await page.locator("#e-artist").isVisible()), "champs titre et artiste dépliés attendus");
   check((await page.locator("#e-link, #sheet-box label:has-text('Lien de la vidéo')").count()) === 0, "le champ du lien vidéo ne doit plus exister");
   // langue : liste déroulante 16 px avec « Deviner » puis les langues
-  const langSel = await page.evaluate(() => { const s = document.querySelector("#sheet-box #e-lang"); return s ? { tag: s.tagName, fs: getComputedStyle(s).fontSize, opts: [...s.options].map((o) => o.textContent) } : null; });
-  check(langSel && langSel.tag === "SELECT" && langSel.fs === "16px" && langSel.opts[0] === "Deviner" && langSel.opts.includes("Français") && langSel.opts.includes("Anglais"), "liste déroulante Langue 16 px avec Deviner + langues attendue : " + JSON.stringify(langSel));
-  await page.selectOption("#sheet-box #e-lang", "fr");
+  check((await page.locator("#sheet-box #e-lang").count()) === 0, "la langue ne doit plus être dans les paramètres avancés");
+  const langSel = await page.evaluate(() => { const s = document.querySelector("#sheet-box #f-lang"); return s ? { tag: s.tagName, fs: getComputedStyle(s).fontSize, opts: [...s.options].map((o) => o.textContent) } : null; });
+  check(langSel && langSel.tag === "SELECT" && langSel.fs === "16px" && langSel.opts[0] === "Deviner" && langSel.opts.includes("Français") && langSel.opts.includes("Anglais"), "pilule Langue avec liste 16 px (Deviner + langues) attendue : " + JSON.stringify(langSel));
+  await page.selectOption("#sheet-box #f-lang", "fr");
   check((await song("s1")).lang === "fr" && (await song("s1")).langAuto === false, "langue choisie enregistrée tout de suite");
-  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "e-lang"), "le focus doit rester sur la liste Langue après le choix");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "f-lang"), "le focus doit rester sur la liste Langue après le choix");
   await page.fill("#e-title", "Dancing Queen (live)");
   await page.locator("#e-title").blur();
   await until(async () => (await song("s1")).title === "Dancing Queen (live)", 2000, "titre enregistré à la fin de la saisie");
@@ -1959,6 +1963,920 @@ test("Complétion iTunes : le genre Variété française donne la langue frança
   check(auto.style === "Variété française" && auto.lang === "fr" && auto.langAuto === true, "genre Variété française : langue Français (auto) attendue : " + JSON.stringify(auto));
   check(manual.style === "Variété française" && manual.lang === "en" && manual.langAuto === false, "un choix de langue à la main ne doit jamais être écrasé : " + JSON.stringify(manual));
   await ctx.close();
+});
+
+test("Import : infos des chansons", async ({ base }) => {
+  // File iTunes accélérée pour ce test (l'espacement normal est de 3,1 s par recherche)
+  const fastTimers = () => {
+    const o = window.setTimeout;
+    window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); };
+  };
+  const itunesReply = (route, results) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+  };
+  const dzReply = (route, d) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify(d)})` });
+  };
+  // 1) découpage des titres de vidéos YouTube (aucune réponse Deezer : rien ne doit être modifié sauf l'inversion par iTunes)
+  {
+    const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const items = [
+      ["Daft Punk - Get Lucky (Official Audio) ft. Pharrell Williams, Nile Rodgers", "Daft Punk"],
+      ["Mark Ronson - Uptown Funk (Official Video) ft. Bruno Mars", "Mark Ronson"],
+      ["Luis Fonsi - Despacito ft. Daddy Yankee", "LuisFonsiVEVO"],
+      ["Queen - Bohemian Rhapsody (Official Video Remastered)", "Queen Official"],
+      ["Johnny Hallyday - Allumer le feu (Live au Stade de France 1998)", "Johnny Hallyday"],
+      ["Céline Dion - Pour que tu m'aimes encore (Vidéo officielle remasterisée en HD)", "Céline Dion"],
+      ["Zaz \"Je veux\" (Clip officiel)", "Zaz"],
+      ["Joe Dassin \"Les Champs Elysées\" | Archive INA", "Ina Chansons"],
+      ["Bohemian Rhapsody - Queen | Cover by Pentatonix", "PTXofficial"],
+      ["Adele - Someone Like You | Karaoke Version", "Sing King"],
+      ["Les Lacs du Connemara - Michel Sardou | Karaoké", "Karaoké Hits"],
+    ];
+    const vids = items.map((_, i) => `infos${String(i).padStart(6, "0")}`);
+    await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLinfos", snippet: { title: "Infos test", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: items.length } }] };
+      else if (u.pathname.endsWith("/playlistItems")) d = { items: items.map(([title, ch], i) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: vids[i] } } })) };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term.includes("adele someone like you")) results = [{ trackName: "Someone Like You", artistName: "Adele", releaseDate: "2011-01-24T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/sl/100x100bb.jpg" }];
+      else if (term.includes("queen bohemian rhapsody")) results = [{ trackName: "Bohemian Rhapsody", artistName: "Queen", releaseDate: "1975-10-31T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/br/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => { if (new URL(route.request().url()).pathname === "/search") dzReply(route, { data: [] }); else dzReply(route, {}); });
+    await openProfSec(page, "importer");
+    await page.click("#imp-yt");
+    await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await page.click('#sheet [data-ytimp="1"]');
+    await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 8000, "message de fin d'import YouTube");
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === items.length && l.every((s) => s.meta === "ok" || s.meta === "miss"); }, 30000, "file iTunes terminée pour les 11 vidéos");
+    const list = Object.values(await songsOf(page));
+    const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
+    check(find("Get Lucky", "Daft Punk"), "« Get Lucky … ft. Pharrell » doit donner Get Lucky / Daft Punk : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    check(find("Uptown Funk", "Mark Ronson"), "« Uptown Funk … ft. Bruno Mars » doit donner Uptown Funk / Mark Ronson");
+    check(find("Despacito", "Luis Fonsi"), "« Despacito ft. Daddy Yankee » doit donner Despacito / Luis Fonsi");
+    check(find("Bohemian Rhapsody", "Queen"), "« Queen - Bohemian Rhapsody (Official Video Remastered) » doit donner Bohemian Rhapsody / Queen");
+    check(find("Allumer le feu", "Johnny Hallyday"), "« Allumer le feu (Live …) » doit donner Allumer le feu / Johnny Hallyday");
+    check(find("Pour que tu m'aimes encore", "Céline Dion"), "« Pour que tu m'aimes encore (Vidéo officielle…) » mal découpé");
+    check(find("Je veux", "Zaz"), "« Zaz \"Je veux\" (Clip officiel) » doit donner Je veux / Zaz");
+    check(find("Les Champs Elysées", "Joe Dassin"), "« Joe Dassin \"Les Champs Elysées\" | Archive INA » doit donner Les Champs Elysées / Joe Dassin");
+    check(find("Les Lacs du Connemara", "Michel Sardou"), "« Les Lacs du Connemara - Michel Sardou | Karaoké » mal lu");
+    check(find("Someone Like You", "Adele") && !find("Adele", "Someone Like You"), "« Adele - Someone Like You | Karaoke Version » : inversion par iTunes attendue");
+    check(!list.some((s) => /pentatonix|cover/i.test((s.title || "") + " " + (s.artist || ""))), "Pentatonix et « cover » ne doivent jamais rester : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    check(list.filter((s) => s.title === "Bohemian Rhapsody" && s.artist === "Queen").length === 2, "la reprise doit garder l'artiste d'origine (Bohemian Rhapsody / Queen), dans un ordre corrigé par iTunes si besoin");
+    await ctx.close();
+  }
+  // 2) guillemets sans tiret et avec tiret avant le guillemet
+  {
+    const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const items = [
+      ['Daft Punk - "Get Lucky"', "Daft Punk"],
+      ["Queen – « Bohemian Rhapsody »", "Queen Official"],
+      ['Zaz "Je veux" (Clip officiel)', "Zaz"],
+    ];
+    await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLquotes", snippet: { title: "Guillemets", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: items.length } }] };
+      else if (u.pathname.endsWith("/playlistItems")) d = { items: items.map(([title, ch], i) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: `quotes0000${i}` } } })) };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await openProfSec(page, "importer");
+    await page.click("#imp-yt");
+    await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await page.click('#sheet [data-ytimp="1"]');
+    await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 8000, "import guillemets");
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 3 && l.every((s) => s.meta === "miss"); }, 15000, "file terminée pour les guillemets");
+    const list = Object.values(await songsOf(page));
+    const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
+    check(find("Get Lucky", "Daft Punk"), "« Daft Punk - \"Get Lucky\" » doit donner Get Lucky / Daft Punk : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    check(find("Bohemian Rhapsody", "Queen"), "« Queen – « Bohemian Rhapsody » » doit donner Bohemian Rhapsody / Queen");
+    check(find("Je veux", "Zaz"), "« Zaz \"Je veux\" (Clip officiel) » doit donner Je veux / Zaz");
+    check(!list.some((s) => /["“”«»]|^[-–—]|[-–—]$/.test(s.artist || "") || /["“”«»]/.test(s.title || "")), "guillemets et tirets collés ne doivent pas rester dans les titres ou artistes : " + JSON.stringify(list.map((s) => s.title + " / " + s.artist)));
+    await ctx.close();
+  }
+  // 3) chaîne « Artiste - Topic »
+  {
+    const { ctx, page } = await newPhone(base, null, { ytToken: "jeton-test" });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    await ctx.route("https://www.googleapis.com/youtube/v3/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { items: [] };
+      if (u.pathname.endsWith("/channels")) d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      else if (u.pathname.endsWith("/playlists")) d = { items: [{ id: "PLtopic", snippet: { title: "Topic", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: 1 } }] };
+      else if (u.pathname.endsWith("/playlistItems")) d = { items: [{ snippet: { title: "Bohemian Rhapsody", videoOwnerChannelTitle: "Queen - Topic", resourceId: { videoId: "topic000001" } } }] };
+      route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await openProfSec(page, "importer");
+    await page.click("#imp-yt");
+    await page.waitForSelector('#sheet-box[data-kind="ytpl"] [data-ytimp]');
+    await page.click('#sheet [data-ytimp="1"]');
+    await until(async () => /ajoutée/.test(await page.locator("#ytp-msg").innerText()), 8000, "import chaîne Topic");
+    await until(async () => Object.values(await songsOf(page)).length === 1, 5000, "chanson de la chaîne Topic ajoutée");
+    const s = Object.values(await songsOf(page))[0];
+    check(s.title === "Bohemian Rhapsody" && s.artist === "Queen", "chaîne « Queen - Topic » : Bohemian Rhapsody / Queen attendu : " + JSON.stringify([s.title, s.artist]));
+    await ctx.close();
+  }
+  // 3) année la plus ancienne, Vocal → Crooner, Deezer en secours, yearMine / styleMine respectés
+  {
+    const { ctx, page } = await newPhone(base, null);
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term.includes("crying time")) results = [
+        { trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "2021-01-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct1/100x100bb.jpg" },
+        { trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "1972-03-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct2/100x100bb.jpg" },
+      ];
+      else if (term.includes("plus ancien")) results = [{ trackName: "Plus Ancien", artistName: "Artiste Plus", releaseDate: "2021-05-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/pa/100x100bb.jpg" }];
+      else if (term.includes("annee manuelle")) results = [{ trackName: "Annee Manuelle", artistName: "Artiste Manuelle", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/am/100x100bb.jpg" }];
+      else if (term.includes("deja rock")) results = [{ trackName: "Deja Rock", artistName: "Artiste Rock", releaseDate: "1980-01-01T00:00:00Z", primaryGenreName: "Genre Inconnu", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/dr/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      const tr = (id, t, a, alb) => ({ id, title_short: t, title: t, artist: { name: a }, album: { id: alb, cover_medium: "https://cdn-images.dzcdn.net/images/cover/x/250x250.jpg" } });
+      let d = { data: [] };
+      if (u.pathname === "/search") {
+        if (/une chanson deezer/i.test(q)) d = { data: [tr(4242, "Une chanson Deezer", "Artiste Deezer", 9191)] };
+        else if (/plus ancien/i.test(q)) d = { data: [tr(5151, "Plus Ancien", "Artiste Plus", 9292)] };
+      } else if (u.pathname === "/track/4242") d = { id: 4242, release_date: "1968-05-01", album: { id: 9191 } };
+      else if (u.pathname === "/album/9191") d = { id: 9191, genres: { data: [{ name: "Vocal" }] } };
+      else if (u.pathname === "/track/5151") d = { id: 5151, release_date: "1969-06-01", album: { id: 9292 } };
+      dzReply(route, d);
+    });
+    await openProfSec(page, "importer");
+    const suffixRows = [
+      ["Radio Test - Radio Edit", "Radio Test"],
+      ["Single Test - Single Version", "Single Test"],
+      ["Original Test - Original Mix", "Original Test"],
+      ["Extended Test - Extended Mix", "Extended Test"],
+      ["Album Test - Album Version", "Album Test"],
+      ["Remastered Test - Remastered 2011", "Remastered Test"],
+      ["Remaster Test - 2011 Remaster", "Remaster Test"],
+      ["Live Test - Live", "Live Test"],
+      ["Mono Test - Mono", "Mono Test"],
+    ];
+    const csv = "Titre;Artiste;Style\nCrying Time;Ray Charles;\nUne chanson Deezer;Artiste Deezer;\nPlus Ancien;Artiste Plus;\nAnnee Manuelle;Artiste Manuelle;\nDeja Rock;Artiste Rock;Rock\n" + suffixRows.map(([row]) => row + ";Artiste Test;").join("\n") + "\n";
+    await page.setInputFiles("#imp-file", { name: "infos.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 14 && l.every((s) => s.meta === "ok" || s.meta === "miss"); }, 40000, "infos iTunes / Deezer des 14 chansons");
+    const list = Object.values(await songsOf(page));
+    const by = (t) => list.find((x) => x.title === t);
+    const crying = by("Crying Time");
+    check(crying.year === 1972, "année la plus ancienne (1972 plutôt que 2021) attendue : " + crying.year);
+    check(crying.style === "Crooner", "genre « Vocal » doit donner le style Crooner : " + crying.style);
+    const dz = by("Une chanson Deezer");
+    check(dz.meta === "ok" && dz.year === 1968 && dz.style === "Crooner" && /^https:\/\/cdn-images\.dzcdn\.net\//.test(dz.art || ""), "Deezer en secours (année 1968, style Crooner, pochette dzcdn) attendu : " + JSON.stringify(dz));
+    const oldest = by("Plus Ancien");
+    check(oldest.year === 1969 && oldest.style === "Pop", "l'année Deezer (1969) doit participer au « plus ancien » et le style iTunes Pop rester : " + JSON.stringify([oldest.year, oldest.style]));
+    for (const [row, want] of suffixRows) check(by(want) && by(want).artist === "Artiste Test", "suffixe de version à retirer sur « " + row + " » (titre attendu « " + want + " ») : " + JSON.stringify(list.map((s) => s.title).filter((t) => !/^(Crying Time|Une chanson Deezer|Plus Ancien|Annee Manuelle|Deja Rock)$/.test(t))));
+    const dejaRock = by("Deja Rock");
+    check(dejaRock && dejaRock.style === "Rock" && dejaRock.meta === "ok", "un style existant Rock ne doit pas être écrasé par « Autre » (genre iTunes inconnu) : " + JSON.stringify(dejaRock));
+    // champs « Mine » : un lookup ne doit plus les écraser
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+      const id = Object.keys(s).find((k) => s[k].title === "Annee Manuelle");
+      Object.assign(s[id], { year: 1999, style: "Rock", yearMine: true, styleMine: true, meta: "pending", seq: Date.now() });
+      localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await until(async () => { const s = Object.values(await songsOf(page)).find((x) => x.title === "Annee Manuelle"); return s && s.meta === "ok"; }, 10000, "lookup de la chanson aux champs Mine");
+    const mine = Object.values(await songsOf(page)).find((x) => x.title === "Annee Manuelle");
+    check(mine.year === 1999 && mine.style === "Rock" && mine.yearMine === true && mine.styleMine === true, "yearMine / styleMine doivent protéger année et style : " + JSON.stringify([mine.year, mine.style, mine.yearMine, mine.styleMine]));
+    await ctx.close();
+  }
+  // 4) passage automatique unique (recalcul année + style, pochette absente), année Mine respectée, drapeau posé
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term.includes("crying time")) results = [{ trackName: "Crying Time", artistName: "Ray Charles", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Vocal", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ct/100x100bb.jpg" }];
+      else if (term.includes("annee manuelle")) results = [{ trackName: "Annee Manuelle", artistName: "Artiste Manuelle", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/am/100x100bb.jpg" }];
+      else if (term.includes("deja rock")) results = [{ trackName: "Deja Rock", artistName: "Artiste Rock", releaseDate: "1980-01-01T00:00:00Z", primaryGenreName: "Genre Inconnu", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/dr/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        r1: { title: "Crying Time", artist: "Ray Charles", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+        r2: { title: "Annee Manuelle", artist: "Artiste Manuelle", year: 1999, style: "Rock", yearMine: true, styleMine: true, diff: 2, lang: "fr", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+        r3: { title: "Deja Rock", artist: "Artiste Rock", year: 1970, style: "Rock", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-03", meta: "ok" },
+      }));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 15000, "passage automatique terminé et drapeau karaoke-recheck posé");
+    let list = Object.values(await songsOf(page));
+    const r1 = list.find((s) => s.title === "Crying Time"), r2 = list.find((s) => s.title === "Annee Manuelle"), r3 = list.find((s) => s.title === "Deja Rock");
+    check(r1.year === 1972 && r1.style === "Crooner", "passage automatique : année 1972 et style Crooner attendus : " + JSON.stringify([r1.year, r1.style]));
+    check(/^https:\/\/is1-ssl\.mzstatic\.com\/.*300x300bb\.jpg$/.test(r1.art || ""), "pochette absente ajoutée par le passage automatique attendue");
+    check(r2.year === 1999 && r2.style === "Rock", "le passage automatique ne doit pas écraser yearMine / styleMine : " + JSON.stringify([r2.year, r2.style]));
+    check(r3.style === "Rock", "le passage automatique ne doit pas écraser un style Rock par « Autre » : " + r3.style);
+    check(r1.meta === "ok" && r2.meta === "ok" && r3.meta === "ok", "le passage automatique ne doit pas modifier les métadonnées");
+    // une seule fois : au rechargement suivant, plus aucune recherche iTunes et l'année n'est pas réécrite
+    let calls = 0;
+    page.on("request", (r) => { if (/itunes\.apple\.com/.test(r.url())) calls++; });
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+      for (const x of Object.values(s)) if (x.title === "Crying Time") x.year = 2000;
+      localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(900);
+    list = Object.values(await songsOf(page));
+    check(list.find((s) => s.title === "Crying Time").year === 2000, "le passage automatique ne doit pas se relancer au rechargement suivant");
+    check(calls === 0, "aucune recherche iTunes au rechargement après le passage automatique : " + calls);
+    check((await page.evaluate(() => localStorage.getItem("karaoke-recheck"))) === "1", "le drapeau karaoke-recheck doit rester posé");
+    await ctx.close();
+  }
+  // 5) corrections à la main dans la fiche : yearMine / styleMine posés et gardés par la sauvegarde
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await tab(page, "catalogue");
+    await page.click('#list button[data-id="s1"]');
+    await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+    await page.click("#sheet-box [data-ftoggle]");
+    await page.waitForSelector("#sheet-box #e-year");
+    await page.fill("#sheet-box #e-year", "1985");
+    await page.locator("#sheet-box #e-year").blur();
+    await until(async () => (await songsOf(page)).s1.year === 1985, 3000, "année modifiée enregistrée");
+    await page.selectOption("#sheet-box #e-style", "Crooner");
+    await until(async () => { const s = (await songsOf(page)).s1; return s.style === "Crooner" && s.yearMine === true && s.styleMine === true; }, 3000, "style modifié et champs Mine posés");
+    await page.click("#sheet-box [data-close]");
+    await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
+    await openProfSec(page, "sauvegarde");
+    const [d] = await Promise.all([page.waitForEvent("download"), page.click("#dl")]);
+    const a = JSON.parse(fs.readFileSync(await d.path(), "utf8"));
+    const saved = a.songs.find((s) => s.title === "Dancing Queen");
+    check(saved && saved.year === 1985 && saved.style === "Crooner" && saved.yearMine === true && saved.styleMine === true, "yearMine / styleMine absents de la sauvegarde : " + JSON.stringify(saved));
+    await page.evaluate(() => localStorage.setItem("karaoke-songs", "{}"));
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await openProfSec(page, "importer");
+    await page.setInputFiles("#imp-file", { name: "sauvegarde.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(a)) });
+    await page.waitForSelector(".ask");
+    await page.click('.ask [data-ask="1"]');
+    await until(async () => Object.keys(await songsOf(page)).length === 6, 5000, "restauration de la sauvegarde");
+    const restored = Object.values(await songsOf(page)).find((s) => s.title === "Dancing Queen");
+    check(restored.yearMine === true && restored.styleMine === true && restored.year === 1985 && restored.style === "Crooner", "yearMine / styleMine perdus à la restauration : " + JSON.stringify(restored));
+    await ctx.close();
+  }
+  // 6) liste vide au démarrage puis import : la revérification démarre sans rechargement, compteur et bilan dans À propos
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = {};
+    await ctx.route("https://itunes.apple.com/**", async (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      const key = /chanson a/.test(term) ? "a" : /chanson b/.test(term) ? "b" : "";
+      if (key) {
+        calls[key] = (calls[key] || 0) + 1;
+        if (key === "a" && calls.a >= 2) results = [{ trackName: "Chanson A", artistName: "Artiste A", releaseDate: "1970-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/ca/100x100bb.jpg" }];
+        else if (key === "b") results = [{ trackName: "Chanson B", artistName: "Artiste B", releaseDate: "1990-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/cb/100x100bb.jpg" }];
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      itunesReply(route, results);
+    });
+    const empty = await page.evaluate(() => ({ hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent, flag: localStorage.getItem("karaoke-recheck") }));
+    check(empty.hidden && empty.text === "" && empty.flag === null, "liste vide au démarrage : ligne cachée et aucun drapeau attendu : " + JSON.stringify(empty));
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste\nChanson A;Artiste A\nChanson B;Artiste B\n";
+    await page.setInputFiles("#imp-file", { name: "recheck.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    const seen = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 20000) {
+      const st = await page.evaluate(() => { const el = document.querySelector("#recheck-line"); return { hidden: el.hidden, text: el.textContent }; });
+      if (!st.hidden && st.text && !seen.includes(st.text)) seen.push(st.text);
+      if (seen.some((t) => /^Infos vérifiées/.test(t))) break;
+      await page.waitForTimeout(30);
+    }
+    check(seen.some((t) => /^Vérification des infos : \d+ sur 2$/.test(t)), "compteur « Vérification des infos : x sur 2 » attendu pendant la revérification : " + JSON.stringify(seen));
+    check(seen.some((t) => t === "Vérification des infos : 1 sur 2"), "le compteur doit avancer après chaque chanson (1 sur 2 attendu) : " + JSON.stringify(seen));
+    check(seen.some((t) => t === "Infos vérifiées : 1 chanson corrigée"), "bilan au singulier « Infos vérifiées : 1 chanson corrigée » attendu : " + JSON.stringify(seen));
+    const end = await page.evaluate(() => ({ hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent, flag: localStorage.getItem("karaoke-recheck"), bilan: JSON.parse(localStorage.getItem("karaoke-recheck-bilan") || "null") }));
+    check(!end.hidden && end.text === "Infos vérifiées : 1 chanson corrigée" && end.flag === "1" && end.bilan && end.bilan.n === 1 && typeof end.bilan.at === "number", "fin : ligne visible, bilan {n:1,at} et drapeau posé : " + JSON.stringify(end));
+    await ctx.close();
+  }
+  // 7) des chansons arrivent pendant la passe : elles sont aussi vérifiées avant le bilan
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    let release1, release2;
+    const gate1 = new Promise((r) => (release1 = r)), gate2 = new Promise((r) => (release2 = r));
+    const calls = {};
+    await ctx.route("https://itunes.apple.com/**", async (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (/song one/.test(term)) {
+        calls.one = (calls.one || 0) + 1;
+        if (calls.one === 1) await gate1;
+        results = [{ trackName: "Song One", artistName: "Artist One", releaseDate: "2000-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/o/100x100bb.jpg" }];
+      } else if (/song two/.test(term)) {
+        calls.two = (calls.two || 0) + 1;
+        if (calls.two === 1) await gate2;
+        results = [{ trackName: "Song Two", artistName: "Artist Two", releaseDate: "1980-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/t/100x100bb.jpg" }];
+      }
+      itunesReply(route, results);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { title: "Song One", artist: "Artist One", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => { const el = document.querySelector("#recheck-line"); return !el.hidden && el.textContent === "Vérification des infos : 0 sur 1"; }), 5000, "compteur initial 0 sur 1");
+    await openProfSec(page, "importer");
+    const add = { app: "ce-soir-je-chante", version: 1, songs: [{ title: "Song Two", artist: "Artist Two", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" }] };
+    await page.setInputFiles("#imp-file", { name: "deux.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(add)) });
+    await page.waitForSelector(".ask");
+    await page.click('.ask [data-ask="1"]');
+    await until(async () => Object.keys(await songsOf(page)).length === 2, 5000, "Song Two restaurée pendant la passe");
+    release1();
+    await until(() => page.evaluate(() => document.querySelector("#recheck-line").textContent === "Vérification des infos : 1 sur 2"), 8000, "compteur 1 sur 2 après l'arrivée de Song Two");
+    release2();
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 10000, "bilan après la 2e passe");
+    const list = Object.values(await songsOf(page));
+    const one = list.find((s) => s.title === "Song One"), two = list.find((s) => s.title === "Song Two");
+    check(one.year === 2000 && one.style === "Rock", "Song One re-vérifiée attendue (2000 / Rock) : " + JSON.stringify([one.year, one.style]));
+    check(two.year === 1980 && two.style === "Pop" && /thumb\/t\//.test(two.art || ""), "Song Two arrivée pendant la passe doit aussi être vérifiée (1980, pochette) : " + JSON.stringify([two.year, two.style, two.art]));
+    const bilan = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-recheck-bilan") || "null"));
+    check(bilan && bilan.n === 2, "bilan n=2 après la 2e passe attendu : " + JSON.stringify(bilan));
+    check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 2 chansons corrigées", "texte final après la 2e passe attendu : " + (await page.locator("#recheck-line").textContent()));
+    await ctx.close();
+  }
+  // 8) liste vidée pendant la passe : ni drapeau '1' ni bilan
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    let release;
+    const gate = new Promise((r) => (release = r));
+    await ctx.route("https://itunes.apple.com/**", async (route) => {
+      await gate;
+      itunesReply(route, []);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { title: "Alpha", artist: "Art A", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+        b: { title: "Beta", artist: "Art B", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => { const el = document.querySelector("#recheck-line"); return !el.hidden && /^Vérification des infos : 0 sur 2$/.test(el.textContent); }), 5000, "compteur initial 0 sur 2");
+    await tab(page, "catalogue");
+    for (let i = 0; i < 2; i++) {
+      await until(async () => (await page.locator("#list button[data-id]").count()) > 0, 3000, "chanson dans la liste");
+      await page.locator("#list button[data-id]").first().click();
+      await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+      await page.click("#sheet-box [data-fdel]");
+      await page.waitForSelector(".ask");
+      await page.click('.ask [data-ask="1"]');
+      await until(async () => !(await page.locator("#sheet").isVisible()), 3000, "fiche fermée après suppression");
+      await until(async () => Object.keys(await songsOf(page)).length === 1 - i, 3000, "suppression enregistrée");
+    }
+    check(Object.keys(await songsOf(page)).length === 0, "liste vidée pendant la passe attendue");
+    release();
+    await page.waitForTimeout(400);
+    const st = await page.evaluate(() => ({ flag: localStorage.getItem("karaoke-recheck"), bilan: localStorage.getItem("karaoke-recheck-bilan"), hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent }));
+    check(st.flag === null && st.bilan === null, "liste vidée pendant la passe : ni drapeau '1' ni bilan attendus : " + JSON.stringify(st));
+    check(st.hidden && st.text === "", "la ligne doit être masquée après sortie sans bilan : " + JSON.stringify(st));
+    await ctx.close();
+  }
+  // 9) revérification : Deezer d'abord ; Deezer sûr avec année → pas d'appel iTunes et année ancienne conservée
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const itTerms = [];
+    let dzSearch = 0, dzTrack = 0, dzAlbum = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      itTerms.push(term);
+      let results = [];
+      if (/no match/.test(term)) results = [{ trackName: "No Match", artistName: "Artiste B", releaseDate: "1972-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/nm/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search") {
+        dzSearch++;
+        if (/oldie/i.test(q)) d = { data: [{ id: 777, title_short: "Oldie", title: "Oldie", artist: { name: "Artiste A" }, album: { id: 8888, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } }] };
+      } else if (u.pathname === "/track/777") {
+        dzTrack++;
+        d = { id: 777, release_date: "2005-06-01", album: { id: 8888, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } };
+      } else if (u.pathname === "/album/8888") {
+        dzAlbum++;
+        d = { id: 8888, genres: { data: [{ name: "Pop" }] } };
+      }
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { title: "Oldie", artist: "Artiste A", year: 1960, style: "Rock", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" },
+        b: { title: "No Match", artist: "Artiste B", year: 2021, style: "Pop", diff: 2, lang: "en", mood: "doux", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-02", meta: "ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 15000, "revérification Deezer d'abord terminée");
+    const list = Object.values(await songsOf(page));
+    const oldie = list.find((s) => s.title === "Oldie"), noMatch = list.find((s) => s.title === "No Match");
+    check(dzSearch >= 1 && dzTrack >= 1 && dzAlbum >= 1 && oldie.year === 1960 && oldie.style === "Pop" && /cdn-images\.dzcdn\.net/.test(oldie.art || ""), "Oldie : Deezer sûr (année Deezer 2005) doit garder l'année 1960, prendre le style Pop et la pochette dzcdn : " + JSON.stringify(oldie));
+    check(itTerms.length === 1 && /no match/.test(itTerms[0]) && !itTerms.some((t) => /oldie/.test(t)), "aucune requête iTunes pour Oldie (Deezer sûr avec année) ; une seule pour No Match attendue : " + JSON.stringify(itTerms));
+    check(noMatch.year === 1972 && noMatch.style === "Rock" && /mzstatic\.com/.test(noMatch.art || ""), "No Match : sans résultat Deezer, iTunes doit corriger année, style et pochette : " + JSON.stringify(noMatch));
+    check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 2 chansons corrigées", "bilan attendu après Deezer d'abord : " + (await page.locator("#recheck-line").textContent()));
+    await ctx.close();
+  }
+  // 10) langue à vide : artistLangDz via les titres Deezer (recheckAll), jamais une langue existante ni un choix à la main
+  {
+    const { ctx, page } = await newPhone(base, null, { recheck: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = { pa: 0, pt: 0, mi: 0, mt: 0, ch: 0, de: 0 };
+    const frTitles = ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"];
+    const mixedTitles = ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "I don't want to lose you", "You can't stop the rain", "We're never gonna give you up"];
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist") {
+        if (/pascal obispo/i.test(q)) { calls.pa++; d = { data: [{ id: 501, name: "Pascal Obispo" }] }; }
+        else if (/artiste devine/i.test(q)) { calls.de++; d = { data: [{ id: 502, name: "Artiste Devine" }] }; }
+        else if (/artiste choix/i.test(q)) { calls.ch++; d = { data: [{ id: 504, name: "Artiste Choix" }] }; }
+        else if (/artiste mixte/i.test(q)) { calls.mi++; d = { data: [{ id: 503, name: "Artiste Mixte" }] }; }
+      } else if (u.pathname === "/artist/501/top") { calls.pt++; d = { data: frTitles.map((t) => ({ title: t })) }; }
+      else if (u.pathname === "/artist/503/top") { calls.mt++; d = { data: mixedTitles.map((t) => ({ title: t })) }; }
+      else if (u.pathname === "/artist/502/top" || u.pathname === "/artist/504/top") d = { data: frTitles.map((t) => ({ title: t })) };
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-recheck");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.removeItem("karaoke-artlang");
+      localStorage.removeItem("karaoke-langfix3");
+      const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
+        b: { ...base, title: "Lucie", artist: "Pascal Obispo", lang: "", langAuto: true },
+        c: { ...base, title: "Choisie", artist: "Artiste Choix", lang: "en", langAuto: false },
+        d: { ...base, title: "Deja Devinee", artist: "Artiste Devine", lang: "de", langAuto: true },
+        e: { ...base, title: "Mixte", artist: "Artiste Mixte", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 20000, "recheckAll avec langues");
+    const list = Object.values(await songsOf(page));
+    const by = (t) => list.find((s) => s.title === t);
+    check(by("Fan").lang === "fr" && by("Fan").langAuto === true && by("Lucie").lang === "fr" && by("Lucie").langAuto === true, "Fan et Lucie (Pascal Obispo, langue vide) doivent passer à fr par les titres Deezer : " + JSON.stringify([by("Fan"), by("Lucie")]));
+    check(by("Choisie").lang === "en" && by("Choisie").langAuto === false, "langue choisie à la main (en, langAuto:false) ne doit jamais changer");
+    check(by("Deja Devinee").lang === "fr" && by("Deja Devinee").langAuto === true, "langue devinée (de) revue et corrigée en fr par les titres Deezer attendue : " + JSON.stringify(by("Deja Devinee")));
+    check(by("Mixte").lang === "", "artiste aux titres mélangés (< 60 %) doit rester sans langue : " + JSON.stringify(by("Mixte")));
+    check(calls.pa === 1 && calls.pt === 1, "un seul appel Deezer par artiste (Pascal Obispo, même pour Fan et Lucie) attendu : " + JSON.stringify(calls));
+    check(calls.mi === 1 && calls.mt === 1 && calls.ch === 0 && calls.de === 1, "titres mélangés : 1 appel ; aucune recherche pour langue choisie à la main ; 1 pour la langue devinée revue : " + JSON.stringify(calls));
+    const cache = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-artlang") || "{}"));
+    check(cache["pascal obispo"] && cache["pascal obispo"].l === "fr" && cache["artiste mixte"] && cache["artiste mixte"].l === "", "cache karaoke-artlang (fr et '' pour le mélange) attendu : " + JSON.stringify(cache));
+    await ctx.close();
+  }
+  // 11) langFixAll : passage unique sur les appareils où recheckAll est déjà terminé, invisible, une seule fois
+  {
+    const { ctx, page } = await newPhone(base, null, { langfix: true });
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = { s: 0, t: 0 };
+    const frTitles = ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"];
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist" && /pascal obispo/i.test(q)) { calls.s++; d = { data: [{ id: 601, name: "Pascal Obispo" }] }; }
+      else if (u.pathname === "/artist/601/top") { calls.t++; d = { data: frTitles.map((t) => ({ title: t })) }; }
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-artlang");
+      localStorage.removeItem("karaoke-langfix3");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-recheck", "1");
+      const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
+        b: { ...base, title: "Lucie", artist: "Pascal Obispo", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix3") === "1"), 12000, "langFixAll terminé");
+    let list = Object.values(await songsOf(page));
+    check(list.every((s) => s.lang === "fr" && s.langAuto === true), "langFixAll : Fan et Lucie doivent passer à fr : " + JSON.stringify(list));
+    check(calls.s === 1 && calls.t === 1, "langFixAll : un seul appel search/artist et top pour Pascal Obispo attendu : " + JSON.stringify(calls));
+    const line = await page.evaluate(() => ({ hidden: document.querySelector("#recheck-line").hidden, text: document.querySelector("#recheck-line").textContent }));
+    check(line.hidden && line.text === "", "langFixAll ne doit rien afficher dans #recheck-line : " + JSON.stringify(line));
+    // une seule fois : au rechargement les langues vidées ne sont ni rappelées ni remplies par langFixAll
+    await page.evaluate(() => {
+      const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+      for (const x of Object.values(s)) x.lang = "";
+      localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(700);
+    list = Object.values(await songsOf(page));
+    check(list.every((s) => s.lang === ""), "langFixAll ne doit pas se relancer une seconde fois : " + JSON.stringify(list.map((s) => s.lang)));
+    check(calls.s === 1 && calls.t === 1, "aucun nouvel appel Deezer au rechargement après langFixAll : " + JSON.stringify(calls));
+    check((await page.evaluate(() => localStorage.getItem("karaoke-langfix3"))) === "1", "le drapeau karaoke-langfix3 doit rester posé");
+    await ctx.close();
+  }
+  // 12) lookup (import) : langue vide remplie par artistLangDz, une seule fois pour deux chansons du même artiste
+  {
+    const { ctx, page } = await newPhone(base, null);
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const calls = { s: 0, t: 0 };
+    const frTitles = ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"];
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist" && /pascal obispo/i.test(q)) { calls.s++; d = { data: [{ id: 701, name: "Pascal Obispo" }] }; }
+      else if (u.pathname === "/artist/701/top") { calls.t++; d = { data: frTitles.map((t) => ({ title: t })) }; }
+      dzReply(route, d);
+    });
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste\nFan;Pascal Obispo\nLucie;Pascal Obispo\n";
+    await page.setInputFiles("#imp-file", { name: "langue.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 2 && l.every((s) => s.lang === "fr" && s.langAuto === true); }, 15000, "langue remplie par le lookup d'import");
+    check(calls.s === 1 && calls.t === 1, "lookup : un seul appel Deezer pour l'artiste, même avec deux chansons : " + JSON.stringify(calls));
+    await ctx.close();
+  }
+  // 13) langFixAll : Deezer en erreur → pas de drapeau ; Deezer revenu → langue remplie et drapeau posé
+  {
+    const { ctx, page } = await newPhone(base, null, { langfix: true });
+    // horloge accélérée : les attentes de pause (60 s) passent vite et Date.now suit quand le minuteur arrive à son terme
+    await ctx.addInitScript(() => {
+      const o = window.setTimeout, realNow = Date.now.bind(Date);
+      let off = 0;
+      window.setTimeout = function (fn, ms, ...a) {
+        if (ms < 30000) return o.call(window, fn, ms, ...a);
+        const wrapped = function (...args) { off += ms; return fn.apply(this, args); };
+        return o.call(window, wrapped, 20, ...a);
+      };
+      Date.now = () => realNow() + off;
+    });
+    let fail = true;
+    const calls = { s: 0, t: 0 };
+    await ctx.route("https://itunes.apple.com/**", (route) => itunesReply(route, []));
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      let d = { data: [] };
+      if (u.pathname === "/search/artist" && /pascal obispo/i.test(q)) {
+        calls.s++;
+        d = fail ? { error: { type: "Exception", message: "Erreur test", code: 500 } } : { data: [{ id: 801, name: "Pascal Obispo" }] };
+      } else if (u.pathname === "/artist/801/top") {
+        calls.t++;
+        d = { data: ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"].map((t) => ({ title: t })) };
+      }
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem("karaoke-artlang");
+      localStorage.removeItem("karaoke-langfix3");
+      localStorage.removeItem("karaoke-recheck-bilan");
+      localStorage.setItem("karaoke-recheck", "1");
+      const base = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...base, title: "Fan", artist: "Pascal Obispo", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(500);
+    let st = await page.evaluate(() => ({ flag: localStorage.getItem("karaoke-langfix3"), lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, cache: localStorage.getItem("karaoke-artlang") }));
+    check(st.flag === null && st.lang === "" && st.cache === null, "langFixAll en erreur Deezer : ni drapeau ni langue ni cache en erreur attendus : " + JSON.stringify(st));
+    check(calls.s >= 1 && calls.t === 0, "erreur Deezer : search/artist tenté sans top attendu : " + JSON.stringify(calls));
+    fail = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix3") === "1"), 10000, "langFixAll réussi après retour de Deezer");
+    st = await page.evaluate(() => ({ lang: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.lang, auto: JSON.parse(localStorage.getItem("karaoke-songs") || "{}").a?.langAuto, flag: localStorage.getItem("karaoke-langfix3"), cache: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}")["pascal obispo"] }));
+    check(st.lang === "fr" && st.auto === true && st.flag === "1" && calls.t === 1 && st.cache && st.cache.l === "fr", "langFixAll après retour Deezer : fr, cache et drapeau attendus : " + JSON.stringify(st) + " " + JSON.stringify(calls));
+    await ctx.close();
+  }
+  // 14) import : Deezer d'abord quand il est sûr avec année et style reconnu
+  {
+    const { ctx, page } = await newPhone(base, null);
+    await ctx.addInitScript(fastTimers);
+    await page.evaluate(fastTimers);
+    const itTerms = [];
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      itTerms.push(term);
+      let results = [];
+      if (/dz sans style/.test(term)) results = [{ trackName: "Dz Sans Style", artistName: "Artiste Sans Style", releaseDate: "1990-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/dss/100x100bb.jpg" }];
+      else if (/sans deezer/.test(term)) results = [{ trackName: "Sans Deezer", artistName: "Artiste Sans", releaseDate: "1977-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/sd/100x100bb.jpg" }];
+      itunesReply(route, results);
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+      const tr = (id, t, a, alb) => ({ id, title_short: t, title: t, artist: { name: a }, album: { id: alb, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } });
+      let d = { data: [] };
+      if (u.pathname === "/search") {
+        if (/dz complete/i.test(q)) d = { data: [tr(1001, "Dz Complete", "Artiste Dz", 2001)] };
+        else if (/dz ancien/i.test(q)) d = { data: [tr(1002, "Dz Ancien", "Artiste Ancien", 2002)] };
+        else if (/dz sans style/i.test(q)) d = { data: [tr(1003, "Dz Sans Style", "Artiste Sans Style", 2003)] };
+      } else if (u.pathname === "/track/1001") d = { id: 1001, release_date: "1975-03-01", album: { id: 2001, cover_medium: "https://cdn-images.dzcdn.net/images/cover/z/250x250.jpg" } };
+      else if (u.pathname === "/album/2001") d = { id: 2001, genres: { data: [{ name: "Vocal" }] } };
+      else if (u.pathname === "/track/1002") d = { id: 1002, release_date: "2000-06-01", album: { id: 2002 } };
+      else if (u.pathname === "/album/2002") d = { id: 2002, genres: { data: [{ name: "Pop" }] } };
+      else if (u.pathname === "/track/1003") d = { id: 1003, release_date: "1988-02-01", album: { id: 2003 } };
+      else if (u.pathname === "/album/2003") d = { id: 2003, genres: { data: [] } };
+      dzReply(route, d);
+    });
+    await openProfSec(page, "importer");
+    const csv = "Titre;Artiste;Année;Langue\nDz Complete;Artiste Dz;;fr\nDz Ancien;Artiste Ancien;1960;fr\nDz Sans Style;Artiste Sans Style;;fr\nSans Deezer;Artiste Sans;;fr\n";
+    await page.setInputFiles("#imp-file", { name: "deezer.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+    await until(async () => { const l = Object.values(await songsOf(page)); return l.length === 4 && l.every((s) => s.meta === "ok"); }, 30000, "import Deezer d'abord terminé");
+    const list = Object.values(await songsOf(page)), by = (t) => list.find((s) => s.title === t);
+    const complete = by("Dz Complete");
+    check(complete.meta === "ok" && complete.year === 1975 && complete.style === "Crooner" && /cdn-images\.dzcdn\.net/.test(complete.art || ""), "Deezer sûr (année+style) : année 1975, style Crooner, pochette Deezer attendus : " + JSON.stringify(complete));
+    check(!itTerms.some((t) => /dz complete/i.test(t)), "aucune requête iTunes pour Dz Complete (Deezer sûr avec année et style) : " + JSON.stringify(itTerms));
+    const ancien = by("Dz Ancien");
+    check(ancien.year === 1960 && ancien.style === "Pop" && /dzcdn/.test(ancien.art || ""), "Dz Ancien : année du fichier 1960 conservée malgré Deezer 2000, style Pop Deezer : " + JSON.stringify(ancien));
+    check(!itTerms.some((t) => /dz ancien/i.test(t)), "aucune requête iTunes pour Dz Ancien : " + JSON.stringify(itTerms));
+    const sansStyle = by("Dz Sans Style");
+    check(sansStyle.year === 1988 && sansStyle.style === "Rock" && /mzstatic/.test(sansStyle.art || ""), "Dz Sans Style : Deezer sûr sans style → iTunes appelé, année la plus ancienne (1988), style Rock iTunes : " + JSON.stringify(sansStyle));
+    check(itTerms.some((t) => /dz sans style/i.test(t)), "iTunes doit être appelé quand Deezer est sûr sans style : " + JSON.stringify(itTerms));
+    const sansDz = by("Sans Deezer");
+    check(sansDz.year === 1977 && sansDz.style === "Pop" && /mzstatic/.test(sansDz.art || ""), "Deezer absent → iTunes seul (1977, Pop) : " + JSON.stringify(sansDz));
+    check(itTerms.some((t) => /sans deezer/i.test(t)), "iTunes doit être appelé quand Deezer est absent : " + JSON.stringify(itTerms));
+    await ctx.close();
+  }
+});
+
+test("Langue : titres clairs, artistes Deezer et revue des langues", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, null, { langfix: true });
+  const searched = [], tops = [];
+  await ctx.route("https://api.deezer.com/**", (route) => {
+    const u = new URL(route.request().url()), q = u.searchParams.get("q") || "";
+    let d = { data: [] };
+    if (u.pathname === "/search/artist") {
+      searched.push(q);
+      if (/eddie cochran/i.test(q)) d = { data: [{ id: 901, name: "Eddie Cochran" }] };
+      else if (/toto cutugno/i.test(q)) d = { data: [{ id: 902, name: "Toto Cutugno" }] };
+      else if (/ritchie valens/i.test(q)) d = { data: [{ id: 903, name: "Ritchie Valens" }] };
+      else if (/artiste devine/i.test(q)) d = { data: [{ id: 904, name: "Artiste Devine" }] };
+      else if (/^dio$/i.test(q.trim())) d = { data: [{ id: 905, name: "Céline Dion" }, { id: 906, name: "Dio" }] };
+    } else if (u.pathname === "/artist/901/top") {
+      tops.push(901);
+      d = { data: ["I Love You", "You Are My Sunshine", "My Way", "The Night Is Young", "I Want To Be With You"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/902/top") {
+      tops.push(902);
+      d = { data: ["Il cielo è sempre un po' più blu", "Sarà", "Le mamme", "L'italiano", "Mi dici che stai bene con me...", "Voglio l'anima", "Gli amori", "Ninannaò", "C'est Venice", "Et si tu n’existais pas"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/903/top") {
+      tops.push(903);
+      d = { data: ["I Love You", "You Are My Sunshine", "My Way", "The Night Is Young", "I Want To Be With You"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/904/top") {
+      tops.push(904);
+      d = { data: ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/905/top") {
+      tops.push(905);
+      d = { data: ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"].map((t) => ({ title: t })) };
+    } else if (u.pathname === "/artist/906/top") {
+      tops.push(906);
+      d = { data: ["I Love You", "You Are My Sunshine", "My Way", "The Night Is Young", "I Want To Be With You"].map((t) => ({ title: t })) };
+    }
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify(d)})` });
+  });
+  await ctx.route("https://itunes.apple.com/**", (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` });
+  });
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem("karaoke-recheck", "1");
+    localStorage.setItem("karaoke-dev", "1");
+    localStorage.removeItem("karaoke-langfix3");
+    localStorage.removeItem("karaoke-artlang-v");
+    localStorage.setItem("karaoke-artlang", JSON.stringify({ old: { l: "fr", at: Date.now() } }));
+    localStorage.removeItem("karaoke-recheck-bilan");
+    const baseSong = { diff: 2, style: "Pop", year: 2020, mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+    localStorage.setItem("karaoke-songs", JSON.stringify({
+      cmon: { ...baseSong, title: "C'mon Everybody", artist: "Eddie Cochran", lang: "fr", langAuto: true },
+      italiano: { ...baseSong, title: "L'italiano", artist: "Toto Cutugno", lang: "", langAuto: true },
+      bamba: { ...baseSong, title: "La Bamba", artist: "Ritchie Valens", lang: "", langAuto: true },
+      quand: { ...baseSong, title: "Quand la musique est bonne", artist: "Jean-Jacques Goldman", lang: "", langAuto: true },
+      jeveux: { ...baseSong, title: "Je veux", artist: "Zaz", lang: "", langAuto: true },
+      manuelle: { ...baseSong, title: "Something Else", artist: "Artiste Manuel", lang: "fr", langAuto: false },
+      devine1: { ...baseSong, title: "Mystere Un", artist: "Artiste Devine", lang: "en", langAuto: true },
+      devine2: { ...baseSong, title: "Mystere Deux", artist: "Artiste Devine", lang: "en", langAuto: true },
+      p1: { ...baseSong, title: "Chanson Simple", artist: "Artiste Commun", lang: "fr", langAuto: true },
+      p2: { ...baseSong, title: "La vie est belle", artist: "Artiste Commun", lang: "fr", langAuto: true },
+      p3: { ...baseSong, title: "Chanson Sans Indice", artist: "Artiste Commun", lang: "fr", langAuto: true },
+      cielo: { ...baseSong, title: "Il cielo è sempre un po' più blu", artist: "Test Cielo", lang: "", langAuto: true },
+      sara: { ...baseSong, title: "Sarà", artist: "Test Sara", lang: "", langAuto: true },
+      besame: { ...baseSong, title: "Bésame", artist: "Test Besame", lang: "", langAuto: true },
+      poco: { ...baseSong, title: "Poco a Poco", artist: "Test Poco", lang: "", langAuto: true },
+      lumiere: { ...baseSong, title: "Lumière", artist: "Test Lumiere", lang: "", langAuto: true },
+      audela: { ...baseSong, title: "Au-delà", artist: "Test Audela", lang: "", langAuto: true },
+      dio: { ...baseSong, title: "Holy Diver", artist: "Dio", lang: "", langAuto: true },
+    }));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#screen");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix3") === "1"), 20000, "langFixAll (revue des langues automatiques) terminé");
+  let list = Object.values(await songsOf(page));
+  const by = (t) => list.find((s) => s.title === t);
+  check(by("C'mon Everybody").lang === "en" && by("C'mon Everybody").langAuto === true, "C'mon Everybody (langue devinée fr revue) doit passer à en par les titres Deezer de l'artiste : " + JSON.stringify(by("C'mon Everybody")));
+  check(by("L'italiano").lang === "it" && by("L'italiano").langAuto === true, "L'italiano doit être en it (top Deezer italien) : " + JSON.stringify(by("L'italiano")));
+  check(by("La Bamba").lang === "en" && by("La Bamba").langAuto === true, "La Bamba doit être en en, jamais fr : " + JSON.stringify(by("La Bamba")));
+  check(by("Quand la musique est bonne").lang === "fr" && by("Quand la musique est bonne").langAuto === true, "Quand la musique est bonne doit être fr : " + JSON.stringify(by("Quand la musique est bonne")));
+  check(by("Je veux").lang === "fr" && by("Je veux").langAuto === true, "Je veux / Zaz doit être fr (titre faible après artiste) : " + JSON.stringify(by("Je veux")));
+  check(by("Something Else").lang === "fr" && by("Something Else").langAuto === false, "langue fr avec langAuto:false sur titre anglais ne doit jamais changer");
+  check(!searched.some((q) => /goldman/i.test(q)), "Quand la musique est bonne (titre clair) doit être fr sans appel Deezer : " + JSON.stringify(searched));
+  check(searched.some((q) => /eddie cochran/i.test(q)) && tops.includes(901), "C'mon Everybody doit interroger Deezer (artiste + top) : " + JSON.stringify([searched, tops]));
+  check(searched.some((q) => /toto cutugno/i.test(q)) && tops.includes(902), "L'italiano doit interroger le top Deezer italien : " + JSON.stringify([searched, tops]));
+  check(searched.some((q) => /ritchie valens/i.test(q)) && tops.includes(903), "La Bamba doit interroger Deezer (artiste + top) : " + JSON.stringify([searched, tops]));
+  check(searched.some((q) => /zaz/i.test(q)), "Je veux doit interroger l'artiste Zaz puis retomber sur le titre faible : " + JSON.stringify(searched));
+  check(by("Mystere Un").lang === "fr" && by("Mystere Un").langAuto === true && by("Mystere Deux").lang === "fr" && by("Mystere Deux").langAuto === true, "deux langues devinées « en » à tort (titres non clairs) + Deezer artiste français : la revue doit mettre fr aux deux : " + JSON.stringify([by("Mystere Un"), by("Mystere Deux")]));
+  check(tops.includes(904), "l'artiste aux deux chansons devinées doit interroger son top Deezer : " + JSON.stringify([searched, tops]));
+  const cacheV = await page.evaluate(() => ({ v: localStorage.getItem("karaoke-artlang-v"), o: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}") }));
+  check(cacheV.v === "3" && !("old" in cacheV.o), "l'ancien cache karaoke-artlang doit être vidé une seule fois (version 3) : " + JSON.stringify(cacheV));
+  check(by("Il cielo è sempre un po' più blu").lang === "it" && by("Sarà").lang === "it", "accents italiens : « Il cielo è sempre un po' più blu » et « Sarà » doivent donner it : " + JSON.stringify([by("Il cielo è sempre un po' più blu"), by("Sarà")]));
+  check(by("Bésame").lang === "es" && by("Poco a Poco").lang === "es", "espagnol : « Bésame » et « Poco a Poco » doivent donner es : " + JSON.stringify([by("Bésame"), by("Poco a Poco")]));
+  check(by("Lumière").lang === "fr" && by("Lumière").langAuto === true, "« Lumière » (è intérieur) doit donner fr : " + JSON.stringify(by("Lumière")));
+  check(by("Au-delà").lang !== "it", "« Au-delà » ne doit pas donner it : " + JSON.stringify(by("Au-delà")));
+  check(by("Holy Diver").lang === "en" && tops.includes(906) && !tops.includes(905), "Dio doit choisir l'artiste exact « Dio » (pas Céline Dion) et donner en : " + JSON.stringify([by("Holy Diver"), searched, tops]));
+  // propLang depuis la fiche : ne change pas une chanson au titre clair d'une autre langue, mais suit sur une chanson langAuto sans titre clair
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="p1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche p1 ouverte");
+  await page.click("#sheet-box [data-ftoggle]");
+  await page.waitForSelector("#sheet-box #f-lang");
+  await page.selectOption("#sheet-box #f-lang", "de");
+  await until(async () => { const s = await songsOf(page); return s.p1.lang === "de" && s.p1.langAuto === false; }, 3000, "langue de p1 modifiée par la fiche");
+  const afterProp = await songsOf(page);
+  check(afterProp.p2.lang === "fr" && afterProp.p2.langAuto === true, "propLang ne doit pas changer une chanson au titre clair d'une autre langue : " + JSON.stringify(afterProp.p2));
+  check(afterProp.p3.lang === "de" && afterProp.p3.langAuto === true, "propLang doit suivre sur une chanson langAuto sans titre clair : " + JSON.stringify(afterProp.p3));
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche p1 fermée");
+  // langFixAll ne tourne qu'une fois : on remet une langue fausse, le drapeau karaoke-langfix3 empêche une nouvelle revue au rechargement
+  const topsBefore = tops.length, searchedBefore = searched.length;
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+    s.cmon.lang = "de"; s.cmon.langAuto = true;
+    localStorage.setItem("karaoke-songs", JSON.stringify(s));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#screen");
+  await page.waitForTimeout(800);
+  list = Object.values(await songsOf(page));
+  check(list.find((s) => s.title === "C'mon Everybody").lang === "de", "langFixAll ne doit pas se relancer une seconde fois (langue laissée telle quelle) : " + JSON.stringify(list.find((s) => s.title === "C'mon Everybody")));
+  check(tops.length === topsBefore && searched.length === searchedBefore, "aucun nouvel appel Deezer au rechargement avec karaoke-langfix3 posé : " + JSON.stringify([searched, tops]));
+  check((await page.evaluate(() => localStorage.getItem("karaoke-langfix3"))) === "1", "le drapeau karaoke-langfix3 doit rester posé");
+  await ctx.close();
+  // Deezer en panne : un titre faible donne quand même sa langue (sera revu plus tard)
+  {
+    const { ctx, page } = await newPhone(base, null, { langfix: true });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url());
+      route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"error":{"type":"Exception","message":"Erreur test","code":500}})` });
+    });
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url());
+      route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` });
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem("karaoke-recheck", "1");
+      localStorage.removeItem("karaoke-langfix3");
+      const baseSong = { diff: 2, style: "Pop", year: 2020, mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        weak: { ...baseSong, title: "Je veux", artist: "Zaz", lang: "de", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(async () => { const s = await songsOf(page); return s.weak && s.weak.lang === "fr" && s.weak.langAuto === true; }, 6000, "titre faible appliqué malgré Deezer en panne");
+    check((await page.evaluate(() => localStorage.getItem("karaoke-langfix3"))) === null, "Deezer en panne : le drapeau karaoke-langfix3 ne doit pas être posé (revue plus tard)");
+    await ctx.close();
+  }
+});
+
+test("Fiche chanson : langue modifiable en pilule (téléphone et PC), sans mode développeur", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche ouverte");
+  check((await page.locator("#sheet-box [data-ftoggle]").count()) === 0 && (await page.locator("#sheet-box #e-title").count()) === 0, "hors mode développeur : pas de Paramètres avancés");
+  const pill = page.locator("#sheet-box .flang-pill");
+  check(await pill.isVisible(), "pilule Langue visible sans mode développeur");
+  const info = await page.evaluate(() => {
+    const el = document.querySelector("#sheet-box .flang-pill"), sel = document.querySelector("#sheet-box #f-lang"), r = el.getBoundingClientRect();
+    const p = el.querySelector(".flang-pref"), pr = p.getBoundingClientRect();
+    return {
+      txt: el.querySelector(".flang-txt b").innerText.trim(), full: el.querySelector(".flang-txt").textContent.replace(/\s+/g, " ").trim(),
+      prefW: pr.width, prefH: pr.height, prefPos: getComputedStyle(p).position, h: Math.round(r.height), fs: sel ? getComputedStyle(sel).fontSize : "",
+      opts: sel ? [...sel.options].map((o) => o.textContent) : [], globe: !!el.querySelector('use[href="#i-globe"]'),
+      chev: !!el.querySelector(".flang-chev use"), eLang: document.querySelectorAll("#sheet-box #e-lang").length,
+      border: getComputedStyle(el).borderTopColor, color: getComputedStyle(el).color, pos: getComputedStyle(sel).position, op: getComputedStyle(sel).opacity,
+    };
+  });
+  check(info.txt === "Anglais" && info.full === "Langue : Anglais", "téléphone : seul « Anglais » visible, « Langue : » lu mais caché attendus : " + JSON.stringify(info));
+  check(info.prefW <= 1 && info.prefH <= 1 && info.prefPos === "absolute", "préfixe « Langue : » masqué visuellement sur téléphone attendu : " + JSON.stringify(info));
+  check(info.h === 48, "hauteur 48 px téléphone attendue : " + info.h);
+  check(info.fs === "16px" && info.opts.join("|") === "Deviner|Français|Anglais|Espagnol|Italien|Allemand|Portugais|Autre", "liste Langue 16 px (Deviner + langues) attendue : " + JSON.stringify(info));
+  check(info.globe && info.chev && info.eLang === 0 && info.pos === "absolute" && info.op === "0", "icône globe, chevron, select superposé transparent et absence de #e-lang attendus : " + JSON.stringify(info));
+  // focus : anneau jaune sur la pilule
+  await page.locator("#sheet-box #f-lang").focus();
+  const focus = await page.evaluate(() => { const el = document.querySelector("#sheet-box .flang-pill"), cs = getComputedStyle(el); return { within: el.matches(":focus-within"), style: cs.outlineStyle, width: cs.outlineWidth }; });
+  check(focus.within && focus.style !== "none" && parseFloat(focus.width) > 0, "anneau de focus visible sur la pilule attendu : " + JSON.stringify(focus));
+  await page.selectOption("#sheet-box #f-lang", "it");
+  await until(async () => { const s = (await songsOf(page)).s1; return s.lang === "it" && s.langAuto === false; }, 3000, "langue Italien enregistrée");
+  check((await pill.locator(".flang-txt b").innerText()).trim() === "Italien", "texte visible « Italien » attendu après choix");
+  await until(() => page.evaluate(() => !document.querySelector("#toast").hidden && /Enregistré/.test(document.querySelector("#toast").innerText)), 2000, "toast Enregistré");
+  await page.click("#toast [data-toast-act]");
+  check((await songsOf(page)).s1.lang === "en" && (await songsOf(page)).s1.langAuto === false, "Annuler doit remettre la langue Anglais d'avant");
+  check((await pill.locator(".flang-txt b").innerText()).trim() === "Anglais", "texte visible « Anglais » attendu après Annuler");
+  await page.selectOption("#sheet-box #f-lang", "");
+  await until(async () => (await songsOf(page)).s1.langAuto === true, 3000, "Deviner remet langAuto:true");
+  check((await pill.locator(".flang-txt b").innerText()).trim() === "Non précisée", "texte visible « Non précisée » attendu après Deviner : " + (await pill.locator(".flang-txt b").innerText()));
+  // chaque valeur de LANG + Non précisée : texte non coupé à 390×844 et 360×740, préfixe caché, 48 px
+  const langCases = [["fr", "Français"], ["en", "Anglais"], ["es", "Espagnol"], ["it", "Italien"], ["de", "Allemand"], ["pt", "Portugais"], ["other", "Autre"], ["", "Non précisée"]];
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    await page.setViewportSize(vp);
+    for (const [v, label] of langCases) {
+      await page.selectOption("#sheet-box #f-lang", v);
+      await until(async () => { const s = (await songsOf(page)).s1; return v ? (s.lang === v && s.langAuto === false) : s.langAuto === true; }, 3000, "choix " + label);
+      const m = await page.evaluate(() => {
+        const el = document.querySelector("#sheet-box .flang-pill"), txt = el.querySelector(".flang-txt"), b = txt.querySelector("b"), pref = txt.querySelector(".flang-pref"), r = el.getBoundingClientRect(), tr = txt.getBoundingClientRect(), pr = pref.getBoundingClientRect(), br = b.getBoundingClientRect();
+        return { h: Math.round(r.height), label: b.innerText.trim(), cut: txt.scrollWidth > txt.clientWidth + 1 || br.right > tr.right + 1, prefHidden: pr.width <= 1 && pr.height <= 1, inView: r.left >= 0 && r.right <= innerWidth + 1 };
+      });
+      check(m.label === label && m.h === 48 && !m.cut && m.prefHidden && m.inView, `pilule téléphone ${vp.width}×${vp.height} « ${label} » non coupée, préfixe caché, 48 px attendus : ` + JSON.stringify(m));
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click("#sheet-box [data-close]");
+  await until(() => page.evaluate(() => document.querySelector("#sheet").hidden), 3000, "fiche fermée");
+  // mode développeur : la langue n'est plus dans les Paramètres avancés
+  await page.evaluate(() => localStorage.setItem("karaoke-dev", "1"));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await until(() => page.evaluate(() => document.querySelector("#sheet-box").dataset.kind === "song" && !document.querySelector("#sheet").hidden), 3000, "fiche rouverte en mode développeur");
+  await page.click("#sheet-box [data-ftoggle]");
+  check((await page.locator("#sheet-box #e-title").isVisible()) && (await page.locator("#sheet-box #e-lang").count()) === 0 && (await page.locator("#sheet-box #f-lang").count()) === 1, "Langue retirée des Paramètres avancés, pilule #f-lang présente");
+  await ctx.close();
+  // PC 1280×800 : même pilule dans le volet, hauteur 40 px
+  {
+    const { ctx: c2, page: p2 } = await newPhone(base, SEED, null, { viewport: { width: 1280, height: 800 } });
+    await tab(p2, "catalogue");
+    await p2.click('#list button[data-id="s1"]');
+    await until(() => p2.evaluate(() => !document.querySelector("#pane-fiche").hidden && document.querySelector("#pane-fiche #s-title")?.textContent === "Dancing Queen"), 4000, "fiche PC ouverte");
+    const pillPc = p2.locator("#pane-fiche .flang-pill");
+    check(await pillPc.isVisible(), "pilule Langue visible sur PC sans mode développeur");
+    const pcInfo = await p2.evaluate(() => { const el = document.querySelector("#pane-fiche .flang-pill"), r = el.getBoundingClientRect(), p = el.querySelector(".flang-pref"), pr = p.getBoundingClientRect(); return { txt: el.querySelector(".flang-txt").innerText.replace(/\s+/g, " ").trim(), prefW: pr.width, h: Math.round(r.height), eLang: document.querySelectorAll("#pane-fiche #e-lang").length, adv: document.querySelectorAll("#pane-fiche [data-ftoggle]").length }; });
+    check(pcInfo.txt === "Langue : Anglais" && pcInfo.prefW > 1 && pcInfo.h === 40 && pcInfo.eLang === 0 && pcInfo.adv === 0, "pilule PC (« Langue : Anglais » visible, 40 px, sans mode développeur) attendue : " + JSON.stringify(pcInfo));
+    await p2.selectOption("#pane-fiche #f-lang", "it");
+    await until(async () => { const s = (await songsOf(p2)).s1; return s.lang === "it" && s.langAuto === false; }, 3000, "langue Italien enregistrée sur PC");
+    check(/^Langue : Italien$/.test((await pillPc.locator(".flang-txt").innerText()).replace(/\s+/g, " ").trim()), "texte « Langue : Italien » attendu sur PC");
+    await c2.close();
+  }
 });
 
 test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
@@ -5575,8 +6493,8 @@ test("Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, am
   await tab(page, "catalogue");
   await until(async () => (await page.locator("#pane-fiche #s-title").innerText()) === "Dancing Queen" && await page.locator("#pane-fiche").isVisible(), 3000, "fiche PC en mode développeur");
   await page.click("#pane-fiche [data-ftoggle]");
-  const pcAdv = await page.evaluate(() => ({ lang: document.querySelector("#pane-fiche #e-lang")?.tagName, fs: document.querySelector("#pane-fiche #e-lang") ? getComputedStyle(document.querySelector("#pane-fiche #e-lang")).fontSize : "", title: !!document.querySelector("#pane-fiche #e-title"), link: document.querySelectorAll("#pane-fiche #e-link").length }));
-  check(pcAdv.lang === "SELECT" && pcAdv.fs === "16px" && pcAdv.title && pcAdv.link === 0, "paramètres avancés PC (Langue en liste 16 px, Titre, sans lien) attendus : " + JSON.stringify(pcAdv));
+  const pcAdv = await page.evaluate(() => ({ eLang: document.querySelectorAll("#pane-fiche #e-lang").length, lang: document.querySelector("#pane-fiche #f-lang")?.tagName, fs: document.querySelector("#pane-fiche #f-lang") ? getComputedStyle(document.querySelector("#pane-fiche #f-lang")).fontSize : "", title: !!document.querySelector("#pane-fiche #e-title"), link: document.querySelectorAll("#pane-fiche #e-link").length }));
+  check(pcAdv.eLang === 0 && pcAdv.lang === "SELECT" && pcAdv.fs === "16px" && pcAdv.title && pcAdv.link === 0, "paramètres avancés PC (sans Langue #e-lang, pilule #f-lang 16 px, Titre, sans lien) attendus : " + JSON.stringify(pcAdv));
   // 1280 → 900 px : plus de volet, puis retour à 1280 : la feuille ouverte passe dans le volet, jamais deux fiches
   await page.setViewportSize({ width: 900, height: 800 });
   await until(() => page.evaluate(() => !document.documentElement.classList.contains("pc2") && document.querySelector("#pane-fiche").hidden && document.querySelector("#sheet").hidden), 3000, "volet masqué à 900 px");
@@ -5711,6 +6629,7 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "Rock", "flèches : choix « Rock » attendu");
   await page.keyboard.press("Enter");
   await until(async () => (await songsOf(page)).s1.style === "Rock", 2000, "style enregistré par OK");
+  check((await songsOf(page)).s1.styleMine === true, "un style choisi à la télé doit poser styleMine : " + JSON.stringify((await songsOf(page)).s1.styleMine));
   check((await page.locator("#tvcat [data-tvcatchoice]").count()) === 0 && await active('#tvcat [data-tvcatadvrow="style"]'), "retour aux paramètres avancés, focus sur Style attendu");
   // Choix Langue : titre visible, lignes compactes à fond, 8 px d'écart, choix sélectionné visible ; Retour en cascade
   await page.keyboard.press("ArrowUp");
@@ -6436,6 +7355,72 @@ test("Profil : Options développeur cachées (7 appuis sur Version), aperçu et 
   await ctx.route("https://deploy-preview-12--karandomizer.netlify.app/**", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: "<p>aperçu</p>" }));
   await Promise.all([page.waitForURL("https://deploy-preview-12--karandomizer.netlify.app/"), page.click("#pv-open")]);
   check(page.url() === "https://deploy-preview-12--karandomizer.netlify.app/", "adresse d'aperçu attendue : " + page.url());
+  await ctx.close();
+});
+
+test("Options développeur : Vérifier les infos", async ({ base }) => {
+  const fast = () => { const o = window.setTimeout; window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); }; };
+  const { ctx, page } = await newPhone(base, null, { recheck: true, langfix: true });
+  await ctx.addInitScript(fast);
+  await page.evaluate(fast);
+  let release1, release2;
+  const g1 = new Promise((r) => (release1 = r)), g2 = new Promise((r) => (release2 = r));
+  let itCalls = 0;
+  const itRep = (route, results) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` }); };
+  await ctx.route("https://itunes.apple.com/**", async (route) => {
+    const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+    itCalls++;
+    if (itCalls === 1) await g1; else if (itCalls === 2) await g2;
+    let results = [];
+    if (/chanson une/.test(term)) results = [{ trackName: "Chanson Une", artistName: "Artiste Une", releaseDate: "1990-01-01T00:00:00Z", primaryGenreName: "Rock", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/u/100x100bb.jpg" }];
+    else if (/chanson deux/.test(term)) results = [{ trackName: "Chanson Deux", artistName: "Artiste Deux", releaseDate: "1985-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/d/100x100bb.jpg" }];
+    itRep(route, results);
+  });
+  await ctx.route("https://api.deezer.com/**", (route) => {
+    const u = new URL(route.request().url());
+    route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"data":[]})` });
+  });
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem("karaoke-dev", "1");
+    localStorage.setItem("karaoke-recheck", "1");
+    localStorage.setItem("karaoke-langfix3", "1");
+    localStorage.setItem("karaoke-recheck-bilan", JSON.stringify({ n: 5, at: Date.now() }));
+    localStorage.setItem("karaoke-artlang-v", "3");
+    localStorage.setItem("karaoke-artlang", JSON.stringify({ "pascal obispo": { l: "", at: Date.now() }, "artiste ok": { l: "fr", at: Date.now() } }));
+    const baseSong = { diff: 2, style: "Pop", mood: "doux", moodAuto: false, moodMine: true, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+    localStorage.setItem("karaoke-songs", JSON.stringify({
+      a: { ...baseSong, title: "Chanson Une", artist: "Artiste Une", year: 2020, lang: "fr", langAuto: true },
+      b: { ...baseSong, title: "Chanson Deux", artist: "Artiste Deux", year: 2021, lang: "en", langAuto: false },
+    }));
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.click('#prof-side [data-psec="dev"]');
+  await page.waitForSelector("#prof-sec-dev:not([hidden])");
+  check((await page.locator("#prof-sec-dev").innerText()).includes("Infos des chansons") && (await page.locator("#recheck-btn").innerText()) === "Vérifier les infos", "bloc « Infos des chansons » et bouton attendus dans Options développeur");
+  check((await page.locator("#recheck-line").textContent()) === "Infos vérifiées : 5 chansons corrigées", "ancien bilan affiché avant le clic attendu : " + (await page.locator("#recheck-line").textContent()));
+  await page.click("#recheck-btn");
+  check((await page.locator("#recheck-msg").textContent()) === "Vérification lancée. Suis l'avancement dans À propos.", "message de lancement attendu : " + (await page.locator("#recheck-msg").textContent()));
+  const after = await page.evaluate(() => ({
+    r: localStorage.getItem("karaoke-recheck"), l: localStorage.getItem("karaoke-langfix3"), b: localStorage.getItem("karaoke-recheck-bilan"),
+    art: JSON.parse(localStorage.getItem("karaoke-artlang") || "{}"), line: document.querySelector("#recheck-line").textContent,
+  }));
+  check(after.r === null && after.l === null && after.b === null, "les drapeaux et le bilan doivent être effacés au clic : " + JSON.stringify(after));
+  check(!("pascal obispo" in after.art) && after.art["artiste ok"] && after.art["artiste ok"].l === "fr", "seules les entrées '' du cache karaoke-artlang doivent être retirées : " + JSON.stringify(after.art));
+  check(after.line === "Vérification des infos : 0 sur 2", "la ligne d'À propos doit repartir à 0 sur 2 : " + after.line);
+  await page.click("#recheck-btn");
+  check((await page.locator("#recheck-msg").textContent()) === "Une vérification est déjà en cours.", "message « déjà en cours » attendu pendant le passage : " + (await page.locator("#recheck-msg").textContent()));
+  release1();
+  await until(() => page.evaluate(() => document.querySelector("#recheck-line").textContent === "Vérification des infos : 1 sur 2"), 8000, "la ligne d'À propos avance à 1 sur 2");
+  release2();
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-recheck") === "1"), 10000, "revérification manuelle terminée");
+  await until(() => page.evaluate(() => localStorage.getItem("karaoke-langfix3") === "1"), 5000, "langFixAll enchaîné après la revérification");
+  const final = await page.evaluate(() => ({ line: document.querySelector("#recheck-line").textContent, songs: JSON.parse(localStorage.getItem("karaoke-songs") || "{}") }));
+  check(final.line === "Infos vérifiées : 2 chansons corrigées", "bilan final après relance attendu : " + final.line);
+  check(final.songs.a.year === 1990 && final.songs.a.style === "Rock" && /mzstatic/.test(final.songs.a.art || "") && final.songs.b.year === 1985 && final.songs.b.style === "Pop", "les infos doivent être revérifiées : " + JSON.stringify([final.songs.a, final.songs.b]));
+  check(final.songs.b.lang === "en" && final.songs.b.langAuto === false, "la langue choisie à la main doit rester intacte : " + JSON.stringify([final.songs.b.lang, final.songs.b.langAuto]));
   await ctx.close();
 });
 
