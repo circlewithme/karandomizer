@@ -395,13 +395,31 @@
     </div>
   </div>
   <div class="kb" id="kb-view" hidden>
-    <div class="kb-field" id="kb-text" aria-live="polite"></div>
-    <div class="kb-rows" id="kb-rows"></div>
+    <header class="kb-head">
+      <svg class="ic" aria-hidden="true"><use id="kb-hico" href="#i-pencil-simple"></use></svg>
+      <h2 class="bungee kb-h" id="kb-title">Écrire</h2>
+    </header>
+    <div class="kb-body">
+      <div class="kb-top">
+        <div class="kb-field">
+          <span class="kb-val" id="kb-text" aria-live="polite"></span>
+          <button class="kb-clear" id="kb-clear" type="button" aria-label="Tout effacer"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg><span>Tout effacer</span></button>
+        </div>
+        <button class="kb-dict" id="kb-dict" type="button" hidden><svg class="ic" aria-hidden="true"><use href="#i-microphone-stage"></use></svg>Dicter</button>
+      </div>
+      <div class="kb-rows" id="kb-rows"></div>
+      <p class="kb-hint">Flèches pour choisir une touche, OK pour l'écrire.</p>
+    </div>
+    <footer class="kb-foot">
+      <button class="btn-link kb-cancel" id="kb-cancel" type="button">Annuler</button>
+      <button class="btn main kb-ok" id="kb-use" type="button" data-kb="use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Valider</button>
+    </footer>
   </div>
 </div>
 
 <div class="tvset tvcat" id="tvcat" hidden></div>
 <div class="tvset tvprof" id="tvprof" hidden></div>
+<div class="tvset tvpl" id="tvpl" hidden></div>
 
 <div class="sheet" id="sheet" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="s-title" id="sheet-box"></div></div>
 

@@ -60,7 +60,7 @@ const FORMATS = [
   { key: "pc1440", kind: "pc", viewport: { width: 1440, height: 900 }, touch: false, tv: false, minTarget: 40, minGap: 8 },
   { key: "pc1920", kind: "pc", viewport: { width: 1920, height: 1080 }, touch: false, tv: false, minTarget: 40, minGap: 8 },
   { key: "tv", kind: "tv", viewport: { width: 960, height: 540 }, touch: false, tv: true, minTarget: 48, minGap: 24 },
-  { key: "tvreel", kind: "tv", viewport: { width: 1812, height: 895 }, touch: false, tv: true, minTarget: 48, minGap: 24, only: /^(Tirage · accueil|Tirage · résultat|Lecteur)/i },
+  { key: "tvreel", kind: "tv", viewport: { width: 1812, height: 895 }, touch: false, tv: true, minTarget: 48, minGap: 24, only: /^(Tirage · accueil|Tirage · résultat|Lecteur|Profil · (Mon profil|Amis|Importer|À propos)|Modifier le profil|Qui chante|Playlists|Filtres du tirage)/i },
 ];
 
 // ---------- données de test ----------
@@ -168,7 +168,9 @@ async function makePage(browser, base, fmt) {
   await ctx.route("https://www.gstatic.com/firebasejs/**", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
   await ctx.route("https://www.googleapis.com/youtube/**", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ items: [] }) }));
   await ctx.addInitScript(() => {
-    window.KARA_TEST = { ytKey: "", config: { apiKey: "demo-key", authDomain: "demo-karoulette.firebaseapp.com", projectId: "demo-karoulette", appId: "demo" } };
+    let fu = null;
+    try { const raw = localStorage.getItem("karaoke-audit-user"); if (raw) fu = JSON.parse(raw); } catch (e) {}
+    window.KARA_TEST = { ytKey: "", config: { apiKey: "demo-key", authDomain: "demo-karoulette.firebaseapp.com", projectId: "demo-karoulette", appId: "demo" }, ...(fu ? { fbUser: fu } : {}) };
   });
   const page = await ctx.newPage();
   const errs = [];
@@ -179,16 +181,17 @@ async function makePage(browser, base, fmt) {
   return { ctx, page, errs };
 }
 
-async function reset(page, { party = null, dev = false, seed = SEED, profile = PROFILE } = {}) {
-  await page.evaluate(({ seed, profile, party, dev }) => {
+async function reset(page, { party = null, dev = false, seed = SEED, profile = PROFILE, user = false } = {}) {
+  await page.evaluate(({ seed, profile, party, dev, user }) => {
     localStorage.clear();
     localStorage.setItem("karaoke-songs", JSON.stringify(seed));
     localStorage.setItem("karaoke-profile", JSON.stringify(profile));
     if (party) localStorage.setItem("karaoke-party", JSON.stringify(party));
     if (dev) localStorage.setItem("karaoke-dev", "1");
+    if (user) localStorage.setItem("karaoke-audit-user", JSON.stringify({ uid: "u-audit", email: "alex@exemple.fr", emailVerified: true, providerData: [{ providerId: "password" }], displayName: "Alex" }));
     // pas de chargement des idées en arrière-plan (iTunes simulé) : résultat immédiat et stable
     localStorage.setItem("karaoke-hits", JSON.stringify({ at: Date.now(), items: [] }));
-  }, { seed, profile, party, dev });
+  }, { seed, profile, party, dev, user });
   await page.reload();
   await page.waitForSelector("#screen", { state: "attached" });
   await page.waitForTimeout(140);
@@ -257,14 +260,13 @@ const SCREENS = [
     await reset(page);
     if (fmt.tv) {
       await openSettings(page, true);
-      await page.locator('#tvset [data-tvrow="filters"]').click();
-      await wait(page, 120);
-      await page.locator('#tvset [data-tvchoice="openfilters"]').click();
+      await page.locator('#tvset [data-tvset-act="filters"]').click();
+      await page.waitForSelector("#tvcat:not([hidden])", { timeout: 4000 });
     } else {
       await openSettings(page, false);
       await page.click("#sheet-box [data-pfilters]");
+      await page.waitForSelector('#sheet-box[data-kind="filters"]');
     }
-    await page.waitForSelector('#sheet-box[data-kind="filters"]');
     await wait(page, 220); await hideToast(page);
   } },
   { name: "Filtres · Mes chansons", fn: async (page, fmt) => {
@@ -283,13 +285,19 @@ const SCREENS = [
   },
   { name: "Participants", skip: (fmt) => fmt.tv, fn: async (page) => { await reset(page); await openSettings(page, false); await page.click('#sheet-box [data-psheet="people"]'); await page.waitForSelector('#sheet-box[data-kind="party-people"]'); await wait(page, 150); } },
   {
-    name: "Playlists", skip: (fmt) => fmt.tv,
-    fn: async (page) => {
+    name: "Playlists",
+    fn: async (page, fmt) => {
       await reset(page, { party: makeParty({ people: PEOPLE.slice(0, 3), source: "cats" }) });
-      await openSettings(page, false);
-      await page.click('#sheet-box [data-pplay]');
-      await page.waitForSelector('#sheet-box[data-kind="party-songs"]', { timeout: 4000 });
-      await wait(page, 250);
+      await openSettings(page, fmt.tv);
+      if (fmt.tv) {
+        await page.locator('#tvset [data-tvset-act="pl"]').click();
+        await page.waitForSelector("#tvpl:not([hidden])", { timeout: 4000 });
+        await wait(page, 250);
+      } else {
+        await page.click('#sheet-box [data-pplay]');
+        await page.waitForSelector('#sheet-box[data-kind="party-songs"]', { timeout: 4000 });
+        await wait(page, 250);
+      }
     },
   },
   { name: "Mes chansons · liste", fn: async (page) => { await reset(page); await tab(page, "catalogue"); await page.waitForSelector("#list li"); await wait(page, 300); await hideToast(page); } },
@@ -300,6 +308,15 @@ const SCREENS = [
     },
   },
   { name: "Profil · accueil", fn: async (page) => { await reset(page); await tab(page, "reglages"); await wait(page, 200); await hideToast(page); } },
+  // --- #111 : écrans de la télé (Profil connecté : chaque ligne, Modifier le profil, Qui chante ?) ---
+  { name: "Profil · Mon profil", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await wait(page, 220); await hideToast(page); } },
+  { name: "Profil · Amis", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await page.keyboard.press("ArrowDown"); await wait(page, 200); await hideToast(page); } },
+  { name: "Profil · Importer", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await wait(page, 200); await hideToast(page); } },
+  { name: "Profil · Importer une playlist YouTube", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await page.waitForSelector("#tvprof.tvyt .tvs-body", { timeout: 4000 }); await wait(page, 200); await hideToast(page); } },
+  { name: "Profil · À propos", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await wait(page, 200); await hideToast(page); } },
+  { name: "Modifier le profil · avatar", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await page.keyboard.press("Enter"); await page.waitForSelector("#tvprof [data-tvpropeditrow]"); await page.keyboard.press("ArrowDown"); await page.waitForSelector("#tvprof [data-tvpeditav]"); await wait(page, 220); await hideToast(page); } },
+  { name: "Modifier le profil · couleur", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { user: true }); await tab(page, "reglages"); await page.waitForSelector("#tvprof [data-tvprofrow]"); await page.keyboard.press("Enter"); await page.waitForSelector("#tvprof [data-tvpropeditrow]"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await page.waitForSelector("#tvprof [data-tvpeditfond]"); await wait(page, 220); await hideToast(page); } },
+  { name: "Qui chante ?", skip: (fmt) => !fmt.tv, fn: async (page) => { await reset(page, { party: makeParty({ people: PEOPLE.slice(0, 3) }) }); await openSettings(page, true); await page.locator('#tvset [data-tvset-act="who:me"]').click(); await page.waitForSelector("#tvset .tvset-people-wrap", { timeout: 4000 }); await wait(page, 220); await hideToast(page); } },
   {
     name: "Profil · connexion", skip: (fmt) => fmt.tv || fmt.kind === "pc",
     fn: async (page) => { await reset(page); await tab(page, "reglages"); await page.locator("[data-popenlogin]:visible").first().click(); await wait(page, 250); },
@@ -450,7 +467,7 @@ function auditInPage(opts) {
   };
   // calque actif : dialogues, feuilles, lecteur, écrans télé, sinon la page entière
   const rootPick = () => {
-    const cands = ["#ggain", "#gpodium", ".ask.gov", ".ask.gcard", "body > .ask:not(.gov):not(.gcard)", ".anno-stage", "#saisie:not([hidden])", "#player:not([hidden])", "#sheet:not([hidden])", "#tvcat:not([hidden])", "#tvprof:not([hidden])", "#tvset:not([hidden])"];
+    const cands = ["#ggain", "#gpodium", ".ask.gov", ".ask.gcard", "body > .ask:not(.gov):not(.gcard)", ".anno-stage", "#saisie:not([hidden])", "#player:not([hidden])", "#sheet:not([hidden])", "#tvcat:not([hidden])", "#tvprof:not([hidden])", "#tvpl:not([hidden])", "#tvset:not([hidden])"];
     for (const s of cands) {
       const el = document.querySelector(s);
       if (el && vis(el) && el.getBoundingClientRect().width > 1) return { el: s === "#sheet" ? (el.querySelector("#sheet-box") || el) : el, name: s };
@@ -473,6 +490,7 @@ function auditInPage(opts) {
   };
   const txtOf = (el) => (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 26);
   // rectangle de mise en page (sans l'agrandissement du focus télé ×1,05) : le centre ne bouge pas, on reprend offsetWidth/offsetHeight
+  // #111 lot 2 : multipliés par l'agrandissement de la page télé (--tv-scale) pour rester dans les mêmes pixels visuels que getBoundingClientRect
   const R = (el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -482,7 +500,8 @@ function auditInPage(opts) {
         const p = m[1].split(",").map(Number);
         const sx = Math.hypot(p[0], p[1]);
         if (Math.abs(sx - 1) > 0.005 && el.offsetWidth && el.offsetHeight) {
-          const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, w = el.offsetWidth, h = el.offsetHeight;
+          const z = tv ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tv-scale")) || 1) : 1;
+          const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, w = el.offsetWidth * z, h = el.offsetHeight * z;
           return { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2, width: w, height: h };
         }
       }
@@ -497,6 +516,7 @@ function auditInPage(opts) {
   const overlap = (a, b) => !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5);
   const skipped = (el) => {
     if (ignoreSel && el.closest(ignoreSel)) return true;
+    if (tv && el.matches && el.matches("#list .favb")) return true; // #111 : cœur décoratif dans la ligne de Mes chansons (non focusable, couvert par les tests)
     if (el.closest(".sr,.bulb,.confetti,.grab,.rk-crown,#splash,#preview-bar[hidden],script,style")) return true;
     const c = el.closest("#preview-bar");
     if (c && getComputedStyle(c).display === "none") return true;
@@ -675,6 +695,7 @@ function auditInPage(opts) {
     if (el.closest(".sr")) continue;
     if (el.matches("#player .pl-cover") && !el.hidden) continue; // la vitre sur la vidéo couvre toute la vidéo (pas une cible à mesurer)
     const r = R(el);
+    if (el.matches("#home-bar #set-open")) continue; // #111 lot 3 : bouton « Réglages du tirage » à 40 px sur la télé, demandé par le propriétaire (cibles 48 px sinon)
     if (r.width + 0.5 < minTarget || r.height + 0.5 < minTarget) {
       add("target", el, Math.round(r.width) + "×" + Math.round(r.height) + " px (min " + minTarget + ")", Math.round(r.width) + "x" + Math.round(r.height));
     }
@@ -693,7 +714,11 @@ function auditInPage(opts) {
       // à 8 px avec un focus intérieur sans agrandissement (DESIGN.md, Composants : « 8 px entre lignes ») ;
       // ailleurs 24 px entre deux éléments sélectionnables (halo du focus agrandi).
       const rowPair = tv && a.matches(".lrow,.crow") && b.matches(".lrow,.crow");
-      const need = rowPair ? 8 : minGap;
+      // #111 : grilles d'avatars et de couleurs de « Modifier le profil » télé : cases de 64 px espacées de 16 px (maquette)
+      const gridPair = tv && a.matches(".tvp-avcell,.tvp-colcell") && b.matches(".tvp-avcell,.tvp-colcell");
+      // #111 lot 2 : contrôles de la page unique « Réglages du tirage » (avatars, pilules, tuiles, bouton Filtres) : écarts 12 / 16 px (maquette)
+      const pagePair = tv && a.matches(".tvset-who,.tvset-pill,.tvset-tile,.tvset-filter") && b.matches(".tvset-who,.tvset-pill,.tvset-tile,.tvset-filter");
+      const need = rowPair || pagePair ? 8 : gridPair ? 16 : minGap;
       if (d < need - 0.6) add("targetgap", a, Math.round(d * 10) / 10 + " px entre " + selOf(a) + " et " + selOf(b) + " (min " + need + ")", Math.round(d * 10) / 10);
     }
   }
