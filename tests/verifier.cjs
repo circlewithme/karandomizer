@@ -8020,6 +8020,13 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "apropos", "focus sur À propos");
   await until(async () => /À PROPOS/i.test(await cardTxt()) && /Version/.test(await cardTxt()) && /Synchronisation/.test(await cardTxt()) && /Apple \(iTunes\)/.test(await cardTxt()) && /Deezer/.test(await cardTxt()), 2000, "carte À propos affichée : " + await cardTxt());
+  const aproposTv = await page.evaluate(() => {
+    const srcs = [...document.querySelectorAll("#tvprof .tvp-src span")].map((e) => e.innerText);
+    const col = document.querySelector("#tvprof .tvs-right"), card = col && col.querySelector(".tvp-card");
+    return { srcs, links: document.querySelectorAll("#tvprof .tvp-src a, #tvprof .tvp-src button").length, sh: col ? col.scrollHeight : 0, ch: col ? col.clientHeight : 0, cb: card ? card.getBoundingClientRect().bottom : 0, cr: col ? col.getBoundingClientRect().bottom : 0 };
+  });
+  check(aproposTv.srcs.length === 5 && aproposTv.srcs.some((s) => /Kevin MacLeod/.test(s) && /CC BY 4\.0/.test(s)) && aproposTv.links === 0, "carte À propos télé : 5 sources dont musique du podium (Kevin MacLeod, CC BY 4.0), sans lien focusable : " + JSON.stringify(aproposTv.srcs));
+  check(aproposTv.sh <= aproposTv.ch + 1 && aproposTv.cb <= aproposTv.cr + 1, "carte À propos télé entière sans défilement à 960×540 : " + JSON.stringify([aproposTv.sh, aproposTv.ch, aproposTv.cb, aproposTv.cr]));
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "retour sur Se connecter");
@@ -9578,6 +9585,14 @@ const SHARD_GROUPES = {
     "Ordinateur étroit (900 px) : la fiche reste une feuille",
     "Mémoire pleine : l'appli prévient au lieu de perdre en silence",
     "Télé : Profil en liste + choix, focus et Retour",
+    "Fiche chanson : langue modifiable en pilule (téléphone et PC), sans mode développeur",
+    "Télé : Filtres du tirage depuis les Réglages (compteurs, Favoris, retour)",
+    "Télé : classement à 4, 6 et 8 participants, puis 7 premiers + « + N autres » au-delà",
+    "Télé : Réglages du tirage avec 6 et 8 participants tiennent sans défiler",
+    "Télé : Mes chansons — cœur dans la ligne, dans le cadre jaune",
+    "Son : bruitages du tirage",
+    "Son : pas d'extrait pendant la carte défi ni l'annonce",
+    "Compte : Télé, Bienvenue ! — « Plus tard » et « C'est parti » ferment #tvprof",
     "Compte : création, envoi du catalogue, deuxième appareil, mises à jour en direct",
     "Compte : connexion Google native dans l'appli Android",
     "Compte : la connexion reste après réouverture, et l'e-mail déjà pris est signalé",
@@ -9626,6 +9641,12 @@ const SHARD_GROUPES = {
     "Sauvegarde : le champ « Exclure du tirage » est gardé",
     "L'appli s'ouvre aussi en fichier, sans serveur",
     "Profil : accueil non connecté, écran Connexion et retour",
+    "Import : infos des chansons",
+    "Langue : titres clairs, artistes Deezer et revue des langues",
+    "Télé : Importer une playlist YouTube — connexion, liste, import, mise à jour, carte",
+    "Télé : Qui chante ? — retirer, ajouter un invité par la saisie",
+    "Son : réglages enregistrés",
+    "Son : musique",
     "Mode télé : accueil, réglages en liste + choix, résultat",
     "Résultat du tirage : pastille, pochette en ampoules, actions (ni Chanté, ni étiquettes)",
     "Mes chansons : Idées pour vous en une seule liste, sans mode, idée masquée",
@@ -9660,7 +9681,16 @@ const SHARD_GROUPES = {
     "Vidéos karaoké : 2e recherche « karaoke version », maximum 2, échec mémorisé 30 jours et message KaraFun",
     "Ordinateur : Mes chansons en deux volets, fiche à droite sans feuille, ambiance enregistrée",
     "Sauvegarde puis restauration : rien ne change",
-    "Mode télé : Options développeur (7 appuis sur Version) et Réglages du jeu à la télécommande",
+    "Mode télé : Options développeur (7 appuis sur À propos) et Réglages du jeu à la télécommande",
+    "Mode télé : agrandissement automatique (1920×1080, 3840×2160) et glissement de la barre à la souris",
+    "Options développeur : Vérifier les infos",
+    "Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Réglages",
+    "Télé : Réglages du tirage tiennent à 960×540, 1893×844 et 1920×1080 (seul, soirée, avec et sans bandeau)",
+    "Mode télé : accueil — roulette agrandie et remontée à 960, 1893×844 et 1920 (avec/sans classement et bandeau)",
+    "Son : boutons de l'accueil",
+    "Son : télé",
+    "Son : musique du podium",
+    "Son : bruitages des annonces et du podium",
     "Vidéos karaoké (#87) : exemple Good Charlotte — « - Topic », Vocal Guide et Instrumental sans karaoké écartés, secours Funbox/Easy",
     "Jokers et classement : cachés seul, affichés avec party.game",
     "Tours : télé, ligne « Durée de la soirée » au clavier",

@@ -4722,7 +4722,7 @@ function tvProfCard(k){
       +'<div class="tvp-row"><span>Version</span><b>'+esc(APP_VERSION)+'</b></div>'
       +'<div class="tvp-row"><span>Synchronisation</span><span class="status tvp-state" data-state="'+esc(state)+'"><i class="dot" aria-hidden="true"></i>'+esc(st)+'</span></div>'
       +(fbUser?'<button class="btn tvp-syncbtn" type="button" data-tvprofpick="sync">'+ic('arrow-clockwise')+'Synchroniser maintenant</button>':'')
-      +'<div class="tvp-src"><span>Infos des chansons et aperçus : Apple (iTunes)</span><span>Playlists et pochettes fournies par Deezer</span><span>Ambiances : ReccoBeats et Wikipédia</span><span>Vidéos : YouTube</span></div></div>';
+      +'<div class="tvp-src"><span>Infos des chansons et aperçus : Apple (iTunes)</span><span>Playlists et pochettes fournies par Deezer</span><span>Ambiances : ReccoBeats et Wikipédia</span><span>Musique du podium&nbsp;: «&nbsp;Who Likes to Party&nbsp;», Kevin MacLeod (incompetech.com), licence CC BY 4.0</span><span>Vidéos : YouTube</span></div></div>';
   }
   if(k==='compte'){
     if(!canSync)return '<div class="tvp-card"><div class="tvp-card-h">'+ic('sign-in')+'Connecte-toi</div><p class="tvp-hint">Pas de comptes sur cet appareil.</p></div>';
