@@ -134,11 +134,12 @@
   <div class="tvhead" id="tvhead" hidden>
     <h2 class="tvhead-t">Mes chansons</h2>
     <div class="tvhead-btns">
+      <button class="tvq" type="button" id="tv-qclear" hidden><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><b id="tv-qtext"></b><span class="tvq-x">✕ Effacer</span></button>
       <button class="btn" type="button" id="tv-search"><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg>Chercher</button>
       <button class="btn" type="button" id="tv-filters"><svg class="ic" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Filtres <span class="badge" id="tv-fcount"></span></button>
     </div>
   </div>
-  <button class="tvq" type="button" id="tv-qclear" hidden>Recherche : <b id="tv-qtext"></b><span class="tvq-x">✕ Effacer</span></button>
+  <div id="tv-search-view" hidden></div>
   <div class="ctools" id="ctools">
     <label class="search"><span class="sr">Rechercher</span><svg class="ic" aria-hidden="true"><use href="#i-magnifying-glass"></use></svg><input type="search" id="q" placeholder="Titre ou artiste" autocomplete="off"></label>
     <div class="ctrow">

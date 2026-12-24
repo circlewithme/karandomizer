@@ -6602,35 +6602,39 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     check((await page.locator("#kb-text").innerText()) === "d n", "⌫ + Espace attendus : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-use');
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
-    check((await page.inputValue("#q")) === "d n" && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le champ d'origine reçoit le texte et le focus");
+    check((await page.inputValue("#q")) === "d n" && await page.evaluate(() => document.querySelector("#tv-search").hidden && !document.querySelector("#tv-search-view").hidden && !document.querySelector("#tv-qclear").hidden), "le champ d'origine reçoit le texte et la recherche passe en deux colonnes");
+    // OK sur la pastille de recherche : efface le champ et rend le focus à « Chercher »
+    await page.click("#tv-qclear");
+    await until(() => page.evaluate(() => document.querySelector("#q").value === "" && document.querySelector("#tv-search-view").hidden && !document.querySelector("#tv-search").hidden), 2000, "pastille efface la recherche");
+    check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "la pastille rend le focus à « Chercher »");
     // annuler avec Retour (Échap) : le champ garde son texte
     await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     await page.click('#kb-rows [data-kb="z"]');
     await page.keyboard.press("Escape");
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie annulée");
-    check((await page.inputValue("#q")) === "d n", "annuler ne doit pas changer le champ");
+    check((await page.inputValue("#q")) === "", "annuler ne doit pas changer le champ");
     // Maj (majuscules) + rangée de chiffres (123)
     await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     await page.click('#kb-rows [data-kbact="shift"]');
     check((await page.locator("#kb-rows [data-kbact='shift']").getAttribute("aria-pressed")) === "true" && (await page.locator('#kb-rows [data-kb="A"]').innerText()) === "A", "Maj : lettres en majuscules attendues");
     await page.click('#kb-rows [data-kb="A"]');
-    check((await page.locator("#kb-text").innerText()) === "d nA" && (await page.locator('#kb-rows [data-kb="a"]').count()) === 1, "Maj vaut pour une lettre puis revient aux minuscules : " + (await page.locator("#kb-text").innerText()));
+    check((await page.locator("#kb-text").innerText()) === "A" && (await page.locator('#kb-rows [data-kb="a"]').count()) === 1, "Maj vaut pour une lettre puis revient aux minuscules : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-rows [data-kbact="shift"]');
     await page.click('#kb-rows [data-kbact="acc"]');
     const accKeys = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")][0].innerText.replace(/\s+/g, ""));
     check(accKeys === "ÉÈÊÀÂÇÙÔÎÏ" && (await page.locator('#kb-rows [data-kbact="acc"]').getAttribute("aria-pressed")) === "true", "rangée d'accents en majuscules quand Maj est actif : " + accKeys);
     await page.click('#kb-rows [data-kb="É"]');
-    check((await page.locator("#kb-text").innerText()) === "d nAÉ" && (await page.locator('#kb-rows [data-kb="é"]').count()) === 1, "accent majuscule tapé puis retour aux minuscules : " + (await page.locator("#kb-text").innerText()));
+    check((await page.locator("#kb-text").innerText()) === "AÉ" && (await page.locator('#kb-rows [data-kb="é"]').count()) === 1, "accent majuscule tapé puis retour aux minuscules : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-rows [data-kbact="layer"]');
     const digits = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")][0].innerText.replace(/\s+/g, ""));
     check(digits === "0123456789" && (await page.locator("#kb-rows .kbkey").count()) >= 20, "rangée de chiffres 0-9 attendue : " + digits);
     await page.click('#kb-rows [data-kb="7"]');
-    check((await page.locator("#kb-text").innerText()) === "d nAÉ7", "chiffre tapé attendu : " + (await page.locator("#kb-text").innerText()));
+    check((await page.locator("#kb-text").innerText()) === "AÉ7", "chiffre tapé attendu : " + (await page.locator("#kb-text").innerText()));
     await page.click("#kb-use");
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée après Maj + accents + chiffre");
-    check((await page.inputValue("#q")) === "d nAÉ7", "Maj + accent + chiffre appliqués au champ");
+    check((await page.inputValue("#q")) === "AÉ7", "Maj + accent + chiffre appliqués au champ");
     // e-mail et symboles (@ . - _ / :) dans le champ e-mail de la connexion télé
     await tab(page, "reglages");
     await page.waitForSelector("#tvprof:not([hidden])");
@@ -6715,7 +6719,7 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.click("#kb-use");
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
     check((await page.inputValue("#q")) === "Dancing Queen", "texte dicté appliqué au champ");
-    await until(async () => /Dancing Queen/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par le champ (événement input déclenché)");
+    await until(async () => /Dancing Queen/.test(await page.locator('#tv-search-view [data-tvsr-col="left"]').innerText()), 3000, "colonne « Dans mes chansons » filtrée par le champ (événement input déclenché)");
     // mot de passe avec dictée disponible : pas de bouton « Dicter »
     await page.evaluate(() => { const p = document.querySelector("#acc-pass"); if (p) p.click(); });
     await page.waitForSelector("#saisie:not([hidden])");
@@ -6906,6 +6910,167 @@ test("Ordinateur étroit (900 px) : la fiche reste une feuille", async ({ base }
   await ctx.close();
 });
 
+test("Télé : recherche en deux colonnes", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await ctx.addInitScript(() => {
+    try { window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; } catch (e) {}
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } };
+    const o = window.setTimeout;
+    window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); };
+  });
+  const terms = [];
+  let holdHello = true, releaseHello = null, helloSeen = false, errorTries = 0;
+  const item = (trackName, artistName, y, id) => ({ trackName, artistName, releaseDate: y + "-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/" + id + "/100x100bb.jpg" });
+  await ctx.route("https://itunes.apple.com/**", async (route) => {
+    const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+    terms.push(term);
+    const reply = (arr) => route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: arr.length, results: arr })})` });
+    if (term.includes("hello")) {
+      helloSeen = true;
+      if (holdHello) await new Promise((r) => { releaseHello = r; });
+      return reply([item("Hello", "Adele", 2015, "hello1"), item("Hello", "Lionel Richie", 1983, "hello2")]);
+    }
+    if (term.includes("error")) {
+      errorTries++;
+      if (errorTries === 1) return route.abort();
+      return reply([item("Error Song", "Test Artist", 2020, "err1")]);
+    }
+    if (term.includes("dancing")) return reply([item("Dancing Queen", "ABBA", 1976, "dq"), item("Dancing in the Dark", "Bruce Springsteen", 1984, "did")]);
+    if (term.includes("a")) return reply([item("Alpha", "Artiste A", 2001, "a1"), item("Beta", "Artiste B", 2002, "b1"), item("Gamma", "Artiste C", 2003, "c1")]);
+    return reply([]);
+  });
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.waitForSelector("#tv-search");
+  const searchTv = async (q) => {
+    await page.click("#tv-search");
+    await page.waitForSelector("#saisie:not([hidden])");
+    await page.waitForSelector("#kb-view:not([hidden])");
+    for (const ch of q) await page.click('#kb-rows [data-kb="' + ch + '"]');
+    await page.click("#kb-use");
+    await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
+  };
+  const clearTv = async (how) => {
+    if (how === "back") await page.evaluate(() => window.__back()); else await page.keyboard.press("Escape");
+    await until(() => page.evaluate(() => document.querySelector("#tv-search-view").hidden && !document.querySelector("#tv-search").hidden), 2000, "recherche télé effacée");
+  };
+  const viewInfo = () => page.evaluate(() => {
+    const v = document.querySelector("#tv-search-view"), l = v.querySelector('[data-tvsr-col="left"]'), r = v.querySelector('[data-tvsr-col="right"]');
+    const row = v.querySelector(".tvsr-row"), add = v.querySelector(".tvsr-add"), head = v.querySelector(".tvsr-head");
+    const a = document.activeElement;
+    const cs = row ? getComputedStyle(row) : null, ca = add ? getComputedStyle(add) : null;
+    const qc = document.querySelector("#tv-qclear"), sb = document.querySelector("#tv-search"), tb = document.querySelector(".tvhead-btns");
+    return {
+      head: document.querySelector("#tvhead").innerText.replace(/\s+/g, " ").trim(),
+      labels: [...v.querySelectorAll(".tvsr-head")].map((e) => e.innerText.replace(/\s+/g, " ").trim()),
+      leftRows: [...v.querySelectorAll("[data-tvsr-left]")].map((e) => ({ id: e.dataset.tvsrLeft, t: e.querySelector(".tvsr-t").innerText, a: e.querySelector(".tvsr-a").innerText })),
+      rightRows: [...v.querySelectorAll("[data-tvsr-right]")].map((e) => ({ i: +e.dataset.tvsrRight, t: e.querySelector(".tvsr-t").innerText, a: e.querySelector(".tvsr-a").innerText })),
+      leftText: l ? l.innerText : "", rightText: r ? r.innerText : "",
+      rowStyle: cs ? { h: Math.round(row.getBoundingClientRect().height), bg: cs.backgroundColor, radius: parseFloat(cs.borderRadius), fs: parseFloat(getComputedStyle(row.querySelector(".tvsr-t")).fontSize), as: row.querySelector(".tvsr-a") ? parseFloat(getComputedStyle(row.querySelector(".tvsr-a")).fontSize) : null } : null,
+      addStyle: ca && add ? { text: add.innerText, bg: ca.backgroundImage !== "none" ? ca.backgroundImage : ca.backgroundColor, color: ca.color, fs: parseFloat(ca.fontSize), weight: ca.fontWeight, tag: add.tagName } : null,
+      qc: { vis: !qc.hidden && qc.offsetParent !== null, inHead: tb.contains(qc), beforeFilters: !!(qc.compareDocumentPosition(document.querySelector("#tv-filters")) & Node.DOCUMENT_POSITION_FOLLOWING), text: qc.innerText.replace(/\s+/g, " ").trim(), h: Math.round(qc.getBoundingClientRect().height) },
+      searchHidden: sb.hidden, countHidden: document.querySelector("#count2").hidden, hintHidden: document.querySelector("#tv-hint").hidden, addHidden: document.querySelector("#add-zone").hidden, suggHidden: document.querySelector("#sugg").hidden, emptyHidden: document.querySelector("#empty-state").hidden, listHidden: document.querySelector("#list").hidden,
+      focus: a ? (a.dataset.tvsrLeft !== undefined ? "left:" + a.dataset.tvsrLeft : a.dataset.tvsrRight !== undefined ? "right:" + a.dataset.tvsrRight : a.dataset.tvsrRetry !== undefined ? "retry" : a.id || a.tagName) : "",
+      headFirst: head ? head.querySelector(".tvsr-lab") ? head.querySelector(".tvsr-lab").innerText : "" : "",
+    };
+  });
+  // 1) aucune chanson à moi : chargement, aide, résultats automatiques, focus sur le 1er « À ajouter »
+  await searchTv("hello");
+  await until(() => helloSeen, 2000, "requête iTunes automatique lancée");
+  let vi = await viewInfo();
+  check(/Recherche en ligne…/.test(vi.rightText) && /Pas encore dans tes chansons\./.test(vi.leftText), "chargement en ligne et texte gauche attendus : " + JSON.stringify([vi.leftText, vi.rightText]));
+  check(vi.searchHidden && vi.countHidden && vi.hintHidden && vi.addHidden && vi.suggHidden && vi.emptyHidden && vi.listHidden, "éléments normaux masqués pendant la recherche télé : " + JSON.stringify([vi.searchHidden, vi.countHidden, vi.hintHidden, vi.addHidden, vi.suggHidden, vi.emptyHidden, vi.listHidden]));
+  check(vi.qc.vis && vi.qc.inHead && vi.qc.beforeFilters && /hello/.test(vi.qc.text) && /Effacer/.test(vi.qc.text) && !/Recherche :/.test(vi.qc.text) && Math.abs(vi.qc.h - 48) <= 1, "pastille de recherche dans l'en-tête avant Filtres attendue : " + JSON.stringify(vi.qc));
+  check(vi.labels[0] === "Dans mes chansons · 0" && vi.labels[1] === "À ajouter · 0" && terms.length >= 1, "libellés à 0 et appel iTunes automatique sans bouton attendus : " + JSON.stringify([vi.labels, terms]));
+  holdHello = false; if (releaseHello) releaseHello();
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-right]").count()) === 2, 4000, "résultats en ligne affichés");
+  await page.waitForTimeout(80);
+  vi = await viewInfo();
+  check(vi.labels[0] === "Dans mes chansons · 0" && vi.labels[1] === "À ajouter · 2" && vi.focus === "right:0", "focus sur le 1er résultat de droite et compteurs à jour attendus : " + JSON.stringify([vi.labels, vi.focus]));
+  check(vi.rowStyle && vi.rowStyle.h === 52 && vi.rowStyle.bg === "rgb(52, 17, 44)" && vi.rowStyle.radius >= 12 && vi.rowStyle.fs === 17 && vi.rowStyle.as === 14, "lignes fines 52 px, fond élevé, rayon et tailles attendus : " + JSON.stringify(vi.rowStyle));
+  check(vi.addStyle && vi.addStyle.text === "+ Ajouter" && vi.addStyle.tag === "SPAN" && /gradient/.test(vi.addStyle.bg) && vi.addStyle.fs === 14 && +vi.addStyle.weight >= 800, "pastille décorative « + Ajouter » dorée attendue : " + JSON.stringify(vi.addStyle));
+  check(await page.locator("#s-go").isHidden() && await page.locator("#results").isHidden(), "aucun bouton « Chercher sur iTunes » visible pendant la recherche télé");
+  // OK ajoute : la chanson passe à gauche, le focus reste à droite à la même position
+  await page.keyboard.press("Enter");
+  await until(async () => Object.values(await songsOf(page)).length === 7, 4000, "premier ajout depuis la colonne de droite");
+  await page.waitForTimeout(80);
+  vi = await viewInfo();
+  check(vi.leftRows.some((s) => s.t === "Hello" && s.a.startsWith("Adele")) && vi.rightRows.length === 1 && vi.rightRows[0].t === "Hello" && vi.rightRows[0].a.startsWith("Lionel") && vi.labels[0] === "Dans mes chansons · 1" && vi.labels[1] === "À ajouter · 1" && vi.focus === "right:0", "ajout : chanson passée à gauche, focus à droite sur la ligne suivante : " + JSON.stringify([vi.leftRows, vi.rightRows, vi.labels, vi.focus]));
+  check(/Ajoutée à mes chansons/.test(await page.locator("#toast").innerText()), "message « Ajoutée à mes chansons » attendu : " + await page.locator("#toast").innerText());
+  // deuxième ajout : colonne droite vide -> focus sur la chanson ajoutée à gauche
+  await page.keyboard.press("Enter");
+  await until(async () => Object.values(await songsOf(page)).length === 8, 4000, "deuxième ajout depuis la droite");
+  await page.waitForTimeout(80);
+  vi = await viewInfo();
+  const lionelId = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}"); return Object.keys(s).find((id) => s[id].title === "Hello" && s[id].artist === "Lionel Richie") || ""; });
+  check(vi.rightRows.length === 0 && /Rien trouvé en ligne\./.test(vi.rightText) && vi.labels[1] === "À ajouter · 0" && lionelId && vi.focus === "left:" + lionelId, "colonne droite vide : focus sur la chanson ajoutée à gauche : " + JSON.stringify([vi.focus, lionelId, vi.rightText]));
+  // Retour efface la recherche et rend le focus à « Chercher »
+  await clearTv("back");
+  check(await page.evaluate(() => document.querySelector("#q").value === "" && document.activeElement && document.activeElement.id === "tv-search" && !document.querySelector("#list").hidden), "Retour efface la recherche et rend le focus à « Chercher »");
+  // 2) une chanson à moi : focus à gauche, résultat en ligne déjà présent exclu
+  await searchTv("dancing");
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) === 1 && (await page.locator("#tv-search-view [data-tvsr-right]").count()) >= 1, 4000, "résultats dancing");
+  await page.waitForTimeout(80);
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "s1" && vi.rightRows.length === 2 && vi.rightRows.some((r) => r.t === "Dancing in the Dark") && !vi.rightRows.some((r) => r.t === "Dancing Queen") && vi.focus === "left:s1" && vi.labels[0] === "Dans mes chansons · 1" && vi.labels[1] === "À ajouter · 2", "focus à gauche et exclusion de « Dancing Queen » déjà à moi : " + JSON.stringify([vi.leftRows, vi.rightRows, vi.focus, vi.labels]));
+  await clearTv("escape");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "tv-search"), "Échap efface aussi la recherche et rend le focus à « Chercher »");
+  // 3) flèches dans les colonnes, en-tête et pastille
+  await searchTv("a");
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) >= 6 && (await page.locator("#tv-search-view [data-tvsr-right]").count()) === 3, 4000, "résultats a");
+  await page.waitForTimeout(80);
+  const leftIds = await page.evaluate(() => [...document.querySelectorAll("#tv-search-view [data-tvsr-left]")].map((e) => e.dataset.tvsrLeft));
+  check(await page.evaluate((id) => document.activeElement && document.activeElement.dataset.tvsrLeft === id, leftIds[0]), "focus initial sur la première chanson de gauche");
+  await page.keyboard.press("ArrowDown");
+  check(await page.evaluate((id) => document.activeElement && document.activeElement.dataset.tvsrLeft === id, leftIds[1]), "▼ descend dans la colonne de gauche");
+  await page.keyboard.press("ArrowUp");
+  check(await page.evaluate((id) => document.activeElement && document.activeElement.dataset.tvsrLeft === id, leftIds[0]), "▲ remonte dans la colonne de gauche");
+  await page.keyboard.press("ArrowUp");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.id === "tv-qclear"), "▲ depuis la première ligne va sur la pastille de recherche");
+  await page.keyboard.press("ArrowDown");
+  check(await page.evaluate((id) => document.activeElement && document.activeElement.dataset.tvsrLeft === id, leftIds[0]), "▼ depuis l'en-tête revient sur la première ligne");
+  await page.keyboard.press("ArrowRight");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrRight === "0"), "▶ passe à la colonne de droite, ligne au même rang");
+  await page.keyboard.press("ArrowDown");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrRight === "1"), "▼ descend dans la colonne de droite");
+  await page.keyboard.press("ArrowLeft");
+  check(await page.evaluate((id) => document.activeElement && document.activeElement.dataset.tvsrLeft === id, leftIds[1]), "◀ repasse à gauche vers la ligne la plus proche");
+  await page.keyboard.press("ArrowLeft");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrRight === "1"), "◀ depuis la première ligne gauche passe à droite au même rang");
+  check((await page.locator("#tv-letter").count()) === 0, "le saut de lettre ◀ ▶ ne s'applique pas pendant une recherche");
+  // dernière ligne visible en défilant, page sans défilement aux 3 tailles avec/sans bandeau
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowDown");
+  const lastVis = await page.evaluate(() => { const c = document.querySelector('#tv-search-view [data-tvsr-col="right"]'), a = document.activeElement, cr = c.getBoundingClientRect(), ar = a.getBoundingClientRect(); return { key: a.dataset.tvsrRight, inList: ar.top >= cr.top - 1 && ar.bottom <= cr.bottom + 1 }; });
+  check(lastVis.key === "2" && lastVis.inList, "la ligne focus reste visible dans sa colonne : " + JSON.stringify(lastVis));
+  for (const [w, h] of [[960, 540], [1812, 895], [1920, 1080]]) {
+    for (const pv of [false, true]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(120);
+      await page.evaluate((on) => { document.querySelector("#preview-bar").hidden = !on; window.dispatchEvent(new Event("resize")); }, pv);
+      await page.waitForTimeout(140);
+      const m = await page.evaluate(() => { const v = document.querySelector("#tv-search-view"), r = v.getBoundingClientRect(); return { doc: document.documentElement.scrollHeight, ih: innerHeight, top: r.top, bottom: r.bottom, vis: !v.hidden }; });
+      check(m.vis && m.doc <= m.ih + 1 && m.top >= 0 && m.bottom <= m.ih + 1, "recherche télé sans défilement de page à " + w + "×" + h + (pv ? " avec bandeau" : "") + " : " + JSON.stringify(m));
+    }
+  }
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; window.dispatchEvent(new Event("resize")); });
+  await page.waitForTimeout(120);
+  await clearTv("escape");
+  // 4) erreur puis « Réessayer »
+  await searchTv("error");
+  await until(async () => /La recherche en ligne ne répond pas\./.test(await page.locator("#tv-search-view .tvsr-list").last().innerText()), 4000, "erreur recherche en ligne");
+  await page.waitForTimeout(800 > 0 ? 80 : 0);
+  vi = await viewInfo();
+  check(/La recherche en ligne ne répond pas\./.test(vi.rightText) && /Réessayer/.test(vi.rightText) && vi.rightRows.length === 0, "message d'erreur et ligne « Réessayer » attendus : " + JSON.stringify(vi.rightText));
+  const retryFocus = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrRetry !== undefined);
+  if (retryFocus) { await page.keyboard.press("Enter"); } else { await page.focus("#tv-search-view [data-tvsr-retry]"); await page.keyboard.press("Enter"); }
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-right]").count()) === 1, 4000, "résultat après Réessayer");
+  await page.waitForTimeout(80);
+  vi = await viewInfo();
+  check(vi.rightRows.length === 1 && vi.rightRows[0].t === "Error Song" && vi.focus === "right:0" && errorTries === 2, "Réessayer relance la recherche et affiche le résultat : " + JSON.stringify([vi.rightRows, vi.focus, errorTries]));
+  await ctx.close();
+});
 test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et recherche", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
   await ctx.addInitScript(() => { window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } }; });
@@ -7090,12 +7255,13 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   await page.click('#kb-use');
   await until(async () => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
   check((await page.inputValue("#q")) === "z", "le champ reçoit le texte cherché");
-  await until(async () => (await page.locator("#list > li").count()) === 1 && /Zombie/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par la recherche télé");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le focus revient sur « Chercher »");
-  const qline = await page.evaluate(() => { const b = document.querySelector("#tv-qclear"); return { vis: !b.hidden && b.offsetParent !== null, txt: b.innerText.replace(/\s+/g, " ").trim() }; });
-  check(qline.vis && /Recherche : z/.test(qline.txt) && /Effacer/.test(qline.txt), "ligne « Recherche : … ✕ Effacer » attendue sur la télé : " + JSON.stringify(qline));
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) === 1 && /Zombie/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 3000, "colonne gauche filtrée par la recherche télé");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrLeft === "s4"), "le focus est sur la chanson trouvée à gauche");
+  const qline = await page.evaluate(() => { const b = document.querySelector("#tv-qclear"); return { vis: !b.hidden && b.offsetParent !== null, txt: b.innerText.replace(/\s+/g, " ").trim(), inHead: document.querySelector(".tvhead-btns").contains(b) }; });
+  check(qline.vis && qline.inHead && /z/.test(qline.txt) && /Effacer/.test(qline.txt) && !/Recherche :/.test(qline.txt), "pastille « ✕ Effacer » dans l'en-tête attendue sur la télé : " + JSON.stringify(qline));
   await page.click("#tv-qclear");
-  await until(async () => (await page.locator("#list > li").count()) === 6 && (await page.inputValue("#q")) === "", 3000, "la ligne efface la recherche");
+  await until(async () => (await page.locator("#list > li").count()) === 6 && (await page.inputValue("#q")) === "", 3000, "la pastille efface la recherche");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le focus revient sur « Chercher »");
   // une idée ajoutée : « Modifier » ouvre la fiche liste + choix de la télé, pas de feuille à champ texte
   await until(async () => (await page.locator("#sg-list > li").count()) === 6, 6000, "idées affichées sur la télé");
   await page.click("#sg-list > li:first-child [data-sadd]");
@@ -9785,6 +9951,7 @@ const SHARD_GROUPES = {
     "Vidéos karaoké (#87) : lien d'une chanson non choisi vérifié (clip ignoré, karaoké joué), linkMine respecté, résultat gardé",
     "Jeu : gBtTimer annulé quand on désigne le gagnant ou qu'on quitte la soirée (plus de message « Extrait terminé »)",
     "Jeu : chanson abandonnée avant la vidéo (Autre chanson, Pas de version karaoké) — défi et vol sans effet",
+    "Télé : recherche en deux colonnes",
     "Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et recherche",
     "Lecteur : téléphone plein écran, cadre d'ampoules sur tout l'écran et vidéo 16:9 centrée (844×390, 915×412, 932×430, 780×360)",
     "Vidéos karaoké (#87) : anciennes entrées de karaoke-yt2 refiltrées (pick Topic remplacé, choix à la main gardé, liste vide = recherche)",

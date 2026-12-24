@@ -60,7 +60,7 @@ const FORMATS = [
   { key: "pc1440", kind: "pc", viewport: { width: 1440, height: 900 }, touch: false, tv: false, minTarget: 40, minGap: 8 },
   { key: "pc1920", kind: "pc", viewport: { width: 1920, height: 1080 }, touch: false, tv: false, minTarget: 40, minGap: 8 },
   { key: "tv", kind: "tv", viewport: { width: 960, height: 540 }, touch: false, tv: true, minTarget: 48, minGap: 24 },
-  { key: "tvreel", kind: "tv", viewport: { width: 1812, height: 895 }, touch: false, tv: true, minTarget: 48, minGap: 24, only: /^(Tirage · accueil|Tirage · résultat|Lecteur|Profil · (Mon profil|Amis|Importer|À propos)|Modifier le profil|Qui chante|Playlists|Filtres du tirage)/i },
+  { key: "tvreel", kind: "tv", viewport: { width: 1812, height: 895 }, touch: false, tv: true, minTarget: 48, minGap: 24, only: /^(Tirage · accueil|Tirage · résultat|Lecteur|Profil · (Mon profil|Amis|Importer|À propos)|Modifier le profil|Qui chante|Playlists|Filtres du tirage|Mes chansons · recherche)/i },
 ];
 
 // ---------- données de test ----------
@@ -162,7 +162,15 @@ async function makePage(browser, base, fmt) {
   await ctx.route("https://api.reccobeats.com/**", (r) => r.fulfill({ contentType: "application/json", body: '{"content":[]}' }));
   await ctx.route("https://*.wikipedia.org/**", (r) => r.fulfill({ contentType: "application/json", body: '{"query":{"search":[]}}' }));
   await ctx.route("https://api.deezer.com/**", (r) => { const u = new URL(r.request().url()), cb = u.searchParams.get("callback"); r.fulfill({ contentType: "text/javascript", body: cb + "(" + JSON.stringify({ data: [], total: 0 }) + ")" }); });
-  await ctx.route("https://itunes.apple.com/**", (r) => { const u = new URL(r.request().url()); r.fulfill({ contentType: "text/javascript", body: u.searchParams.get("callback") + "(" + JSON.stringify({ resultCount: 0, results: [] }) + ")" }); });
+  await ctx.route("https://itunes.apple.com/**", (r) => {
+    const u = new URL(r.request().url()), cb = u.searchParams.get("callback");
+    const term = (u.searchParams.get("term") || "").trim().toLowerCase();
+    const results = term === "a" ? [
+      { trackName: "Alpha", artistName: "Artiste A", releaseDate: "2001-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "" },
+      { trackName: "Beta", artistName: "Artiste B", releaseDate: "2002-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "" },
+    ] : [];
+    r.fulfill({ contentType: "text/javascript", body: cb + "(" + JSON.stringify({ resultCount: results.length, results }) + ")" });
+  });
   await ctx.route("https://i.ytimg.com/**", (r) => r.fulfill({ status: 404, body: "" }));
   await ctx.route("https://www.youtube-nocookie.com/**", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: FAKE_YT }));
   await ctx.route("https://www.gstatic.com/firebasejs/**", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
@@ -305,6 +313,14 @@ const SCREENS = [
     name: "Mes chansons · fiche", fn: async (page) => {
       await reset(page); await tab(page, "catalogue"); await page.waitForSelector("#list li");
       await page.click('#list button[data-id]'); await wait(page, 320); await hideToast(page);
+    },
+  },
+  {
+    name: "Mes chansons · recherche télé", skip: (fmt) => !fmt.tv, fn: async (page) => {
+      await reset(page); await tab(page, "catalogue"); await page.waitForSelector("#list li");
+      await page.evaluate(() => { const q = document.querySelector("#q"); q.value = "a"; q.dispatchEvent(new Event("input", { bubbles: true })); });
+      await page.waitForSelector("#tv-search-view [data-tvsr-right]", { timeout: 5000 }).catch(() => {});
+      await wait(page, 300); await hideToast(page);
     },
   },
   { name: "Profil · accueil", fn: async (page) => { await reset(page); await tab(page, "reglages"); await wait(page, 200); await hideToast(page); } },
@@ -713,7 +729,7 @@ function auditInPage(opts) {
       // télé : dans les écrans « liste à gauche, choix à droite » (Réglages du tirage, fiche), les lignes sont
       // à 8 px avec un focus intérieur sans agrandissement (DESIGN.md, Composants : « 8 px entre lignes ») ;
       // ailleurs 24 px entre deux éléments sélectionnables (halo du focus agrandi).
-      const rowPair = tv && a.matches(".lrow,.crow") && b.matches(".lrow,.crow");
+      const rowPair = tv && a.matches(".lrow,.crow,.tvsr-row") && b.matches(".lrow,.crow,.tvsr-row");
       // #111 : grilles d'avatars et de couleurs de « Modifier le profil » télé : cases de 64 px espacées de 16 px (maquette)
       const gridPair = tv && a.matches(".tvp-avcell,.tvp-colcell") && b.matches(".tvp-avcell,.tvp-colcell");
       // #111 lot 2 : contrôles de la page unique « Réglages du tirage » (avatars, pilules, tuiles, bouton Filtres) : écarts 12 / 16 px (maquette)
