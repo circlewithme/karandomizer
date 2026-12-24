@@ -2484,3 +2484,17 @@ html.tv #tvprof.tvprof-page .tvp-name{font-size:28px}
 html.tv #tvprof.tvprof-page .tvp-stat b{font-size:26px;line-height:1}
 html.tv #tvprof.tvprof-page .tvp-stat span,html.tv #tvprof.tvprof-page .tvp-sub{font-size:14px;line-height:1.2}
 html.tv #tvprof.tvprof-page .tvp-song{font-size:16px;line-height:1.15}
+
+/* ======================================================================
+   #113b : retouches télé (roue, profil, import)
+   ====================================================================== */
+/* fond uni sur la télé (la bande sombre du bas venait du fond html.app #1a0616 sous le corps) */
+html.tv{background:var(--bg)}
+html.tv body{background:var(--bg);min-height:var(--tv-vh,100dvh)}
+/* roue télé : écarts resserrés puis la roue prend la place restante */
+.tv .screen.anim .slogan{line-height:1.1}
+.tv .screen.anim .anim-hint{line-height:1.2}
+.tv .anim-phase,.tv .phase-content{gap:var(--space-2)}
+.tv .screen.anim .wheelbox{width:min(100%,calc(var(--tv-vh,100dvh) * 0.62))}
+/* Profil télé : titre aligné sur « Mes chansons » */
+html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-pagehead{padding:var(--layout-tv-safe-y) var(--layout-tv-safe) 0;margin-bottom:var(--space-5)}

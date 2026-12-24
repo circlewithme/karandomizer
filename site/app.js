@@ -4774,7 +4774,7 @@ function tvYtPreview(){
     const p=ytSaved.find(x=>String(x.id)===k.slice(3));
     if(p)return '<div class="tvyt-prev">'+ytCoverHTML({name:p.name},true)+'<b class="tvyt-bname">'+esc(p.name)+'</b><span class="tvyt-bmeta">Playlist importée'+(p.at?' · '+esc(frDate(p.at)):'')+'</span><p class="tvp-hint">Appuie sur OK pour mettre à jour cette playlist.</p></div>';
   }
-  if(k==='login'||((!Array.isArray(ytPls)||!ytPls.length)&&!k))return '<div class="tvyt-prev tvyt-hintbox">'+ic('sign-in')+'<p class="tvp-hint">Connecte-toi avec ton compte Google pour voir tes playlists YouTube.</p></div>';
+  if(k==='login'||((!Array.isArray(ytPls)||!ytPls.length)&&!k))return '';
   return '<div class="tvyt-prev"><p class="tvp-hint">Choisis une playlist dans la liste.</p></div>';
 }
 function tvYtPick(key){
