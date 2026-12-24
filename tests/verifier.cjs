@@ -8577,6 +8577,53 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await C.ctx.close();
 });
 
+/* ---------- #113 : télé, roue et défilé sans barre de défilement ---------- */
+test("Télé : roue et défilé sans barre de défilement", async ({ base }) => {
+  const seed = { s1: { ...SEED.s1, mood: "festif" }, s2: { ...SEED.s2, mood: "festif" }, s3: { ...SEED.s3, mood: "festif" } };
+  for (const [w, h] of [[1812, 895], [960, 540], [1920, 1080]]) {
+    for (const pv of [false, true]) {
+      const { ctx, page } = await newPhone(base + "?tv=1", seed, null, { viewport: { width: w, height: h }, reducedMotion: "no-preference" });
+      await page.evaluate(() => {
+        localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString() }));
+      });
+      await page.reload();
+      await page.waitForSelector("#spot");
+      if (pv) await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; window.dispatchEvent(new Event("resize")); });
+      const lire = () => page.evaluate(() => {
+        const d = document.documentElement, sc = document.querySelector("#screen");
+        const wheel = sc && sc.querySelector(".wheel");
+        return {
+          docSh: d.scrollHeight, docCh: d.clientHeight, scSh: sc ? sc.scrollHeight : 0, scCh: sc ? sc.clientHeight : 0,
+          label: sc && sc.querySelector(".slogan") ? sc.querySelector(".slogan").innerText : "",
+          wheel: wheel ? (wheel.getAttribute("aria-label") || "") : "", drum: !!(sc && sc.querySelector(".drum")),
+        };
+      });
+      const lbl = w + "×" + h + (pv ? " avec bandeau" : "");
+      await page.click("#spot");
+      const vu = { people: false, mood: false, drum: false };
+      const mauvais = [];
+      const fin = Date.now() + 25000;
+      let saute = false;
+      for (;;) {
+        const m = await lire();
+        const bad = m.docSh > m.docCh + 1 || m.scSh > m.scCh + 1;
+        if (/Qui chante/.test(m.wheel) || /Qui chante/.test(m.label)) { vu.people = true; if (bad) mauvais.push({ phase: "people", ...m }); }
+        if (/ambiance/.test(m.wheel) || /ambiance/.test(m.label)) { vu.mood = true; if (bad) mauvais.push({ phase: "mood", ...m }); }
+        if (m.drum) {
+          vu.drum = true; if (bad) mauvais.push({ phase: "drum", ...m });
+          if (!saute) { saute = true; await page.click("#screen").catch(() => {}); }
+        }
+        if (await page.locator("#screen.result").count()) break;
+        if (Date.now() > fin) break;
+        await page.waitForTimeout(100);
+      }
+      check(vu.people && vu.mood && vu.drum, "les trois phases de l'animation attendues (" + lbl + ") : " + JSON.stringify(vu));
+      check(mauvais.length === 0, "aucune barre de défilement pendant l'animation télé (" + lbl + ") : " + JSON.stringify(mauvais.slice(0, 3)));
+      await ctx.close();
+    }
+  }
+});
+
 /* ---------- #91 Bande son : boutons Musique / Sons de l'accueil, réglages, bruitages, musique, télé ---------- */
 test("Son : boutons de l'accueil", async ({ base }) => {
   const overlap = (a, b) => !!(a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5);
@@ -9700,6 +9747,7 @@ const SHARD_GROUPES = {
     "Favori depuis la liste du catalogue",
     "Appli Android : mode TV, pas de bouton Google, bouton retour",
     "Ordinateur (1280×800) : accueil et résultat tiennent à l'écran",
+    "Télé : roue et défilé sans barre de défilement",
   ],
 };
 const SHARD_DEFAUT = 2;

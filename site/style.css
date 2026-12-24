@@ -698,7 +698,7 @@ html.pc2:not(.tv) .wwin-person{--win-size:calc(var(--space-8) + var(--space-2))}
 .drum .singer p{margin:0}
 .tv .screen.anim{min-height:calc(var(--tv-vh,100dvh) - 150px);padding:0;overflow:clip;overflow-clip-margin:12px}
 .tv .anim-phase,.tv .phase-content{gap:var(--space-3)}
-.tv .screen.anim .wheelbox{width:min(100%,var(--tv-disque))}
+.tv .screen.anim .wheelbox{width:min(100%,calc(var(--tv-vh,100dvh) * 0.58))}
 .tv .screen.anim .anim-hint{position:static}
 .tv .screen .drum h2{font-size:34px}
 .tv .screen .singer .av{width:40px;height:40px}.tv .screen .singer p{font-size:17px}
@@ -815,6 +815,9 @@ html.pc2:not(.tv) .wwin-person{--win-size:calc(var(--space-8) + var(--space-2))}
 /* écran du tirage : accueil et phases de l'animation */
 .screen.idle{animation:phaseIn .22s ease-out both}
 .anim-phase,.phase-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);width:100%;animation:phaseIn .22s ease-out both}
+@keyframes tvPhaseIn{from{opacity:0}to{opacity:1}}
+/* télé (#113) : pas de translation d'entrée qui dépasserait de #screen pendant la roue et le défilé */
+html.tv .screen.anim .anim-phase,html.tv .screen.anim .phase-content{animation:tvPhaseIn .22s ease-out both}
 
 
 /* ===== Téléphone : l'accueil du Tirage tient dans 100dvh (bandeau, en-tête et onglets compris) ===== */
