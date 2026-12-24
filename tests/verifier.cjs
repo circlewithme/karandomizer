@@ -4088,7 +4088,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
   await page.click("#spot");
   await page.waitForSelector("#screen .anim-hint");
-  const wheel = page.locator("#screen .wheelbox .wheel");
+  const wheel = page.locator("#screen .wheelbox");
   check((await wheel.locator(".disco-bar").count()) > 0 && (await wheel.locator('.disco-pointer').count()) === 1, "couronne Disco et pointeur fixe attendus pendant l'animation");
   check((await wheel.locator(".disco-label").count()) === 0, "les quartiers des ambiances doivent être sans texte");
   const roueLabels = await page.locator("#screen .sr").innerText();
@@ -4179,8 +4179,7 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
   const aligned = await board.locator(".disco-face.is-winner").evaluate((face) => {
     const m = face.getCTM();
-    const svg = face.ownerSVGElement;
-    const pointer = svg.querySelector(".disco-pointer").getBoundingClientRect();
+    const pointer = face.closest(".wheelbox").querySelector(".disco-pointer").getBoundingClientRect();
     const f = face.getBoundingClientRect();
     const center = (r) => (r.left + r.right) / 2;
     return Math.abs(m.b) < .001 && Math.abs(center(f) - center(pointer)) < 2 && f.top > pointer.top;

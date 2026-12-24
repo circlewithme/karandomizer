@@ -213,11 +213,15 @@ function wheelSVG(sec,title){
   }).join('');
   // Traînées de vitesse (#108) : 26 traits radiaux blancs fins, du rayon 45 % au rayon 98 % du disque des quartiers (r=187), dans le groupe qui tourne.
   const streaks=Array.from({length:26},(_,k)=>'<line x1="256" y1="171.85" x2="256" y2="72.74" transform="rotate('+(360/26*k).toFixed(2)+' 256 256)"/>').join('');
-  return disco.svg('disco-plate wheel',title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"',
-    disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
+  // Deux calques superposés (#108) : en dessous ce qui tourne (dans svg.disco-spin-layer, pour pouvoir flouter la balise <svg> sans pixeliser),
+  // au-dessus ce qui reste fixe (couronne, notes, moyeu, pointeur). Le titre accessible reste sur le calque qui tourne (classe .wheel).
+  const attrs=title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"';
+  return disco.svg('disco-plate wheel disco-spin-layer',attrs,
+      disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
     <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
     <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-dasharray="2 5"/>
-    <path class="disco-trim" visibility="hidden"/>${faces}<g class="disco-speed" opacity="0" pointer-events="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round">${streaks}</g></g>`+disco.wheelFront);
+    <path class="disco-trim" visibility="hidden"/>${faces}<g class="disco-speed" opacity="0" pointer-events="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round">${streaks}</g></g>`)
+    +`<svg class="disco-plate disco-fixed-layer" viewBox="0 0 512 512" aria-hidden="true">${disco.wheelFront}</svg>`;
 }
 // Compresse un libellé (jamais ne l'étire) seulement si sa largeur réelle dépasse la place du quartier.
 function fitWheelLabels(root){
@@ -324,15 +328,16 @@ function spinOn(sc,sec,i,title){
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
-    const w=sc.querySelector('.disco-record'),box=sc.querySelector('.wheelbox'),speedEl=w&&w.querySelector('.disco-speed');
+    const w=sc.querySelector('.disco-record'),spinLayer=sc.querySelector('.disco-spin-layer'),box=sc.querySelector('.wheelbox'),speedEl=w&&w.querySelector('.disco-speed');
     const faces=[...w.querySelectorAll('.disco-face')];
     let done=false,raf=null,anim=null,fAnims=[],safety=null;
     const finish=skipped=>{
       if(done)return;done=true;if(raf)cancelAnimationFrame(raf);clearTimeout(safety);
       if(anim){try{anim.cancel()}catch(e){}}
       fAnims.forEach(a=>{try{a.cancel()}catch(e){}});
-      // roue nette à l'arrêt : plus de traînées
+      // roue nette à l'arrêt : plus de traînées ni de flou (sur le calque <svg>, filtré à la résolution de l'écran)
       if(speedEl)speedEl.style.opacity='';
+      if(spinLayer)spinLayer.style.filter='';
       w.style.transition='none';w.style.transform='rotate('+(target%360)+'deg)';
       faces.forEach((face,j)=>{face.style.transition='none';face.style.transform='';face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')')});
       faces[i].classList.add('is-winner');
@@ -354,12 +359,13 @@ function spinOn(sc,sec,i,title){
     safety=setTimeout(()=>finish(false),12000);
     const watch=()=>{
       if(done)return;if(skipAnim)return finish(true);
-      // Effet de vitesse léger : traînées seules, proportionnelles à la vitesse (pas de flou : sur le groupe SVG qui tourne, Chrome le transformait en image basse résolution → roue pixelisée)
+      // Effet de vitesse léger : traînées seules, proportionnelles à la vitesse ; flou léger sur la balise <svg> du calque tournant (élément HTML, donc calculé à la bonne résolution ; jamais sur un groupe SVG ni sur la télé)
       if(anim&&speedEl){
         const seg=Math.max(0,Math.min(SPIN_T,(anim.currentTime||0)/1000));
         const sp=Math.abs(spinVel(SPIN_PH,seg))*target/tot/360;
         const r=Math.min(1,sp/3.2);
         speedEl.style.opacity=(.45*r*r).toFixed(3);
+        if(spinLayer)spinLayer.style.filter=tvUi()?'':'blur('+(1.2*r*r).toFixed(2)+'px)';
       }
       raf=requestAnimationFrame(watch);
     };watch();

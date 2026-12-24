@@ -466,6 +466,7 @@ html.tv body{--tf1:var(--text-size-tv-1);--tf2:var(--text-size-tv-2);--tf3:var(-
 .screen.idle.home{justify-content:center;padding:var(--space-4) 0;min-height:0}
 .disco-home{position:relative;width:min(100%,344px,calc(100dvh - 260px));aspect-ratio:1;flex:none;container-type:inline-size}
 .disco-plate{display:block;width:100%;height:100%;pointer-events:none}
+.disco-fixed-layer{position:absolute;inset:0}
 #spot.roulette{position:absolute;inset:26.75%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:0 0 var(--space-1);border:2px solid #fff0a6;border-bottom-color:#efb32b;border-radius:var(--radius-full);background:radial-gradient(ellipse at 42% 10%,#fff0a0,var(--accent) 60%,#f8be24);color:var(--text-on-accent);font:400 6.1cqw/1.01 var(--font-heading);white-space:nowrap;text-align:center;cursor:pointer;touch-action:manipulation;box-shadow:0 8px #99601a,0 12px #401329,0 12px 28px #160615b8,inset 0 0 0 5px #ffe578}
 #spot .disco-mic{display:block;width:24%;aspect-ratio:1;flex:none}
 #spot:enabled:active{translate:0 4px;box-shadow:0 4px #99601a,0 8px #401329,inset 0 0 0 5px #ffe578}
