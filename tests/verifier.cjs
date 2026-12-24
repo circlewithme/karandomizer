@@ -1969,18 +1969,21 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
 
 test("Télé : Importer une playlist YouTube — connexion, liste, import, mise à jour, carte", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytToken: "jeton-test" }, { viewport: { width: 960, height: 540 } });
-  let nouvelle = false, slow = true;
+  let nouvelle = false, slow = true, slowImport = true, many = false, empty = false;
   await ctx.route("https://www.googleapis.com/youtube/v3/**", async (route) => {
     const u = new URL(route.request().url());
     const v = (id, title, ch) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: id } } });
     let d = { items: [] };
     if (u.pathname.endsWith("/channels")) {
       if (slow) await new Promise((r) => setTimeout(r, 450));
-      d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+      d = { items: empty ? [] : [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
     } else if (u.pathname.endsWith("/playlists")) {
-      d = { items: [{ id: "PLsoiree", snippet: { title: "Soirée karaoké", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: 5 } }] };
+      d = many ? { items: Array.from({ length: 12 }, (_, i) => ({ id: "PLm" + i, snippet: { title: "Playlist " + String(i + 1).padStart(2, "0"), thumbnails: {} }, contentDetails: { itemCount: 10 + i } })) }
+        : empty ? { items: [] }
+        : { items: [{ id: "PLsoiree", snippet: { title: "Soirée karaoké", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: 5 } }] };
     } else if (u.pathname.endsWith("/playlistItems")) {
       const id = u.searchParams.get("playlistId");
+      if (slowImport) await new Promise((r) => setTimeout(r, 260));
       if (id === "PLsoiree") d = u.searchParams.get("pageToken") ? { items: [v("cccccccccc3", "Zombie", "The Cranberries - Topic"), v("ddddddddddd", "Deleted video", undefined)].concat(nouvelle ? [v("fffffffffff", "Céline Dion - Pour que tu m'aimes encore (Clip officiel)", "Céline Dion")] : []) }
         : { items: [v("aaaaaaaaaa1", "Someone Like You - Adele | Karaoke Version", "Sing King"), v("bbbbbbbbbb2", "Toto - Africa (Official HD Video)", "TotoVEVO"), v("eeeeeeeeee5", "Bohemian Rhapsody (Official Video Remastered)", "Queen Official")], nextPageToken: "p2" };
     }
@@ -1993,6 +1996,7 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   await page.waitForSelector("#tvprof:not([hidden])");
   const rowTxt = await page.locator('#tvprof [data-tvprofrow="donnees"]').innerText();
   check(/Importer/.test(rowTxt) && !/sauvegarder/.test(rowTxt), "ligne « Importer » attendue : " + rowTxt);
+  check(await page.locator('#tvprof [data-tvprofrow="donnees"] .lcaret').count() === 1, "flèche sur Importer quand l'import est disponible");
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer");
   const card = async () => page.locator("#tvprof .tvs-right").innerText();
@@ -2020,17 +2024,22 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   await page.keyboard.press("ArrowDown");
   let li = await leftInfo();
   check(li.focus === "pl:0" && /Vidéos que j'aime/.test(li.txt) && li.txt.indexOf("Vidéos que j'aime") < li.txt.indexOf("Soirée karaoké") && /Soirée karaoké[\s\S]*5 vidéos/.test(li.txt), "liste des playlists (Vidéos que j'aime d'abord, Soirée karaoké 5 vidéos) et focus pl:0 : " + JSON.stringify(li));
-  check(/Vidéos que j'aime/.test(li.right) && /Playlist/.test(li.right) && /Touche une playlist/.test(li.msg), "aperçu à droite de la playlist focus et message : " + JSON.stringify(li));
+  check(/Vidéos que j'aime/.test(li.right) && /Playlist/.test(li.right) && /Choisis une playlist et appuie sur OK pour ajouter ses chansons\./.test(li.msg), "aperçu à droite de la playlist focus et message : " + JSON.stringify(li));
   await page.keyboard.press("ArrowDown");
   li = await leftInfo();
   check(li.focus === "pl:1" && /Soirée karaoké/.test(li.right) && /5 vidéos/.test(li.right), "aperçu de Soirée karaoké (5 vidéos) au focus pl:1 : " + JSON.stringify(li));
   await page.keyboard.press("Enter");
+  await page.waitForTimeout(30);
+  await page.keyboard.press("Enter");
+  const busyMsg = await page.locator("#tvprof .tvyt-msg").innerText();
+  check(/Un import est déjà en cours…/.test(busyMsg), "message d'import déjà en cours attendu : " + busyMsg);
+  slowImport = false;
   await until(async () => /Playlist « Soirée karaoké » : 3 chansons ajoutées/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "message de fin d'import");
   li = await leftInfo();
   check(/3 chansons ajoutées/.test(li.msg) && /1 déjà là/.test(li.msg) && /1 vidéo ignorée/.test(li.msg) && /Les pochettes et les années arrivent petit à petit/.test(li.msg), "message d'import télé attendu : " + li.msg);
   const fitR = await page.evaluate(() => { const r = document.querySelector("#tvprof .tvs-right"), c = r.querySelector(".tvyt-credit").getBoundingClientRect(), rr = r.getBoundingClientRect(); return { sh: r.scrollHeight, ch: r.clientHeight, cb: c.bottom, rb: rr.bottom }; });
   check(fitR.sh <= fitR.ch + 1 && fitR.cb <= fitR.rb + 1, "aperçu, message et mention tiennent à droite à 960×540 : " + JSON.stringify(fitR));
-  check(/Importée/.test(li.txt) && li.keys.includes("up:0") && li.keys.includes("up:1") && li.keys.includes("up:all") && li.focus === "pl:1", "playlist marquée Importée, mises à jour et focus conservé : " + JSON.stringify(li));
+  check(/Importée/.test(li.txt) && li.keys.includes("up:PLsoiree") && li.keys.includes("up:PLold") && li.keys.includes("up:all") && li.focus === "pl:1", "playlist marquée Importée, mises à jour et focus conservé : " + JSON.stringify(li));
   let list = Object.values(await songsOf(page));
   const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
   check(find("Someone Like You", "Adele") && find("Someone Like You", "Adele").link === "https://www.youtube.com/watch?v=aaaaaaaaaa1", "vidéo karaoké mal lue (Someone Like You — Adele)");
@@ -2040,7 +2049,7 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   // mise à jour d'une playlist importée : seule la nouvelle chanson est ajoutée
   await page.keyboard.press("ArrowDown");
   li = await leftInfo();
-  check(li.focus === "up:0" && /Ancienne playlist/.test(li.right) === false && /Soirée karaoké/.test(li.right), "focus sur « Mettre à jour » de Soirée karaoké : " + JSON.stringify(li.focus));
+  check(li.focus === "up:PLsoiree" && /Ancienne playlist/.test(li.right) === false && /Soirée karaoké/.test(li.right), "focus sur « Mettre à jour » de Soirée karaoké : " + JSON.stringify(li.focus));
   nouvelle = true;
   await page.keyboard.press("Enter");
   await until(async () => /1 chanson ajoutée/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "mise à jour de la playlist");
@@ -2048,7 +2057,16 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   check(/« Soirée karaoké » : 1 chanson ajoutée/.test(li.msg) && /Les pochettes et les années arrivent/.test(li.msg), "message de mise à jour attendu : " + li.msg);
   list = Object.values(await songsOf(page));
   check(list.length === 10 && list.some((x) => x.title === "Pour que tu m'aimes encore" && x.artist === "Céline Dion"), "nouvelle chanson de la playlist absente");
-  check(li.focus === "up:0", "le rendu asynchrone de mise à jour garde le focus : " + li.focus);
+  check(li.focus === "up:PLsoiree", "le rendu asynchrone de mise à jour garde le focus : " + li.focus);
+  // mise à jour de la 2e playlist importée : elle passe en tête mais le focus reste sur elle (repérée par son id)
+  await page.keyboard.press("ArrowDown");
+  li = await leftInfo();
+  check(li.focus === "up:PLold" && /Ancienne playlist/.test(li.right), "focus sur « Mettre à jour » d'Ancienne playlist : " + JSON.stringify(li.focus));
+  await page.keyboard.press("Enter");
+  await until(async () => /« Ancienne playlist » : aucune chanson lisible/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "mise à jour d'Ancienne playlist");
+  li = await leftInfo();
+  const upOrder = li.keys.filter((k) => k.startsWith("up:") && k !== "up:all");
+  check(upOrder[0] === "up:PLold" && upOrder[1] === "up:PLsoiree" && li.focus === "up:PLold" && /Ancienne playlist/.test(li.right) && /Playlist importée/.test(li.right), "focus resté sur Ancienne playlist malgré son déplacement en tête : " + JSON.stringify({ upOrder, focus: li.focus, right: li.right }));
   // tout mettre à jour (2 playlists importées)
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
@@ -2056,7 +2074,7 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   check(li.focus === "up:all", "focus sur « Tout mettre à jour » : " + li.focus);
   nouvelle = false;
   await page.keyboard.press("Enter");
-  await until(async () => /Ancienne playlist/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "tout mettre à jour");
+  await until(async () => /« Soirée karaoké » : aucune nouvelle chanson/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "tout mettre à jour");
   li = await leftInfo();
   check(/Soirée karaoké/.test(li.msg) && /Ancienne playlist/.test(li.msg) && li.focus === "up:all", "message de « Tout mettre à jour » et focus : " + JSON.stringify(li));
   // Retour : liste du profil, focus sur Importer, carte avec playlists importées
@@ -2073,6 +2091,46 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   await page.waitForSelector("#tvprof [data-tvprofrow]");
   await page.keyboard.press("ArrowDown");
   await until(async () => /Liste 1/.test(await card()) && /Liste 4/.test(await card()) && /\+ 2 autres/.test(await card()) && !/Liste 5/.test(await card()), 2000, "carte avec 4 playlists max et « + 2 autres » : " + await card());
+  // liste de 12 playlists (+ Vidéos que j'aime) : le défilement suit le focus jusqu'en bas
+  many = true;
+  await page.evaluate(() => localStorage.setItem("karaoke-ytpl", "[]"));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvprof.tvyt .tvs-body");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector('#tvprof [data-tvytkey="pl:12"]', { timeout: 6000 });
+  const visInfo = () => page.evaluate(() => {
+    const a = document.activeElement, l = a && a.closest(".tvyt-list"); if (!l) return { key: a && a.dataset.tvytkey, visible: false };
+    const r = a.getBoundingClientRect(), lr = l.getBoundingClientRect();
+    return { key: a.dataset.tvytkey, visible: r.top >= lr.top - 1 && r.bottom <= lr.bottom + 1, scrollTop: l.scrollTop };
+  });
+  let vis = await visInfo();
+  check(vis.key === "pl:0" && vis.visible, "première playlist visible au départ : " + JSON.stringify(vis));
+  let allVis = true, lastVis = vis;
+  for (let i = 1; i <= 12; i++) {
+    await page.keyboard.press("ArrowDown");
+    await page.waitForTimeout(20);
+    lastVis = await visInfo();
+    if (lastVis.key !== "pl:" + i || !lastVis.visible) allVis = false;
+  }
+  check(allVis && lastVis.key === "pl:12" && lastVis.scrollTop > 0, "la ligne focus reste visible en descendant jusqu'à la dernière playlist (12 playlists) : " + JSON.stringify(lastVis));
+  // aucune playlist sur le compte : le bouton « Se connecter à Google » reste pour réessayer, avec le focus
+  many = false; empty = true;
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvprof.tvyt .tvs-body");
+  await page.keyboard.press("Enter");
+  await until(async () => /Aucune playlist trouvée sur ce compte YouTube/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 4000, "message aucune playlist");
+  const emptyInfo = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.dataset.tvytkey, keys: [...document.querySelectorAll("#tvprof [data-tvytkey]")].map((b) => b.dataset.tvytkey), login: !!document.querySelector('#tvprof [data-tvytkey="login"]'), msg: document.querySelector("#tvprof .tvyt-msg").innerText }));
+  check(emptyInfo.login && emptyInfo.focus === "login" && emptyInfo.keys.includes("login") && /Aucune playlist trouvée sur ce compte YouTube/.test(emptyInfo.msg), "bouton Se connecter à Google gardé et focus dessus quand aucune playlist : " + JSON.stringify(emptyInfo));
   await ctx.close();
   // carte « Pas disponible » quand l'import est impossible (#imp-yt caché)
   const U = await newPhone(base + "?tv=1", SEED, { config: {} }, { viewport: { width: 960, height: 540 } });
@@ -2082,6 +2140,7 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   check(await U.page.evaluate(() => { const b = document.querySelector("#imp-yt"); return !!(b && b.hidden); }), "#imp-yt masqué quand les comptes sont indisponibles");
   const uc = await U.page.locator("#tvprof .tvs-right").innerText();
   check(/Pas disponible sur cet appareil/.test(uc) && !/Appuie sur OK pour choisir une playlist/.test(uc), "carte « Pas disponible sur cet appareil » attendue : " + uc);
+  check(await U.page.locator('#tvprof [data-tvprofrow="donnees"] .lcaret').count() === 0, "pas de flèche sur Importer quand l'import est indisponible");
   const before = Object.keys(await songsOf(U.page)).length;
   await U.page.keyboard.press("Enter");
   await U.page.waitForTimeout(250);

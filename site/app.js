@@ -3932,6 +3932,7 @@ const TVP_IC={profil:'user-circle',compte:'sign-in',amis:'users',donnees:'upload
 const TVP_LAB={profil:'Mon profil',compte:'Se connecter',amis:'Amis',donnees:'Importer',apropos:'À propos',jeu:'Réglages du jeu'};
 const TVP_CARET=['profil','compte','amis','donnees','jeu'];
 function tvProfRows(){const r=[];if(fbUser)r.push('profil','amis');else r.push('compte');r.push('donnees','apropos');if(devOn)r.push('jeu');return r}
+function tvProfCaret(k){return TVP_CARET.includes(k)&&(k!=='donnees'||ytImpAvailable())}
 function tvProfRowVal(k){
   if(k==='profil')return profile?profile.pseudo:profPseudo();
   if(k==='amis'){const n=reqIn.length;return n?n+' demande'+(n>1?'s':''):(friendIds.length?friendIds.length+' ami'+(friendIds.length>1?'s':''):'')}
@@ -4026,18 +4027,20 @@ function tvYtPreview(){
   }
   if(k.indexOf('up:')===0){
     if(k==='up:all')return '<div class="tvyt-prev"><p class="tvp-hint">Appuie sur OK pour mettre à jour toutes les playlists importées.</p></div>';
-    const p=ytSaved[+k.slice(3)];
+    const p=ytSaved.find(x=>String(x.id)===k.slice(3));
     if(p)return '<div class="tvyt-prev">'+ytCoverHTML({name:p.name},true)+'<b class="tvyt-bname">'+esc(p.name)+'</b><span class="tvyt-bmeta">Playlist importée'+(p.at?' · '+esc(frDate(p.at)):'')+'</span><p class="tvp-hint">Appuie sur OK pour mettre à jour cette playlist.</p></div>';
   }
-  if(k==='login'||(!Array.isArray(ytPls)&&!k))return '<div class="tvyt-prev tvyt-hintbox">'+ic('sign-in')+'<p class="tvp-hint">Connecte-toi avec ton compte Google pour voir tes playlists YouTube.</p></div>';
+  if(k==='login'||((!Array.isArray(ytPls)||!ytPls.length)&&!k))return '<div class="tvyt-prev tvyt-hintbox">'+ic('sign-in')+'<p class="tvp-hint">Connecte-toi avec ton compte Google pour voir tes playlists YouTube.</p></div>';
   return '<div class="tvyt-prev"><p class="tvp-hint">Choisis une playlist dans la liste.</p></div>';
 }
 function tvYtPick(key){
   if(!tvProf.open||tvProf.kind!=='yt'||!key)return;
+  if(ytImpBusy){tvProf.ytFocus=key;tvProf.ytMsg='Un import est déjà en cours…';renderTvProf();return}
+  tvProf.ytFocus=key;
   if(key==='login'){openYtPlaylists();return}
   if(key.indexOf('pl:')===0){importYtPlaylist(+key.slice(3));return}
   if(key==='up:all'){ytUpdate('all');return}
-  if(key.indexOf('up:')===0)ytUpdate(key.slice(3));
+  if(key.indexOf('up:')===0){const id=key.slice(3),i=ytSaved.findIndex(x=>String(x.id)===id);if(i>=0)ytUpdate(i)}
 }
 function tvProfFocus(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
@@ -4059,7 +4062,7 @@ function tvProfFocus(force){
   }else if(tvProf.kind==='yt'){
     const k=tvProf.ytFocus||'';
     if(k.indexOf('foot:')===0)b=[...el.querySelectorAll('.tvs-foot button')][+k.slice(5)]||null;
-    else if(k)b=el.querySelector('[data-tvytkey="'+k.replace(/"/g,'\\"')+'"]');
+    else if(k)b=[...el.querySelectorAll('[data-tvytkey]')].find(x=>x.dataset.tvytkey===k)||null;
     if(!b)b=el.querySelector('[data-tvytkey="login"], [data-tvytkey^="pl:"], [data-tvytkey^="up:"]')||el.querySelector('.tvs-foot button');
   }else if(tvProf.kind==='friend')b=el.querySelector('[data-tvfadd]')||el.querySelector('[data-tvfriendback]');
   else if(tvProf.choices&&tvProf.row==='jeu')b=el.querySelector('.tvjrows button, .tvjrows input')||el.querySelector('[data-tvprofrow="jeu"]');
@@ -4093,6 +4096,7 @@ function tvAmRight(){
 function renderTvProf(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
   const activeBefore=document.activeElement,activeInside=!!(activeBefore&&el.contains(activeBefore));
+  const ytListBefore=tvProf.kind==='yt'?el.querySelector('.tvyt-list'):null,ytScrollTop=ytListBefore?ytListBefore.scrollTop:0;
   if(tvProf.kind==='yt'&&activeInside){const k=tvYtKeyOf(activeBefore);if(k)tvProf.ytFocus=k}
   const externalFocus=!!(tvProf.kind==='yt'&&activeBefore&&activeBefore!==document.body&&activeBefore!==document.documentElement&&!activeInside);
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
@@ -4168,13 +4172,13 @@ function renderTvProf(force){
   }else if(tvProf.kind==='yt'){
     title='Importer une playlist YouTube';
     el.className='tvset tvprof tvyt';
-    const hasList=Array.isArray(ytPls);
+    const hasList=Array.isArray(ytPls)&&ytPls.length>0;
     const login=hasList?'':'<button class="crow tvyt-row" type="button" data-tvytkey="login">'+ic('sign-in')+'<span class="crow-lab tvyt-name">Se connecter à Google</span></button>';
     const rows=hasList?ytPls.map((p,i)=>{
       const state=p.done?'Importée':ytPlCountText(p);
       return '<button class="crow tvyt-row'+(p.done?' done':'')+'" type="button" data-tvytkey="pl:'+i+'"'+(p.done?' aria-pressed="true"':'')+'>'+ytCoverHTML(p,false)+'<span class="crow-lab tvyt-name">'+esc(p.name)+'</span><span class="tvyt-n">'+esc(state)+'</span></button>';
     }).join(''):'';
-    const saved=ytSaved.length?'<div class="tvyt-sec">Playlists importées</div>'+ytSaved.map((p,i)=>'<button class="crow tvyt-row" type="button" data-tvytkey="up:'+i+'">'+ic('arrow-clockwise')+'<span class="crow-lab tvyt-name">'+esc(p.name)+'</span><span class="tvyt-n">Mettre à jour</span></button>').join('')+(ytSaved.length>1?'<button class="crow tvyt-row" type="button" data-tvytkey="up:all">'+ic('arrow-clockwise')+'<span class="crow-lab tvyt-name">Tout mettre à jour</span></button>':''):'';
+    const saved=ytSaved.length?'<div class="tvyt-sec">Playlists importées</div>'+ytSaved.map(p=>'<button class="crow tvyt-row" type="button" data-tvytkey="up:'+esc(String(p.id))+'">'+ic('arrow-clockwise')+'<span class="crow-lab tvyt-name">'+esc(p.name)+'</span><span class="tvyt-n">Mettre à jour</span></button>').join('')+(ytSaved.length>1?'<button class="crow tvyt-row" type="button" data-tvytkey="up:all">'+ic('arrow-clockwise')+'<span class="crow-lab tvyt-name">Tout mettre à jour</span></button>':''):'';
     left='<div class="tvs-list tvyt-list">'+login+rows+saved+'</div>';
     right=tvYtPreview()+'<p class="msg tvyt-msg" role="status">'+esc(tvProf.ytMsg||'')+'</p>'
       +'<p class="tvyt-credit">L\'appli lit seulement tes playlists, elle ne change rien sur YouTube.</p>';
@@ -4182,15 +4186,20 @@ function renderTvProf(force){
   }else{
     el.className='tvset tvprof';
     const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row=rows[0];
-    left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(TVP_CARET.includes(k)?'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>':'')+'</span></button>').join('')+'</div>';
+    left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(tvProfCaret(k)?'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>':'')+'</span></button>').join('')+'</div>';
     if(tvProf.row==='jeu'&&tvProf.choices)right='<div class="tvs-colhead">Réglages du jeu</div>'+tvJeuHTML();
     else right=tvProfCard(tvProf.row);
     foot='<span></span>'+(fbUser?'<button class="btn btn-quiet-danger" type="button" data-tvplogout>Se déconnecter</button>':'');
   }
   const body=tvProf.kind==='friend'?'<div class="tvs-body tvfbody"><div class="tvs-left">'+left+'</div></div>':'<div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div>';
   el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+esc(title)+'</h2></header>'+body+(foot?'<div class="tvs-foot">'+foot+'</div>':'');
+  if(tvProf.kind==='yt'){const list=el.querySelector('.tvyt-list');if(list)list.scrollTop=ytScrollTop}
   if(tvProf.kind==='yt'&&externalFocus&&!force)return;
   tvProfFocus(force);
+  if(tvProf.kind==='yt'){
+    const list=el.querySelector('.tvyt-list'),a=document.activeElement;
+    if(list&&a&&list.contains(a))try{a.scrollIntoView({block:'nearest'})}catch(e){}
+  }
 }
 function openTvProf(){
   tvProf.open=true;tvProf.kind='main';tvProf.row=fbUser?'profil':'compte';tvProf.choices=false;tvProf.who='';tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';tvProf.amRes=null;tvProf.amQ='';tvProf.editRow='pseudo';tvProf.editGrid=false;tvProf.gridFocus='';tvProf.ytFocus='';tvProf.ytMsg='';
@@ -5647,7 +5656,7 @@ async function openYtPlaylists(){
         list.push({id:String(p.id),name:String(p.snippet&&p.snippet.title||'Playlist'),n:p.contentDetails?+p.contentDetails.itemCount||0:null,img:/^https:\/\/i\.ytimg\.com\//.test(u)?u:''})}
       page=j.nextPageToken;if(!page)break}
     ytPls=list;
-    const note=list.length?'Touche une playlist pour ajouter ses chansons.':'Aucune playlist trouvée sur ce compte YouTube.';
+    const note=list.length?(tv?'Choisis une playlist et appuie sur OK pour ajouter ses chansons.':'Touche une playlist pour ajouter ses chansons.'):'Aucune playlist trouvée sur ce compte YouTube.';
     if(tv){
       if(ytTvActive()){tvProf.ytFocus=list.length?'pl:0':'login';tvProf.ytMsg=note;renderTvProf()}
     }else{if(msg)msg.textContent='';renderYtSheet(note)}
