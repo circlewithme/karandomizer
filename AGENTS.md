@@ -1,189 +1,60 @@
-# AGENTS.md — Kararoulette (OpenCode)
+# AGENTS.md — Kararoulette
 
-Ce dépôt est utilisé avec OpenCode. **Lis `CLAUDE.md` en entier** : c'est la référence
-détaillée (en anglais) sur l'architecture, les fonctionnalités, Firebase, Netlify, l'app
-Android et les décisions passées. En cas de contradiction, `CLAUDE.md` fait foi.
+Complète les consignes communes (`C:\Users\RastaBebar\.config\opencode\AGENTS.md`) sans les répéter.
+Détails dans `docs/` (liste à la fin) ; `CLAUDE.md` ne fait que renvoyer ici.
 
-## Dépôt
+## L'appli en bref
 
-- GitHub : `circlewithme/karandomizer` (public). Nom affiché : Kararoulette.
-- Branche par défaut : `main` (= production Netlify).
-- Issues : `gh issue list -R circlewithme/karandomizer`
-
-## Règles non négociables
-
-- Le propriétaire est gestionnaire de connaissances, **pas développeur** : expliquer en
-  français simple, sans jargon, et préférer les solutions simples.
-- Travailler sur une branche, jamais directement sur `main`. Regrouper les changements :
-  chaque déploiement de production coûte 15 crédits Netlify.
-- Ne jamais éditer `sauvegardes/` à la main (données réelles).
-- **Ne jamais fusionner une pull request** : c'est le propriétaire qui merge.
-- À chaque merge sur `main`, incrémenter `APP_VERSION` (`AAAA.MM.JJ`, suffixe `-2` si
-  plusieurs merges le même jour).
-- Toute nouvelle ressource externe doit être ajoutée à la CSP de `site/index.html`.
-- Pas de handler inline (`onclick=`, `onerror=`) : bloqué par la CSP.
+Aide au karaoké personnelle, en français et au tutoiement : garder une liste de chansons, la filtrer, en tirer une au sort et la chanter sur une vidéo karaoké YouTube. Surtout téléphone, aussi PC et Android TV (télécommande). Trois rubriques : Tirage, Mes chansons, Profil.
+Pas de build ni de framework : scripts classiques dans `site/` (`index.html`, `style.css`, `app.js`, `tokens.css`, `avatars.js`, `ambiances-deezer.js`, `disco.js`, `boot.js`, `sons.js`, `sons/`). Comptes et catalogue en ligne par Firebase, sans serveur ; Netlify ne publie que `site/`.
+Dossiers : `site/` (publié), `outils/`, `tests/verifier.cjs`, `ui-ux-kararoulette/` (`DESIGN.md`, `tokens.css`, maquettes), `sauvegardes/` (données réelles), `android-app/`, `docs/`.
 
 ## Commandes
 
-- Pas d'étape de build : l'application est dans `site/`.
-- `npm test` → `node tests/verifier.cjs` (Playwright + émulateur Firebase ; nécessite
-  Java 21 et `firebase-tools`).
-- `KARA_LIST=1 npm test` (PowerShell : `$env:KARA_LIST=1; npm test`) affiche les noms
-  numérotés des vérifications (149 aujourd'hui, 150 avec `KARA_SHOTS`) et sort sans rien lancer.
-- `KARA_ONLY=... npm test` (`$env:KARA_ONLY="Favori,Soirée"; npm test`) ne lance que les
-  vérifications dont le nom contient un des morceaux (sans majuscules ni accents).
-  L'émulateur Firebase ne démarre que si une vérification retenue en a besoin.
-- `KARA_SHARD=i/n npm test` (par exemple `KARA_SHARD=2/3 npm test`) ne lance que le groupe
-  `i` sur `n` des vérifications retenues : les tests sont répartis en 3 groupes équilibrés
-  (toutes les vérifications qui ont besoin de l'émulateur Firebase dans un seul groupe), ce
-  que `npm run verif-complete` utilise pour lancer les trois groupes en même temps. Sans
-  `KARA_SHARD`, le comportement est le même qu'avant.
-- Pour que Java 21 et Playwright soient trouvés sous Windows PowerShell :
-  ```powershell
-  $env:JAVA_HOME = "C:\chemin\vers\jdk-21"
-  $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
-  $env:NODE_PATH = (npm root -g)
-  ```
-- **Pendant le travail** : `npm test` filtré avec `KARA_ONLY` sur la partie modifiée, et
-  seulement les contrôles qualité concernés, limités aux écrans touchés :
-  - espacement : `AUDIT_ONLY=phone:accueil,tv:résultat node outils/audit-espacement.cjs` ;
-  - lexique (seulement si des textes changent) : `LEX_ONLY=phone,pc1280,tv node outils/audit-lexique.cjs` ;
-  - contraste (seulement si des couleurs ou des textes changent) : `CONTRASTE_ONLY=phone,pc1280,tv node outils/audit-contraste.cjs`.
-- **Une seule fois, juste avant la fusion** (quand le propriétaire dit que c'est bon), sur
-  la branche à jour : `npm run verif-complete` (tests + 3 contrôles qualité en même temps,
-  bilan court à la fin). C'est **obligatoire avant la fusion dès que du code partagé est
-  touché, et toujours au niveau 3 ; une retouche de niveau 1 isolée n'en a pas besoin** ; le
-  bilan va dans la description de la PR et le chef ne dit « prête à fusionner » qu'à
-  0 défaut. Un seul défaut → correction puis nouvelle vérification complète. Jamais de
-  fusion par un agent.
-- **Pendant le chantier, y compris à chaque retour d'essai du propriétaire sur l'aperçu
-  d'une PR ouverte** : seulement les tests ciblés (`KARA_ONLY`) et les audits filtrés sur
-  les écrans touchés, plus les captures.
-- **Petite correction après relecture** : tests ciblés pendant la correction, puis
-  `npm run verif-complete` une seule fois, juste avant la fusion, si du code partagé est
-  touché (voir « Niveaux de vérification »).
-- `npm run apercu -- <numéro de PR>` (ou `APERCU_PR=<numéro> npm run apercu`) : teste
-  l'aperçu Netlify réel de la PR en mode télé (tailles 1812×895, 1455×875, 960×540) avec
-  une vraie vidéo YouTube (erreurs de page, cadre du lecteur entier dans la fenêtre, barre
-  de commandes visible à chaque touche / mouvement de souris, tiroir Netlify masqué, temps
-  et durée affichés). Captures dans `os.tmpdir()/opencode/apercu/`, bilan ✓/✗ en français,
-  code de sortie 1 si échec. À lancer après chaque push d'une PR qui touche le lecteur ou
-  l'écran télé.
-- Ouvrir `site/index.html` pour tester hors ligne (sans le catalogue en ligne).
+- Tester l'interface : ouvrir `site/index.html` ; `tests/verifier.cjs` montre comment lancer l'appli avec un catalogue de test et simuler iTunes, Deezer et YouTube.
+- `npm test` : toutes les vérifications (Playwright et émulateur Firebase ; Java 21, `firebase-tools`, `npm install` requis). Windows PowerShell : régler `JAVA_HOME`, `PATH`, `NODE_PATH`.
+- `KARA_LIST=1 npm test` liste les vérifications ; `KARA_ONLY="Favori,Soirée" npm test` (PowerShell : `$env:KARA_ONLY="Favori,Soirée"; npm test`) n'en lance que quelques-unes par morceaux de nom, sans accents ni majuscules.
+- `npm run verif-complete` : vérification complète (3 groupes de tests + espacement, lexique et contraste en parallèle).
+- `npm run apercu` avec le numéro de PR (ou `APERCU_PR`) : teste l'aperçu Netlify réel en mode télé, captures dans le dossier temporaire. À lancer après chaque push qui touche le lecteur ou l'écran télé.
+- Contrôles ciblés : `AUDIT_ONLY=phone:accueil,tv:résultat node outils/audit-espacement.cjs`, `LEX_ONLY=phone,pc1280,tv node outils/audit-lexique.cjs`, `CONTRASTE_ONLY=phone,pc1280,tv node outils/audit-contraste.cjs` ; `npm run audit` lance l'espacement en 3 groupes.
 
-## Niveaux de vérification
+## Règles strictes
 
-Le chef classe chaque tâche en lisant son plan et annonce le niveau choisi (et pourquoi) au
-propriétaire avant de lancer le codeur. Le niveau dépend de ce que le changement touche, pas
-de son impression de taille.
+- Seul le propriétaire fusionne une PR (action bloquée par `opencode.jsonc`). Chaque fusion sur `main` peut coûter 15 crédits Netlify : regrouper les petits changements.
+- `APP_VERSION` (dans `site/app.js`, format AAAA.MM.JJ, suffixe `-2`…) change seulement quand `site/` change : une PR de documentation ne met rien en ligne.
+- CSP dans une balise meta de `site/index.html` : toute nouvelle ressource externe s'y ajoute ; aucun gestionnaire inline (onclick, onerror…), bloqué par la CSP.
+- Texte venu du stockage, d'un fichier ou d'iTunes : `esc()` ou `textContent` ; liens `https://` seulement ; pochettes mzstatic/dzcdn seulement ; `askYesNo` au lieu de `alert`/`confirm`/`prompt` (sécurité et cohérence).
+- `sauvegardes/` est intouchable (vraies données ; bloqué par `opencode.jsonc`).
+- Ne jamais renommer le site Netlify, `'ce-soir-je-chante'` (sauvegardes) ni le préfixe `karaoke-` des clés du navigateur : un nouveau domaine = stockage perdu partout, domaines Firebase à refaire, anciens catalogues et sauvegardes cassés.
+- `firestore.rules` : le propriétaire doit le recoller à la main dans la console Firebase après toute modification, sinon les nouvelles fonctions sont refusées.
+- Seul `site/` est publié ; `netlify.toml` annule la mise en ligne si rien n'a changé dans `site/` ni `netlify.toml`. Garder le build factice `npm run build`.
+- Refus fermes : pas de paroles dans l'appli (droit d'auteur ; un bouton « Paroles » ne serait qu'un lien) ; pas de lecteurs YouTube non officiels, téléchargement ni blocage de pub ; pas d'enchaînement automatique après une chanson ; pas de vitesse ni de hauteur (refusé, impossible sur YouTube intégré).
+- Mode télé : `?tv=1` le force ; sinon `boot.js` le détecte (application Android `KararouletteApp`, sans tactile, petit côté ≥ 500 px). `?tv=1` reste en sessionStorage. Garder la télé légère.
+- Lexique et tutoiement : un mot = une chose, référence `ui-ux-kararoulette/DESIGN.md` ; textes en français.
+- Valeurs de style : `site/tokens.css` et `ui-ux-kararoulette/tokens.css` ont les mêmes valeurs, hors exceptions (`--youtube` et `--youtube-contrast` n'existent que dans `site/tokens.css`). Hors exceptions décoratives (`docs/tests-et-qualite.md`), tout passe par les variables.
+- Étiquettes GitHub (en plus de « idée » et « prêt ») : « bug », « interface » (ce qu'on voit à l'écran), « télé » (mode télé / appli Android TV).
 
-1. **Niveau 1, retouche légère** : un texte, une couleur ou un espacement propre à un seul
-   écran, sans changer le comportement. Vérifications : test ciblé (`KARA_ONLY`), captures
-   d'écran des formats concernés, contrôle de lexique filtré (`LEX_ONLY`) si un texte
-   change. **Pas de relecture** par le `reviewer`. Pas de vérification complète si la règle
-   ou la fonction modifiée n'est utilisée qu'à cet endroit.
-2. **Niveau 2, changement normal** : nouveau comportement, nouveau bouton, nouveau réglage,
-   filtre. Vérifications : tests ciblés, captures sur les formats concernés, relecture par le
-   `reviewer`, vérification complète une fois avant la mise en ligne si du code partagé est
-   touché.
-3. **Niveau 3, zone sensible** : lecteur vidéo, comptes et synchronisation, styles communs,
-   jeu de soirée, mode télé, appli Android. Vérifications : tout le niveau 2, vérification
-   complète obligatoire, contrôles qualité sur tous les formats, et `npm run apercu -- <PR>`
-   si le lecteur ou la télé sont touchés.
+Goûts d'interface du propriétaire : thème sombre seul ; Manrope pour le texte, Bungee pour titres courts et points seulement ; jaune pour agir, magenta de marque pour le bandeau et le logo seulement ; cibles 48 px téléphone, 40 px PC, 48 px télé ; focus jaune (double anneau à la télé) ; `prefers-reduced-motion` respecté ; pas de page étirée ; un seul tirage, un élément par étape, filtres derrière une feuille ; après les points, retour au Tirage ; actions destructrices discrètes, rouge seulement dans la confirmation ; ampoules en signature seulement sur la vidéo, la pochette tirée et le podium ; icônes pleines, pas d'emoji dans les tuiles d'ambiance.
 
-En cas de doute, on prend le niveau du dessus.
+Pièges de structure :
 
-**Code partagé** = une règle CSS, une fonction ou un composant utilisé par plusieurs écrans.
-Le chef regarde les fichiers et les règles modifiés pour décider. La vérification complète
-n'est obligatoire que si du code partagé est touché (et toujours au niveau 3).
+- `site/style.css` : anciennes règles en tête puis blocs par lot ; plusieurs se surchargent ou sont surchargées plus loin ; des classes ne servent qu'au code (`m-festif`, `m-energie`, `m-doux`, confettis `c-a`…) : ne pas nettoyer à l'aveugle.
+- `site/app.js` : tout le JS dans un seul bloc, plus une seconde IIFE (import de playlist YouTube) ; scripts classiques. Roues : flou de vitesse sur l'élément HTML, jamais sur un groupe SVG (Chrome pixelise).
 
-**Limites pour le codeur pendant le travail** :
-- jamais `npm test` sans `KARA_ONLY` ;
-- contrôles qualité uniquement avec `AUDIT_ONLY` / `LEX_ONLY` / `CONTRASTE_ONLY` sur les
-  écrans touchés, **2 lancements au maximum par tâche** ;
-- pas de contrôle de contraste si les couleurs ne changent pas ;
-- pas de contrôle d'espacement si le texte ne s'allonge pas et qu'aucune taille ne change.
-(Information utile : un contrôle de lexique ou de contraste, même limité à un format, dure
-environ 2 minutes ; le filtre se règle par format, `AUDIT_ONLY` par écran.)
+## Vérifications dans ce projet
 
-**Petites retouches regroupées** : si plusieurs petites issues touchent les mêmes fichiers,
-les traiter dans une seule branche, avec une seule vérification complète.
+- Zones sensibles (niveau 3) : lecteur vidéo, comptes et synchronisation Firebase, jeu de soirée, mode télé et appli Android, styles communs, toute donnée dans `sauvegardes/`.
+- Pendant le travail : seulement les tests ciblés (`KARA_ONLY`) et les contrôles filtrés sur les écrans touchés ; le relecteur ne lance pas de tests.
+- `npm run verif-complete` : une seule fois, par le chef, après les corrections de la relecture, si du code partagé est touché ou au niveau 3 (jamais pour une retouche isolée de niveau 1) ; 0 défaut pour dire « prête à fusionner », sinon corriger puis relancer.
+- `npm run apercu` avec le numéro de PR : après chaque push qui touche le lecteur ou l'écran télé, et au niveau 3 dans ces zones.
+- Captures de chaque format concerné (téléphone 390×844, PC 1280×800, télé 960×540 avec `?tv=1`), dans le dossier temporaire, jamais dans le dépôt, dans l'état utile. Les captures locales ne montrent ni Firebase, ni les vraies vidéos, ni la vraie télé : le propriétaire vérifie sur l'aperçu ou l'appareil.
 
-Le chef lance lui-même la vérification complète finale (`npm run verif-complete`) en tâche
-de fond, une seule fois, pendant qu'il prend ses captures et que le `reviewer` relit en
-parallèle.
+## Fiches `docs/`
 
-## Organisation du travail : plan → code → vérification
-
-1. **Plan** — agent `plan`, Claude Opus 5.5 en effort `medium` (`/archi` = Opus `high`
-   pour les grosses décisions : Firebase, Netlify, Android TV). Ne modifie aucun fichier.
-   Le plan doit être autonome, car le codeur repart de zéro : fichiers à toucher, étapes,
-   vérifications à faire (tests, `npm test`). L'écrire dans l'issue ou la description de la PR.
-2. **Code** — agent `build`, DeepSeek V4.1 Flash en effort `high` (`/code`). Suit le plan
-   étape par étape, sans refonte non demandée, lance `npm test`, résume ce qui a été fait.
-3. **Vérification** — agent `reviewer`, Claude Sonnet 5.5, contexte neuf (`/verify`).
-   Compare le code au plan, liste les problèmes par gravité avec fichier:ligne, ne modifie rien.
-   `/check` (Flash) pour une vérification rapide en cours de route ; `/verify-go` (GLM-5.4)
-   si le quota Claude est épuisé.
-
-Règle d'escalade : si la vérification trouve encore un problème bloquant après deux
-corrections par DeepSeek, repasser la main à Opus (diagnostic et correction).
-
-L'agent `chef` (Opus) enchaîne ces trois étapes tout seul (sous-agents `codeur` et
-`reviewer`), après accord du propriétaire sur le plan.
-
-### Leçons du chantier #63 (à suivre pour gagner du temps)
-
-- **Maquettes** : le chef vérifie chaque version par une mesure ou une capture avant de la
-  montrer au propriétaire (pas de remplacement de texte « à l'aveugle » dans une maquette)
-  et regroupe les retouches par lots au lieu de les enchaîner une par une.
-- **Captures dès le plan** : quand une tâche touche l'écran, le plan donné au codeur lui
-  demande dès le premier tour des captures de chaque format concerné (téléphone,
-  ordinateur, plein écran, télé…) avec le composant dans son état utile (ex. barre du
-  lecteur ouverte, pas le rideau « Prêt ? »), pour voir les défauts tout de suite.
-- **Une seule vérification complète** : `npm run verif-complete` n'est lancée qu'une fois,
-  par le chef, en tâche de fond (environ 3 minutes maintenant), après avoir reçu toutes
-  les corrections (relecture + contrôle visuel), et seulement si du code partagé est touché
-  ou au niveau 3. Entre-temps, seulement les tests ciblés (`KARA_ONLY`) et les audits
-  filtrés.
-- **Relecture et contrôle visuel en même temps** : le `reviewer` est lancé en parallèle des
-  captures du chef, et doit pouvoir lancer les tests ciblés (si le shell lui est refusé, le
-  chef le signale et fait lui-même la vérification manquante).
-
-## Interface et captures d'écran
-
-- Goûts et refus du propriétaire : voir `CLAUDE.md` (sections Features et Mode télé),
-  par exemple pas de mise en page étirée, filtres derrière une feuille, un élément par étape.
-- Style : bandeau magenta `#d4145a`, jaune projecteur `#ffd23f`, écran prune `#23081d`,
-  polices Bungee (titres) et Inter ; thèmes clair et sombre (`light-dark()`).
-- Formats à vérifier :
-  - téléphone 390×844 (format principal ; « Tirer au sort » visible sans défiler) ;
-  - ordinateur 1280×800 si la mise en page ordinateur est concernée ;
-  - télé 960×540 en ajoutant `?tv=1` à l'adresse (mode télé forcé), si la télé est concernée.
-- Pour les captures : Playwright est installé globalement ; ouvrir `site/index.html`
-  directement (`file://`) suffit pour l'interface. `tests/verifier.cjs` montre comment
-  ouvrir l'appli avec un catalogue de test et comment simuler iTunes, Deezer et YouTube.
-- Cibles tactiles d'au moins 44 px, champs de saisie en 16 px, `prefers-reduced-motion` respecté.
-- Les captures locales ne couvrent pas : le catalogue en ligne (Firebase), les vraies
-  vidéos YouTube, les pochettes et extraits réels, la vraie télé. Les faire vérifier par le
-  propriétaire sur l'aperçu Netlify de la PR (`deploy-preview-<n>--karandomizer.netlify.app`,
-  gratuit) ou sur l'appareil.
-
-## Git / GitHub
-
-- `gh` est authentifié (compte `circlewithme`), protocole HTTPS.
-- **Toujours partir d'une issue** (voir les consignes communes d'OpenCode) : pas de
-  branche sans issue, branche `issue-<numéro>-<mot-clé>`, PR avec `Closes #<numéro>`.
-  Regrouper dans une même PR les petites issues qui touchent `site/` : chaque merge qui
-  change `site/` coûte 15 crédits Netlify. Seule exception : petite retouche demandée
-  explicitement sans issue.
-- Étiquettes : `idée` (plan à valider), `prêt` (plan validé), `bug`, `interface`
-  (ce qu'on voit à l'écran), `télé` (mode télé / appli Android TV).
-- Ouvrir la PR avec `gh pr create` ; ne pas merger.
-- **Permissions (règle voulue)** : les agents (`chef`, `codeur`, `reviewer`) peuvent faire
-  `git push` sur les branches `issue-*` (jamais sur `main`, jamais `--force`, déjà bloqués
-  par `opencode.jsonc`), et le `reviewer` peut lancer les tests ciblés (`KARA_ONLY`,
-  `KARA_LIST`, `npm run apercu`). Si une commande est refusée, ne pas contourner : le
-  signaler au propriétaire.
-- `opencode.jsonc` bloque pour tous les modèles : le merge de PR, l'envoi direct sur `main`,
-  les `push --force` et la modification de `sauvegardes/`. Ne pas contourner ces blocages.
+- `docs/lecteur.md` : à lire quand on touche au lecteur vidéo, à ses contrôles, au choix ou à la recherche des vidéos YouTube, aux rideaux ou au comptage.
+- `docs/tele-android.md` : à lire quand on touche au mode télé, aux écrans télé, à la saisie télé, à l'appli Android ou à l'APK.
+- `docs/jeu-de-soiree.md` : à lire quand on touche au jeu de soirée (modes, points, jokers, défis, rebondissements, podium, tours) ou aux sons et à la musique.
+- `docs/tirage-et-chansons.md` : à lire quand on touche au tirage, à l'accueil, aux réglages et filtres du tirage, à Mes chansons, à la fiche, au modèle de données ou aux clés du navigateur.
+- `docs/profil-et-comptes.md` : à lire quand on touche au Profil, aux comptes Firebase, à la synchronisation, aux amis, aux profils, avatars et règles d'accès, ou à la sauvegarde (téléchargement du fichier).
+- `docs/import-et-ambiances.md` : à lire quand on touche à l'import (fichier, restauration d'une sauvegarde JSON, playlist YouTube), à la file iTunes, à la langue devinée ou aux ambiances et à leurs API.
+- `docs/tests-et-qualite.md` : à lire quand on touche aux tests, aux contrôles qualité, aux captures ou aux exceptions de couleur.

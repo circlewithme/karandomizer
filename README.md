@@ -24,7 +24,7 @@ L'appli a trois rubriques : **Tirage**, **Mes chansons** et **Profil**.
 | `outils/` | Petits outils pour Claude : `audit-espacement.cjs` et `audit-lexique.cjs` (contrôles de qualité), cadrage des avatars, ambiances Deezer, icônes Android. Non publiés. |
 | `ui-ux-kararoulette/` | Le carnet de conception (`DESIGN.md`), les réglages (`tokens.css`) et les maquettes validées. Non publiés. |
 | `android-app/` | L'enveloppe Android (téléphone et Android TV) qui affiche le site. Non publiée sur Netlify. |
-| `CLAUDE.md` | La description détaillée de l'outil (fonctionnement, données, choix faits). |
+| `AGENTS.md`, `docs/` | Les consignes lues par les agents : `AGENTS.md` (toujours chargé, court) et les fiches détaillées dans `docs/`, lues seulement quand le sujet l'exige. |
 | `netlify.toml`, `package.json` | Les réglages pour Netlify. |
 
 ## Mettre le site en ligne (une seule fois)
