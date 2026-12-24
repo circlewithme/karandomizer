@@ -5408,6 +5408,7 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
         keyW: r("#kb-rows .kbkey").w, keyH: r("#kb-rows .kbkey").h, keyGap: getComputedStyle(row).columnGap, padGap: getComputedStyle(document.querySelector("#kb-rows")).rowGap,
         focusKey: af && af.classList.contains("kbkey"), focusOutline: cs.outlineWidth, focusColor: cs.outlineColor, focusBg: cs.backgroundImage,
         fieldBorder: getComputedStyle(document.querySelector(".kb-field")).borderTopWidth, fieldFont: parseFloat(getComputedStyle(document.querySelector(".kb-val")).fontSize),
+        ph: document.querySelector("#kb-text").dataset.ph, phCss: getComputedStyle(document.querySelector("#kb-text"), "::before").content,
         clearTxt: document.querySelector("#kb-clear").innerText.replace(/\s+/g, " ").trim(), dicterHidden: document.querySelector("#kb-dict").hidden,
         hint: document.querySelector(".kb-hint").innerText, scroll: body.scrollHeight <= body.clientHeight + 1,
         useTxt: document.querySelector("#kb-use").innerText.replace(/\s+/g, " ").trim(), cancelTxt: document.querySelector("#kb-cancel").innerText.trim(),
@@ -5418,6 +5419,7 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     check(kbUI.keys === 34 && kbUI.keyW === 60 && kbUI.keyH === 48 && kbUI.keyGap === "8px" && kbUI.padGap === "8px", "touches 60×48 espacées de 8 px attendues : " + JSON.stringify(kbUI));
     check(kbUI.focusKey && kbUI.focusOutline === "3px" && kbUI.focusColor === "rgb(255, 255, 255)" && /gradient/.test(kbUI.focusBg), "touche sélectionnée dorée avec contour blanc attendue : " + JSON.stringify([kbUI.focusKey, kbUI.focusOutline, kbUI.focusColor]));
     check(kbUI.fieldBorder === "2px" && kbUI.fieldFont === 24 && kbUI.clearTxt.includes("Tout effacer") && kbUI.dicterHidden, "champ bordure jaune 2 px, texte 24 px, « Tout effacer », sans Dicter sans dictée : " + JSON.stringify(kbUI));
+    check(kbUI.ph === "Titre ou artiste" && /Titre ou artiste/.test(kbUI.phCss), "aide du champ vide « Titre ou artiste » attendue : " + JSON.stringify([kbUI.ph, kbUI.phCss]));
     check(/Flèches pour choisir une touche, OK pour l'écrire\./.test(kbUI.hint) && kbUI.useTxt === "Valider" && kbUI.cancelTxt === "Annuler" && kbUI.scroll, "aide, pied Annuler / Valider et tout visible à 960×540 attendus : " + JSON.stringify(kbUI));
     const rows = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")].map((r) => [...r.querySelectorAll(".kbkey")].map((k) => k.textContent).join("")));
     check(rows[0] === "azertyuiop" && rows[1] === "qsdfghjklm" && rows[2].startsWith("⇧ Maj") && rows[2].includes("wxcvbn'") && rows[2].endsWith("⌫") && /^123/.test(rows[3]) && rows[3].includes("é è à") && rows[3].includes("Espace") && rows[3].endsWith("-&"), "rangées AZERTY, Maj, ⌫, 123, accents, Espace, - & attendues : " + rows.join(" / "));
@@ -5451,19 +5453,20 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     check((await page.locator("#kb-rows [data-kbact='shift']").getAttribute("aria-pressed")) === "true" && (await page.locator('#kb-rows [data-kb="A"]').innerText()) === "A", "Maj : lettres en majuscules attendues");
     await page.click('#kb-rows [data-kb="A"]');
     check((await page.locator("#kb-text").innerText()) === "d nA" && (await page.locator('#kb-rows [data-kb="a"]').count()) === 1, "Maj vaut pour une lettre puis revient aux minuscules : " + (await page.locator("#kb-text").innerText()));
+    await page.click('#kb-rows [data-kbact="shift"]');
     await page.click('#kb-rows [data-kbact="acc"]');
     const accKeys = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")][0].innerText.replace(/\s+/g, ""));
-    check(accKeys === "éèêàâçùôîï" && (await page.locator('#kb-rows [data-kbact="acc"]').getAttribute("aria-pressed")) === "true", "rangée d'accents attendue : " + accKeys);
-    await page.click('#kb-rows [data-kb="é"]');
-    check((await page.locator("#kb-text").innerText()) === "d nAé", "accent tapé attendu : " + (await page.locator("#kb-text").innerText()));
+    check(accKeys === "ÉÈÊÀÂÇÙÔÎÏ" && (await page.locator('#kb-rows [data-kbact="acc"]').getAttribute("aria-pressed")) === "true", "rangée d'accents en majuscules quand Maj est actif : " + accKeys);
+    await page.click('#kb-rows [data-kb="É"]');
+    check((await page.locator("#kb-text").innerText()) === "d nAÉ" && (await page.locator('#kb-rows [data-kb="é"]').count()) === 1, "accent majuscule tapé puis retour aux minuscules : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-rows [data-kbact="layer"]');
     const digits = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")][0].innerText.replace(/\s+/g, ""));
     check(digits === "0123456789" && (await page.locator("#kb-rows .kbkey").count()) >= 20, "rangée de chiffres 0-9 attendue : " + digits);
     await page.click('#kb-rows [data-kb="7"]');
-    check((await page.locator("#kb-text").innerText()) === "d nAé7", "chiffre tapé attendu : " + (await page.locator("#kb-text").innerText()));
+    check((await page.locator("#kb-text").innerText()) === "d nAÉ7", "chiffre tapé attendu : " + (await page.locator("#kb-text").innerText()));
     await page.click("#kb-use");
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée après Maj + accents + chiffre");
-    check((await page.inputValue("#q")) === "d nAé7", "Maj + accent + chiffre appliqués au champ");
+    check((await page.inputValue("#q")) === "d nAÉ7", "Maj + accent + chiffre appliqués au champ");
     // e-mail et symboles (@ . - _ / :) dans le champ e-mail de la connexion télé
     await tab(page, "reglages");
     await page.waitForSelector("#tvprof:not([hidden])");
@@ -5474,6 +5477,7 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
     await page.waitForSelector("#kb-view:not([hidden])");
     check((await page.locator("#kb-title").textContent()) === "E-mail" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-envelope", "titre et icône E-mail attendus");
+    check((await page.locator("#kb-text").getAttribute("data-ph")) === "Ton e-mail", "aide du champ e-mail « Ton e-mail » attendue");
     await page.click('#kb-rows [data-kb="a"]');
     await page.click('#kb-rows [data-kbact="layer"]');
     await page.click('#kb-rows [data-kb="1"]');
@@ -5494,6 +5498,23 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.waitForSelector("#saisie:not([hidden])");
     check(await page.locator("#kb-view").isVisible() && (await page.locator("#kb-text").innerText()) === "", "clavier direct attendu pour un mot de passe");
     check((await page.locator("#kb-title").textContent()) === "Mot de passe" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-lock", "titre et icône Mot de passe attendus");
+    check((await page.locator("#kb-text").getAttribute("data-ph")) === "Ton mot de passe", "aide du champ mot de passe « Ton mot de passe » attendue");
+    check(await page.locator("#kb-dict").isHidden(), "pas de bouton Dicter pour un mot de passe");
+    // repli : aria-label du champ, et champ #tvam-q
+    await page.keyboard.press("Escape");
+    await until(() => page.locator("#saisie").isHidden(), 2000, "saisie mot de passe annulée");
+    for (const [id, aria, title, ph] of [["tmp-saisie-test", "Champ perso", "Champ perso", ""], ["tvam-q", "", "Chercher un ami", "Pseudo de ton ami"]]) {
+      await page.evaluate(([id, aria]) => { const i = document.createElement("input"); i.id = id; i.readOnly = true; if (aria) i.setAttribute("aria-label", aria); i.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px"; document.body.appendChild(i); i.click(); }, [id, aria]);
+      await page.waitForSelector("#saisie:not([hidden])");
+      const h = await page.evaluate(() => ({ title: document.querySelector("#kb-title").textContent, ico: document.querySelector("#kb-hico").getAttribute("href"), ph: document.querySelector("#kb-text").dataset.ph }));
+      check(h.title === title && h.ph === ph && (id !== "tvam-q" || h.ico === "#i-magnifying-glass"), "titre/aide du champ " + id + " : " + JSON.stringify(h));
+      await page.keyboard.press("Escape");
+      await until(() => page.locator("#saisie").isHidden(), 2000, "saisie de test fermée");
+      await page.evaluate((id) => { const i = document.getElementById(id); if (i) i.remove(); }, id);
+    }
+    // rouvrir le mot de passe pour le renseigner et valider
+    await page.evaluate(() => { const p = document.querySelector("#acc-pass"); if (p) p.click(); });
+    await page.waitForSelector("#saisie:not([hidden])");
     await page.click('#kb-rows [data-kb="s"]');
     await page.click('#kb-rows [data-kb="e"]');
     await page.click('#kb-rows [data-kb="c"]');
@@ -5531,6 +5552,12 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
     check((await page.inputValue("#q")) === "Dancing Queen", "texte dicté appliqué au champ");
     await until(async () => /Dancing Queen/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par le champ (événement input déclenché)");
+    // mot de passe avec dictée disponible : pas de bouton « Dicter »
+    await page.evaluate(() => { const p = document.querySelector("#acc-pass"); if (p) p.click(); });
+    await page.waitForSelector("#saisie:not([hidden])");
+    check(await page.locator("#kb-view").isVisible() && (await page.locator("#kb-title").textContent()) === "Mot de passe" && await page.locator("#kb-dict").isHidden(), "pas de bouton Dicter pour un mot de passe même avec la dictée disponible");
+    await page.keyboard.press("Escape");
+    await until(() => page.locator("#saisie").isHidden(), 2000, "saisie mot de passe refermée");
     await ctx.close();
   }
 });
@@ -6859,7 +6886,7 @@ test("Télé : Qui chante ? — retirer, ajouter un invité par la saisie", asyn
   await page.waitForSelector("#saisie:not([hidden])");
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
   await page.waitForSelector("#kb-view:not([hidden])");
-  check((await page.locator("#kb-title").textContent()) === "Nom de l'invité" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-user-circle", "titre « Nom de l'invité » attendu");
+  check((await page.locator("#kb-title").textContent()) === "Nom de l'invité" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-user-circle" && (await page.locator("#kb-text").getAttribute("data-ph")) === "Prénom de l'invité", "titre et aide « Nom de l'invité » attendus");
   await page.click('#kb-rows [data-kbact="shift"]');
   await page.click('#kb-rows [data-kb="T"]');
   await page.click('#kb-rows [data-kb="o"]');
@@ -6929,7 +6956,7 @@ test("Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Régla
   await page.waitForSelector("#saisie:not([hidden])");
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
   await page.waitForSelector("#kb-view:not([hidden])");
-  check((await page.locator("#kb-title").textContent()) === "Chercher une playlist" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-magnifying-glass", "titre « Chercher une playlist » attendu");
+  check((await page.locator("#kb-title").textContent()) === "Chercher une playlist" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-magnifying-glass" && (await page.locator("#kb-text").getAttribute("data-ph")) === "Nom de la playlist", "titre et aide « Chercher une playlist » attendus");
   await page.click('#kb-rows [data-kb="d"]');
   await page.click('#kb-rows [data-kb="i"]');
   await page.click('#kb-rows [data-kb="s"]');
@@ -7241,7 +7268,7 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await page.waitForSelector("#saisie:not([hidden])");
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
   await page.waitForSelector("#kb-view:not([hidden])");
-  check((await page.locator("#kb-title").textContent()) === "Pseudo" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-user-circle", "titre « Pseudo » attendu");
+  check((await page.locator("#kb-title").textContent()) === "Pseudo" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-user-circle" && (await page.locator("#kb-text").getAttribute("data-ph")) === "Ton pseudo", "titre et aide « Pseudo » attendus");
   await page.click('#kb-use');
   await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
   await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow === "pseudo"), 2000, "focus revenu sur la ligne Pseudo après validation");

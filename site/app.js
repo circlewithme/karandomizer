@@ -5705,13 +5705,15 @@ if(app){
     const KB_SYMS=[['0','1','2','3','4','5','6','7','8','9'],['@','.','-','_','/',':','+','~'],['!',',','?','=','&','%','#','(',')','*']];
     const saisieInfo=t=>{
       const id=t&&t.id||'';
-      if(id==='q')return {title:'Chercher une chanson',ico:'#i-magnifying-glass'};
-      if(id==='dz-q')return {title:'Chercher une playlist',ico:'#i-magnifying-glass'};
-      if(id==='p-pseudo')return {title:'Pseudo',ico:'#i-user-circle'};
-      if(id==='p-guest')return {title:'Nom de l\'invité',ico:'#i-user-circle'};
-      if(id==='acc-email')return {title:'E-mail',ico:'#i-envelope'};
-      if(id==='acc-pass')return {title:'Mot de passe',ico:'#i-lock'};
-      return {title:'Écrire',ico:'#i-pencil-simple'};
+      if(id==='q')return {title:'Chercher une chanson',ico:'#i-magnifying-glass',ph:'Titre ou artiste'};
+      if(id==='dz-q')return {title:'Chercher une playlist',ico:'#i-magnifying-glass',ph:'Nom de la playlist'};
+      if(id==='p-pseudo')return {title:'Pseudo',ico:'#i-user-circle',ph:'Ton pseudo'};
+      if(id==='p-guest')return {title:'Nom de l\'invité',ico:'#i-user-circle',ph:'Prénom de l\'invité'};
+      if(id==='acc-email')return {title:'E-mail',ico:'#i-envelope',ph:'Ton e-mail'};
+      if(id==='acc-pass')return {title:'Mot de passe',ico:'#i-lock',ph:'Ton mot de passe'};
+      if(id==='tvam-q')return {title:'Chercher un ami',ico:'#i-magnifying-glass',ph:'Pseudo de ton ami'};
+      const lab=t&&t.getAttribute&&(t.getAttribute('aria-label')||'').trim();
+      return {title:lab||'Écrire',ico:'#i-pencil-simple',ph:''};
     };
     // clavier télé : lettres (AZERTY), accents, symboles 123 ; touches data-kb (caractère, espace, del, clear, use) ou data-kbact (shift, layer, acc)
     function kbRender(){
@@ -5734,7 +5736,7 @@ if(app){
           +'<button class="kbkey kb-wide" type="button" data-kb="del" aria-label="Effacer une lettre">⌫</button></div>';
         h+=layerRow(false);
       }else if(kbLayer==='acc'){
-        h+=row(KB_ACC.map(key).join(''));
+        h+=row(KB_ACC.map(c=>key(kbShift?c.toUpperCase():c)).join(''));
         h+=layerRow(true);
       }else{
         KB_SYMS.forEach(r=>{h+=row(r.map(key).join(''))});
@@ -5757,7 +5759,7 @@ if(app){
       document.getElementById('dict-view').hidden=view!=='dict';document.getElementById('kb-view').hidden=view!=='kb';
       if(view==='dict'){dictSync();try{document.getElementById('dict-mic').focus({preventScroll:true})}catch(e){}}
       else{
-        const dk=document.getElementById('kb-dict');if(dk)dk.hidden=!(SR||SRP);
+        const dk=document.getElementById('kb-dict');if(dk)dk.hidden=!(SR||SRP)||!!saisie.secret;
         kbLayer='abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows .kbkey');
       }
     }
@@ -5790,8 +5792,8 @@ if(app){
       if(!t)return;
       const kind=(t.type==='password')?'':(SR?'web':SRP?'cap':'');
       const ret=t.offsetParent===null&&document.activeElement&&document.activeElement!==document.body?document.activeElement:t;
-      const info=saisieInfo(t),kt=document.getElementById('kb-title'),ki=document.getElementById('kb-hico');
-      if(kt)kt.textContent=info.title;if(ki)ki.setAttribute('href',info.ico);
+      const info=saisieInfo(t),kt=document.getElementById('kb-title'),ki=document.getElementById('kb-hico'),kv=document.getElementById('kb-text');
+      if(kt)kt.textContent=info.title;if(ki)ki.setAttribute('href',info.ico);if(kv)kv.dataset.ph=info.ph||'';
       saisie={t,ret,text:t.value||'',view:kind?'dict':'kb',secret:t.type==='password'};
       saisieShow(saisie.view);
       if(saisie.view==='dict')dictStart();
@@ -5824,14 +5826,14 @@ if(app){
       if(b.id==='kb-clear'){saisie.text='';kbSync();return}
       const act=b.dataset.kbact;
       if(act==='layer'){kbLayer=b.dataset.layer||'abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows [data-kbact="layer"]');return}
-      if(act==='acc'){kbLayer=kbLayer==='acc'?'abc':'acc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows [data-kbact="acc"]');return}
+      if(act==='acc'){kbLayer=kbLayer==='acc'?'abc':'acc';kbRender();kbSync();kbFocus('#kb-rows [data-kbact="acc"]');return}
       if(act==='shift'){kbShift=!kbShift;kbRender();kbFocus('#kb-rows [data-kbact="shift"]');return}
       const k=b.dataset.kb;if(k===undefined)return;
       if(k==='use'){saisieApply();return}
       if(k==='del'){saisie.text=(saisie.text||'').slice(0,-1);kbSync();return}
       saisie.text=(saisie.text||'')+k;
       // Maj ne vaut que pour une lettre : on revient aux minuscules et on garde la sélection sur la même touche
-      if(kbLayer==='abc'&&kbShift&&k.length===1&&/[a-z]/i.test(k)){kbShift=false;kbRender();const back=[...document.querySelectorAll('#kb-rows .kbkey')].find(x=>x.dataset.kb===k.toLowerCase());if(back)try{back.focus({preventScroll:true})}catch(err){}}
+      if(kbShift&&k.length===1&&/[a-zéèêàâçùôîï]/i.test(k)){const low=k.toLowerCase();kbShift=false;kbRender();const back=[...document.querySelectorAll('#kb-rows .kbkey')].find(x=>x.dataset.kb===low);if(back)try{back.focus({preventScroll:true})}catch(err){}}
       kbSync();
     });
     S.addEventListener('keydown',e=>{
