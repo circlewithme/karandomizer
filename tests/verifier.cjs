@@ -4150,7 +4150,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.evaluate(() => { window.KARA_TEST.rand = () => 0.99; }); // tirages normaux (ni défi ni rebondissement) pour ce test
   await page.click("#spot");
   await page.waitForSelector("#screen .anim-hint");
-  const wheel = page.locator("#screen .wheelbox .wheel");
+  const wheel = page.locator("#screen .wheelbox");
   check((await wheel.locator(".disco-bar").count()) > 0 && (await wheel.locator('.disco-pointer').count()) === 1, "couronne Disco et pointeur fixe attendus pendant l'animation");
   check((await wheel.locator(".disco-label").count()) === 0, "les quartiers des ambiances doivent être sans texte");
   const roueLabels = await page.locator("#screen .sr").innerText();
@@ -4184,7 +4184,7 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   await page.click("#screen");
   await page.waitForSelector("#screen.result", { timeout: 3000 });
   check(Date.now() - t2 < 2500, "à plusieurs, l'appui devrait passer toute l'animation");
-  // sans appui : les durées d'origine reviennent (roue 4,5 s + gagnant 1,7 s, puis 22 images et gagnant ~1,3 s)
+  // sans appui : l'animation dure en entier (roue 6,5 s + gagnant 1,7 s, puis 26 titres puis le gagnant sur 6,5 s et gagnant ~1,3 s)
   await page.evaluate(() => {
     const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = null; p.people = [p.people[0]]; p.seen = []; p.done = []; p.round = []; localStorage.setItem("karaoke-party", JSON.stringify(p));
     // trois chansons par ambiance pour que le défilement des titres ait bien lieu (≥ 3 chansons)
@@ -4199,18 +4199,18 @@ test("Animation du tirage : un appui ou une touche la passe tout de suite", asyn
   const t3 = Date.now();
   await page.click("#spot");
   // Mesurer à chaque image, sans attendre la fin de l'effet d'apparition.
-  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector("#screen .wwin .wemo"), null, { timeout: 16000 });
   const moodStart = await page.evaluate(() => performance.now());
   await page.waitForFunction(() => !document.querySelector("#screen .wwin .wemo"), null, { timeout: 4000 });
   const moodDuration = Math.round(await page.evaluate(() => performance.now()) - moodStart);
   check(moodDuration >= 1400 && moodDuration < 2400, "le panneau des ambiances doit rester environ 1700 ms, pas 3000 (" + moodDuration + " ms)");
   await page.waitForSelector("#screen .drum", { timeout: 16000 });
   check((await page.locator("#screen .anim-hint").count()) === 1, "indication pour passer l'animation absente du défilement des titres");
-  await page.waitForSelector("#screen .drum.winner", { timeout: 12000 });
+  await page.waitForSelector("#screen .drum.winner", { timeout: 16000 });
   check(/Et ce sera…/.test(await page.locator("#screen .drum.winner .lab").innerText()), "libellé « Et ce sera… » attendu sur le gagnant");
   await page.waitForSelector("#screen.result", { timeout: 12000 });
   const duree = Date.now() - t3;
-  check(duree >= 8000 && duree < 20000, "durées d'origine de l'animation attendues (" + duree + " ms)");
+  check(duree >= 12000 && duree < 30000, "durées de l'animation ralentie attendues (" + duree + " ms)");
   const amp = await page.locator("#screen .bulbs .bulb").first().evaluate((e) => ({ nom: getComputedStyle(e).animationName, duree: getComputedStyle(e).animationDuration }));
   check(amp.nom === "bulbBlink" && amp.duree === "1.2s", "les ampoules de la pochette devraient clignoter en 1,2 s : " + JSON.stringify(amp));
   await ctx.close();
@@ -4235,14 +4235,13 @@ test("Disco : grand groupe, nom complet à midi et deux ambiances disponibles", 
   check(await board.locator(".disco-slice").count() === 12, "chaque participant doit garder son quartier");
   check(await board.locator(".disco-label").count() === 0, "les quartiers des participants doivent être sans texte");
   check(await board.locator(".disco-face svg").count() > 0, "les personnages dessinés sont repris dans les quartiers");
-  await board.locator(".wwin").waitFor({ timeout: 9000 });
+  await board.locator(".wwin").waitFor({ timeout: 16000 });
   check(await board.locator(".wwin .av.kav-sing .kav-pose").count() === 1, "le participant choisi chante dans le panneau");
   check(await board.locator(".wwin .av").evaluate(el => el.offsetWidth === 64 && el.offsetHeight === 64), "avatar du gagnant de 64 px sur téléphone");
   check(await board.locator(".wwin b").textContent() === name, "le prénom complet doit s'afficher comme du texte");
   const aligned = await board.locator(".disco-face.is-winner").evaluate((face) => {
     const m = face.getCTM();
-    const svg = face.ownerSVGElement;
-    const pointer = svg.querySelector(".disco-pointer").getBoundingClientRect();
+    const pointer = face.closest(".wheelbox").querySelector(".disco-pointer").getBoundingClientRect();
     const f = face.getBoundingClientRect();
     const center = (r) => (r.left + r.right) / 2;
     return Math.abs(m.b) < .001 && Math.abs(center(f) - center(pointer)) < 2 && f.top > pointer.top;
