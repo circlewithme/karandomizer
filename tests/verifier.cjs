@@ -1952,6 +1952,79 @@ test("Ajout depuis la recherche : langue, année et ambiance remplies, rattrapag
     check(s.lang === "fr" && s.langAuto === true, "langue fr remplie au retour en ligne attendue : " + JSON.stringify(s));
     await ctx.close();
   }
+  // 5) ambiance : pas de second passage en parallèle (verrou) — un seul appel malgré un second déclenchement pendant l'attente
+  {
+    const { ctx, page } = await newPhone(base, null, { infos: true });
+    let calls = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` }); });
+    await ctx.route("https://api.reccobeats.com/**", async (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        calls++;
+        await new Promise((r) => setTimeout(r, 350));
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "l1", trackTitle: "Xyzzy Lock", artists: [{ name: "Artiste Lock" }] }] }) });
+      }
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8 }) });
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      const baseSong = { diff: 2, style: "Pop", year: 2020, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok", lang: "fr", langAuto: false };
+      localStorage.setItem("karaoke-songs", JSON.stringify({ l: { ...baseSong, title: "Xyzzy Lock", artist: "Artiste Lock", mood: "" } }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => calls >= 1, 5000, "première demande d'ambiance lancée");
+    await page.evaluate(() => window.dispatchEvent(new Event("online"))); // second déclenchement pendant l'attente
+    const s = await until(async () => { const x = (await songsOf(page)).l; return x && x.mood === "festif" ? x : null; }, 6000, "ambiance remplie malgré le second déclenchement");
+    await page.waitForTimeout(700);
+    check(s.mood === "festif" && s.moodAuto === true, "ambiance festif attendue : " + JSON.stringify(s));
+    check(calls === 1, "un seul appel d'ambiance en parallèle (verrou) attendu : " + calls);
+    await ctx.close();
+  }
+  // 6) ambiance : une chanson toujours en erreur (500) passe en fin de file, ne bloque pas les autres, abandonnée après 3 essais dans la session
+  {
+    const { ctx, page } = await newPhone(base, null, { infos: true });
+    await ctx.addInitScript(() => {
+      const o = window.setTimeout, realNow = Date.now.bind(Date); let off = 0;
+      window.setTimeout = function (fn, ms, ...a) {
+        if (ms >= 30000) { const wrapped = function (...args) { off += ms; return fn.apply(this, args); }; return o.call(window, wrapped, 20, ...a); }
+        return o.call(window, fn, ms, ...a);
+      };
+      Date.now = () => realNow() + off;
+    });
+    let blockCalls = 0, okCalls = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` }); });
+    await ctx.route("https://api.reccobeats.com/**", (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        const txt = u.searchParams.get("searchText") || "";
+        if (/xyzzy block/i.test(txt)) { blockCalls++; return route.fulfill({ status: 500, body: "erreur" }); }
+        if (/xyzzy ok/i.test(txt)) { okCalls++; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "m2", trackTitle: "Xyzzy Ok", artists: [{ name: "Artiste Ok" }] }] }) }); }
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [] }) });
+      }
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8 }) });
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      const baseSong = { diff: 2, style: "Pop", year: 2020, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok", lang: "fr", langAuto: false, mood: "" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        x: { ...baseSong, title: "Xyzzy Block", artist: "Artiste Block" },
+        y: { ...baseSong, title: "Xyzzy Ok", artist: "Artiste Ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(async () => { const s = (await songsOf(page)).y; return s && s.mood === "festif" && s.moodAuto === true; }, 12000, "l'autre chanson reçoit son ambiance malgré la première en erreur");
+    await until(() => blockCalls === 3, 12000, "abandon de la chanson en erreur après 3 essais");
+    await page.waitForTimeout(800);
+    const list = await songsOf(page);
+    check(list.y.mood === "festif" && list.y.moodAuto === true, "la chanson saine ne doit pas être bloquée par la première : " + JSON.stringify(list.y));
+    check(list.x.mood === "", "la chanson toujours en erreur reste sans ambiance choisie : " + JSON.stringify(list.x));
+    check(blockCalls === 3 && okCalls === 1, "3 essais puis abandon de la chanson en erreur, un appel pour l'autre : " + JSON.stringify([blockCalls, okCalls]));
+    const moods = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-moods2") || "{}"));
+    check(!("xyzzy block|artiste block" in moods) && moods["xyzzy ok|artiste ok"] === "festif", "une erreur d'ambiance ne doit pas être mise en cache : " + JSON.stringify(moods));
+    await ctx.close();
+  }
 });
 
 test("Mes chansons : filtres en tuiles Ambiance / Difficulté ; retoucher une tuile choisie revient à Au hasard / toutes", async ({ base }) => {

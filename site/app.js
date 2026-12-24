@@ -1269,7 +1269,7 @@ function oldestYear(s,swap,res,extra){
   const ok=ys.filter(y=>Number.isInteger(y)&&y>1800&&y<=nowY);
   return ok.length?Math.min(...ok):null;
 }
-let dzInfoPause=0;
+let dzInfoPause=0,dzWake=0;
 // complément Deezer (recherche, puis fiche du titre et genre de l'album) : ne bloque jamais l'import, une erreur met Deezer de côté 1 minute
 async function deezerInfo(s,needStyle){
   if(Date.now()<dzInfoPause||!/^https?:$/.test(location.protocol)||navigator.onLine===false)return null;
@@ -1799,7 +1799,7 @@ function cleanBackup(o){
   if(/^\d{4}-\d{2}-\d{2}$/.test(str(o.lastSung)))r.lastSung=str(o.lastSung);
   if(LANG[o.lang]){r.lang=o.lang;r.langAuto=o.langAuto===true}else if(o.lang===''){r.lang='';r.langAuto=o.langAuto!==false}
   if(safeImg(o.art))r.art=o.art;
-  if(METAS.has(o.meta))r.meta=o.meta;if(r.meta==='pending')r.seq=seqN++;
+  if(METAS.has(o.meta))r.meta=o.meta;if(r.meta==='pending'){r.seq=seqN++;if(o.pick===true)r.pick=true}
   if(typeof o.itunes==='string')r.itunes=o.itunes.slice(0,200);
   return r;
 }
@@ -1873,15 +1873,37 @@ async function langCatchUp(){
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
   langCatchBusy=true;
   const cache=langEssaiStore(),now=Date.now();
+  const offline=()=>!/^https?:$/.test(location.protocol)||navigator.onLine===false;
   try{
     for(const id of Object.keys(songs)){
-      if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
-      const s=songs[id];if(!s||s.lang||s.langAuto===false)continue;
+      if(offline())return;
+      let s=songs[id];if(!s||s.lang||s.langAuto===false)continue;
       const k=songKey(s),stamp=cache[k];if(stamp&&now-stamp<LANG_ESSAI_TTL)continue;
-      let res=null;try{res=await fillLangFor(id,null,()=>!!songs[id],false)}catch(e){res=null}
-      if(res===null)return; // pas de réponse (panne, pause) : on réessaiera au retour en ligne ou au prochain démarrage
+      for(;;){ // comme langFixAll : attendre la fin de la file d'import
+        if(offline())return;
+        if(!pendingList().length&&!qRun&&!itQ.length&&!itRunning)break;
+        await wait(1500);
+      }
+      s=songs[id];if(!s||s.lang||s.langAuto===false)continue;
+      const k2=songKey(s);if(cache[k2]&&now-cache[k2]<LANG_ESSAI_TTL)continue;
+      let res=null,retried=false;
+      for(;;){
+        try{res=await fillLangFor(id,null,()=>!!songs[id],false)}catch(e){res=null}
+        if(res!==null)break;
+        if(Date.now()<dzInfoPause){ // panne Deezer : attendre la fin de la pause (pas de rafale) ; un retour en ligne la coupe et réessaie cette chanson
+          const w0=dzWake;
+          while(Date.now()<dzInfoPause){
+            if(offline())return;
+            await wait(Math.min(Math.max(dzInfoPause-Date.now(),0)+50,250));
+          }
+          if(offline())return;
+          if(dzWake!==w0&&!retried){retried=true;continue}
+        }
+        break;
+      }
+      if(res===null)continue; // pas de réponse : chanson non mémorisée, on passe aux suivantes sans la marquer
       const cur=songs[id];
-      if(cur&&!cur.lang&&cur.langAuto!==false){cache[k]=Date.now();saveLangEssai()}
+      if(cur&&!cur.lang&&cur.langAuto!==false){cache[k2]=Date.now();saveLangEssai()}
     }
   }finally{langCatchBusy=false}
 }
@@ -2215,13 +2237,14 @@ async function moodOf(title,artist){
   if(f.energy<0.55)return 'doux';
   return f.danceability>=0.6?'festif':'energie';
 }
-async function askMoods(list){
+async function askMoods(list,report){
   const todo=list.filter(r=>r.artist&&!(mkey(r) in moodCache)).slice(0,10);
   list.filter(r=>!r.artist).forEach(r=>moodCache[mkey(r)]='');
   if(!todo.length||!ambAvailable())return 0;
   let n=0;
   for(const x of todo){
-    try{moodCache[mkey(x)]=await moodOf(x.title,x.artist);n++}catch(e){console.warn('ambiance',x.title,e);ambOffUntil=Date.now()+60000;break}
+    try{moodCache[mkey(x)]=await moodOf(x.title,x.artist);n++}
+    catch(e){console.warn('ambiance',x.title,e);ambOffUntil=Date.now()+60000;if(report){report.failed=x;report.error=e}break}
     await pauseMs(300);
   }
   saveMoodCache();return n;
@@ -2234,32 +2257,55 @@ function scheduleAutoMood(delay){
   if(!ambAvailable()){autoTimer=setTimeout(flushAutoMood,Math.max(ambOffUntil-Date.now(),0)+250);return}
   autoTimer=setTimeout(flushAutoMood,delay||0);
 }
+let autoFails=new Map(),autoGaveUp=new Set(),autoFlushBusy=false,autoFlushAgain=false;
+function moodNetDown(e){return navigator.onLine===false||!!(e&&(e.name==='TypeError'||/network|fetch|load failed/i.test(String(e.message||''))))}
 function autoMood(id,now){
   const s=songs[id];if(!s)return;
+  if(now){autoFails.delete(id);autoGaveUp.delete(id)}
   if(now&&moodCache[mkey(s)]===''){delete moodCache[mkey(s)];saveMoodCache()}
   autoIds.add(id);
   scheduleAutoMood(now?50:2500);
   if(now&&fiche&&fiche.id===id&&ambAvailable()){fiche.moodWait=true;refreshFicheMood()}
 }
 async function flushAutoMood(){
-  for(const id of [...autoIds]){const s=songs[id];if(!s||s.mood||s.moodMine||!s.artist){
-    autoIds.delete(id);
-    if(fiche&&fiche.id===id){fiche.moodWait=false;refreshFicheMood()}
-  }}
-  if(!autoIds.size)return;
-  if(!ambAvailable()){scheduleAutoMood(0);return}
-  const ids=[...autoIds].slice(0,10);
-  await askMoods(ids.map(id=>songs[id]));
-  for(const id of ids){const s=songs[id];if(!s)continue;const key=mkey(s);
-    if(key in moodCache){autoIds.delete(id);const m=moodCache[key];if(!s.mood&&!s.moodMine&&MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
-    if(fiche&&fiche.id===id){fiche.moodWait=false;refreshFicheMood()}}
-  if(autoIds.size)scheduleAutoMood(ambAvailable()?1500:0);
+  if(autoFlushBusy){autoFlushAgain=true;return}
+  autoFlushBusy=true;
+  try{
+    for(const id of [...autoIds]){const s=songs[id];if(!s||s.mood||s.moodMine||!s.artist){
+      autoIds.delete(id);autoFails.delete(id);
+      if(fiche&&fiche.id===id){fiche.moodWait=false;refreshFicheMood()}
+    }}
+    if(!autoIds.size)return;
+    if(!ambAvailable()){scheduleAutoMood(0);return}
+    const batch=[...autoIds].slice(0,10).map(id=>({id,s:songs[id]})).filter(b=>b.s);
+    const report={};
+    await askMoods(batch.map(b=>b.s),report);
+    for(const b of batch){
+      const id=b.id,s=songs[id];if(!s)continue;const key=mkey(s);
+      if(key in moodCache){autoIds.delete(id);autoFails.delete(id);const m=moodCache[key];if(!s.mood&&!s.moodMine&&MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
+      if(fiche&&fiche.id===id){fiche.moodWait=false;refreshFicheMood()}
+    }
+    if(report.failed){
+      const fk=mkey(report.failed),fid=(batch.find(b=>b.s&&mkey(b.s)===fk)||{}).id||null;
+      if(fid&&autoIds.has(fid)){
+        if(!moodNetDown(report.error)){
+          const n=(autoFails.get(fid)||0)+1;autoFails.set(fid,n);
+          if(n>=3){autoIds.delete(fid);autoGaveUp.add(fid);autoFails.delete(fid);if(fiche&&fiche.id===fid){fiche.moodWait=false;refreshFicheMood()}}
+          else{autoIds.delete(fid);autoIds.add(fid)} // en fin de file pour ne pas bloquer les autres
+        }else{autoIds.delete(fid);autoIds.add(fid)} // absence de réseau : on réessaiera sans compter d'essai
+      }
+    }
+    if(autoIds.size)scheduleAutoMood(ambAvailable()?1500:0);
+  }finally{
+    autoFlushBusy=false;
+    if(autoFlushAgain){autoFlushAgain=false;if(autoIds.size)scheduleAutoMood(0)}
+  }
 }
 /* rattrapage en tâche de fond au démarrage et au retour en ligne : ambiance jamais analysée, langue encore vide */
 function moodCatchUp(){
   for(const id of Object.keys(songs)){
     const s=songs[id];if(!s||s.mood||s.moodMine||!s.artist)continue;
-    if(mkey(s) in moodCache)continue;
+    if(mkey(s) in moodCache||autoGaveUp.has(id))continue;
     autoIds.add(id);
   }
   if(autoIds.size)scheduleAutoMood(0);
@@ -6645,7 +6691,7 @@ try{renderRecheck()}catch(e){}
 try{recheckAll()}catch(e){}
 try{langFixAll()}catch(e){}
 try{infoCatchUp()}catch(e){}
-addEventListener('online',()=>{try{dzInfoPause=0;ambOffUntil=0;recheckFailUntil=0;recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}});
+addEventListener('online',()=>{try{dzInfoPause=0;dzWake++;ambOffUntil=0;recheckFailUntil=0;recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}});
 if(accUid&&canSync)loadFb();
 
 
