@@ -1967,6 +1967,128 @@ test("Import d'une playlist YouTube du compte Google", async ({ base }) => {
   await ctx.close();
 });
 
+test("Télé : Importer une playlist YouTube — connexion, liste, import, mise à jour, carte", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, { ytToken: "jeton-test" }, { viewport: { width: 960, height: 540 } });
+  let nouvelle = false, slow = true;
+  await ctx.route("https://www.googleapis.com/youtube/v3/**", async (route) => {
+    const u = new URL(route.request().url());
+    const v = (id, title, ch) => ({ snippet: { title, videoOwnerChannelTitle: ch, resourceId: { videoId: id } } });
+    let d = { items: [] };
+    if (u.pathname.endsWith("/channels")) {
+      if (slow) await new Promise((r) => setTimeout(r, 450));
+      d = { items: [{ contentDetails: { relatedPlaylists: { likes: "LLtest" } } }] };
+    } else if (u.pathname.endsWith("/playlists")) {
+      d = { items: [{ id: "PLsoiree", snippet: { title: "Soirée karaoké", thumbnails: { default: { url: "https://i.ytimg.com/vi/x/default.jpg" } } }, contentDetails: { itemCount: 5 } }] };
+    } else if (u.pathname.endsWith("/playlistItems")) {
+      const id = u.searchParams.get("playlistId");
+      if (id === "PLsoiree") d = u.searchParams.get("pageToken") ? { items: [v("cccccccccc3", "Zombie", "The Cranberries - Topic"), v("ddddddddddd", "Deleted video", undefined)].concat(nouvelle ? [v("fffffffffff", "Céline Dion - Pour que tu m'aimes encore (Clip officiel)", "Céline Dion")] : []) }
+        : { items: [v("aaaaaaaaaa1", "Someone Like You - Adele | Karaoke Version", "Sing King"), v("bbbbbbbbbb2", "Toto - Africa (Official HD Video)", "TotoVEVO"), v("eeeeeeeeee5", "Bohemian Rhapsody (Official Video Remastered)", "Queen Official")], nextPageToken: "p2" };
+    }
+    route.fulfill({ contentType: "application/json", body: JSON.stringify(d) });
+  });
+  await page.evaluate(() => localStorage.setItem("karaoke-ytpl", JSON.stringify([{ id: "PLold", name: "Ancienne playlist", at: "2026-12-18" }])));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof:not([hidden])");
+  const rowTxt = await page.locator('#tvprof [data-tvprofrow="donnees"]').innerText();
+  check(/Importer/.test(rowTxt) && !/sauvegarder/.test(rowTxt), "ligne « Importer » attendue : " + rowTxt);
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer");
+  const card = async () => page.locator("#tvprof .tvs-right").innerText();
+  await until(async () => /Une playlist YouTube/.test(await card()) && /Chaque vidéo devient une chanson/.test(await card()) && /Appuie sur OK pour choisir une playlist/.test(await card()) && /Ancienne playlist/.test(await card()) && !/Un fichier/.test(await card()) && !/Télécharger la sauvegarde/.test(await card()) && !/À faire depuis ton téléphone/.test(await card()), 2000, "carte Importer (YouTube, aide, playlists importées, sans fichier ni sauvegarde) : " + await card());
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvprof.tvyt .tvs-body");
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "écran import télé sans #sheet");
+  let s = await page.evaluate(() => ({
+    title: document.querySelector("#tvprof .tvset-title").innerText, left: document.querySelector("#tvprof .tvs-left").innerText, right: document.querySelector("#tvprof .tvs-right").innerText,
+    focus: document.activeElement && document.activeElement.dataset.tvytkey, msgRole: document.querySelector("#tvprof .tvyt-msg") && document.querySelector("#tvprof .tvyt-msg").getAttribute("role")
+  }));
+  check(/Importer une playlist YouTube/.test(s.title) && /Se connecter à Google/.test(s.left), "écran d'import avec « Se connecter à Google » attendu : " + JSON.stringify(s));
+  check(/Connecte-toi avec ton compte Google/.test(s.right) && /L'appli lit seulement tes playlists, elle ne change rien sur YouTube/.test(s.right) && s.msgRole === "status" && s.focus === "login", "carte avant connexion, mention et focus sur la connexion attendus : " + JSON.stringify(s));
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(80);
+  for (let i = 0; i < 5; i++) {
+    if (await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute("data-tvytback"))) break;
+    await page.keyboard.press("ArrowDown");
+  }
+  check(await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute("data-tvytback")), "focus sur Retour pendant la connexion");
+  await until(async () => /Soirée karaoké/.test(await page.locator("#tvprof .tvs-left").innerText()), 6000, "playlists YouTube affichées");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.hasAttribute("data-tvytback")), "le rendu asynchrone des playlists ne vole pas le focus (Retour gardé)");
+  slow = false;
+  const leftInfo = () => page.evaluate(() => ({ txt: document.querySelector("#tvprof .tvs-left").innerText, keys: [...document.querySelectorAll("#tvprof [data-tvytkey]")].map((b) => b.dataset.tvytkey), focus: document.activeElement && document.activeElement.dataset.tvytkey, right: document.querySelector("#tvprof .tvs-right").innerText, msg: document.querySelector("#tvprof .tvyt-msg").innerText }));
+  await page.keyboard.press("ArrowDown");
+  let li = await leftInfo();
+  check(li.focus === "pl:0" && /Vidéos que j'aime/.test(li.txt) && li.txt.indexOf("Vidéos que j'aime") < li.txt.indexOf("Soirée karaoké") && /Soirée karaoké[\s\S]*5 vidéos/.test(li.txt), "liste des playlists (Vidéos que j'aime d'abord, Soirée karaoké 5 vidéos) et focus pl:0 : " + JSON.stringify(li));
+  check(/Vidéos que j'aime/.test(li.right) && /Playlist/.test(li.right) && /Touche une playlist/.test(li.msg), "aperçu à droite de la playlist focus et message : " + JSON.stringify(li));
+  await page.keyboard.press("ArrowDown");
+  li = await leftInfo();
+  check(li.focus === "pl:1" && /Soirée karaoké/.test(li.right) && /5 vidéos/.test(li.right), "aperçu de Soirée karaoké (5 vidéos) au focus pl:1 : " + JSON.stringify(li));
+  await page.keyboard.press("Enter");
+  await until(async () => /Playlist « Soirée karaoké » : 3 chansons ajoutées/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "message de fin d'import");
+  li = await leftInfo();
+  check(/3 chansons ajoutées/.test(li.msg) && /1 déjà là/.test(li.msg) && /1 vidéo ignorée/.test(li.msg) && /Les pochettes et les années arrivent petit à petit/.test(li.msg), "message d'import télé attendu : " + li.msg);
+  const fitR = await page.evaluate(() => { const r = document.querySelector("#tvprof .tvs-right"), c = r.querySelector(".tvyt-credit").getBoundingClientRect(), rr = r.getBoundingClientRect(); return { sh: r.scrollHeight, ch: r.clientHeight, cb: c.bottom, rb: rr.bottom }; });
+  check(fitR.sh <= fitR.ch + 1 && fitR.cb <= fitR.rb + 1, "aperçu, message et mention tiennent à droite à 960×540 : " + JSON.stringify(fitR));
+  check(/Importée/.test(li.txt) && li.keys.includes("up:0") && li.keys.includes("up:1") && li.keys.includes("up:all") && li.focus === "pl:1", "playlist marquée Importée, mises à jour et focus conservé : " + JSON.stringify(li));
+  let list = Object.values(await songsOf(page));
+  const find = (t, a) => list.find((x) => x.title === t && x.artist === a);
+  check(find("Someone Like You", "Adele") && find("Someone Like You", "Adele").link === "https://www.youtube.com/watch?v=aaaaaaaaaa1", "vidéo karaoké mal lue (Someone Like You — Adele)");
+  check(find("Africa", "Toto") && find("Africa", "Toto").link.endsWith("bbbbbbbbbb2") && find("Bohemian Rhapsody", "Queen"), "titres Africa / Bohemian Rhapsody mal lus");
+  check(find("Zombie", "The Cranberries") && find("Zombie", "The Cranberries").link.endsWith("cccccccccc3") && list.length === 9, "Zombie complétée et 9 chansons attendues : " + list.length);
+  check(/Playlists importées/.test(li.txt) && /Tout mettre à jour/.test(li.txt), "section des playlists importées avec « Tout mettre à jour » attendue");
+  // mise à jour d'une playlist importée : seule la nouvelle chanson est ajoutée
+  await page.keyboard.press("ArrowDown");
+  li = await leftInfo();
+  check(li.focus === "up:0" && /Ancienne playlist/.test(li.right) === false && /Soirée karaoké/.test(li.right), "focus sur « Mettre à jour » de Soirée karaoké : " + JSON.stringify(li.focus));
+  nouvelle = true;
+  await page.keyboard.press("Enter");
+  await until(async () => /1 chanson ajoutée/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "mise à jour de la playlist");
+  li = await leftInfo();
+  check(/« Soirée karaoké » : 1 chanson ajoutée/.test(li.msg) && /Les pochettes et les années arrivent/.test(li.msg), "message de mise à jour attendu : " + li.msg);
+  list = Object.values(await songsOf(page));
+  check(list.length === 10 && list.some((x) => x.title === "Pour que tu m'aimes encore" && x.artist === "Céline Dion"), "nouvelle chanson de la playlist absente");
+  check(li.focus === "up:0", "le rendu asynchrone de mise à jour garde le focus : " + li.focus);
+  // tout mettre à jour (2 playlists importées)
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  li = await leftInfo();
+  check(li.focus === "up:all", "focus sur « Tout mettre à jour » : " + li.focus);
+  nouvelle = false;
+  await page.keyboard.press("Enter");
+  await until(async () => /Ancienne playlist/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 6000, "tout mettre à jour");
+  li = await leftInfo();
+  check(/Soirée karaoké/.test(li.msg) && /Ancienne playlist/.test(li.msg) && li.focus === "up:all", "message de « Tout mettre à jour » et focus : " + JSON.stringify(li));
+  // Retour : liste du profil, focus sur Importer, carte avec playlists importées
+  await page.keyboard.press("Escape");
+  await page.waitForSelector('#tvprof [data-tvprofrow="donnees"]');
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "donnees"), "Retour revient sur Importer");
+  await until(async () => /Soirée karaoké/.test(await card()) && /Ancienne playlist/.test(await card()) && !/Un fichier/.test(await card()) && !/Télécharger la sauvegarde/.test(await card()), 2000, "carte Importer avec playlists importées : " + await card());
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "aucune #sheet après Retour");
+  // carte : 4 playlists importées max + « + N autres »
+  await page.evaluate(() => localStorage.setItem("karaoke-ytpl", JSON.stringify([1, 2, 3, 4, 5, 6].map((i) => ({ id: "PL" + i, name: "Liste " + i, at: "2026-12-1" + i })))));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  await page.keyboard.press("ArrowDown");
+  await until(async () => /Liste 1/.test(await card()) && /Liste 4/.test(await card()) && /\+ 2 autres/.test(await card()) && !/Liste 5/.test(await card()), 2000, "carte avec 4 playlists max et « + 2 autres » : " + await card());
+  await ctx.close();
+  // carte « Pas disponible » quand l'import est impossible (#imp-yt caché)
+  const U = await newPhone(base + "?tv=1", SEED, { config: {} }, { viewport: { width: 960, height: 540 } });
+  await tab(U.page, "reglages");
+  await U.page.waitForSelector("#tvprof [data-tvprofrow]");
+  await U.page.keyboard.press("ArrowDown");
+  check(await U.page.evaluate(() => { const b = document.querySelector("#imp-yt"); return !!(b && b.hidden); }), "#imp-yt masqué quand les comptes sont indisponibles");
+  const uc = await U.page.locator("#tvprof .tvs-right").innerText();
+  check(/Pas disponible sur cet appareil/.test(uc) && !/Appuie sur OK pour choisir une playlist/.test(uc), "carte « Pas disponible sur cet appareil » attendue : " + uc);
+  const before = Object.keys(await songsOf(U.page)).length;
+  await U.page.keyboard.press("Enter");
+  await U.page.waitForTimeout(250);
+  check(!(await U.page.locator("#tvprof").evaluate((e) => e.classList.contains("tvyt"))) && await U.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "donnees") && Object.keys(await songsOf(U.page)).length === before, "OK sur Importer indisponible ne fait rien et garde le focus");
+  await U.ctx.close();
+});
+
 test("Sauvegarde puis restauration : rien ne change", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await openProfSec(page, "sauvegarde");
@@ -6780,7 +6902,7 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await tab(page, "reglages");
   await page.waitForSelector("#tvprof:not([hidden])");
   const rows = await page.locator("#tvprof [data-tvprofrow]").allInnerTexts();
-  check(rows.length === 3 && /Se connecter/.test(rows[0]) && /Importer et sauvegarder/.test(rows[1]) && /À propos/.test(rows[2]) && /2026\./.test(rows[2]), "lignes du Profil télé non connecté attendues (Se connecter, Importer et sauvegarder, À propos + version) : " + rows.join(" / "));
+  check(rows.length === 3 && /Se connecter/.test(rows[0]) && /Importer/.test(rows[1]) && /À propos/.test(rows[2]) && /2026\./.test(rows[2]), "lignes du Profil télé non connecté attendues (Se connecter, Importer, À propos + version) : " + rows.join(" / "));
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "focus sur la première ligne");
   check(await page.evaluate(() => document.querySelector("#v-reglages").inert && document.querySelector("header.top").inert), "le fond doit être inert");
   const gap = await page.evaluate(() => { const bs = [...document.querySelectorAll("#tvprof [data-tvprofrow]")]; return bs.length > 1 ? bs[1].offsetTop - (bs[0].offsetTop + bs[0].offsetHeight) : 0; });
@@ -6788,8 +6910,8 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   const cardTxt = () => page.locator("#tvprof .tvs-right").innerText();
   await until(async () => /Connecte-toi/i.test(await cardTxt()), 2000, "carte Se connecter affichée");
   await page.keyboard.press("ArrowDown");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer et sauvegarder après une flèche bas");
-  await until(async () => /Un fichier/.test(await cardTxt()) && /playlist YouTube/.test(await cardTxt()) && /Télécharger la sauvegarde/.test(await cardTxt()) && /À faire depuis ton téléphone ou ton ordinateur/.test(await cardTxt()), 2000, "carte Importer et sauvegarder affichée sans OK : " + await cardTxt());
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer après une flèche bas");
+  await until(async () => /Une playlist YouTube/.test(await cardTxt()) && /Chaque vidéo devient une chanson/.test(await cardTxt()) && /Appuie sur OK pour choisir une playlist/.test(await cardTxt()) && !/Un fichier/.test(await cardTxt()) && !/Télécharger la sauvegarde/.test(await cardTxt()) && !/À faire depuis ton téléphone/.test(await cardTxt()), 2000, "carte Importer (une seule case YouTube, aide, sans fichier ni sauvegarde) affichée sans OK : " + await cardTxt());
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "apropos", "focus sur À propos");
   await until(async () => /À PROPOS/i.test(await cardTxt()) && /Version/.test(await cardTxt()) && /Synchronisation/.test(await cardTxt()) && /Apple \(iTunes\)/.test(await cardTxt()) && /Deezer/.test(await cardTxt()), 2000, "carte À propos affichée : " + await cardTxt());
@@ -6806,7 +6928,7 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await page.waitForSelector("#tvprof [data-tvprofrow]");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "Retour revient aux lignes");
   await page.keyboard.press("ArrowDown");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer et sauvegarder");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer");
   await page.evaluate(() => window.__back());
   await until(async () => page.locator("#tvprof").isHidden(), 2000, "Retour ferme le Profil télé");
   check(await page.locator("#v-tirage").isVisible() && await page.evaluate(() => !document.querySelector("#v-reglages").inert), "retour au Tirage, fond réactivé");
@@ -7545,15 +7667,16 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   await until(async () => /^Compte/.test(await TV.page.locator('#tvprof [data-tvprofrow="compte"]').innerText()), 8000, "profil télé");
   await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), 4000, "focus Compte télé");
   await shot(TV.page, "profil-tv-960x540.png");
-  // Importer sur la télé (explication : à faire sur téléphone ou ordinateur)
+  // Importer sur la télé : écran playlist YouTube (connexion)
   await TV.page.keyboard.press("ArrowDown");
   await TV.page.keyboard.press("ArrowDown");
-  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "importer"), 3000, "focus sur Importer");
+  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "donnees"), 3000, "focus sur Importer");
   await TV.page.keyboard.press("Enter");
-  await until(async () => /À faire depuis ton téléphone ou ton ordinateur/.test(await TV.page.locator("#tvprof .tvs-right").innerText()), 3000, "explication Importer sur télé");
+  await TV.page.waitForSelector("#tvprof.tvyt .tvs-body");
+  await until(async () => /Importer une playlist YouTube/.test(await TV.page.locator("#tvprof .tvset-title").innerText()) && /Se connecter à Google/.test(await TV.page.locator("#tvprof .tvs-left").innerText()), 3000, "écran Importer une playlist YouTube sur télé");
   await shot(TV.page, "importer-tv-960x540.png");
   await TV.page.keyboard.press("Escape");
-  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "importer"), 3000, "focus Importer après fermeture");
+  await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "donnees"), 3000, "focus Importer après fermeture");
   await TV.page.keyboard.press("ArrowUp");
   await TV.page.keyboard.press("Enter");
   await until(async () => (await TV.page.locator("#tvprof [data-tvamwho]").count()) === 2, 10000, "Amis télé");
