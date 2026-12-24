@@ -3798,16 +3798,16 @@ test("Jeu : blind test (#33) — la pastille revient à un état neutre « Extra
   await ctx.close();
 });
 
-test("Mode télé : Options développeur (7 appuis sur Version) et Réglages du jeu à la télécommande", async ({ base }) => {
+test("Mode télé : Options développeur (7 appuis sur À propos) et Réglages du jeu à la télécommande", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
   await tab(page, "reglages");
   await page.waitForSelector("#tvprof:not([hidden])");
   check((await page.locator('#tvprof [data-tvprofrow="jeu"]').count()) === 0, "Réglages du jeu ne doit pas être visible sans options développeur");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "focus sur Compte attendu");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "version", "focus sur Version après 3 flèches bas");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "apropos", "focus sur À propos après 2 flèches bas");
   for (let i = 0; i < 6; i++) { await page.keyboard.press("Enter"); await page.waitForTimeout(60); }
-  check((await page.evaluate(() => localStorage.getItem("karaoke-dev"))) === null && (await page.locator('#tvprof [data-tvprofrow="jeu"]').count()) === 0, "6 appuis sur Version ne révèlent rien");
+  check((await page.evaluate(() => localStorage.getItem("karaoke-dev"))) === null && (await page.locator('#tvprof [data-tvprofrow="jeu"]').count()) === 0, "6 appuis sur À propos ne révèlent rien");
   await page.keyboard.press("Enter");
   await until(() => page.evaluate(() => localStorage.getItem("karaoke-dev") === "1"), 3000, "options développeur activées à la télécommande");
   await page.waitForSelector('#tvprof [data-tvprofrow="jeu"]');
@@ -4988,8 +4988,9 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
     return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize), cx: (r("#spot").left + r("#spot").right) / 2 };
   });
-  check(tvHome.set && Math.abs(tvHome.set.left - 48) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.height <= 48 && tvHome.set.width <= 300, "« Réglages du tirage » discret en bas à gauche attendu : " + JSON.stringify(tvHome.set));
-  check(tvHome.sum === "none" && tvHome.setFont <= 20, "sans résumé et en 20 px sur la télé : " + JSON.stringify(tvHome));
+  check(tvHome.set && Math.abs((tvHome.set.left + tvHome.set.right) / 2 - 480) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.bottom >= 540 - 28 - 1 && tvHome.set.height === 48, "« Réglages du tirage » centré sous le disque, en bas (marge 28 px, hauteur 48 px) attendu : " + JSON.stringify(tvHome.set));
+  check(disc && tvHome.set.top >= disc.y + disc.height, "« Réglages du tirage » ne doit pas chevaucher le disque : " + JSON.stringify([tvHome.set.top, disc.y + disc.height]));
+  check(tvHome.sum === "none" && tvHome.setFont === 16, "sans résumé et en 16 px gras sur la télé : " + JSON.stringify({ sum: tvHome.sum, font: tvHome.setFont }));
   check(tvHome.font >= 19 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
   check(Math.abs(tvHome.cx - 480) <= 1, "la roulette devrait rester centrée sur la télé : " + tvHome.cx);
   await page.focus("#spot");
@@ -5689,13 +5690,13 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   await page.waitForSelector("#tvcat:not([hidden])");
   check((await page.locator("#tvcat [data-tvcatrow]").count()) === 7 && /Filtres/.test(await page.locator("#tvcat").innerText()), "panneau Filtres en liste + choix attendu");
   const tvRows = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => b.querySelector(".ltxt").textContent));
-  check(tvRows.join("|") === "Ambiance|Difficulté|Langue|Époque|Style|Favoris|Tri", "ordre des filtres télé (ni Infos à vérifier) : " + tvRows.join("|"));
+  check(tvRows.join("|") === "Ambiance|Difficulté|Langue|Époque|Style|Favoris seulement|Tri", "ordre des filtres télé (ni Infos à vérifier) : " + tvRows.join("|"));
   const tvRowIcons = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => [b.dataset.tvcatrow, b.querySelector("use")?.getAttribute("href") || ""])));
-  check(tvRowIcons.mood === "#disco-hasard" && tvRowIcons.diff === "#disco-mic", "icônes des lignes Ambiance (dé) et Difficulté (micro) attendues : " + JSON.stringify(tvRowIcons));
+  check(tvRowIcons.mood === "#disco-hasard" && tvRowIcons.diff === "#disco-mic" && tvRowIcons.lang === "#i-compass", "icônes des lignes Ambiance (dé), Difficulté (micro) et Langue (boussole) attendues : " + JSON.stringify(tvRowIcons));
   await page.keyboard.press("ArrowRight");
   await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) >= 4, 2000, "choix d'ambiance des filtres");
-  const tvMood = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.textContent.trim(), ico: b.querySelector(".crow-ico use")?.getAttribute("href") || "" })));
-  check(tvMood.length === 4 && tvMood.map((x) => x.l).join("|") === "Au hasard|Ça danse|Ça envoie|Émotion" && tvMood.map((x) => x.ico).join(",") === "#disco-hasard,#disco-danse,#disco-rock,#disco-emotion", "4 choix d'ambiance télé avec icônes disco : " + JSON.stringify(tvMood));
+  const tvMood = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.querySelector(".crow-lab").textContent.trim(), n: b.querySelector(".crow-count") ? b.querySelector(".crow-count").textContent.trim() : "", ico: b.querySelector(".crow-ico use")?.getAttribute("href") || "" })));
+  check(tvMood.length === 4 && tvMood.map((x) => x.l).join("|") === "Au hasard|Ça danse|Ça envoie|Émotion" && tvMood.map((x) => x.ico).join(",") === "#disco-hasard,#disco-danse,#disco-rock,#disco-emotion" && tvMood.map((x) => x.n).join(",") === ",2,2,2", "4 choix d'ambiance télé avec icônes disco et compteurs : " + JSON.stringify(tvMood));
   const fitMood = await page.evaluate(() => { const col = document.querySelector("#tvcat .tvs-right"), rows = [...document.querySelectorAll("#tvcat [data-tvcatchoice]")], last = rows[rows.length - 1].getBoundingClientRect(), head = document.querySelector("#tvcat .tvs-colhead").getBoundingClientRect(), firstRow = document.querySelector('#tvcat [data-tvcatrow="mood"]').getBoundingClientRect(); return { scroll: col.scrollHeight <= col.clientHeight + 1, lastBottom: last.bottom, colBottom: col.getBoundingClientRect().bottom, top: head.top, firstTop: firstRow.top }; });
   check(fitMood.scroll && fitMood.lastBottom <= fitMood.colBottom + 1 && Math.abs(fitMood.top - fitMood.firstTop) <= 4, "les 4 choix d'ambiance doivent tenir en haut de la colonne sans défiler à 960×540 : " + JSON.stringify(fitMood));
   await page.keyboard.press("ArrowDown");
@@ -5706,8 +5707,8 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   await until(async () => (await page.locator("#list > li").count()) === 6, 3000, "Tout effacer remet les 6 chansons");
   await page.click('#tvcat [data-tvcatrow="diff"]');
   await until(async () => (await page.locator("#tvcat [data-tvcatchoice]").count()) === 4, 2000, "choix de difficulté des filtres");
-  const tvDiff = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.textContent.trim(), mics: b.querySelectorAll(".tvf-dmic").length, on: b.querySelectorAll(".tvf-dmic:not(.off)").length })));
-  check(tvDiff.map((x) => x.l).join("|") === "Toutes|Facile|Moyen|Difficile" && tvDiff.every((x) => x.mics === 3) && tvDiff.map((x) => x.on).join(",") === "0,1,2,3", "choix de difficulté télé avec 3 micros : " + JSON.stringify(tvDiff));
+  const tvDiff = await page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.querySelector(".crow-lab").textContent.trim(), n: b.querySelector(".crow-count") ? b.querySelector(".crow-count").textContent.trim() : "", mics: b.querySelectorAll(".tvf-dmic").length, on: b.querySelectorAll(".tvf-dmic:not(.off)").length })));
+  check(tvDiff.map((x) => x.l).join("|") === "Toutes|Facile|Moyen|Difficile" && tvDiff.every((x) => x.mics === 3) && tvDiff.map((x) => x.on).join(",") === "0,1,2,3" && tvDiff.map((x) => x.n).join(",") === ",1,2,3", "choix de difficulté télé avec 3 micros et compteurs : " + JSON.stringify(tvDiff));
   const fitDiff = await page.evaluate(() => { const col = document.querySelector("#tvcat .tvs-right"), rows = [...document.querySelectorAll("#tvcat [data-tvcatchoice]")], last = rows[rows.length - 1].getBoundingClientRect(); return { scroll: col.scrollHeight <= col.clientHeight + 1, lastBottom: last.bottom, colBottom: col.getBoundingClientRect().bottom }; });
   check(fitDiff.scroll && fitDiff.lastBottom <= fitDiff.colBottom + 1, "les 4 choix de difficulté doivent tenir sans défiler à 960×540 : " + JSON.stringify(fitDiff));
   await page.click('#tvcat [data-tvcatclose]');
@@ -6590,11 +6591,22 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await tab(page, "reglages");
   await page.waitForSelector("#tvprof:not([hidden])");
   const rows = await page.locator("#tvprof [data-tvprofrow]").allInnerTexts();
-  check(rows.some((r) => /Compte/.test(r) && /Se connecter/.test(r)) && rows.some((r) => /Importer/.test(r)) && rows.some((r) => /Sauvegarde/.test(r)) && rows.some((r) => /Version/.test(r) && /2026\./.test(r)), "lignes du Profil télé attendues : " + rows.join(" / "));
+  check(rows.length === 3 && /Se connecter/.test(rows[0]) && /Importer et sauvegarder/.test(rows[1]) && /À propos/.test(rows[2]) && /2026\./.test(rows[2]), "lignes du Profil télé non connecté attendues (Se connecter, Importer et sauvegarder, À propos + version) : " + rows.join(" / "));
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "focus sur la première ligne");
   check(await page.evaluate(() => document.querySelector("#v-reglages").inert && document.querySelector("header.top").inert), "le fond doit être inert");
   const gap = await page.evaluate(() => { const bs = [...document.querySelectorAll("#tvprof [data-tvprofrow]")]; return bs.length > 1 ? bs[1].offsetTop - (bs[0].offsetTop + bs[0].offsetHeight) : 0; });
   check(gap >= 23.5, "espace de 24 px entre les lignes focalisables : " + gap);
+  const cardTxt = () => page.locator("#tvprof .tvs-right").innerText();
+  await until(async () => /Connecte-toi/i.test(await cardTxt()), 2000, "carte Se connecter affichée");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer et sauvegarder après une flèche bas");
+  await until(async () => /Un fichier/.test(await cardTxt()) && /playlist YouTube/.test(await cardTxt()) && /Télécharger la sauvegarde/.test(await cardTxt()) && /À faire depuis ton téléphone ou ton ordinateur/.test(await cardTxt()), 2000, "carte Importer et sauvegarder affichée sans OK : " + await cardTxt());
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "apropos", "focus sur À propos");
+  await until(async () => /À PROPOS/i.test(await cardTxt()) && /Version/.test(await cardTxt()) && /Synchronisation/.test(await cardTxt()) && /Apple \(iTunes\)/.test(await cardTxt()) && /Deezer/.test(await cardTxt()), 2000, "carte À propos affichée : " + await cardTxt());
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "retour sur Se connecter");
   await page.keyboard.press("Enter");
   await page.waitForSelector('#tvprof [data-tvproflogin="email"]');
   check(/Tape ton e-mail|Utilise le compte Google/.test(await page.locator("#tvprof .tvs-right").innerText()), "phrase d'aide de la connexion télé attendue");
@@ -6603,14 +6615,193 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await page.waitForSelector("#tvprof [data-tvprofrow]");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "Retour revient aux lignes");
   await page.keyboard.press("ArrowDown");
-  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "importer", "focus sur Importer après une flèche bas (pas d'Amis sans compte)");
-  await page.keyboard.press("Enter");
-  await until(async () => /À faire depuis ton téléphone ou ton ordinateur/.test(await page.locator("#tvprof .tvs-right").innerText()), 2000, "explication Importer sur télé");
-  await page.evaluate(() => window.__back());
-  await page.waitForSelector("#tvprof [data-tvprofrow]");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer et sauvegarder");
   await page.evaluate(() => window.__back());
   await until(async () => page.locator("#tvprof").isHidden(), 2000, "Retour ferme le Profil télé");
   check(await page.locator("#v-tirage").isVisible() && await page.evaluate(() => !document.querySelector("#v-reglages").inert), "retour au Tirage, fond réactivé");
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "aucune fenêtre #sheet ouverte sur la télé");
+  await ctx.close();
+});
+
+test("Télé : Filtres du tirage depuis les Réglages (compteurs, Favoris, retour)", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  await page.click('#tvset [data-tvrow="filters"]');
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  const head = await page.evaluate(() => ({ title: document.querySelector("#tvcat .tvset-title").innerText, sheet: document.querySelector("#sheet").hidden, keys: [...document.querySelectorAll("#tvcat [data-tvcatrow]")].map((b) => b.dataset.tvcatrow), labels: [...document.querySelectorAll("#tvcat [data-tvcatrow] .ltxt")].map((b) => b.innerText), focus: document.activeElement && document.activeElement.dataset.tvcatrow, inert: document.querySelector("#tvset").inert && document.querySelector("header.top").inert }));
+  check(head.title === "Filtres du tirage" && head.sheet && head.inert && head.keys.join(",") === "diff,lang,era,style,fav" && head.labels.join("|") === "Difficulté|Langue|Époque|Style|Favoris seulement" && head.focus === "diff", "écran Filtres du tirage télé attendu (sans #sheet) : " + JSON.stringify(head));
+  const choices = () => page.evaluate(() => [...document.querySelectorAll("#tvcat [data-tvcatchoice]")].map((b) => ({ l: b.querySelector(".crow-lab").textContent.trim(), n: b.querySelector(".crow-count") ? b.querySelector(".crow-count").textContent.trim() : "", on: b.classList.contains("on") })));
+  let ch = await choices();
+  check(ch.map((x) => x.l).join("|") === "Toutes|Facile|Moyen|Difficile" && ch.map((x) => x.n).join(",") === ",1,3,2", "choix Difficulté visibles tout de suite avec compteurs : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowDown");
+  ch = await choices();
+  check((await page.evaluate(() => document.activeElement.dataset.tvcatrow)) === "lang" && ch[0].l === "Toutes" && ch[0].n === "" && ch.find((x) => x.l === "Anglais").n === "4" && ch.find((x) => x.l === "Français").n === "2" && ch.find((x) => x.l === "Non précisée").n === "0", "compteurs Langue attendus : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowDown");
+  ch = await choices();
+  check((await page.evaluate(() => document.activeElement.dataset.tvcatrow)) === "era" && ch.find((x) => x.l === "Avant 1970").n === "1" && ch.find((x) => x.l === "Années 70").n === "2" && ch.find((x) => x.l === "Années 80").n === "1" && ch.find((x) => x.l === "Années 90").n === "2", "compteurs Époque attendus : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowDown");
+  ch = await choices();
+  check((await page.evaluate(() => document.activeElement.dataset.tvcatrow)) === "style" && ch.find((x) => x.l === "Rock").n === "2" && ch.find((x) => x.l === "Variété française").n === "2" && ch[0].l === "Tous les styles" && ch[0].n === "", "compteurs Style attendus : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowDown");
+  ch = await choices();
+  check((await page.evaluate(() => document.activeElement.dataset.tvcatrow)) === "fav" && ch.map((x) => x.l).join("|") === "Non|Oui" && ch[0].n === "5" && ch[1].n === "1", "choix Favoris seulement avec compteurs : " + JSON.stringify(ch));
+  await page.keyboard.press("ArrowRight");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "0", "flèche droite entre dans les choix");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await until(async () => /Voir 1 chanson/.test(await page.locator("#tvcat [data-tvcatclose]").innerText()), 2000, "Voir 1 chanson après Favoris Oui");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvcatchoice)) === "1" && (await page.evaluate(() => document.querySelector("#sheet").hidden)), "choix Oui sélectionné, focus gardé dans les choix, sans #sheet");
+  await page.click("#tvcat [data-tvcatclose]");
+  await until(() => page.locator("#tvcat").isHidden(), 2000, "écran Filtres fermé");
+  const back = await page.evaluate(() => ({ tvset: !document.querySelector("#tvset").hidden, focus: document.activeElement && document.activeElement.dataset.tvrow, val: document.querySelector('#tvset [data-tvrow="filters"] .lval').innerText, sheet: document.querySelector("#sheet").hidden, inert: document.querySelector("#tvset").inert }));
+  check(back.tvset && back.focus === "filters" && /1 actif/.test(back.val) && back.sheet && !back.inert, "retour aux Réglages du tirage, focus Filtres avancés, valeur à jour : " + JSON.stringify(back));
+  await ctx.close();
+});
+
+test("Télé : Qui chante ? — retirer, ajouter un invité par la saisie", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await ctx.addInitScript(() => { try { window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; } catch (e) {} });
+  await page.evaluate(() => localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }], round: [], done: [], cur: null, seen: [], source: "cats", pls: [] })));
+  await page.reload();
+  await page.waitForSelector("#screen");
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  await page.click('#tvset [data-tvrow="people"]');
+  const people = () => page.evaluate(() => ({ rows: [...document.querySelectorAll("#tvset .tvp-prow")].map((b) => b.innerText.replace(/\s+/g, " ").trim()), choices: [...document.querySelectorAll("#tvset [data-tvchoice]")].map((b) => b.dataset.tvchoice), sheet: document.querySelector("#sheet").hidden, staticRow: document.querySelectorAll("#tvset .tvp-prow.static").length }));
+  let p = await people();
+  check(p.staticRow === 1 && p.choices.includes("rm:g1") && p.choices.includes("rm:g2") && p.choices.includes("addguest") && !p.choices.some((v) => v.startsWith("rm:me")) && p.sheet, "lignes participants avec Retirer (sauf moi) et Ajouter un invité : " + JSON.stringify(p));
+  check(p.rows.some((r) => /Toi/.test(r) && !/Retirer/.test(r)) && p.rows.some((r) => /Léa/.test(r) && /Retirer/.test(r) && /Invité/.test(r)), "ligne de moi sans Retirer, participant avec Retirer : " + JSON.stringify(p.rows));
+  await page.keyboard.press("ArrowRight");
+  check((await page.evaluate(() => document.activeElement.dataset.tvchoice)) === "rm:g1", "focus sur le premier participant retirable");
+  await page.keyboard.press("Enter");
+  await until(async () => !(await partyOf(page)).people.some((x) => x.id === "g1"), 3000, "Léa retirée");
+  p = await people();
+  check(!p.choices.includes("rm:g1") && p.choices.includes("rm:g2") && (await page.evaluate(() => document.activeElement.dataset.tvchoice)) === "rm:g2", "liste mise à jour, focus sur le suivant : " + JSON.stringify(p.choices));
+  await page.evaluate(() => document.querySelector('#tvset [data-tvchoice="addguest"]').focus());
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#saisie:not([hidden])");
+  if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
+  await page.waitForSelector("#kb-view:not([hidden])");
+  await page.click('#kb-rows [data-kbact="shift"]');
+  await page.click('#kb-rows [data-kb="T"]');
+  await page.click('#kb-rows [data-kb="o"]');
+  await page.click('#kb-rows [data-kb="m"]');
+  await page.click('#kb-rows [data-kb="use"]');
+  await until(() => page.locator("#saisie").isHidden(), 3000, "saisie fermée");
+  await until(async () => (await partyOf(page)).people.some((x) => x.kind === "guest" && x.name === "Tom"), 3000, "invité Tom ajouté");
+  p = await people();
+  check(p.rows.some((r) => /Tom/.test(r)) && p.choices.includes("addguest") && p.staticRow === 1 && p.sheet, "Tom dans la colonne, sans #sheet : " + JSON.stringify(p.rows));
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice)) === "addguest", "focus sur Ajouter un invité après l'ajout");
+  check((await page.evaluate(() => { const b = document.querySelector('#tvset [data-tvchoice="addguest"]'); const r = b.getBoundingClientRect(), foot = document.querySelector("#tvset .tvs-foot").getBoundingClientRect(); return r.bottom <= foot.top + 1 && r.top >= 0; })), "Ajouter un invité visible au-dessus du pied");
+  await ctx.close();
+});
+
+test("Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Réglages", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await ctx.route("https://api.deezer.com/**", (route) => {
+    const u = new URL(route.request().url()), cb = u.searchParams.get("callback");
+    let d = { data: [], total: 0 };
+    if (u.pathname === "/playlist/7280809544/tracks") d = { data: [{ readable: true, title_short: "Halo", artist: { name: "Beyoncé" } }, { readable: true, title_short: "Take on Me", artist: { name: "a-ha" } }], total: 2 };
+    else if (u.pathname === "/search/playlist") d = { data: [{ id: 555, title: "Disney Hits", nb_tracks: 40, user: { name: "Deezer Editor" }, picture_medium: "" }] };
+    else if (u.pathname.indexOf("/playlist/") === 0) { const id = u.pathname.split("/")[2]; d = { id, title: "Playlist " + id, nb_tracks: 50, picture_medium: "" }; }
+    route.fulfill({ contentType: "text/javascript", body: cb + "(" + JSON.stringify(d) + ")" });
+  });
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  await page.click('#tvset [data-tvrow="songs"]');
+  await page.keyboard.press("ArrowRight");
+  check((await page.evaluate(() => document.activeElement.dataset.tvchoice)) === "cats", "choix Chansons : Mes chansons coché au départ");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement.dataset.tvchoice)) === "pl", "focus sur Playlists");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvpl:not([hidden])");
+  const info = () => page.evaluate(() => ({ title: document.querySelector("#tvpl .tvset-title").innerText, sheet: document.querySelector("#sheet").hidden, keys: [...document.querySelectorAll("#tvpl [data-tvplkey]")].map((b) => b.dataset.tvplkey), on: [...document.querySelectorAll("#tvpl .tvpl-row.on")].map((b) => b.dataset.tvplkey), foot: document.querySelector("#tvpl [data-tvplclose]").innerText, disabled: document.querySelector("#tvpl [data-tvplclose]").disabled, focus: document.activeElement && document.activeElement.dataset.tvplkey, preview: document.querySelector("#tvpl .tvs-right").innerText, credit: /fournies par Deezer/.test(document.querySelector("#tvpl .tvs-right").innerText) }));
+  let i = await info();
+  check(i.title === "Playlists" && i.sheet && i.credit && i.keys[0] === "search" && i.keys.length === 18 && i.on.length === 0 && i.disabled && /Choisis une playlist/.test(i.foot), "écran Playlists télé attendu (recherche + 17 playlists, bouton désactivé) : " + JSON.stringify({ title: i.title, n: i.keys.length, foot: i.foot, disabled: i.disabled, credit: i.credit }));
+  check(i.focus === "pl:7280809544" && /Karaoke Hits/.test(i.preview) && /OK pour l'ajouter à ta sélection/.test(i.preview), "aperçu de la playlist focus à droite : " + JSON.stringify([i.focus, i.preview]));
+  await until(async () => (await page.evaluate(() => document.querySelector('#tvpl [data-tvplkey="pl:1601999415"] .tvpl-n').textContent)) === "80", 5000, "compteur de titres chargé");
+  await page.keyboard.press("Enter");
+  await until(async () => !(await page.evaluate(() => document.querySelector("#tvpl [data-tvplclose]").disabled)), 3000, "bouton Choisir actif");
+  i = await info();
+  check(i.on.join(",") === "pl:7280809544" && /Choisir 1 playlist/.test(i.foot) && /OK pour la retirer de ta sélection/.test(i.preview) && i.focus === "pl:7280809544", "playlist cochée, bouton Choisir 1 playlist et aperçu retirer : " + JSON.stringify({ on: i.on, foot: i.foot, focus: i.focus }));
+  check((await partyOf(page)).source === "pl" && (await partyOf(page)).pls.includes("7280809544"), "source Playlists et sélection enregistrées");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  i = await info();
+  check(i.on.length === 2 && /Choisir 2 playlists/.test(i.foot) && i.focus === "pl:1601999415", "2 playlists cochées : " + JSON.stringify({ on: i.on, foot: i.foot, focus: i.focus }));
+  await page.keyboard.press("Enter");
+  i = await info();
+  check(i.on.join(",") === "pl:7280809544" && /Choisir 1 playlist/.test(i.foot) && /OK pour l'ajouter à ta sélection/.test(i.preview), "playlist décochée après un 2e OK : " + JSON.stringify({ on: i.on, foot: i.foot, preview: i.preview }));
+  check(i.sheet, "aucune fenêtre #sheet sur la télé dans Playlists");
+  // recherche d'une playlist : résultats sous « Playlists trouvées », cocher
+  await page.click('#tvpl [data-tvplkey="search"]');
+  await page.waitForSelector("#saisie:not([hidden])");
+  if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
+  await page.waitForSelector("#kb-view:not([hidden])");
+  await page.click('#kb-rows [data-kb="d"]');
+  await page.click('#kb-rows [data-kb="i"]');
+  await page.click('#kb-rows [data-kb="s"]');
+  await page.click('#kb-rows [data-kb="use"]');
+  await until(() => page.locator("#saisie").isHidden(), 3000, "saisie de recherche fermée");
+  await until(async () => /Playlists trouvées/.test(await page.locator("#tvpl .tvs-left").innerText()) && (await page.locator('#tvpl [data-tvplkey="f:0"]').count()) === 1, 4000, "résultat Disney Hits sous « Playlists trouvées »");
+  await page.click('#tvpl [data-tvplkey="f:0"]');
+  await until(async () => (await partyOf(page)).pls.includes("555"), 3000, "playlist trouvée ajoutée");
+  i = await info();
+  check(/Choisir 2 playlists/.test(i.foot) && /Disney Hits/.test(i.preview) && /OK pour la retirer de ta sélection/.test(i.preview), "playlist trouvée cochée, aperçu et bouton à jour : " + JSON.stringify({ foot: i.foot, preview: i.preview }));
+  await page.click("#tvpl [data-tvplclose]");
+  await until(() => page.locator("#tvpl").isHidden(), 2000, "écran Playlists fermé");
+  const back = await page.evaluate(() => ({ tvset: !document.querySelector("#tvset").hidden, focus: document.activeElement && document.activeElement.dataset.tvrow, val: document.querySelector('#tvset [data-tvrow="songs"] .lval').innerText, sheet: document.querySelector("#sheet").hidden }));
+  check(back.tvset && back.focus === "songs" && /2 playlists/.test(back.val) && back.sheet, "retour aux Réglages, focus Chansons, valeur à jour : " + JSON.stringify(back));
+  await ctx.close();
+});
+
+test("Télé : classement à 4 et 6 participants tient dans l'écran", async ({ base }) => {
+  for (const n of [4, 6]) {
+    const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+    const people = [{ id: "me", kind: "me", name: "Toi" }];
+    for (let k = 1; k < n; k++) people.push({ id: "g" + k, kind: "guest", name: "Invité " + k, avatar: "chat", fond: "turquoise" });
+    const scores = {}, jokers = {};
+    people.forEach((p, k) => { scores[p.id] = (n - k) * 10; jokers[p.id] = ["autre"]; });
+    await page.evaluate(([people, scores, jokers]) => localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], cur: null, seen: [], source: "cats", pls: [], game: { mode: "show", scores, jokers, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0, tours: 3, tour: 1, lastSaid: false } })), [people, scores, jokers]);
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await until(() => page.locator("#rank-wrap").isVisible(), 4000, "classement affiché (" + n + " participants)");
+    const r = await page.evaluate(() => {
+      const wrap = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")], last = rows[rows.length - 1];
+      const wr = wrap.getBoundingClientRect(), lr = last.getBoundingClientRect(), foot = document.querySelector("#set-open").getBoundingClientRect();
+      return { rows: rows.length, title: wrap.querySelector(".rank-title").innerText, wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, scrollH: wrap.scrollHeight, clientH: wrap.clientHeight, lastBottom: lr.bottom, ih: innerHeight, iw: innerWidth, setCx: (foot.left + foot.right) / 2, setBottom: foot.bottom };
+    });
+    check(r.rows === n && /Classement/.test(r.title), "classement à " + n + " participants avec titre : " + JSON.stringify(r));
+    check(r.wrapTop >= 0 && r.wrapBottom <= r.ih + 0.5 && r.wrapLeft >= 0 && r.wrapRight <= r.iw + 0.5, "le cadre du classement reste dans l'écran (" + n + ") : " + JSON.stringify([r.wrapTop, r.wrapBottom, r.ih]));
+    if (n === 4) check(r.scrollH <= r.clientH + 1 && r.lastBottom <= r.wrapBottom + 1 && r.lastBottom <= r.ih - 28, "4 participants : les 4 lignes tiennent sans défiler ni sous le pied : " + JSON.stringify(r));
+    else {
+      await page.evaluate(() => { const w = document.querySelector("#rank-wrap"); w.scrollTop = w.scrollHeight; });
+      const after = await page.evaluate(() => { const w = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")], last = rows[rows.length - 1]; return { lastBottom: last.getBoundingClientRect().bottom, wrapBottom: w.getBoundingClientRect().bottom }; });
+      check(after.lastBottom <= after.wrapBottom + 1 && after.lastBottom <= 540, "6 participants : la dernière ligne reste accessible après défilement : " + JSON.stringify(after));
+    }
+    check(r.setBottom <= 540 - 28 + 1 && r.setCx < r.wrapLeft, "avec classement : « Réglages du tirage » centré sous le disque, à gauche du classement : " + JSON.stringify([r.setCx, r.wrapLeft]));
+    await ctx.close();
+  }
+});
+
+test("Télé : Mes chansons — cœur dans la ligne, dans le cadre jaune", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  await tab(page, "catalogue");
+  await page.waitForSelector("#tvhead:not([hidden])");
+  await page.focus('#list button[data-id="s1"]');
+  const r = await page.evaluate(() => {
+    const li = document.querySelector("#list > li"), card = li.querySelector(".card"), fav = li.querySelector(".favb"), body = card.querySelector(".body");
+    const cr = card.getBoundingClientRect(), fr = fav.getBoundingClientRect(), br = body.getBoundingClientRect();
+    return { cardL: cr.left, cardR: cr.right, cardT: cr.top, cardB: cr.bottom, favL: fr.left, favR: fr.right, favT: fr.top, favB: fr.bottom, favW: fr.width, bodyR: br.right, inert: fav.inert, pe: getComputedStyle(fav).pointerEvents, shadow: getComputedStyle(card).boxShadow, focusOk: document.activeElement === card };
+  });
+  check(r.focusOk, "carte focalisée sur la télé");
+  check(r.cardR - r.favR >= 23 && r.cardR - r.favR <= 25 && r.favW >= 48 && r.favL > r.cardL + (r.cardR - r.cardL) / 2, "cœur à 24 px du bord droit de la ligne, à droite : " + JSON.stringify([r.cardR - r.favR, r.favW, r.favL, r.cardL, r.cardR]));
+  check(r.favT >= r.cardT && r.favB <= r.cardB && r.favL >= r.cardL && r.favR <= r.cardR && r.bodyR <= r.favL - 4, "cœur à l'intérieur du cadre de la ligne, sans chevaucher le texte : " + JSON.stringify([r.favT, r.favB, r.cardT, r.cardB, r.bodyR, r.favL]));
+  check(r.inert && r.pe === "none", "cœur non focusable (inert) sur la télé");
+  check(/rgb/.test(r.shadow) && r.shadow !== "none", "cadre jaune de focus présent autour de la ligne : " + r.shadow);
   await ctx.close();
 });
 
@@ -6644,8 +6835,13 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await until(() => page.evaluate(() => document.querySelector("#t-profil").classList.contains("has-av")), 15000, "compte A connecté sur la télé");
   await until(async () => Object.values(await songsOf(page)).length === 6, 15000, "catalogue de A reçu sur la télé");
   await until(async () => Object.keys((await onlineSongs(uidC)) || {}).length === 2, 15000, "catalogue de C en ligne");
-  await until(async () => /^Compte/.test(await page.locator('#tvprof [data-tvprofrow="compte"]').innerText()), 8000, "profil principal sur la télé");
-  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), 4000, "focus sur Compte");
+  await until(async () => /Mon profil/.test(await page.locator('#tvprof [data-tvprofrow="profil"]').innerText()), 8000, "profil principal sur la télé");
+  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "profil"), 4000, "focus sur Mon profil");
+  const profilRow = await page.locator('#tvprof [data-tvprofrow="profil"]').innerText();
+  const cardProfil = await page.locator("#tvprof .tvs-right").innerText();
+  check(/Julie_TV/.test(profilRow) && /JULIE_TV/i.test(cardProfil) && /Appuie sur OK pour modifier ton profil/.test(cardProfil) && /Chansons/.test(cardProfil) && /Chantées/.test(cardProfil) && /Favorites/.test(cardProfil) && /Chanson la plus chantée/.test(cardProfil), "carte Mon profil (pseudo, conseil, chiffres, chanson la plus chantée) attendue : " + JSON.stringify([profilRow, cardProfil]));
+  const statVals = await page.evaluate(() => [...document.querySelectorAll("#tvprof .tvp-stat b")].map((b) => b.textContent));
+  check(statVals.length === 3 && statVals[0] === "6" && statVals[1] === "1" && statVals[2] === "1", "chiffres du Profil télé attendus (6 / 1 / 1) : " + JSON.stringify(statVals));
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "amis", "focus sur Amis après une flèche bas");
   await page.keyboard.press("Enter");
@@ -6669,39 +6865,101 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await page.waitForSelector("#tvprof [data-tvamwho]");
   const focusBack = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvamwho);
   check(focusBack === "fr:" + uidC, "Retour revient à Amis avec le focus sur l'ami : " + focusBack);
-  // Modifier le profil sur la télé : fond inert, pas d'import de photo, seul le pseudo (verrouillé) est un champ
+  // Modifier le profil sur la télé : vrai écran (pas de fenêtre #sheet)
   await page.keyboard.press("Escape");
   await page.waitForSelector("#tvprof [data-tvprofrow]");
   await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "amis"), 3000, "focus sur la ligne Amis");
   await page.keyboard.press("ArrowUp");
-  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "compte"), "focus sur Compte");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "profil"), "focus sur Mon profil");
   await page.keyboard.press("Enter");
-  await page.waitForSelector("#tvprof [data-tvprofpick]");
-  check(/Modifier le profil/.test(await page.locator("#tvprof [data-tvprofpick]").first().innerText()), "choix « Modifier le profil » attendu");
-  await page.keyboard.press("Enter");
-  await page.waitForSelector('#sheet-box[data-kind="profile"]');
+  await page.waitForSelector("#tvprof [data-tvpropeditrow]");
   const ed = await page.evaluate(() => ({
-    inert: document.querySelector("#tvprof").inert,
-    bgInert: document.querySelector("header.top").inert && document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert,
-    photos: document.querySelectorAll('#sheet-box label[for="p-file"], #sheet-box #p-file').length,
-    inputs: [...document.querySelectorAll('#sheet-box input:not([type="hidden"]), #sheet-box textarea')].map((i) => i.id),
+    title: document.querySelector("#tvprof .tvset-title").textContent,
+    sheetHidden: document.querySelector("#sheet").hidden,
+    rows: [...document.querySelectorAll("#tvprof [data-tvpropeditrow]")].map((b) => b.dataset.tvpropeditrow),
+    focus: document.activeElement && document.activeElement.dataset.tvpropeditrow,
+    fields: [...document.querySelectorAll("#tvprof input")].map((i) => i.id),
     pseudoRo: document.querySelector("#p-pseudo") && document.querySelector("#p-pseudo").readOnly,
-    av: document.querySelectorAll("#sheet-box .avcell").length,
-    col: document.querySelectorAll("#sheet-box .colcell").length,
+    photos: document.querySelectorAll('#tvprof label[for="p-file"], #tvprof #p-file').length,
     checkRole: !!document.querySelector('#p-check[role="status"][aria-live="polite"]'),
+    inertBg: document.querySelector("header.top").inert && document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert,
+    avCells: document.querySelectorAll("#tvprof [data-tvpeditav]").length,
   }));
-  check(ed.inert && ed.bgInert, "fond inert pendant la feuille de profil sur la télé : " + JSON.stringify(ed));
-  check(ed.photos === 0, "pas d'import de photo sur la télé : " + JSON.stringify(ed));
-  check(ed.inputs.join("|") === "p-pseudo" && ed.pseudoRo, "seul le champ pseudo verrouillé est présent : " + JSON.stringify(ed));
-  check(ed.av === 15 && ed.col === 8 && ed.checkRole, "grille et vérification du pseudo sur la télé : " + JSON.stringify(ed));
-  await page.evaluate(() => document.querySelector("#p-pseudo").focus());
+  check(ed.title === "Modifier le profil" && ed.sheetHidden && ed.inertBg, "écran Modifier le profil attendu sans fenêtre #sheet : " + JSON.stringify(ed));
+  check(ed.rows.join("|") === "pseudo|avatar|fond" && ed.focus === "pseudo", "3 lignes (Pseudo, Avatar, Couleur du fond) avec focus Pseudo : " + JSON.stringify(ed.rows) + " / " + ed.focus);
+  check(ed.fields.join("|") === "p-pseudo" && ed.pseudoRo && ed.photos === 0 && ed.checkRole, "champ pseudo verrouillé, sans import de photo, vérification présente : " + JSON.stringify(ed));
+  check(ed.avCells === 0, "la grille d'avatars n'apparaît pas sur la ligne Pseudo");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#saisie:not([hidden])");
   await page.keyboard.press("Escape");
   await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
-  await page.evaluate(() => document.querySelector('#sheet-box [data-close]').click());
-  await until(() => page.locator("#sheet").isHidden(), 3000, "feuille de profil fermée");
-  await until(() => page.evaluate(() => !document.querySelector("#tvprof").inert), 3000, "fond réactivé après la feuille");
+  await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow === "pseudo"), 2000, "focus revenu sur Pseudo");
+  // Avatar : flèche droite entre dans la grille (15), OK choisit et met à jour l'aperçu
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow)) === "avatar", "focus sur Avatar");
+  await page.waitForSelector("#tvprof [data-tvpeditav]");
+  const cellCount = await page.locator("#tvprof [data-tvpeditav]").count();
+  const selBefore = await page.evaluate(() => { const b = document.querySelector('#tvprof [data-tvpeditav][aria-pressed="true"]'); return b && b.dataset.tvpeditav; });
+  check(cellCount === 15 && selBefore === "chouette", "15 avatars avec l'avatar actuel (chouette) sélectionné : " + cellCount + " / " + selBefore);
+  await page.keyboard.press("ArrowRight");
+  check(await page.evaluate(() => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.tvpeditav !== undefined); }), "flèche droite : focus dans la grille d'avatars");
+  await page.keyboard.press("ArrowRight");
+  const picked = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpeditav);
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate((id) => { const b = document.querySelector('#tvprof [data-tvpeditav="' + id + '"]'); const av = document.querySelector("#tvprof .tvp-preview .av"); return !!(b && b.getAttribute("aria-pressed") === "true" && av && av.querySelector("svg")); }, picked), 2000, "avatar choisi et aperçu mis à jour");
+  // Retour quitte la grille vers la liste, puis Couleur du fond : grille de 8, OK choisit
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(150);
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow)) === "avatar", "Retour depuis la grille revient sur la ligne Avatar");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow)) === "fond", "focus sur Couleur du fond");
+  await page.waitForSelector("#tvprof [data-tvpeditfond]");
+  check((await page.locator("#tvprof [data-tvpeditfond]").count()) === 8, "8 couleurs attendues");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  const colPick = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpeditfond);
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate((id) => { const b = document.querySelector('#tvprof [data-tvpeditfond="' + id + '"]'); return !!(b && b.getAttribute("aria-pressed") === "true"); }, colPick), 2000, "couleur choisie");
+  // Enregistrer sur la télé : enregistre le profil (Firestore) et revient sur Mon profil
+  await page.click("#tvprof [data-tvpeditsave]");
+  await until(async () => /Appuie sur OK pour modifier ton profil/.test(await page.locator("#tvprof .tvs-right").innerText()) && await page.evaluate(() => !!document.querySelector("#tvprof [data-tvprofrow]")), 8000, "retour sur Mon profil après Enregistrer");
+  const uidA = await uidOf(page);
+  const prof = await rawDoc("profils/" + uidA);
+  check(prof && prof.avatar === picked && prof.fond === colPick && prof.pseudo === "Julie_TV", "profil enregistré (avatar/couleur) attendu : " + JSON.stringify([prof && prof.avatar, prof && prof.fond, picked, colPick]));
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden && document.activeElement && document.activeElement.dataset.tvprofrow === "profil"), "retour au Profil télé, focus sur Mon profil, sans #sheet");
+  // Annuler : rouvre Modifier, change un choix puis Annule -> rien n'est enregistré
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvprof [data-tvpropeditrow]");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  const picked2 = await page.evaluate(() => document.querySelector('#tvprof [data-tvpeditav][aria-pressed="true"]').dataset.tvpeditav);
+  check(picked2 !== picked, "un autre avatar est sélectionné avant Annuler : " + picked2 + " / " + picked);
+  await page.click("#tvprof [data-tvpeditcancel]");
+  await until(async () => /Appuie sur OK pour modifier ton profil/.test(await page.locator("#tvprof .tvs-right").innerText()) && await page.evaluate(() => !!document.querySelector("#tvprof [data-tvprofrow]")), 4000, "retour sur Mon profil après Annuler");
+  const prof2 = await rawDoc("profils/" + uidA);
+  check(prof2 && prof2.avatar === picked, "Annuler ne modifie pas le profil enregistré : " + JSON.stringify([prof2 && prof2.avatar, picked]));
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "profil"), "focus sur Mon profil après Annuler");
+  // carte Amis (Marco_TV) puis Qui chante ? : ajouter l'ami à la soirée
+  await page.keyboard.press("ArrowDown");
+  await until(async () => { const t = await page.locator("#tvprof .tvs-right").innerText(); return /Marco_TV/.test(t) && /Appuie sur OK pour voir leurs chansons/.test(t); }, 3000, "carte Amis avec Marco_TV");
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#tvprof").isHidden(), 3000, "Profil télé fermé");
+  check(await page.evaluate(() => !document.querySelector("header.top").inert && !document.querySelector("#v-reglages").inert), "fond réactivé après fermeture du Profil télé");
+  await tab(page, "tirage");
+  await page.click("#set-open");
+  await page.waitForSelector("#tvset:not([hidden])");
+  await page.click('#tvset [data-tvrow="people"]');
+  await page.keyboard.press("ArrowRight");
+  await until(async () => page.evaluate(() => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.tvchoice === "addguest"); }), 2000, "focus sur Ajouter un invité");
+  await page.keyboard.press("ArrowDown");
+  const frFocus = await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice);
+  check(frFocus === "addfriend:" + uidC, "focus sur l'ami à ajouter (Marco_TV) : " + frFocus);
+  await page.keyboard.press("Enter");
+  await until(async () => ((await partyOf(page)).people || []).some((x) => x.kind === "friend" && x.uid === uidC), 4000, "Marco_TV ajouté à la soirée");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvchoice === "addguest"), "focus sur Ajouter un invité après l'ajout de l'ami");
+  check(await page.evaluate(() => document.querySelector("#sheet").hidden), "aucune fenêtre #sheet ouverte pour Qui chante ?");
   await ctx.close();
   await A.ctx.close();
   await C.ctx.close();
