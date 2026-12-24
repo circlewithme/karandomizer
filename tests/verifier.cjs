@@ -2985,11 +2985,13 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   await page.waitForSelector("#tvprof.tvyt .tvs-body");
   check(await page.evaluate(() => document.querySelector("#sheet").hidden), "écran import télé sans #sheet");
   let s = await page.evaluate(() => ({
-    title: document.querySelector("#tvprof .tvset-title").innerText, left: document.querySelector("#tvprof .tvs-left").innerText, right: document.querySelector("#tvprof .tvs-right").innerText,
+    title: document.querySelector("#tvprof .tvprof-title").innerText, left: document.querySelector("#tvprof .tvs-left").innerText, right: document.querySelector("#tvprof .tvs-right").innerText,
     focus: document.activeElement && document.activeElement.dataset.tvytkey, msgRole: document.querySelector("#tvprof .tvyt-msg") && document.querySelector("#tvprof .tvyt-msg").getAttribute("role")
   }));
-  check(/Importer une playlist YouTube/.test(s.title) && /Se connecter à Google/.test(s.left), "écran d'import avec « Se connecter à Google » attendu : " + JSON.stringify(s));
-  check(/Connecte-toi avec ton compte Google/.test(s.right) && /L'appli lit seulement tes playlists, elle ne change rien sur YouTube/.test(s.right) && s.msgRole === "status" && s.focus === "login", "carte avant connexion, mention et focus sur la connexion attendus : " + JSON.stringify(s));
+  check(/Importer une playlist YouTube/.test(s.title) && /Autoriser l'accès à YouTube/.test(s.left), "écran d'import avec « Autoriser l'accès à YouTube » attendu : " + JSON.stringify(s));
+  const fitYt = await page.evaluate(() => { const p = document.querySelector("#tvprof"), l = p.querySelector(".tvs-left"), r = p.querySelector(".tvs-right"); return { page: p.classList.contains("tvprof-page"), headOn: !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert, sh: p.scrollHeight, ch: p.clientHeight, lsh: l.scrollHeight, lch: l.clientHeight, rsh: r.scrollHeight, rch: r.clientHeight, docSh: document.documentElement.scrollHeight, ih: innerHeight }; });
+  check(fitYt.page && fitYt.headOn && fitYt.sh <= fitYt.ch + 1 && fitYt.lsh <= fitYt.lch + 1 && fitYt.rsh <= fitYt.rch + 1 && fitYt.docSh <= fitYt.ih + 1, "écran Importer YouTube télé tient sans défilement à 960×540, bandeau actif : " + JSON.stringify(fitYt));
+  check(/Connecte-toi avec ton compte Google/.test(s.right) && /Google te demande ton accord pour lire tes playlists\. Cet accord dure environ une heure, ensuite il te sera redemandé\./.test(s.right) && /L'appli lit seulement tes playlists, elle ne change rien sur YouTube/.test(s.right) && s.msgRole === "status" && s.focus === "login", "carte avant connexion, aide d'accord d'une heure, mention et focus sur la connexion attendus : " + JSON.stringify(s));
   await page.keyboard.press("Enter");
   await page.waitForTimeout(80);
   for (let i = 0; i < 5; i++) {
@@ -3098,7 +3100,7 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
     if (lastVis.key !== "pl:" + i || !lastVis.visible) allVis = false;
   }
   check(allVis && lastVis.key === "pl:12" && lastVis.scrollTop > 0, "la ligne focus reste visible en descendant jusqu'à la dernière playlist (12 playlists) : " + JSON.stringify(lastVis));
-  // aucune playlist sur le compte : le bouton « Se connecter à Google » reste pour réessayer, avec le focus
+  // aucune playlist sur le compte : le bouton « Autoriser l'accès à YouTube » reste pour réessayer, avec le focus
   many = false; empty = true;
   await page.reload();
   await page.waitForSelector("#screen");
@@ -3110,7 +3112,7 @@ test("Télé : Importer une playlist YouTube — connexion, liste, import, mise 
   await page.keyboard.press("Enter");
   await until(async () => /Aucune playlist trouvée sur ce compte YouTube/.test(await page.locator("#tvprof .tvyt-msg").innerText()), 4000, "message aucune playlist");
   const emptyInfo = await page.evaluate(() => ({ focus: document.activeElement && document.activeElement.dataset.tvytkey, keys: [...document.querySelectorAll("#tvprof [data-tvytkey]")].map((b) => b.dataset.tvytkey), login: !!document.querySelector('#tvprof [data-tvytkey="login"]'), msg: document.querySelector("#tvprof .tvyt-msg").innerText }));
-  check(emptyInfo.login && emptyInfo.focus === "login" && emptyInfo.keys.includes("login") && /Aucune playlist trouvée sur ce compte YouTube/.test(emptyInfo.msg), "bouton Se connecter à Google gardé et focus dessus quand aucune playlist : " + JSON.stringify(emptyInfo));
+  check(emptyInfo.login && emptyInfo.focus === "login" && emptyInfo.keys.includes("login") && /Aucune playlist trouvée sur ce compte YouTube/.test(emptyInfo.msg), "bouton Autoriser l'accès à YouTube gardé et focus dessus quand aucune playlist : " + JSON.stringify(emptyInfo));
   await ctx.close();
   // carte « Pas disponible » quand l'import est impossible (#imp-yt caché)
   const U = await newPhone(base + "?tv=1", SEED, { config: {} }, { viewport: { width: 960, height: 540 } });
@@ -9589,7 +9591,7 @@ if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", asyn
   await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "donnees"), 3000, "focus sur Importer");
   await TV.page.keyboard.press("Enter");
   await TV.page.waitForSelector("#tvprof.tvyt .tvs-body");
-  await until(async () => /Importer une playlist YouTube/.test(await TV.page.locator("#tvprof .tvset-title").innerText()) && /Se connecter à Google/.test(await TV.page.locator("#tvprof .tvs-left").innerText()), 3000, "écran Importer une playlist YouTube sur télé");
+  await until(async () => /Importer une playlist YouTube/.test(await TV.page.locator("#tvprof .tvprof-title").innerText()) && /Autoriser l'accès à YouTube/.test(await TV.page.locator("#tvprof .tvs-left").innerText()), 3000, "écran Importer une playlist YouTube sur télé");
   await shot(TV.page, "importer-tv-960x540.png");
   await TV.page.keyboard.press("Escape");
   await until(() => TV.page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow === "donnees"), 3000, "focus Importer après fermeture");

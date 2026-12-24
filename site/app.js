@@ -4910,24 +4910,18 @@ function renderTvProf(force){
       right='<div class="tvs-colhead">Photo</div><p class="tvp-hint">Appuie sur OK pour retirer la photo.</p>';
     }
     foot='<button class="btn main" type="button" data-tvpeditsave>'+(e.first?'C\'est parti':'Enregistrer')+'</button><button class="btn-link tvp-cancel" type="button" data-tvpeditcancel>'+(e.first?'Plus tard':'Annuler')+'</button>';
-    el.className='tvset tvprof tvprof-edit';
-    el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+esc(title)+'</h2></header><div class="tvs-body tvp-edit-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div><div class="tvs-foot">'+foot+'</div>';
-    if(chkH){const c=$('#p-check');if(c){c.innerHTML=chkH;c.className=chkC}}
-    if(msgH){const m=$('#p-msg');if(m)m.innerHTML=msgH}
-    tvProfFocus(force);
-    return;
+    editRestore={chkH,chkC,msgH};
   }else if(tvProf.kind==='yt'){
     title='Importer une playlist YouTube';
-    el.className='tvset tvprof tvyt';
     const hasList=Array.isArray(ytPls)&&ytPls.length>0;
-    const login=hasList?'':'<button class="crow tvyt-row" type="button" data-tvytkey="login">'+ic('sign-in')+'<span class="crow-lab tvyt-name">Se connecter à Google</span></button>';
+    const login=hasList?'':'<button class="crow tvyt-row" type="button" data-tvytkey="login">'+ic('sign-in')+'<span class="crow-lab tvyt-name">Autoriser l\'accès à YouTube</span></button>';
     const rows=hasList?ytPls.map((p,i)=>{
       const state=p.done?'Importée':ytPlCountText(p);
       return '<button class="crow tvyt-row'+(p.done?' done':'')+'" type="button" data-tvytkey="pl:'+i+'"'+(p.done?' aria-pressed="true"':'')+'>'+ytCoverHTML(p,false)+'<span class="crow-lab tvyt-name">'+esc(p.name)+'</span><span class="tvyt-n">'+esc(state)+'</span></button>';
     }).join(''):'';
     const saved=ytSaved.length?'<div class="tvyt-sec">Playlists importées</div>'+ytSaved.map(p=>'<button class="crow tvyt-row" type="button" data-tvytkey="up:'+esc(String(p.id))+'">'+ic('arrow-clockwise')+'<span class="crow-lab tvyt-name">'+esc(p.name)+'</span><span class="tvyt-n">Mettre à jour</span></button>').join('')+(ytSaved.length>1?'<button class="crow tvyt-row" type="button" data-tvytkey="up:all">'+ic('arrow-clockwise')+'<span class="crow-lab tvyt-name">Tout mettre à jour</span></button>':''):'';
     left='<div class="tvs-list tvyt-list">'+login+rows+saved+'</div>';
-    right=tvYtPreview()+'<p class="msg tvyt-msg" role="status">'+esc(tvProf.ytMsg||'')+'</p>'
+    right=tvYtPreview()+(hasList?'':'<p class="tvp-hint tvyt-help">Google te demande ton accord pour lire tes playlists. Cet accord dure environ une heure, ensuite il te sera redemandé.</p>')+'<p class="msg tvyt-msg" role="status">'+esc(tvProf.ytMsg||'')+'</p>'
       +'<p class="tvyt-credit">L\'appli lit seulement tes playlists, elle ne change rien sur YouTube.</p>';
     foot='<span></span><button class="btn" type="button" data-tvytback>Retour</button>';
   }else{
