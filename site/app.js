@@ -131,7 +131,7 @@ function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.12.24';
+const APP_VERSION='2026.12.24-2';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -1418,12 +1418,13 @@ async function fillLangFor(id,artistId,guard,review){
 }
 async function lookup(id){
   const s=songs[id];if(!s)return;
+  const pick=!!s.pick; // chanson choisie à l'écran (recherche, idée, ami) : titre, artiste et pochette gardés tels quels
   const dz=await deezerInfoSafe(s,true); // Deezer d'abord (style demandé pour savoir s'il est reconnu)
   if(!songs[id])return;
   const dzSafe=!!(dz&&dz.bs>=5),dzStyleOk=!!(dz&&dz.style&&dz.style!=='Autre');
   if(dzSafe&&dz.year&&dzStyleOk){ // Deezer sûr avec année et style reconnu : aucun appel iTunes
     const u={...songs[id]};
-    if(dz.swap&&s.artist){u.title=s.artist;u.artist=s.title}
+    if(!pick&&dz.swap&&s.artist){u.title=s.artist;u.artist=s.title}
     if(!u.artist&&dz.best)u.artist=dz.best.artist;
     const nowY=new Date().getFullYear(),curY=Number.isInteger(u.year)&&u.year>=1900&&u.year<=nowY?u.year:null;
     const y=curY&&dz.year?Math.min(curY,dz.year):(dz.year||curY);
@@ -1431,7 +1432,7 @@ async function lookup(id){
     if(!u.styleMine)u.style=dz.style;
     if(!u.art&&dz.art)u.art=dz.art;
     u.meta='ok';if(dz.best)u.itunes=dz.best.title+' — '+dz.best.artist;
-    delete u.seq;put(id,u);if(!u.mood)autoMood(id);
+    delete u.seq;delete u.pick;put(id,u);if(!u.mood)autoMood(id);
   }else{
     // sinon iTunes comme aujourd'hui, en réutilisant le résultat Deezer déjà obtenu
     const res=(await itunes((s.title+' '+(s.artist||'')).trim(),15)).filter(r=>r.trackName).map(fromItunes);
@@ -1441,17 +1442,17 @@ async function lookup(id){
     const itMeta=itOk?(norm(s.artist)&&it.bs>=4?'ok':'check'):'miss';
     const u={...songs[id]};let style='';
     if(itOk){
-      if(it.swap){u.title=s.artist;u.artist=s.title}
+      if(!pick&&it.swap){u.title=s.artist;u.artist=s.title}
       if(!u.artist)u.artist=it.best.artist;
       style=it.best.style||'';
-      if(it.best.art)u.art=it.best.art;
+      if(!u.art&&it.best.art)u.art=it.best.art;
       u.meta=itMeta;u.itunes=it.best.title+' — '+it.best.artist;
     }else u.meta='miss';
     if(dzSafe){
       if(itMeta!=='ok'){
-        if(dz.swap&&!it.swap){u.title=s.artist;u.artist=s.title}
+        if(!pick&&dz.swap&&!it.swap){u.title=s.artist;u.artist=s.title}
         if(dz.style&&dz.style!=='Autre')style=dz.style;else if(!style||style==='Autre')style=dz.style||style;
-        if(dz.art)u.art=dz.art;
+        if(!u.art&&dz.art)u.art=dz.art;
         u.meta='ok';
         if(!u.itunes&&dz.best)u.itunes=dz.best.title+' — '+dz.best.artist;
       }else{
@@ -1459,11 +1460,15 @@ async function lookup(id){
         if(!u.art&&dz.art)u.art=dz.art;
       }
     }
-    const swapForYear=itMeta!=='miss'?it.swap:(dzSafe?dz.swap:it.swap);
-    const y=oldestYear(s,swapForYear,res,dzSafe?dz.year:null);
+    const swapForYear=pick?false:(itMeta!=='miss'?it.swap:(dzSafe?dz.swap:it.swap));
+    let y=oldestYear(s,swapForYear,res,dzSafe?dz.year:null);
+    if(pick){ // résultat choisi : une inversion de titre/artiste dans les infos ne cache pas l'année la plus ancienne
+      const y2=oldestYear(s,true,res,null);if(y2&&(!y||y2<y))y=y2;
+      const nowY=new Date().getFullYear();if(Number.isInteger(u.year)&&u.year>=1900&&u.year<=nowY)y=y?Math.min(y,u.year):u.year;
+    }
     if(!u.yearMine&&y)u.year=y;
     if(!u.styleMine&&style&&u.style!==style&&!(style==='Autre'&&u.style&&u.style!=='Autre'))u.style=style;
-    delete u.seq;put(id,u);if(!u.mood)autoMood(id);
+    delete u.seq;delete u.pick;put(id,u);if(!u.mood)autoMood(id);
   }
   if(!songs[id])return;
   if(!songs[id].lang&&songs[id].langAuto!==false){
@@ -1611,6 +1616,7 @@ function recheckManual(){
     localStorage.removeItem('karaoke-langfix');
     localStorage.removeItem('karaoke-langfix3');
     localStorage.removeItem('karaoke-recheck-bilan');
+    localStorage.removeItem('karaoke-langessai');langEssaiCache={};
     const o=JSON.parse(localStorage.getItem('karaoke-artlang')||'{}')||{};
     const keep={};for(const [k,v] of Object.entries(o))if(v&&typeof v.l==='string'&&v.l!=='')keep[k]=v;
     localStorage.setItem('karaoke-artlang',JSON.stringify(keep));
@@ -1845,6 +1851,39 @@ function addRows(rows){
   if(n){let ch=false;for(const id of Object.keys(songs)){const o=songs[id];if(o.langAuto&&!o.lang){const g=artistLang(o.artist,id);if(g){songs[id]={...o,lang:g};ch=true}}}if(ch){saveLocal();render()}}
   if(n&&useIt){enqueue(n);runQueue()}
   return{n,dup,linked};
+}
+/* mémoire des chansons restées sans réponse nette pour la langue : on ne redemande pas sans fin au démarrage */
+let langEssaiCache=null;
+function langEssaiStore(){
+  if(langEssaiCache)return langEssaiCache;
+  try{const o=JSON.parse(localStorage.getItem('karaoke-langessai')||'{}');langEssaiCache=o&&typeof o==='object'&&!Array.isArray(o)?o:{}}catch(e){langEssaiCache={}}
+  return langEssaiCache;
+}
+const LANG_ESSAI_TTL=30*864e5;
+function saveLangEssai(){
+  if(!langEssaiCache)return;
+  try{
+    const now=Date.now(),keep={};for(const [k,v] of Object.entries(langEssaiCache))if(typeof v==='number'&&Number.isFinite(v)&&now-v<LANG_ESSAI_TTL)keep[k]=v;
+    langEssaiCache=keep;localStorage.setItem('karaoke-langessai',JSON.stringify(keep));
+  }catch(e){}
+}
+let langCatchBusy=false;
+async function langCatchUp(){
+  if(langCatchBusy)return;
+  if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+  langCatchBusy=true;
+  const cache=langEssaiStore(),now=Date.now();
+  try{
+    for(const id of Object.keys(songs)){
+      if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+      const s=songs[id];if(!s||s.lang||s.langAuto===false)continue;
+      const k=songKey(s),stamp=cache[k];if(stamp&&now-stamp<LANG_ESSAI_TTL)continue;
+      let res=null;try{res=await fillLangFor(id,null,()=>!!songs[id],false)}catch(e){res=null}
+      if(res===null)return; // pas de réponse (panne, pause) : on réessaiera au retour en ligne ou au prochain démarrage
+      const cur=songs[id];
+      if(cur&&!cur.lang&&cur.langAuto!==false){cache[k]=Date.now();saveLangEssai()}
+    }
+  }finally{langCatchBusy=false}
 }
 $('#imp-file').addEventListener('change',e=>{
   const file=e.target.files&&e.target.files[0];if(!file)return;
@@ -2187,14 +2226,49 @@ async function askMoods(list){
   }
   saveMoodCache();return n;
 }
-function autoMood(id,now){if(!ambAvailable())return;const s=songs[id];if(now&&s&&moodCache[mkey(s)]==='')delete moodCache[mkey(s)];autoIds.add(id);clearTimeout(autoTimer);autoTimer=setTimeout(flushAutoMood,now?50:2500);if(now&&fiche&&fiche.id===id){fiche.moodWait=true;refreshFicheMood()}}
+function scheduleAutoMood(delay){
+  clearTimeout(autoTimer);autoTimer=null;
+  if(!autoIds.size)return;
+  if(!/^https?:$/.test(location.protocol))return;
+  if(navigator.onLine===false)return; // reprise à l'événement online ou au démarrage suivant
+  if(!ambAvailable()){autoTimer=setTimeout(flushAutoMood,Math.max(ambOffUntil-Date.now(),0)+250);return}
+  autoTimer=setTimeout(flushAutoMood,delay||0);
+}
+function autoMood(id,now){
+  const s=songs[id];if(!s)return;
+  if(now&&moodCache[mkey(s)]===''){delete moodCache[mkey(s)];saveMoodCache()}
+  autoIds.add(id);
+  scheduleAutoMood(now?50:2500);
+  if(now&&fiche&&fiche.id===id&&ambAvailable()){fiche.moodWait=true;refreshFicheMood()}
+}
 async function flushAutoMood(){
-  const ids=[...autoIds].filter(id=>songs[id]&&!songs[id].mood&&songs[id].artist).slice(0,10);ids.forEach(id=>autoIds.delete(id));
-  if(!ids.length)return;
+  for(const id of [...autoIds]){const s=songs[id];if(!s||s.mood||s.moodMine||!s.artist){
+    autoIds.delete(id);
+    if(fiche&&fiche.id===id){fiche.moodWait=false;refreshFicheMood()}
+  }}
+  if(!autoIds.size)return;
+  if(!ambAvailable()){scheduleAutoMood(0);return}
+  const ids=[...autoIds].slice(0,10);
   await askMoods(ids.map(id=>songs[id]));
-  for(const id of ids){const s=songs[id];const m=s&&moodCache[mkey(s)];if(s&&!s.mood&&!s.moodMine&&MOODL[m])put(id,{...s,mood:m,moodAuto:true});
+  for(const id of ids){const s=songs[id];if(!s)continue;const key=mkey(s);
+    if(key in moodCache){autoIds.delete(id);const m=moodCache[key];if(!s.mood&&!s.moodMine&&MOODL[m])put(id,{...s,mood:m,moodAuto:true})}
     if(fiche&&fiche.id===id){fiche.moodWait=false;refreshFicheMood()}}
-  if(autoIds.size)autoTimer=setTimeout(flushAutoMood,1500);
+  if(autoIds.size)scheduleAutoMood(ambAvailable()?1500:0);
+}
+/* rattrapage en tâche de fond au démarrage et au retour en ligne : ambiance jamais analysée, langue encore vide */
+function moodCatchUp(){
+  for(const id of Object.keys(songs)){
+    const s=songs[id];if(!s||s.mood||s.moodMine||!s.artist)continue;
+    if(mkey(s) in moodCache)continue;
+    autoIds.add(id);
+  }
+  if(autoIds.size)scheduleAutoMood(0);
+}
+function infoCatchUp(){
+  if(TEST&&TEST.infos!==true)return; // en test local : seulement si le test le demande (KARA_TEST.infos)
+  if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
+  try{moodCatchUp()}catch(e){}
+  try{langCatchUp()}catch(e){}
 }
 async function reclassifyAll(){
   const btn=$('#reclass'),msg=$('#reclass-msg');
@@ -2216,9 +2290,10 @@ function addSuggestion(r){
   const s={title:r.title,artist:r.artist,year:r.year||null,style:STYLES.includes(r.style)?r.style:(r.style||''),diff:2,link:'',fav:false,sung:0,added:today()};
   if(r.lang){s.lang=r.lang;s.langAuto=r.langAuto===false?false:true}
   if(r.mood){s.mood=r.mood;s.moodAuto=true}
-  if(r.art){s.art=r.art;s.meta='ok'}else{s.meta='pending';s.seq=seqN++}
+  if(r.art)s.art=r.art;
+  s.meta='pending';s.seq=seqN++;s.pick=true;
   const nid=newId();put(nid,s);if(!s.mood)autoMood(nid,true);
-  if(s.meta==='pending'){enqueue(1);runQueue()}
+  enqueue(1);runQueue();
   return nid;
 }
 $('#sg-more').addEventListener('click',()=>{suggShown+=6;renderSugg()});
@@ -2318,7 +2393,7 @@ function pullNow(){
   if(!fbUser||!fbRef)return Promise.resolve();
   if(pulling)return pulling;
   const user=fbUser;
-  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null;if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}}}})();
+  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null;if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}}}})();
   return pulling;
 }
 async function onRemote(snap,user){
@@ -2336,7 +2411,7 @@ async function onRemote(snap,user){
   syncBase=remote;songs=applyOps(remote,extra);saveSync();saveLocal(true);render();
   syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');
   if(extra.length)scheduleSync(300);else syncNote='';
-  if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}}
+  if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}}
 }
 async function syncNow(){
   if(!fbUser||!fbRef)return;
@@ -6569,7 +6644,8 @@ loadQ();showQueue();if(pendingList().length)runQueue();
 try{renderRecheck()}catch(e){}
 try{recheckAll()}catch(e){}
 try{langFixAll()}catch(e){}
-addEventListener('online',()=>{try{recheckFailUntil=0;recheckAll()}catch(e){}try{langFixAll()}catch(e){}});
+try{infoCatchUp()}catch(e){}
+addEventListener('online',()=>{try{dzInfoPause=0;ambOffUntil=0;recheckFailUntil=0;recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}});
 if(accUid&&canSync)loadFb();
 
 
