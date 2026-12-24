@@ -9098,8 +9098,11 @@ test("Son : musique du podium", async ({ base }) => {
   {
     const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
     await addGuests(page, ["Léa", "Tom"]);
+    // musique de menu déjà avancée (> 1,2 s) avant le podium (#113)
+    await page.mouse.click(8, 200);
+    await until(() => page.evaluate(() => window.KARA_SON_TEST && window.KARA_SON_TEST.musiquePos() > 1.2), 5000, "musique de menu avancée avant le podium");
     await page.clock.install();
-    await openPodium(page, true);
+    await openPodium(page, false);
     await page.waitForSelector("#gpodium.pod-playing");
     check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove attendu au départ de la cérémonie : " + JSON.stringify(await podiumLog(page)));
     await page.clock.fastForward(400);
@@ -9124,6 +9127,9 @@ test("Son : musique du podium", async ({ base }) => {
     lg = await podiumLog(page);
     check(lg.join(",") === "podium:groove,podium:feutre,podium:fete", "musique du podium : fête attendue à reveal + 2,8 s : " + JSON.stringify(lg));
     check(await page.locator("#gpodium.pod-playing").count() === 1, "fête doit arriver avant la fin de l'animation (encore en cours à reveal + 2,9 s)");
+    // #113 : la musique de menu a avancé avant le podium ; à la fermeture elle doit repartir du début
+    const posMusiqueAvant = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    check(posMusiqueAvant > 1, "position de la musique de menu avant la fermeture du podium : " + posMusiqueAvant);
     await page.evaluate(() => {
       window.__stopFoule = 0;
       const o = KARA_SON.stopFoule;
@@ -9132,6 +9138,8 @@ test("Son : musique du podium", async ({ base }) => {
     await page.click("#gpodium [data-gpnew]");
     await page.waitForSelector("#spot");
     await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu à la fermeture");
+    const posMusiqueApres = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    check(posMusiqueApres < 0.75, "la musique de menu doit repartir de 0 après la fermeture du podium : " + JSON.stringify([posMusiqueAvant, posMusiqueApres]));
     lg = await podiumLog(page);
     check(lg.join(",") === "podium:groove,podium:feutre,podium:fete,podium:off", "musique du podium : off attendu après fête : " + JSON.stringify(lg));
     check(await page.evaluate(() => window.__stopFoule) === 1, "Nouvelle soirée doit appeler stopFoule une fois");

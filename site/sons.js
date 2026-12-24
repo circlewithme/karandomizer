@@ -449,6 +449,8 @@
     }
     if(etat===null){
       if(podiumVu===null)return;
+      // la musique de menu reprend du début après le podium (#113)
+      try{if(musique)musique.currentTime=0}catch(e){}
       appliquerPodiumWeb(null);
       appliquerPodiumRepli(null);
       podiumVu=null;
@@ -519,5 +521,11 @@
     update:update,
     setContexte:function(fn){contexte=fn},
     setBloque:function(fn){bloque=fn}
+  };
+  // accès de test (localhost uniquement) : position et durée de la musique de menu (#113)
+  if(TEST)window.KARA_SON_TEST={
+    musiquePos:function(){try{return musique?musique.currentTime:0}catch(e){return 0}},
+    musiqueDur:function(){try{return musique?musique.duration:0}catch(e){return 0}},
+    setMusiquePos:function(t){try{if(musique)musique.currentTime=Math.max(0,Math.min(Number(t)||0,(musique.duration||t)-0.1))}catch(e){}}
   };
 })();
