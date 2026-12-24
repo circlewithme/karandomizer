@@ -9,7 +9,7 @@ const tvUi=()=>document.documentElement.classList.contains('tv');
 const pcTwo=()=>!tvUi()&&matchMedia('(min-width:1024px) and (pointer:fine)').matches;
 function syncPcClass(){document.documentElement.classList.toggle('pc2',pcTwo())}
 syncPcClass();
-addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()});
+addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize();if(typeof placeSndbar==='function')placeSndbar()});
 try{matchMedia('(min-width:1024px) and (pointer:fine)').addEventListener('change',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()})}catch(e){}
 /* change le contenu de l'écran du tirage (les transitions CSS font apparaître le nouveau contenu en fondu) */
 function phaseSwap(sc,cls,html){sc.className=cls;sc.innerHTML=html}
@@ -25,7 +25,7 @@ function onProfResize(){
   profPc=now;renderProf();
 }
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='',gBtTimer=null;
+let filterFor='T',filterOpen='',sheetReturn='',songs={},justDrawn=false,pendingArt='',found=[],audio=null,playing='',gBtTimer=null,pvGen=0;
 const GENRES=[[/variét|chanson fran|french pop/i,'Variété française'],[/hip.?hop|rap/i,'Rap'],[/r&b|soul/i,'R&B / Soul'],[/disco|funk/i,'Disco / Funk'],[/dance|electro|électro|house|techno/i,'Électro'],[/metal/i,'Metal'],[/reggae/i,'Reggae'],[/jazz|blues/i,'Jazz'],[/soundtrack|bande originale|musical|comédie|cinéma|film/i,'Comédie musicale / Film'],[/country/i,'Country'],[/rock|alternati|punk|grunge|indie/i,'Rock'],[/pop|k-pop/i,'Pop']];
 function mapGenre(g){if(!g)return'';const m=GENRES.find(x=>x[0].test(g));return m?m[1]:'Autre'}
 function safeImg(u){return typeof u==='string'&&/^https:\/\/([a-z0-9.-]+\.mzstatic\.com|(cdn-images|e-cdns-images)\.dzcdn\.net)\//i.test(u)?u:''}
@@ -320,6 +320,7 @@ function spinOn(sc,sec,i,title){
       const person=sec[i]&&sec[i].person;
       if(sec[i]&&sec[i].win)box.insertAdjacentHTML('beforeend','<div class="wwin'+(person?' wwin-person':'')+'">'+sec[i].win+'</div>');
       try{navigator.vibrate&&navigator.vibrate([20,40,20])}catch(e){}
+      if(!skipped&&!prefersReduced()&&window.KARA_SON)KARA_SON.play('ding');
       if(skipped)return res();
       const singer=person&&box.querySelector('.wwin .av');
       if(singer)avAnimate(singer,'sing');
@@ -327,7 +328,33 @@ function spinOn(sc,sec,i,title){
     };
     // Web Animations : la roue tourne vraiment 4,5 s (la télé, lente, n'annonçait plus le résultat avant la fin) ; filet de sécurité à 9 s
     safety=setTimeout(()=>finish(false),9000);
-    const watch=()=>{if(done)return;if(skipAnim)return finish(true);raf=requestAnimationFrame(watch)};watch();
+    let lastAng=0,cumAng=0,lastTick=0,flip=0;
+    const readAngle=()=>{
+      try{
+        const tr=getComputedStyle(w).transform;
+        if(!tr||tr==='none')return null;
+        let a=NaN,b=NaN,m=/^matrix\(([^)]+)\)/.exec(tr);
+        if(m){const p=m[1].split(',');a=parseFloat(p[0]);b=parseFloat(p[1])}
+        else{m=/^matrix3d\(([^)]+)\)/.exec(tr);if(!m)return null;const p=m[1].split(',');a=parseFloat(p[0]);b=parseFloat(p[1])}
+        if(!isFinite(a)||!isFinite(b))return null;
+        return Math.atan2(b,a)*180/Math.PI;
+      }catch(e){return null}
+    };
+    const watch=()=>{
+      if(done)return;
+      if(skipAnim)return finish(true);
+      if(!prefersReduced()){
+        const ang=readAngle();
+        if(ang!==null){
+          let d=ang-lastAng;if(d>180)d-=360;else if(d<-180)d+=360;
+          cumAng+=d;lastAng=ang;
+          const st=Math.floor(cumAng/STEP);
+          if(st>lastTick){lastTick=st;flip++;if(window.KARA_SON)KARA_SON.play(flip%2?'tic-1':'tic-2')}
+        }
+      }
+      raf=requestAnimationFrame(watch);
+    };
+    watch();
     requestAnimationFrame(()=>{
       if(done)return;
       if(!w.animate){
@@ -590,7 +617,8 @@ function closeSheet(){
 }
 
 function setView(v){
-  stopAudio();
+  stopAudio(false,STOP_SLOW);
+  cancelAutoExtract();
   let goAmis=false;
   if(v==='ajouter')v='catalogue';
   if(v==='amis'){profState.sec='amis';profState.pcSec='amis';v='reglages';goAmis=true}
@@ -604,6 +632,7 @@ function setView(v){
   if(goAmis&&pcTwo()&&!tvUi())openProfSection('amis');else scrollTo(0,0);
   if(tvFocus)tvFocus();
   if(tvUi()&&v==='catalogue'){const b=$('#empty-state:not([hidden]) .btn.main')||$('#list .card');if(b)try{b.focus({preventScroll:true})}catch(e){}}
+  if(window.KARA_SON)KARA_SON.update();
 }
 function renderPaneEmpty(){
   const pane=$('#pane-fiche');if(!pane)return;
@@ -755,9 +784,45 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden
 
 /* recherche iTunes */
 // fondu : le son monte en 1,5 s au début, descend sur les 2,5 dernières secondes, et s'éteint en douceur quand on l'arrête
-function fadeTo(a,v,ms,done){const from=a.volume,t0=performance.now();const step=now=>{const k=Math.min(1,(now-t0)/Math.max(1,ms));try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}if(k<1)requestAnimationFrame(step);else if(done)done()};requestAnimationFrame(step)}
-function stopAudio(){clearTimeout(gBtTimer);gBtTimer=null;if(audio){const a=audio;audio=null;a.ontimeupdate=null;fadeTo(a,0,350,()=>a.pause())}playing='';document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')})}
-function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio();const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{t.title='Lecture impossible'});audio.onended=stopAudio}
+function fadeTo(a,v,ms,done){
+  const from=a.volume,t0=performance.now(),dur=Math.max(1,ms);
+  const id=(a.__fade=(a.__fade||0)+1);
+  let raf=null,fallback=null,fini=false;
+  const finish=()=>{
+    if(fini)return;fini=true;
+    if(raf)cancelAnimationFrame(raf);
+    clearTimeout(fallback);
+    try{a.volume=Math.max(0,Math.min(1,v))}catch(e){}
+    if(done)done();
+  };
+  const step=now=>{
+    if(fini||a.__fade!==id)return;
+    const k=Math.min(1,(now-t0)/dur);
+    try{a.volume=Math.max(0,Math.min(1,from+(v-from)*k))}catch(e){}
+    if(k<1)raf=requestAnimationFrame(step);else finish();
+  };
+  // filet : même page cachée ou rAF ralenti, le fondu se termine et s'arrête (au plus tard ~1,15 s pour 1 s, < 1,5 s)
+  fallback=setTimeout(()=>{if(a.__fade===id)finish()},dur+150);
+  raf=requestAnimationFrame(step);
+}
+const STOP_FAST=350,STOP_SLOW=1000;
+function stopAudio(quiet,fadeMs){
+  pvGen++;
+  if(!quiet)cancelAutoExtract();
+  clearTimeout(gBtTimer);gBtTimer=null;
+  if(audio){
+    const a=audio,ms=fadeMs===undefined?STOP_FAST:Math.max(0,fadeMs);
+    audio=null;a.ontimeupdate=null;
+    if(ms<=0){try{a.pause()}catch(e){}}
+    else fadeTo(a,0,ms,()=>{try{a.pause()}catch(e){}});
+  }
+  playing='';
+  document.querySelectorAll('[data-play],[data-splay]').forEach(b=>{b.innerHTML=IC.play;b.setAttribute('aria-label','Écouter un extrait')});
+  if(!quiet&&window.KARA_SON)KARA_SON.update();
+}
+// quitter la page / onglet du navigateur / téléphone verrouillé : l'extrait s'éteint en fondu (~1 s) et ne reprend pas
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')stopAudio(false,STOP_SLOW)});
+function playPreview(t,url){if(playing===url){stopAudio();return}stopAudio(true);const a=audio=new Audio(url);playing=url;a.volume=0;a.ontimeupdate=()=>{const r=a.duration-a.currentTime;if(r>0&&r<2.5&&!a.fading){a.fading=true;fadeTo(a,0,r*1000)}};audio.play().then(()=>{if(audio!==a){try{a.pause()}catch(e){};return}fadeTo(a,1,1500);t.innerHTML=IC.stop;t.setAttribute('aria-label','Arrêter l\'extrait')}).catch(()=>{if(audio===a)t.title='Lecture impossible'});audio.onended=()=>stopAudio();if(window.KARA_SON)KARA_SON.update()}
 /* pochette du résultat dans le cadre d'ampoules (la pochette grandit sur ordinateur : 320 px) */
 function bulbsHTML(s){const tv=document.documentElement.classList.contains('tv'),pc=!tv&&matchMedia('(min-width:761px)').matches;return '<div class="bulbs"><span class="cover '+(pc?'cover320':'cover200')+'">'+pic(s)+'</span></div>'}
 function bulbsRing(W,H,d,base){
@@ -801,7 +866,7 @@ function placeVideoBulbs(){
   f.insertAdjacentHTML('beforeend',bulbsRing(W,H,tight?8:16,pad/2));
 }
 /* l'extrait de 30 s se lance tout seul après le tirage (sans bouton visible sur le résultat) */
-function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';playExtract(t)}
+function autoExtract(title,artist){const t=document.createElement('button');t.dataset.xt=title||'';t.dataset.xa=artist||'';t.dataset.xauto='1';playExtract(t)}
 /* bouton ▶ sur la pochette de la chanson tirée : extrait de 30 s trouvé sur Deezer (les liens d'extrait expirent : on le cherche à la demande, gardé 10 min) */
 const pvCache={};
 async function previewFor(title,artist){
@@ -814,8 +879,14 @@ async function previewFor(title,artist){
 }
 async function playExtract(t){
   if(playing&&t.innerHTML===IC.stop){stopAudio();return}
+  const auto=t.dataset.xauto==='1',g=pvGen;
   t.disabled=true;t.classList.add('busy');
-  try{const url=await previewFor(t.dataset.xt,t.dataset.xa);if(url)playPreview(t,url);else{t.title='Pas d\'extrait trouvé pour cette chanson';t.classList.add('none')}}
+  try{
+    const url=await previewFor(t.dataset.xt,t.dataset.xa);
+    if(g!==pvGen)return;
+    if(auto&&(document.visibilityState!=='visible'||!$('#player').hidden||$('#v-tirage').hidden||document.querySelector('.ask.gov')||!party||!party.cur||rebondWaiting(party.cur)))return;
+    if(url)playPreview(t,url);else{t.title='Pas d\'extrait trouvé pour cette chanson';t.classList.add('none')}
+  }
   catch(e){t.title='Extrait indisponible pour l\'instant (connexion ?)'}
   finally{t.disabled=false;t.classList.remove('busy')}
 }
@@ -2168,7 +2239,7 @@ try{party=JSON.parse(localStorage.getItem('karaoke-party')||'null')}catch(e){}
 if(!party||!Array.isArray(party.people))party=null;
 function partySave(){try{if(party)localStorage.setItem('karaoke-party',JSON.stringify(party));else localStorage.removeItem('karaoke-party')}catch(e){}}
 // remet le tirage et les personnes à zéro (invités retirés, tours, chansons déjà tirées)
-function doPartyReset(){stopAudio();pendingGain=null;closeGameOverlays();sheetReturn='';party=null;partySave();closePlayer();closeNoVideo();closeSheet();renderParty();showScreen()}
+function doPartyReset(){cancelAutoExtract();stopAudio();pendingGain=null;closeGameOverlays();sheetReturn='';party=null;partySave();closePlayer();closeNoVideo();closeSheet();renderParty();showScreen();if(window.KARA_SON)KARA_SON.update()}
 function partyReset(){if(partyBusy){skipAnim=true;resetPending=true;return}doPartyReset()}
 // petite fenêtre « Oui / Non » (à la place de l'ancien double appui « Confirmer »)
 let askNo=null;
@@ -2661,6 +2732,8 @@ function gameRewardSong(){
 // réponse des participants au défi d'une chanson comptée : « Réussi » = +20 points et un joker par personne créditée
 // (plafond 3 en main), « Raté » = rien de plus (chant et découverte gardés)
 function gameDefiResolve(rows,ok){
+  const pending=(rows||[]).some(row=>row&&row.defiPending);
+  if(pending&&window.KARA_SON)KARA_SON.play(ok?'defi-reussi':'defi-rate');
   for(const row of rows||[]){
     if(!row||!row.defiPending)continue;
     delete row.defiPending;
@@ -2746,7 +2819,41 @@ function resultPill(p,many){
   const mine=p.kind==='me'&&!(profile&&profile.pseudo);
   return '<span class="tagpill has-av">'+avatarHTML(personOf(p),'av32')+(mine?'À toi de chanter&#8239;!':'C\'est à toi, '+esc(whoName(p))+'&#8239;!')+'</span>';
 }
-function updateHomeBar(){const b=$('#home-bar');if(b)b.hidden=!!(partyBusy||(party&&party.cur))}
+function musicCtx(){
+  if(!$('#player').hidden)return false;
+  if(playing||audio)return false;
+  if($('#gpodium'))return false;
+  if(gainEl)return false;
+  if(party&&party.cur)return false;
+  if(document.querySelector('.ask.gov, .anno-stage'))return false;
+  return true;
+}
+function placeSndbar(){
+  const bar=$('#sndbar'),nav=document.querySelector('nav.tabs'),ti=$('#tirage'),main=document.querySelector('main');
+  if(!bar||!nav||!ti||!main)return;
+  const clear=()=>{bar.style.bottom='';bar.style.right='';ti.style.removeProperty('--snd-reserve')};
+  if(tvUi()||bar.hidden||$('#v-tirage').hidden){clear();return}
+  if(innerWidth>=761){
+    ti.style.removeProperty('--snd-reserve');
+    bar.style.bottom='';
+    const tr=ti.getBoundingClientRect(),mr=bar.parentElement.getBoundingClientRect();
+    let right=mr.right-tr.right;
+    const rank=$('#rank-wrap');
+    if(rank&&!rank.hidden){
+      const rr=rank.getBoundingClientRect(),bw=bar.offsetWidth||88,bh=bar.offsetHeight||40,top=mr.bottom-bh;
+      const collision=rr.width>0&&rr.height>0&&tr.right-bw<rr.right-0.5&&tr.right>rr.left+0.5&&top<rr.bottom-0.5&&mr.bottom>rr.top+0.5;
+      if(collision)right=-(parseFloat(getComputedStyle(ti).paddingRight)||0);
+    }
+    bar.style.right=right+'px';
+    return;
+  }
+  bar.style.right='';
+  const nr=nav.getBoundingClientRect(),bottom=Math.max(0,innerHeight-nr.top)+16;
+  bar.style.bottom=bottom+'px';
+  const mp=parseFloat(getComputedStyle(main).paddingBottom)||0;
+  ti.style.setProperty('--snd-reserve',Math.max(0,bottom+48+8-mp)+'px');
+}
+function updateHomeBar(){const b=$('#home-bar'),h=!!(partyBusy||(party&&party.cur));if(b)b.hidden=h;const s=$('#sndbar');if(s)s.hidden=h;placeSndbar()}
 function updateChrome(){updateHomeBar();renderRank()}
 /* mini-classement de l'accueil : seulement quand le moteur de jeu a créé party.game.scores */
 function tourPillHTML(){
@@ -2778,14 +2885,46 @@ function renderSetSummary(){
   const ml=gameOn()?modeLabel(party.game.mode):'';
   el.innerHTML=avs+src+mood+(ml?'<span class="pipmode">'+esc(ml)+'</span>':'')+'<svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
 }
-let autoPv=null;
+let autoPvT=null;
+function cancelAutoExtract(){pvGen++;if(autoPvT){clearTimeout(autoPvT);autoPvT=null}}
+// extrait automatique de 30 s : un seul par chanson tirée ; jamais pour le blind test ni une chanson mystère non révélée,
+// ni pendant l'annonce d'un rebondissement ou une carte de jeu, ni pendant le lecteur.
+function autoExtractPossible(c){
+  if(!c||c.none||c.autoPvDone)return false;
+  if(c.rebond&&c.rebond.type==='blindtest')return false;
+  if(c.rebond&&c.rebond.type==='mystere'&&!c.rebond.revealed)return false;
+  if(rebondWaiting(c))return false;
+  if(!$('#player').hidden)return false;
+  if(document.querySelector('.ask.gov'))return false;
+  return true;
+}
+function queueAutoExtract(c,delay){
+  if(!autoExtractPossible(c))return false;
+  c.autoPvDone=true;partySave();
+  if(delay>0){
+    const g=pvGen;
+    autoPvT=setTimeout(()=>{
+      autoPvT=null;
+      if(g!==pvGen)return;
+      if(!party||party.cur!==c)return;
+      if($('#player').hidden)autoExtract(c.title,c.artist);
+    },delay);
+  }else autoExtract(c.title,c.artist);
+  return true;
+}
+function queueResultAutoExtract(){
+  const c=party&&party.cur;
+  if(c)queueAutoExtract(c,0);
+}
 async function partyDraw(pid,sameSinger){
-  if(partyBusy)return;partyEnsure();stopAudio();skipAnim=false;
+  if(partyBusy)return;cancelAutoExtract();partyEnsure();stopAudio();skipAnim=false;
   // soirée déjà terminée (tours changés ou participant retiré après un tour fini) : jamais de tour en trop
   if(!sameSinger&&soireeFinie()){endSoiree();return}
   const sc=$('#screen'),reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,many=party.people.length>1;
   const p=pid?party.people.find(x=>x.id===pid):sameSinger&&party.cur?party.people.find(x=>x.id===party.cur.p):many?nextSinger():party.people[0];if(!p)return;
   partyBusy=true;sc.setAttribute('aria-busy','true');updateChrome();
+  let tadaFinal=false;
+  if(window.KARA_SON)KARA_SON.play('clac');
   try{
     // 1. la roue choisit qui chante (à plusieurs)
     if(many&&!pid&&!sameSinger&&!reduce)await spinOn(sc,wheelPeople(party.people),party.people.indexOf(p),'Qui chante&#8239;?');
@@ -2842,7 +2981,12 @@ async function partyDraw(pid,sameSinger){
             const pc=[...sc.children].find(x=>x.classList.contains('phase-content'));
             if(pc)pc.innerHTML=inner;else sc.innerHTML='<div class="phase-content">'+inner+'</div>'
           }
-          if(last){sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}animWait(1300).then(finish);return}
+          if(last){
+            sc.className='screen anim shuffle win';try{navigator.vibrate&&navigator.vibrate([30,60,30])}catch(e){}
+            if(!rebondWaiting(pick)&&window.KARA_SON){tadaFinal=true;KARA_SON.play('tada')}
+            animWait(1300).then(finish);return;
+          }
+          if(window.KARA_SON)KARA_SON.play('bip-'+(1+step%4));
           const t=step/STEPS;step++;timer=setTimeout(frame,45+Math.round(Math.pow(t,2.4)*380));
         };
         const watch=()=>{if(skipAnim)return finish();raf=requestAnimationFrame(watch)};watch();
@@ -2850,14 +2994,15 @@ async function partyDraw(pid,sameSinger){
       });
     }
     party.cur=pick;partySave();justDrawn=!reduce&&!skipAnim;
-    // blind test : seul l'extrait de 10 s joue (pas l'extrait automatique de 30 s du tirage)
-    autoPv=pick.rebond&&pick.rebond.type==='blindtest'?null:{title:pick.title,artist:pick.artist};
-    if(skipAnim){/* le résultat s'affiche tout de suite */}
   }finally{
     partyBusy=false;sc.removeAttribute('aria-busy');
-    if(resetPending){resetPending=false;autoPv=null;doPartyReset();return}
+    if(resetPending){resetPending=false;doPartyReset();return}
     showScreen();renderParty();
-    if(autoPv){const a=autoPv;autoPv=null;autoExtract(a.title,a.artist)}
+    const curFin=party&&party.cur;
+    const tada=!!(curFin&&!curFin.none&&!skipAnim&&!reduce&&!rebondWaiting(curFin));
+    if(!tadaFinal&&tada&&window.KARA_SON)KARA_SON.play('tada');
+    if(curFin)queueAutoExtract(curFin,tadaFinal?400:tada?1200:0);
+    if(window.KARA_SON)KARA_SON.update();
     const r=sc.getBoundingClientRect(),navh=innerWidth<761?76:0;if(r.top<70||r.bottom>innerHeight-navh)sc.scrollIntoView({block:'start',behavior:reduce?'auto':'smooth'});
   }
 }
@@ -2875,6 +3020,7 @@ function partyDone(){
   if(gain&&gain.some(r=>r&&r.defiPending))party.defiPending={rows:defiSaveRows(gain)};
   party.cur=null;partySave();showScreen();renderParty();
   if(gain&&gain.length)pendingGain=gain;
+  if(window.KARA_SON)KARA_SON.update();
 }
 /* confettis statiques des écrans de fête (#33) : posés en haut et en bas, jamais sur le texte (aucune animation) */
 const PARTY_CONFETTI='<span class="confetti c-a" style="left:3%;top:5%;width:14px;height:14px;transform:rotate(18deg)"></span><span class="confetti c-b round" style="left:9%;top:9%;width:12px;height:12px"></span><span class="confetti c-c" style="left:17%;top:4%;width:18px;height:8px;transform:rotate(-24deg)"></span><span class="confetti c-d round" style="left:24%;top:7%;width:10px;height:10px"></span><span class="confetti c-a round" style="left:66%;top:4%;width:12px;height:12px"></span><span class="confetti c-d" style="left:73%;top:8%;width:16px;height:8px;transform:rotate(22deg)"></span><span class="confetti c-b round" style="left:80%;top:4%;width:12px;height:12px"></span><span class="confetti c-a" style="left:88%;top:8%;width:12px;height:16px;transform:rotate(32deg)"></span><span class="confetti c-b round" style="left:95%;top:14%;width:12px;height:12px"></span><span class="confetti c-a" style="left:4%;top:84%;width:12px;height:12px;transform:rotate(-18deg)"></span><span class="confetti c-c round" style="left:10%;top:88%;width:10px;height:10px"></span><span class="confetti c-d" style="left:16%;top:91%;width:16px;height:8px;transform:rotate(16deg)"></span><span class="confetti c-a round" style="left:71%;top:88%;width:12px;height:12px"></span><span class="confetti c-b" style="left:78%;top:91%;width:12px;height:16px;transform:rotate(-28deg)"></span><span class="confetti c-c round" style="left:86%;top:86%;width:10px;height:10px"></span><span class="confetti c-d round" style="left:93%;top:91%;width:12px;height:12px"></span>';
@@ -2891,6 +3037,7 @@ function showGain(list){
   gainRows=list.slice();gainIdx=0;
   const d=document.createElement('div');d.id='ggain';d.className='ask gpts';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
   document.body.appendChild(d);gainEl=d;
+  if(window.KARA_SON)KARA_SON.update();
   d.addEventListener('click',()=>nextGain());
   gainAsk=()=>nextGain();askNo=gainAsk;
   document.addEventListener('keydown',gainKey,true);
@@ -2906,6 +3053,10 @@ function renderGain(){
   avStop(gainEl.querySelector('.av96'));
   gainEl.innerHTML=gainEntryHTML(row);
   avAnimate(gainEl.querySelector('.av96'),'sing');
+  if(window.KARA_SON){
+    KARA_SON.play('points');
+    if(row.joker)setTimeout(()=>{if(gainEl)KARA_SON.play('joker')},400);
+  }
   clearTimeout(gainTimer);gainTimer=setTimeout(nextGain,4000);
   if(tvUi())try{gainEl.focus({preventScroll:true})}catch(e){}
 }
@@ -2921,6 +3072,7 @@ function closeGain(){
   if(gainEl){avStop(gainEl.querySelector('.av96'));gainEl.remove();gainEl=null;}
   if(askNo===gainAsk)askNo=null;
   gainAsk=null;
+  if(window.KARA_SON)KARA_SON.update();
 }
 function partyScreen(sc){
   partyEnsure();
@@ -2952,6 +3104,7 @@ function partyScreen(sc){
   // rebondissement pas encore réglé : annonce plein écran (#33) à la place du résultat
   if(game&&c.rebond&&rebondWaiting(c)){
     setScreen(sc,'screen ganno-screen','<div class="anno-stage">'+rebondAnnoHTML(c,p)+'</div>');
+    if(window.KARA_SON&&!c.rebondSnd){c.rebondSnd=true;partySave();KARA_SON.play('rebond')}
     if(tvUi()){const f=sc.querySelector('[data-gbwinner], [data-gcadeau], [data-groue], [data-gack]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
     justDrawn=false;return;
   }
@@ -3100,6 +3253,7 @@ async function useJokerForCurrent(p,type){
   const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
   if(type==='autre'){
     if(!gameUseJoker(p.id,'autre'))return;
+    if(window.KARA_SON)KARA_SON.play('joker');
     partySave();skipAnim=false;await partyDraw(p.id,true);return;
   }
   if(type==='choix'){openChoix(p);return}
@@ -3120,16 +3274,19 @@ async function useJokerForCurrent(p,type){
     if(j===null||j===undefined||j==='cancel')return;
     if(!party.cur||party.cur!==cur||!party.people.some(x=>x.id===j))return;
     if(!gameUseJoker(p.id,'ami'))return;
+    if(window.KARA_SON)KARA_SON.play('joker');
     cur.duo=j;partySave();showScreen();renderParty();return;
   }
   if(type==='bouclier'){
     if(!cur.defi){showToast('Le bouclier sert quand un défi tombe.');return}
     if(!gameUseJoker(p.id,'bouclier'))return;
+    if(window.KARA_SON)KARA_SON.play('joker');
     delete cur.defi;partySave();showScreen();renderParty();
   }
 }
 async function openChoix(p){
   const cur=party&&party.cur;if(!cur||cur.p!==p.id)return;
+  cancelAutoExtract();
   stopAudio();
   const arr=poolFor(p).filter(s=>songKey(s)!==cur.key),out=[];
   while(out.length<3&&arr.length){const i=Math.floor(rnd()*arr.length);out.push(arr.splice(i,1)[0])}
@@ -3152,32 +3309,39 @@ async function openChoix(p){
   const k=+v;if(!out[k])return;
   if(!party.cur||party.cur!==cur)return;
   if(!gameUseJoker(p.id,'choix'))return;
+  if(window.KARA_SON)KARA_SON.play('joker');
   const s=out[k],pick=makePick(p,s);
   // la nouvelle chanson garde le défi et le rebondissement de la chanson remplacée (pas de bouclier gratuit)
   if(cur.special)pick.special=cur.special;
   if(cur.defi){pick.defi=cur.defi;pick.defiList=cur.defiList;pick.defiIdx=cur.defiIdx}
   if(cur.rebond)pick.rebond=JSON.parse(JSON.stringify(cur.rebond));
+  if(cur.rebondSnd)pick.rebondSnd=true;
   if(cur.duo)pick.duo=cur.duo;
   if(cur.committed)pick.committed=true;
   stopAudio();party.seen=[...(party.seen||[]),pick.key].slice(-3000);
   if(!party.round.includes(p.id))party.round.push(p.id);
   party.cur=pick;partySave();showScreen();renderParty();
-  if(!(pick.rebond&&pick.rebond.type==='blindtest'))autoExtract(pick.title,pick.artist);
+  queueAutoExtract(pick,0);
 }
-function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;c.rebond.ack=true;partySave();showScreen();renderParty()}
+function gameAckRebond(){const c=party&&party.cur;if(!c||!c.rebond||c.rebond.ack)return;if(c.rebond.type==='vol'&&window.KARA_SON)KARA_SON.play('choix');c.rebond.ack=true;partySave();showScreen();renderParty();queueResultAutoExtract()}
 function gameCadeau(to){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='cadeau'||c.rebond.to)return;
   const q=partyPerson(to);if(!q||to===c.p)return;
+  if(window.KARA_SON)KARA_SON.play('choix');
   c.rebond.to=to;c.rebond.ack=true;c.p=to;if(!party.round.includes(to))party.round.push(to);
   if(q.kind==='me'&&!c.id){const m=all().find(x=>songKey(x)===c.key);if(m)c.id=m.id}
-  partySave();showScreen();renderParty();
+  partySave();showScreen();renderParty();queueResultAutoExtract();
 }
 async function gameBlindListen(){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
   stopAudio();
+  const g=pvGen;
   try{
     const url=await previewFor(c.title,c.artist||'');
+    if(g!==pvGen)return;
     if(!party.cur||party.cur!==c)return;
+    if(document.visibilityState!=='visible'||!$('#player').hidden)return;
+    if(!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
     if(!url){blindPill('idle');showToast('Pas d\'extrait trouvé pour cette chanson.');return}
     const t=document.createElement('button');
     playPreview(t,url);
@@ -3193,11 +3357,13 @@ function blindPill(state){
 }
 function gameBlindWinner(id){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='blindtest'||c.rebond.winner!==null)return;
+  if(window.KARA_SON)KARA_SON.play('choix');
   stopAudio();clearTimeout(gBtTimer);
   const w=id?partyPerson(id):null;
   c.rebond.winner=w?id:'';c.rebond.ack=true;
   if(w)gameAward(w.id,GAME_PTS.bonus);
   partySave();showScreen();renderParty();
+  queueResultAutoExtract();
   showToast(w?whoName(w)+' +'+GAME_PTS.bonus+' (blind test)':'Personne n\'a trouvé le titre.');
 }
 function gameRoueSet(i){
@@ -3212,13 +3378,13 @@ function gameRoueSet(i){
 async function gameSpinRoue(){
   const c=party&&party.cur;if(!c||!c.rebond||c.rebond.type!=='roue'||c.rebond.result||partyBusy)return;
   const i=roueIndex(rnd()),sc=$('#screen');
-  if(prefersReduced()){gameRoueSet(i);showScreen();renderParty();return}
+  if(prefersReduced()){gameRoueSet(i);showScreen();renderParty();queueResultAutoExtract();return}
   partyBusy=true;skipAnim=false;sc.setAttribute('aria-busy','true');updateChrome();
   try{await spinOn(sc,wheelRoue(),i,'La roue de la fortune')}
   finally{
     partyBusy=false;sc.removeAttribute('aria-busy');
     if(resetPending){resetPending=false;return}
-    gameRoueSet(i);showScreen();renderParty();
+    gameRoueSet(i);showScreen();renderParty();queueResultAutoExtract();
   }
 }
 /* --- écrans des rebondissements (#33) : annonce plein écran, puis résultat --- */
@@ -3301,6 +3467,9 @@ async function startDrawVideo(){
     // carte défi (#33) : pastille du mode, texte en grand, points + joker, « C'est parti » et « Bouclier » (seulement s'il en a un)
     const del=c.defiList==='delire'||(!c.defiList&&party.game&&party.game.mode==='delire');
     const hasShield=gameHasJoker(p,'bouclier');
+    stopAudio();
+    cancelAutoExtract();
+    if(window.KARA_SON)KARA_SON.play('defi-carte');
     const html='<div class="ask-box">'
       +'<span class="g-pill soft defi-kind">'+ic(del?'smiley-wink':'star')+(del?'Défi Délire':'Défi Scène')+'</span>'
       +'<div class="defi-text">'+esc(c.defi)+'</div>'
@@ -3309,7 +3478,7 @@ async function startDrawVideo(){
       +(hasShield?'<button class="btn" type="button" data-gv="shield">'+ic('shield')+'Bouclier</button>':'')
       +'</div></div>';
     const r=await gameOverlay({cls:'gcard defi-win',html,focusSel:'[data-gv="ok"]'});
-    if(r==='shield'){if(gameUseJoker(p.id,'bouclier')){delete c.defi;partySave();showScreen();renderParty()}}
+    if(r==='shield'){if(gameUseJoker(p.id,'bouclier')){if(window.KARA_SON)KARA_SON.play('joker');delete c.defi;partySave();showScreen();renderParty()}}
     else if(r!=='ok')return;
     if(!party||party.cur!==c)return;
   }
@@ -3355,7 +3524,7 @@ function podiumHTML(rows){
   </div>`;
 }
 // Les cadres de départ sont calculés depuis les places finales, sans déplacer la grille.
-function animatePodium(d,tracks,finish){
+function animatePodium(d,tracks,finish,etatPodium){
   const find=s=>d.querySelector(s),third=find('.p3'),drum=third?12000:6500,reveal=drum+5000;
   const animations=[],scores=[],entrances=[],start=performance.now();
   function animate(el,frames,duration,delay,fill='backwards',easing='ease-in-out'){
@@ -3404,7 +3573,9 @@ function animatePodium(d,tracks,finish){
       {opacity:1,transform:`translate(${x*.92}vw,5vh) rotateX(370deg) rotate(405deg)`,offset:.66},
       {opacity:0,transform:`translate(${x}vw,63vh) rotateX(720deg) rotate(665deg)`}],3300+i*19%980,reveal+360+i%9*32,'none','linear');
   });
-  let frame,next=0;
+  const arrivees=third?[{t:0,nom:'podium-3e'},{t:300,nom:'applaudissements-1'},{t:drum-6500,nom:'podium-2e'},{t:drum-6500+300,nom:'applaudissements-2'}]
+    :[{t:drum-6500,nom:'podium-2e'},{t:drum-6500+300,nom:'applaudissements-2'}];
+  let frame,next=0,idxArrivee=0,feteFaite=false;
   function tick(now){
     const t=now-start;
     if(t>=reveal+5000){finish();return}
@@ -3412,9 +3583,31 @@ function animatePodium(d,tracks,finish){
       const {el,delay,kind}=entrances.shift();
       if(kind==='party'||t-delay<3000)avAnimate(el,kind);
     }
-    // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan.
-    if(next===0&&t>=reveal)next=1;
-    if(next<2&&t>=(next?reveal:drum))tracks[next++].play().catch(()=>{});
+    // La cymbale est à 5 s du début du roulement. Ne pas rejouer une étape manquée en arrière-plan :
+    // si le premier passage arrive après le roulement, passer directement au feutre puis à la fanfare.
+    if(next===0&&t>=reveal){if(window.KARA_SON)KARA_SON.podium('feutre');next=1}
+    if(next<2&&t>=(next?reveal:drum)){
+      if(next===0&&window.KARA_SON)KARA_SON.podium('feutre');
+      if(next===1&&window.KARA_SON){
+        if(!etatPodium.ovation){etatPodium.ovation=true;KARA_SON.play('ovation')}
+      }
+      tracks[next++].play().catch(()=>{});
+    }
+    if(!feteFaite&&t>=reveal+2800){
+      feteFaite=true;
+      if(window.KARA_SON)KARA_SON.podium('fete');
+    }
+    if(idxArrivee<arrivees.length){
+      while(idxArrivee<arrivees.length){
+        const entree=arrivees[idxArrivee];
+        // les applaudissements font partie de l'étape d'arrivée : ils ne la dépassent pas
+        let limite=reveal;
+        for(let j=idxArrivee+1;j<arrivees.length;j++){if(!/^applaudissements-/.test(arrivees[j].nom)){limite=arrivees[j].t;break}}
+        if(t>=limite){idxArrivee++;continue}
+        if(t>=entree.t){if(window.KARA_SON)KARA_SON.play(entree.nom);idxArrivee++}
+        break;
+      }
+    }
     for(const {el,value,delay} of scores){
       const progress=Math.min(1,Math.max(0,(t-delay)/2480));
       const text=String(Math.floor(value*(1-(1-progress)**2)));
@@ -3433,6 +3626,9 @@ function closePodium(){
   if(disposePodium){disposePodium();disposePodium=null}
   if(askNo===podiumAsk)askNo=null;
   podiumAsk=null;
+  if(window.KARA_SON)KARA_SON.stopFoule();
+  if(window.KARA_SON)KARA_SON.podium(null);
+  if(window.KARA_SON)KARA_SON.update();
 }
 function showPodium(rows,{instant=false}={}){
   closePodium();
@@ -3440,23 +3636,29 @@ function showPodium(rows,{instant=false}={}){
   const d=document.createElement('div');d.id='gpodium';d.className='ask gpodium';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
   d.tabIndex=-1;d.setAttribute('aria-labelledby','pod-title');d.innerHTML=podiumHTML(rows);
   document.body.appendChild(d);
+  if(window.KARA_SON)KARA_SON.update();
   podiumAsk=()=>{};askNo=podiumAsk; // Retour ne ferme pas le podium : seul « Nouvelle soirée » remet la soirée à zéro
   const sound=d.querySelector('.pod-sound'),button=d.querySelector('[data-gpnew]'),more=d.querySelector('.pod-more');
   const playing=!instant&&!prefersReduced()&&rows.length>=2;
   const tracks=playing?['tambour','victoire'].map(name=>new Audio('sons/'+name+'.mp3')):[];
   let muted=false,stop=null;
-  try{muted=localStorage.getItem('karaoke-son')==='0'}catch(e){}
+  const etatPodium={ovation:false};
+  try{muted=window.KARA_SON?!KARA_SON.sonsOn():localStorage.getItem('karaoke-son')==='0'}catch(e){}
   function volume(){
     sound.setAttribute('aria-label',muted?'Remettre le son':'Couper le son');
     sound.classList.toggle('muted',muted);
-    tracks.forEach(a=>{a.volume=.42;a.muted=muted});
+    tracks.forEach(a=>{a.volume=.8;a.muted=muted});
   }
   function halt(){
     if(stop){stop();stop=null}
     d.querySelectorAll('.pod-av .av').forEach(avStop);
     tracks.forEach(a=>a.pause());
   }
-  function finish(){
+  function finish(saute){
+    if(window.KARA_SON){
+      KARA_SON.podium('fete');
+      if(saute&&!etatPodium.ovation){etatPodium.ovation=true;KARA_SON.play('ovation')}
+    }
     halt();d.classList.remove('pod-playing');
     avAnimate(d.querySelector('.p1 .av'),'party',true);
     button.focus({preventScroll:true});
@@ -3464,9 +3666,9 @@ function showPodium(rows,{instant=false}={}){
   d.addEventListener('click',e=>{
     if(e.target.closest('.pod-sound')){
       muted=!muted;volume();
-      try{localStorage.setItem('karaoke-son',muted?'0':'1')}catch(err){}
+      if(window.KARA_SON)KARA_SON.setSons(!muted);else try{localStorage.setItem('karaoke-son',muted?'0':'1')}catch(err){}
       if(stop)d.focus({preventScroll:true});
-    }else if(stop)finish();
+    }else if(stop)finish(true);
     else if(e.target.closest('[data-gpnew]'))partyReset();
   });
   // Le focus passe au bouton dès l'appui : son relâchement ne doit pas l'activer.
@@ -3485,7 +3687,7 @@ function showPodium(rows,{instant=false}={}){
       e.preventDefault();e.stopPropagation();
       if(!e.repeat&&stop){
         if(e.target===sound)sound.click();
-        else{skipKey=remote?'Enter':e.key;finish()}
+        else{skipKey=remote?'Enter':e.key;finish(true)}
       }
     }else if(remote){
       e.preventDefault();e.stopPropagation();
@@ -3502,8 +3704,9 @@ function showPodium(rows,{instant=false}={}){
   disposePodium=()=>{halt();document.removeEventListener('keydown',key,true);d.remove()};
   volume();
   if(!playing){finish();return}
+  if(window.KARA_SON)KARA_SON.podium('groove');
   d.classList.add('pod-playing');d.focus({preventScroll:true});
-  stop=animatePodium(d,tracks,finish);
+  stop=animatePodium(d,tracks,finish,etatPodium);
 }
 function endSoiree(){
   clearTimeout(gBtTimer);gBtTimer=null;
@@ -3549,6 +3752,7 @@ function showLastTour(){
   const d=document.createElement('div');d.className='ask last-tour';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
   d.innerHTML='<div class="last-tour-box"><h2>Dernier tour&#8239;!</h2><p>Chacun chante encore une fois,<br>puis place au podium.</p></div>';
   document.body.appendChild(d);lastTourEl=d;
+  if(window.KARA_SON)KARA_SON.play('dernier-tour');
   lastTourAsk=()=>closeLastTour();askNo=lastTourAsk;
   d.addEventListener('click',()=>closeLastTour());
   document.addEventListener('keydown',lastTourKey,true);
@@ -3707,7 +3911,7 @@ function tvProfChoices(k){
     return {head:canSync?'':'',items:[],note:canSync?'':'Pas de comptes sur cet appareil.'};
   }
   if(k==='importer'||k==='sauvegarde')return {head:TVP_LAB[k],items:[],note:'À faire depuis ton téléphone ou ton ordinateur.'};
-  return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes fournies par Deezer. Infos et aperçus : Apple (iTunes). Ambiances : ReccoBeats et Wikipédia. Vidéos : YouTube.'};
+  return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes fournies par Deezer. Infos et aperçus : Apple (iTunes). Ambiances : ReccoBeats et Wikipédia. Vidéos : YouTube. Musique du podium : Who Likes to Party, Kevin MacLeod (incompetech.com), CC BY 4.0.'};
 }
 function tvProfFocus(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
@@ -4573,7 +4777,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 function ytSkip20(a){return [...new Set((Array.isArray(a)?a:[]).filter(x=>YT_ID.test(String(x||''))))].slice(-20)}
 function ytNoVideo(y){if(y&&y.key)noVideo(y.key)}
 function openPlayer(s,fromDraw){
-  if(!s||!s.title)return;stopAudio();
+  if(!s||!s.title)return;cancelAutoExtract();stopAudio();
   const key=songKey(s),mid=ytMine(s),ms=mid&&songs[mid]?songs[mid]:null;
   let msLink=ms?ytId(ms.link):'',sLink=ytId(s.link),own=msLink||sLink;
   let ownMine=!!own&&(msLink?ms.linkMine===true:s.linkMine===true);
@@ -4604,6 +4808,7 @@ function openPlayer(s,fromDraw){
   else if(!yt.list&&ytKey())ytFind();
   else if(!yt.vid&&Array.isArray(yt.list)&&!yt.list.length)ytNoVideo(yt);
   else if(!yt.vid&&!ytKey())ytNoVideo(yt);
+  if(window.KARA_SON)KARA_SON.update();
 }
 async function ytVerify(y){
   const id=y&&y.pending;if(!id)return;
@@ -4906,6 +5111,7 @@ function closePlayer(){
     // points gagnés (#33) : seulement quand le lecteur s'est fermé, jamais pendant la vidéo ;
     // s'il y a un défi, la carte « Défi réussi ? » vient d'abord (finishGain)
     if(pendingGain){const q=pendingGain;pendingGain=null;finishGain(q)}
+    if(window.KARA_SON)KARA_SON.update();
   };
   if(prefersReduced()){finish();return}
   b.classList.add('closing');playerCloseT=setTimeout(finish,180);
@@ -5001,7 +5207,10 @@ $('#player').addEventListener('click',async e=>{
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#player').hidden&&$('#saisie').hidden){e.stopImmediatePropagation();const P=$('#player');if(fsEl()===P){exitFull();return}const m=$('#novideo');if(m&&!m.hidden)closeNoVideo();closePlayer()}},true);
 
 /* démarrage */
+if(window.KARA_SON){KARA_SON.setContexte(musicCtx);KARA_SON.setBloque(()=>!$('#player').hidden)}
 loadLocal();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{placeSndbar()}catch(e){}}).catch(()=>{});
+addEventListener('load',()=>{try{placeSndbar()}catch(e){}});
 loadArtistIdeasCache();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
 saveLocal();render();
@@ -5186,13 +5395,20 @@ if(app){
     };
     tvFocus=allowTab=>{const b=tvMain(allowTab!==false);if(b)b.focus({preventScroll:true})};
     // accueil : flèche bas depuis la roulette -> « Réglages du tirage » (et flèche haut pour revenir)
+    // puis flèche droite : « Réglages du tirage » -> Musique -> Sons, flèche gauche pour revenir
     document.addEventListener('keydown',e=>{
-      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+      if(e.key!=='ArrowDown'&&e.key!=='ArrowUp'&&e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
       if(!$('#player').hidden||!$('#sheet').hidden||tvSet.open||askNo||!$('#novideo').hidden)return;
-      const a=document.activeElement,spot=$('#screen #spot'),set=$('#set-open');
-      if(!spot||!set||!tvVis(spot)||!tvVis(set))return;
-      if(e.key==='ArrowDown'&&a===spot){e.preventDefault();set.focus({preventScroll:true})}
-      else if(e.key==='ArrowUp'&&a===set){e.preventDefault();spot.focus({preventScroll:true})}
+      const a=document.activeElement,spot=$('#screen #spot'),set=$('#set-open'),snd=$('#sndbar');
+      const canSpot=!!spot&&tvVis(spot),canSet=!!set&&tvVis(set),canSnd=!!snd&&!snd.hidden&&tvVis(snd);
+      if(e.key==='ArrowDown'&&canSpot&&canSet&&a===spot){e.preventDefault();set.focus({preventScroll:true});return}
+      if(e.key==='ArrowUp'&&canSpot&&canSet&&a===set){e.preventDefault();spot.focus({preventScroll:true});return}
+      if(!canSnd)return;
+      const mus=$('#snd-mus'),fx=$('#snd-fx');
+      if(e.key==='ArrowRight'&&canSet&&a===set&&mus){e.preventDefault();mus.focus({preventScroll:true})}
+      else if(e.key==='ArrowRight'&&a===mus&&fx){e.preventDefault();fx.focus({preventScroll:true})}
+      else if(e.key==='ArrowLeft'&&a===fx&&mus){e.preventDefault();mus.focus({preventScroll:true})}
+      else if(e.key==='ArrowLeft'&&a===mus&&canSet){e.preventDefault();set.focus({preventScroll:true})}
     },true);
     // au lancement, quelques essais (la page et le tirage peuvent arriver après) : d'abord l'action principale,
     // puis l'onglet actif en dernier recours ; on s'arrête dès qu'un élément a le focus
@@ -5421,7 +5637,7 @@ if(app){
   const g=$('#acc-google');if(g&&!nativeGoogle()){g.hidden=true;const n=document.createElement('p');n.className='hint';n.textContent='Dans l\'appli, connecte-toi avec ton e-mail et ton mot de passe.';g.after(n)}
   // Bouton « retour » du téléphone / de la télécommande : ferme ce qui est ouvert, puis revient au tirage, puis quitte
   const A=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.App;
-  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false)partyReset()});
+  if(A&&A.addListener)A.addListener('appStateChange',st=>{if(st&&st.isActive===false){stopAudio(false,STOP_SLOW);partyReset()}if(window.KARA_SON)KARA_SON.update()});
   if(A)A.addListener('backButton',()=>{
     if(tvSaisie&&tvSaisie()){}
     else if(askNo)askNo();

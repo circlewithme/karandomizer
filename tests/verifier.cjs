@@ -608,19 +608,81 @@ test("Tirage : chaque chanson sort une fois avant de revenir", async ({ base }) 
 });
 
 test("Extrait audio : coupé quand on change d'onglet", async ({ base }) => {
-  const { ctx, page } = await newPhone(base, SEED);
-  await page.evaluate(() => {
-    window.__ap = { play: 0, pause: 0 };
+  const instrumenter = (page) => page.evaluate(() => {
+    window.__ap = { play: 0, pause: 0, audios: [], active: [] };
     const P = HTMLMediaElement.prototype, pause = P.pause;
-    P.play = function () { window.__ap.play++; return Promise.resolve(); };
-    P.pause = function () { window.__ap.pause++; return pause.call(this); };
+    P.play = function () {
+      if (/test-extrait/.test(String(this.src || ""))) {
+        window.__ap.play++;
+        window.__ap.audios.push(this);
+        if (!window.__ap.active.includes(this)) window.__ap.active.push(this);
+      }
+      return Promise.resolve();
+    };
+    P.pause = function () {
+      if (/test-extrait/.test(String(this.src || ""))) {
+        window.__ap.pause++;
+        window.__ap.active = window.__ap.active.filter((x) => x !== this);
+      }
+      return pause.call(this);
+    };
   });
-  await page.click("#spot");
-  await page.waitForSelector("#screen.result");
-  await until(() => page.evaluate(() => window.__ap.play > 0), 6000, "extrait audio lancé au tirage");
-  await tab(page, "catalogue");
-  await until(() => page.evaluate(() => window.__ap.pause > 0), 2500, "extrait audio mis en pause au changement d'onglet");
-  await ctx.close();
+  const etat = (page) => page.evaluate(() => {
+    const a = window.__ap.audios[0];
+    return { play: window.__ap.play, pause: window.__ap.pause, active: window.__ap.active.length, n: window.__ap.audios.length, vol: a ? a.volume : null };
+  });
+  // 1) Changement d'onglet de l'appli pendant l'extrait : fondu ~1 s puis pause, sans reprise au retour
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await instrumenter(page);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await until(async () => { const e = await etat(page); return e.n > 0 && e.vol > 0.25; }, 6000, "extrait audio lancé et volume monté au tirage");
+    const av = await etat(page);
+    await tab(page, "catalogue");
+    const t0 = Date.now();
+    await page.waitForTimeout(400);
+    const mid = await etat(page);
+    check(mid.vol < av.vol - 0.01 && mid.vol > 0 && mid.active === 1, "changement d'onglet : le volume de l'extrait doit décroître progressivement (fondu ~1 s) : " + JSON.stringify([av, mid]));
+    await until(async () => (await etat(page)).active === 0, 1600, "extrait audio mis en pause après ~1 s de fondu");
+    const fin = await etat(page), elapsed = Date.now() - t0;
+    check(elapsed >= 700 && elapsed <= 1600, "l'extrait doit se mettre en pause après un fondu d'environ 1 s : " + elapsed + " ms");
+    check(fin.vol <= 0.02 && fin.pause >= 1, "extrait éteint (volume 0 et pause) après le fondu : " + JSON.stringify(fin));
+    await tab(page, "tirage");
+    await page.waitForTimeout(500);
+    const apres = await etat(page);
+    check(apres.active === 0 && apres.play === av.play && apres.n === av.n, "l'extrait ne doit pas reprendre au retour sur l'onglet : " + JSON.stringify(apres));
+    await ctx.close();
+  }
+  // 2) Page cachée simulée (visibilitychange → hidden) : même fondu ~1 s, pause, aucune reprise au retour
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await instrumenter(page);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await until(async () => { const e = await etat(page); return e.n > 0 && e.vol > 0.25; }, 6000, "extrait audio lancé et volume monté (page cachée)");
+    const av = await etat(page);
+    const t0 = Date.now();
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(400);
+    const mid = await etat(page);
+    check(mid.vol < av.vol - 0.01 && mid.vol > 0 && mid.active === 1, "page cachée : le volume de l'extrait doit décroître progressivement : " + JSON.stringify([av, mid]));
+    await until(async () => (await etat(page)).active === 0, 1600, "extrait en pause après ~1 s de fondu page cachée");
+    const fin = await etat(page), elapsed = Date.now() - t0;
+    check(elapsed >= 700 && elapsed <= 1700, "page cachée : pause attendue après ~1 s (au plus tard 1,5 s) : " + elapsed + " ms");
+    check(fin.vol <= 0.02 && fin.pause >= 1, "page cachée : extrait éteint après le fondu : " + JSON.stringify(fin));
+    await page.evaluate(() => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.waitForTimeout(500);
+    const apres = await etat(page);
+    check(apres.active === 0 && apres.play === av.play, "l'extrait ne doit pas reprendre au retour sur la page : " + JSON.stringify(apres));
+    await ctx.close();
+  }
 });
 
 test("Accueil du Tirage : aucun défilement vertical sur téléphone", async ({ base }) => {
@@ -6705,6 +6767,716 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await ctx.close();
   await A.ctx.close();
   await C.ctx.close();
+});
+
+/* ---------- #91 Bande son : boutons Musique / Sons de l'accueil, réglages, bruitages, musique, télé ---------- */
+test("Son : boutons de l'accueil", async ({ base }) => {
+  const overlap = (a, b) => !!(a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5);
+  const mesurer = (page) => page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+    return { mus: r("#snd-mus"), fx: r("#snd-fx"), set: r("#set-open"), spot: r("#spot"), tabs: r("nav.tabs"), rank: r("#rank-wrap .rank"), ti: r("#tirage"), sh: document.documentElement.scrollHeight, ih: innerHeight, iw: innerWidth };
+  });
+  const cases = [
+    { label: "390×844", url: base, opts: { viewport: { width: 390, height: 844 } }, size: 48, phone: true },
+    { label: "360×740", url: base, opts: { viewport: { width: 360, height: 740 } }, size: 48, phone: true },
+    { label: "PC 1280×800", url: base, opts: { viewport: { width: 1280, height: 800 } }, size: 40 },
+    { label: "télé 960×540", url: base + "?tv=1", opts: { viewport: { width: 960, height: 540 } }, size: 48, tv: true },
+  ];
+  for (const c of cases) {
+    const { ctx, page } = await newPhone(c.url, SEED, null, c.opts);
+    check(await page.locator("#sndbar").isVisible(), "boutons Musique et Sons visibles sur l'accueil (" + c.label + ")");
+    check((await page.locator("#snd-mus").getAttribute("aria-label")) === "Musique" && (await page.locator("#snd-fx").getAttribute("aria-label")) === "Sons", "libellés Musique et Sons attendus (" + c.label + ")");
+    const m = await mesurer(page);
+    check(Math.abs(m.mus.w - c.size) <= 0.5 && Math.abs(m.mus.h - c.size) <= 0.5 && Math.abs(m.fx.w - c.size) <= 0.5 && Math.abs(m.fx.h - c.size) <= 0.5, "taille " + c.size + " px attendue pour Musique et Sons (" + c.label + ") : " + JSON.stringify([m.mus, m.fx]));
+    check(!overlap(m.mus, m.fx) && m.fx.l - m.mus.r >= 7.5 && (c.tv ? Math.abs(m.fx.l - m.mus.r - 24) <= 0.5 : Math.abs(m.fx.l - m.mus.r - 8) <= 0.5), "écart " + (c.tv ? 24 : 8) + " px entre Musique et Sons (" + c.label + ") : " + (m.fx.l - m.mus.r));
+    check(!overlap(m.mus, m.set) && !overlap(m.fx, m.set), "les boutons ne doivent pas chevaucher « Réglages du tirage » (" + c.label + ") : " + JSON.stringify({ mus: m.mus, set: m.set }));
+    check(!overlap(m.mus, m.spot) && !overlap(m.fx, m.spot), "les boutons ne doivent pas chevaucher le disque (" + c.label + ")");
+    check(!overlap(m.mus, m.tabs) && !overlap(m.fx, m.tabs), "les boutons ne doivent pas chevaucher les onglets (" + c.label + ")");
+    check(m.mus.l >= 0 && m.fx.r <= m.iw && m.mus.t >= 0 && m.mus.b <= m.ih, "boutons dans la fenêtre (" + c.label + ")");
+    if (c.phone) {
+      check(Math.abs(m.iw - m.fx.r - 16) <= 0.5, "boutons à 16 px du bord droit (" + c.label + ") : " + (m.iw - m.fx.r));
+      const g = m.tabs.t - m.mus.b;
+      check(g >= 8 && g <= 24, "boutons juste au-dessus des onglets (" + c.label + ") : écart " + g);
+      check(m.sh <= m.ih, "l'accueil tient dans 100dvh avec les boutons (" + c.label + ") : " + m.sh + " > " + m.ih);
+      // avec le bandeau d'aperçu
+      await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = false; });
+      await page.waitForTimeout(150);
+      const mp = await mesurer(page);
+      check(mp.sh <= mp.ih, "l'accueil tient dans 100dvh avec bandeau d'aperçu et boutons (" + c.label + ") : " + mp.sh + " > " + mp.ih);
+      check(!overlap(mp.mus, mp.set) && !overlap(mp.fx, mp.set) && !overlap(mp.mus, mp.spot) && !overlap(mp.fx, mp.spot) && !overlap(mp.mus, mp.tabs) && !overlap(mp.fx, mp.tabs), "sans chevauchement avec le bandeau d'aperçu (" + c.label + ") : " + JSON.stringify({ mus: mp.mus, set: mp.set, spot: mp.spot }));
+    } else if (c.tv) {
+      check(Math.abs(m.iw - m.fx.r - 48) <= 0.5 && Math.abs(m.ih - m.fx.b - 28) <= 0.5, "marges télé 48/28 px attendues : " + JSON.stringify([m.iw - m.fx.r, m.ih - m.fx.b]));
+      check(Math.abs(m.fx.b - m.set.b) <= 0.5 && Math.abs(m.mus.b - m.set.b) <= 0.5, "boutons sur la ligne de « Réglages du tirage » à la télé");
+    } else {
+      const cy = (r) => (r.t + r.b) / 2;
+      check(Math.abs(cy(m.mus) - cy(m.set)) <= 0.5 && Math.abs(cy(m.fx) - cy(m.set)) <= 0.5, "boutons sur la même ligne que « Réglages du tirage » sur ordinateur");
+      check(Math.abs(m.ti.r - m.fx.r) <= 0.5, "boutons alignés sur le bord droit du contenu (ordinateur) : " + m.fx.r + " vs " + m.ti.r);
+    }
+    await ctx.close();
+  }
+  // classement de la soirée sur téléphone (avec et sans bandeau d'aperçu) : aucun chevauchement, l'accueil tient toujours
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }, { id: "g3", kind: "guest", name: "Tom", avatar: "chouette", fond: "violet" }],
+    round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 50, g1: 85, g2: 60, g3: 30 }, jokers: { me: ["autre", "choix"], g1: ["bouclier", "autre"], g2: ["autre"], g3: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2 },
+  };
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    for (const preview of [false, true]) {
+      const { ctx, page } = await newPhone(base, SEED, { ytKey: "" }, { viewport: vp });
+      await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+      await page.reload();
+      await page.waitForSelector("#rank-wrap .rk-row");
+      if (preview) await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = false; });
+      await page.waitForTimeout(150);
+      const m = await mesurer(page);
+      const lbl = vp.width + "×" + vp.height + (preview ? ", bandeau d'aperçu" : "");
+      check(!overlap(m.mus, m.set) && !overlap(m.fx, m.set), "avec classement : pas de chevauchement avec « Réglages du tirage » (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx, set: m.set }));
+      check(!overlap(m.mus, m.spot) && !overlap(m.fx, m.spot), "avec classement : pas de chevauchement avec le disque (" + lbl + ")");
+      check(!overlap(m.mus, m.tabs) && !overlap(m.fx, m.tabs), "avec classement : pas de chevauchement avec les onglets (" + lbl + ")");
+      check(!overlap(m.mus, m.rank) && !overlap(m.fx, m.rank), "avec classement : pas de chevauchement avec le classement (" + lbl + ")");
+      check(m.sh <= m.ih, "avec classement : l'accueil tient dans 100dvh (" + lbl + ") : " + m.sh + " > " + m.ih);
+      check(m.set.b <= m.mus.t - 7.5, "avec classement : écart d'au moins 8 px entre « Réglages du tirage » et les boutons (" + lbl + ") : " + JSON.stringify({ set: m.set.b, mus: m.mus.t }));
+      await ctx.close();
+    }
+  }
+  // cachés sur le résultat d'un tirage et dans Mes chansons / Profil
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés sur le résultat d'un tirage");
+    await tab(page, "catalogue");
+    await page.waitForSelector("#v-catalogue:not([hidden])");
+    check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés dans Mes chansons");
+    await tab(page, "reglages");
+    await page.waitForSelector("#v-reglages:not([hidden])");
+    check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés dans Profil");
+    await ctx.close();
+  }
+});
+
+test("Son : réglages enregistrés", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED);
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "true" && (await page.locator("#snd-fx").getAttribute("aria-pressed")) === "true", "Musique et Sons allumés par défaut");
+  check(!(await page.locator("#snd-mus").evaluate((e) => e.classList.contains("off"))) && !(await page.locator("#snd-fx").evaluate((e) => e.classList.contains("off"))), "aucune classe off par défaut");
+  await page.click("#snd-mus");
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-mus").evaluate((e) => e.classList.contains("off"))), "Musique coupée : aria-pressed=false et classe off attendus");
+  check((await page.evaluate(() => localStorage.getItem("karaoke-musique"))) === "0", "clé karaoke-musique = 0 attendue");
+  await page.reload();
+  await page.waitForSelector("#snd-mus");
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-mus").evaluate((e) => e.classList.contains("off"))), "Musique toujours coupée après rechargement");
+  await page.click("#snd-fx");
+  check((await page.locator("#snd-fx").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-fx").evaluate((e) => e.classList.contains("off"))), "Sons coupés : aria-pressed=false et classe off attendus");
+  check((await page.evaluate(() => localStorage.getItem("karaoke-son"))) === "0", "clé karaoke-son = 0 attendue");
+  check((await page.locator("#snd-fx use").getAttribute("href")) === "#i-speaker-slash", "icône haut-parleur barré attendue quand les Sons sont coupés");
+  await page.reload();
+  await page.waitForSelector("#snd-fx");
+  check((await page.locator("#snd-fx").getAttribute("aria-pressed")) === "false" && (await page.locator("#snd-fx use").getAttribute("href")) === "#i-speaker-slash", "Sons toujours coupés après rechargement");
+  await page.click("#snd-fx");
+  check((await page.locator("#snd-fx").getAttribute("aria-pressed")) === "true" && (await page.evaluate(() => localStorage.getItem("karaoke-son"))) === "1" && (await page.locator("#snd-fx use").getAttribute("href")) === "#i-speaker-high", "Sons rallumés : état et icône haut-parleur attendus");
+  await page.click("#snd-mus");
+  check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "true" && (await page.evaluate(() => localStorage.getItem("karaoke-musique"))) === "1", "Musique rallumée : état et clé attendus");
+  await ctx.close();
+});
+
+test("Son : bruitages du tirage", async ({ base }) => {
+  const lireLog = (page) => page.evaluate(() => window.KARA_SON_LOG || []);
+  // à plusieurs participants, sans mouvement réduit : clac, tics, ding, bips, ta-da
+  // (toutes les chansons en Émotion : la roue d'ambiance garde ≥ 3 chansons pour le défilement des titres)
+  {
+    const SEED_SON = Object.fromEntries(Object.entries(SEED).map(([k, s]) => [k, { ...s, mood: "doux", moodMine: true }]));
+    const { ctx, page } = await newPhone(base, SEED_SON, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await setRand(page, []);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result", { timeout: 30000 });
+    await page.waitForTimeout(200);
+    const log = await lireLog(page);
+    check(log.includes("clac"), "clac attendu au tirage : " + JSON.stringify(log));
+    check(log.some((x) => x === "tic-1" || x === "tic-2"), "tics de la roue attendus : " + JSON.stringify(log));
+    check(log.includes("ding"), "ding de fin de roue attendu : " + JSON.stringify(log));
+    check(log.some((x) => /^bip-[1-4]$/.test(x)), "bips du défilement des titres attendus : " + JSON.stringify(log));
+    check(log.includes("tada"), "ta-da de la chanson révélée attendu : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  // Sons coupés : aucun bruitage journalisé (la musique a son propre journal)
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await page.evaluate(() => localStorage.setItem("karaoke-son", "0"));
+    await page.reload();
+    await page.waitForSelector("#spot");
+    await setRand(page, []);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result", { timeout: 30000 });
+    await page.waitForTimeout(200);
+    const log = (await lireLog(page)).filter((x) => !/^musique:/.test(x));
+    check(log.length === 0, "Sons coupés : aucun bruitage ne doit être journalisé : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  // mouvement réduit : ni tic, ni bip, ni ta-da (le clac reste)
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setRand(page, []);
+    await page.click("#spot");
+    await page.waitForSelector("#screen.result");
+    await page.waitForTimeout(150);
+    const log = await lireLog(page);
+    check(log.includes("clac"), "clac attendu même en mouvement réduit : " + JSON.stringify(log));
+    const mauvais = log.filter((x) => /^(tic-|bip-)/.test(x) || x === "tada" || x === "ding");
+    check(mauvais.length === 0, "mouvement réduit : ni tic, ni bip, ni ding, ni ta-da : " + JSON.stringify(mauvais));
+    await ctx.close();
+  }
+});
+
+test("Son : musique", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+  const lireLog = () => page.evaluate(() => window.KARA_SON_LOG || []);
+  // premier geste sur l'accueil : la musique démarre
+  await page.mouse.click(8, 200);
+  await until(async () => (await lireLog()).includes("musique:on"), 3000, "musique:on après le premier clic sur l'accueil");
+  // tirage : la musique continue pendant l'animation (roue, défilement), elle ne s'arrête qu'au résultat
+  await page.click("#spot");
+  await page.waitForTimeout(350);
+  const pendant = await lireLog();
+  check(!pendant.slice(pendant.lastIndexOf("musique:on") + 1).includes("musique:off"), "la musique ne doit pas s'arrêter pendant l'animation du tirage : " + JSON.stringify(pendant));
+  check((await page.locator("#screen.result").count()) === 0, "le résultat ne doit pas encore être affiché pendant l'animation");
+  await page.waitForSelector("#screen.result", { timeout: 30000 });
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:on"); return i >= 0 && l.slice(i + 1).includes("musique:off"); }, 3000, "musique:off à l'affichage du résultat");
+  {
+    const l = await lireLog();
+    const on = l.lastIndexOf("musique:on"), off = l.lastIndexOf("musique:off"), clac = l.lastIndexOf("clac");
+    check(clac > on && off > clac, "musique:off doit venir après le clac du tirage (au résultat), pas au clac : " + JSON.stringify(l));
+  }
+  // retour à l'accueil du Tirage : la musique reprend
+  await page.click("#t-tirage");
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:off"); return i >= 0 && l.slice(i + 1).includes("musique:on"); }, 4000, "musique:on au retour à l'accueil");
+  // dans Mes chansons la musique reste, ouvrir le lecteur la coupe, le fermer la remet
+  await tab(page, "catalogue");
+  await page.click('#list button[data-id="s1"]');
+  await page.waitForSelector('#sheet-box[data-kind="song"] [data-yt="s1"]');
+  const avant = (await lireLog()).length;
+  await page.click('#sheet-box [data-yt="s1"]');
+  await page.waitForSelector("#player:not([hidden])");
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:on"); return i >= 0 && l.slice(i + 1).includes("musique:off"); }, 3000, "musique:off à l'ouverture du lecteur");
+  check((await lireLog()).slice(avant).filter((x) => x === "musique:off").length === 1, "une seule coupure à l'ouverture du lecteur");
+  await closePlayerByEscape(page);
+  await until(async () => { const l = await lireLog(); const i = l.lastIndexOf("musique:off"); return i >= 0 && l.slice(i + 1).includes("musique:on"); }, 3000, "musique:on à la fermeture du lecteur");
+  await ctx.close();
+  // Musique coupée : jamais de démarrage
+  {
+    const c2 = await newPhone(base, SEED);
+    await c2.page.evaluate(() => localStorage.setItem("karaoke-musique", "0"));
+    await c2.page.reload();
+    await c2.page.waitForSelector("#spot");
+    await c2.page.mouse.click(8, 200);
+    await c2.page.click("#spot");
+    await c2.page.waitForSelector("#screen.result");
+    await c2.page.waitForTimeout(700);
+    const log = await c2.page.evaluate(() => window.KARA_SON_LOG || []);
+    check(!log.includes("musique:on"), "Musique coupée : jamais musique:on : " + JSON.stringify(log));
+    await c2.ctx.close();
+  }
+});
+
+test("Son : télé", async ({ base }) => {
+  const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+  const actif = (id) => page.evaluate((x) => !!document.activeElement && document.activeElement.id === x, id);
+  await until(() => actif("spot"), 6000, "focus initial sur « Tirer au sort » à la télé");
+  await page.keyboard.press("ArrowDown");
+  await until(() => actif("set-open"), 2000, "flèche bas vers « Réglages du tirage »");
+  await page.keyboard.press("ArrowRight");
+  await until(() => actif("snd-mus"), 2000, "flèche droite vers Musique");
+  await page.keyboard.press("ArrowRight");
+  await until(() => actif("snd-fx"), 2000, "flèche droite vers Sons");
+  await page.keyboard.press("ArrowLeft");
+  await until(() => actif("snd-mus"), 2000, "flèche gauche revient sur Musique");
+  await page.keyboard.press("ArrowLeft");
+  await until(() => actif("set-open"), 2000, "flèche gauche revient sur « Réglages du tirage »");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => document.querySelector("#snd-mus").getAttribute("aria-pressed") === "false" && localStorage.getItem("karaoke-musique") === "0"), 3000, "OK sur Musique coupe la musique");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => document.querySelector("#snd-fx").getAttribute("aria-pressed") === "false" && localStorage.getItem("karaoke-son") === "0"), 3000, "OK sur Sons coupe les sons");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Enter");
+  await until(() => page.evaluate(() => document.querySelector("#snd-mus").getAttribute("aria-pressed") === "true" && localStorage.getItem("karaoke-musique") === "1"), 3000, "OK sur Musique rallume la musique");
+  await ctx.close();
+});
+
+test("Son : pas d'extrait pendant la carte défi ni l'annonce", async ({ base }) => {
+  const scriptInstrument = () => {
+    window.__ext = { play: 0, pause: 0, playing: 0 };
+    const P = HTMLMediaElement.prototype;
+    if (!P.__extOrig) P.__extOrig = { play: P.play, pause: P.pause };
+    P.play = function () {
+      if (/test-extrait/.test(String(this.src || ""))) { window.__ext.play++; window.__ext.playing++; return Promise.resolve(); }
+      return P.__extOrig.play.call(this);
+    };
+    P.pause = function () {
+      if (/test-extrait/.test(String(this.src || ""))) { window.__ext.pause++; window.__ext.playing = Math.max(0, window.__ext.playing - 1); return; }
+      return P.__extOrig.pause.call(this);
+    };
+  };
+  const instrumenter = (page) => page.evaluate(scriptInstrument);
+  const ext = (page) => page.evaluate(() => ({ ...window.__ext }));
+
+  // 1) Carte défi : l'extrait automatique est coupé à l'ouverture, et pas relancé si on ferme sans lancer la vidéo
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await instrumenter(page);
+    await setRand(page, [0, 0, 0, 0.3, 0.5]);
+    const cur = await drawResult(page);
+    check(cur.defi && !cur.rebond, "défi Show attendu pour le tirage défi : " + JSON.stringify(cur));
+    await until(async () => { const e = await ext(page); return e.play === 1 && e.playing === 1; }, 4000, "extrait automatique lancé sur le résultat du défi");
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector(".gcard.defi-win");
+    await page.waitForTimeout(500);
+    let e = await ext(page);
+    check(e.playing === 0 && e.pause >= 1, "l'extrait en cours doit être coupé à l'ouverture de la carte défi : " + JSON.stringify(e));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(700);
+    check((await page.locator(".gcard").count()) === 0 && (await page.locator("#screen .rtitle").count()) === 1, "Échap ferme la carte défi et revient au résultat");
+    e = await ext(page);
+    check(e.play === 1 && e.playing === 0, "aucun extrait ne doit être relancé après fermeture de la carte sans lancer la vidéo : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // 2) Annonce de rebondissement (relais) : aucun extrait pendant l'annonce, un seul après validation, pas relancé au retour ni après rechargement
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setMode(page, "delire");
+    await instrumenter(page);
+    const cur = await drawRebond(page, 2);
+    check(cur.rebond && cur.rebond.type === "relais", "rebondissement relais attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForTimeout(600);
+    let e = await ext(page);
+    check(e.play === 0, "aucun extrait automatique ne doit partir pendant l'annonce du relais : " + JSON.stringify(e));
+    await page.click("#screen [data-gack]");
+    await until(async () => (await ext(page)).play === 1, 4000, "extrait automatique lancé après validation du relais");
+    await page.waitForTimeout(400);
+    e = await ext(page);
+    check(e.play === 1 && e.playing === 1, "un extrait attendu après validation du relais : " + JSON.stringify(e));
+    // retour sur le résultat (rafraîchissement de l'écran) : pas de second extrait
+    await tab(page, "catalogue");
+    await page.waitForSelector("#v-catalogue:not([hidden])");
+    await tab(page, "tirage");
+    await page.waitForSelector("#screen.result");
+    await page.waitForTimeout(600);
+    e = await ext(page);
+    check(e.play === 1, "un seul extrait par chanson tirée (pas relancé au retour sur le résultat) : " + JSON.stringify(e));
+    // rechargement : pas de nouvel extrait
+    await page.addInitScript(scriptInstrument);
+    await page.reload();
+    await page.waitForSelector("#screen.result");
+    await page.waitForTimeout(800);
+    e = await ext(page);
+    check(e.play === 0, "aucun extrait ne doit être relancé après rechargement de la page : " + JSON.stringify(e));
+    await ctx.close();
+  }
+  // 3) Blind test et chanson mystère : aucun extrait automatique de 30 s
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setMode(page, "delire");
+    await instrumenter(page);
+    const curB = await drawRebond(page, 4);
+    check(curB.rebond && curB.rebond.type === "blindtest", "blind test attendu : " + JSON.stringify(curB.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForTimeout(500);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s pendant l'annonce du blind test");
+    await page.click('#screen [data-gbwinner="me"]');
+    await page.waitForSelector("#screen .rtitle");
+    await page.waitForTimeout(600);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s après le choix du gagnant du blind test");
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    // chanson mystère
+    const curM = await drawRebond(page, 0);
+    check(curM.rebond && curM.rebond.type === "mystere", "chanson mystère attendue : " + JSON.stringify(curM.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    await page.waitForTimeout(500);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s pendant l'annonce du mystère");
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    await page.waitForTimeout(700);
+    check((await ext(page)).play === 0, "aucun extrait de 30 s tant que la chanson mystère n'est pas révélée");
+    await ctx.close();
+  }
+  // 4) Réponse Deezer retardée (~1,5 s) : changement d'onglet ou carte défi pendant l'attente → aucun extrait ne démarre
+  {
+    const retarderDeezer = async (ctx) => {
+      await ctx.route("https://api.deezer.com/**", async (route) => {
+        const u = new URL(route.request().url());
+        if (u.pathname !== "/search") return route.fallback();
+        await new Promise((r) => setTimeout(r, 1500));
+        const cb = u.searchParams.get("callback");
+        const q = u.searchParams.get("q") || "", t = (q.match(/track:"([^"]*)"/) || [])[1] || q, a = (q.match(/artist:"([^"]*)"/) || [])[1] || "";
+        const d = { data: [{ title_short: t, artist: { name: a }, preview: "https://cdnt-preview.dzcdn.net/test-extrait.mp3" }] };
+        route.fulfill({ contentType: "text/javascript", body: `${cb}(${JSON.stringify(d)})` });
+      });
+    };
+    // a) changement d'onglet pendant l'attente de la réponse Deezer
+    {
+      const { ctx, page } = await newPhone(base, SEED);
+      await addGuests(page, ["Léa"]);
+      await retarderDeezer(ctx);
+      const reqs = [];
+      page.on("request", (r) => { if (/api\.deezer\.com\/search/.test(r.url())) reqs.push(r.url()); });
+      await instrumenter(page);
+      await setRand(page, [0, 0, 0, 0.3, 0.5]);
+      const cur = await drawResult(page);
+      check(cur.defi && !cur.rebond, "défi Show attendu pour le tirage défi (réponse retardée) : " + JSON.stringify(cur));
+      await until(async () => reqs.length > 0, 4000, "recherche d'extrait Deezer lancée avant le changement d'onglet");
+      await tab(page, "catalogue");
+      await page.waitForSelector("#v-catalogue:not([hidden])");
+      await page.waitForTimeout(2200);
+      let e = await ext(page);
+      check(e.play === 0, "réponse Deezer retardée après changement d'onglet : aucun extrait ne doit démarrer : " + JSON.stringify(e));
+      await tab(page, "tirage");
+      await page.waitForSelector("#screen.result");
+      await page.waitForTimeout(600);
+      e = await ext(page);
+      check(e.play === 0, "retour sur le Tirage après la réponse retardée : toujours aucun extrait : " + JSON.stringify(e));
+      await ctx.close();
+    }
+    // b) ouverture de la carte défi pendant l'attente de la réponse Deezer
+    {
+      const { ctx, page } = await newPhone(base, SEED);
+      await addGuests(page, ["Léa"]);
+      await retarderDeezer(ctx);
+      const reqs = [];
+      page.on("request", (r) => { if (/api\.deezer\.com\/search/.test(r.url())) reqs.push(r.url()); });
+      await instrumenter(page);
+      await setRand(page, [0, 0, 0, 0.3, 0.5]);
+      const cur = await drawResult(page);
+      check(cur.defi && !cur.rebond, "défi Show attendu pour le tirage défi (carte pendant l'attente) : " + JSON.stringify(cur));
+      await until(async () => reqs.length > 0, 4000, "recherche d'extrait Deezer lancée avant l'ouverture de la carte défi");
+      await page.click("#screen [data-ytdraw]");
+      await page.waitForSelector(".gcard.defi-win");
+      await page.waitForTimeout(2200);
+      const e = await ext(page);
+      check(e.play === 0, "réponse Deezer retardée pendant la carte défi : aucun extrait ne doit démarrer : " + JSON.stringify(e));
+      await ctx.close();
+    }
+  }
+});
+
+test("Son : musique du podium", async ({ base }) => {
+  const podiumLog = (page) => page.evaluate(() => (window.KARA_SON_LOG || []).filter((x) => String(x).startsWith("podium:")));
+  const openPodium = async (page, reload) => {
+    if (reload) { await page.reload(); await page.waitForSelector("#screen"); }
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.waitForSelector(".ask.gwin");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium");
+  };
+  const sonLog = (page) => page.evaluate(() => window.KARA_SON_LOG || []);
+  // 1) Cérémonie animée (3 participants) : groove étouffé au départ, applaudissements aux arrivées,
+  //    feutre au tambour, ovation puis fête à reveal + 2,8 s (avant la fin de l'animation), puis off et retour de la musique de menu
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove attendu au départ de la cérémonie : " + JSON.stringify(await podiumLog(page)));
+    await page.clock.fastForward(400);
+    let full = await sonLog(page);
+    check(full.includes("podium-3e") && full.includes("applaudissements-1") && !full.includes("applaudissements-2") && !full.includes("ovation"),
+      "podium à 3 : podium-3e puis applaudissements-1 attendus au départ, rien de plus : " + JSON.stringify(full));
+    await page.clock.fastForward(5600);
+    await page.clock.fastForward(100);
+    full = await sonLog(page);
+    check(full.includes("podium-2e") && full.includes("applaudissements-2") && full.indexOf("applaudissements-1") < full.indexOf("applaudissements-2") && !full.includes("ovation"),
+      "podium à 3 : podium-2e puis applaudissements-2 attendus vers 5,8 s : " + JSON.stringify(full));
+    check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : pas encore de feutre à 6 s : " + JSON.stringify(await podiumLog(page)));
+    await page.clock.fastForward(6500);
+    let lg = await podiumLog(page);
+    check(lg.includes("podium:feutre") && !lg.includes("podium:fete"), "musique du podium : feutre attendu au tambour : " + JSON.stringify(lg));
+    check(!(await sonLog(page)).includes("ovation"), "ovation pas encore jouée avant la fanfare : " + JSON.stringify(await sonLog(page)));
+    await page.clock.fastForward(4600);
+    full = await sonLog(page);
+    check(full.filter((x) => x === "ovation").length === 1, "ovation attendue une fois à la fanfare : " + JSON.stringify(full));
+    check((await podiumLog(page)).join(",") === "podium:groove,podium:feutre", "musique du podium : fête pas encore à reveal + 0,1 s : " + JSON.stringify(await podiumLog(page)));
+    await page.clock.fastForward(2800);
+    lg = await podiumLog(page);
+    check(lg.join(",") === "podium:groove,podium:feutre,podium:fete", "musique du podium : fête attendue à reveal + 2,8 s : " + JSON.stringify(lg));
+    check(await page.locator("#gpodium.pod-playing").count() === 1, "fête doit arriver avant la fin de l'animation (encore en cours à reveal + 2,9 s)");
+    await page.evaluate(() => {
+      window.__stopFoule = 0;
+      const o = KARA_SON.stopFoule;
+      KARA_SON.stopFoule = function () { window.__stopFoule++; return o && o.apply(this, arguments); };
+    });
+    await page.click("#gpodium [data-gpnew]");
+    await page.waitForSelector("#spot");
+    await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu à la fermeture");
+    lg = await podiumLog(page);
+    check(lg.join(",") === "podium:groove,podium:feutre,podium:fete,podium:off", "musique du podium : off attendu après fête : " + JSON.stringify(lg));
+    check(await page.evaluate(() => window.__stopFoule) === 1, "Nouvelle soirée doit appeler stopFoule une fois");
+    full = await sonLog(page);
+    const iOff = full.lastIndexOf("podium:off");
+    check(iOff >= 0 && full.slice(iOff + 1).includes("musique:on"), "la musique de menu doit revenir après la fermeture du podium : " + JSON.stringify(full));
+    await ctx.close();
+  }
+  // 2) Appui pour sauter la cérémonie : fête immédiate (pas de feutre)
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
+    await openPodium(page, false);
+    await page.waitForSelector("#gpodium.pod-playing");
+    check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove avant saut attendu");
+    await page.click("#gpodium .pod-title");
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête immédiate quand on saute la cérémonie");
+    const lg = await podiumLog(page);
+    check(lg.join(",") === "podium:groove,podium:fete", "musique du podium : saut → groove puis fête directement : " + JSON.stringify(lg));
+    const full = await sonLog(page);
+    check(full.filter((x) => x === "ovation").length === 1 && !full.includes("applaudissements-2"),
+      "saut avant la fanfare : ovation jouée une fois, pas d'applaudissements-2 : " + JSON.stringify(full));
+    await page.click("#gpodium [data-gpnew]");
+    await page.waitForSelector("#spot");
+    await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu après le saut");
+    await ctx.close();
+  }
+  // 3) Mouvement réduit : directement fête à l'affichage final, ni applaudissements ni ovation
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa", "Tom"]);
+    await openPodium(page, false);
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête directe en mouvement réduit");
+    const lg = await podiumLog(page);
+    check(lg.join(",") === "podium:fete", "musique du podium : mouvement réduit → directement fête : " + JSON.stringify(lg));
+    const full = await sonLog(page);
+    check(!["applaudissements-1", "applaudissements-2", "ovation", "podium-3e", "podium-2e"].some((x) => full.includes(x)),
+      "mouvement réduit : ni applaudissements ni ovation : " + JSON.stringify(full));
+    await ctx.close();
+  }
+  // 3b) Rechargement avec le podium déjà montré (instant) : fête seulement, ni applaudissements ni ovation
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.reload();
+    await page.waitForSelector("#gpodium .podium .pod-row");
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête au rechargement");
+    const full = await sonLog(page);
+    check((await podiumLog(page)).join(",") === "podium:fete", "rechargement : fête seulement : " + JSON.stringify(await podiumLog(page)));
+    check(!["applaudissements-1", "applaudissements-2", "ovation", "podium-3e", "podium-2e"].some((x) => full.includes(x)),
+      "rechargement : ni applaudissements ni ovation : " + JSON.stringify(full));
+    await ctx.close();
+  }
+  // 4) Musique coupée (karaoke-musique = 0) : aucune musique du podium, aucune entrée podium:*
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await page.evaluate(() => localStorage.setItem("karaoke-musique", "0"));
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await openPodium(page, false);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.click("#gpodium .pod-title");
+    await page.click("#gpodium [data-gpnew]");
+    await page.waitForSelector("#spot");
+    await page.waitForTimeout(300);
+    const lg = await podiumLog(page);
+    check(lg.length === 0, "Musique coupée : aucune entrée podium:* ne doit être jouée : " + JSON.stringify(lg));
+    await ctx.close();
+  }
+});
+
+test("Son : bruitages des annonces et du podium", async ({ base }) => {
+  const lireLog = (page) => page.evaluate(() => window.KARA_SON_LOG || []);
+  const openPodium = async (page, reload) => {
+    if (reload) { await page.reload(); await page.waitForSelector("#screen"); }
+    await openSettings(page);
+    await page.click("#sheet-box [data-pend]");
+    await page.waitForSelector(".ask.gwin");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium");
+  };
+  // 1) Carte défi : defi-carte à l'ouverture
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setRand(page, [0, 0, 0, 0.3, 0.5]);
+    const cur = await drawResult(page);
+    check(cur.defi, "défi Show attendu : " + JSON.stringify(cur));
+    check(!(await lireLog(page)).includes("defi-carte"), "defi-carte ne doit pas jouer avant l'ouverture de la carte : " + JSON.stringify(await lireLog(page)));
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector(".gcard.defi-win");
+    check((await lireLog(page)).includes("defi-carte"), "defi-carte attendu à l'ouverture de la carte défi : " + JSON.stringify(await lireLog(page)));
+    await page.keyboard.press("Escape");
+    await ctx.close();
+  }
+  // 2) « Dernier tour ! » : dernier-tour à l'affichage de l'annonce
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.evaluate(() => {
+      const p = {
+        people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+        round: ["me", "g1"], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+        game: { mode: "show", scores: { me: 20, g1: 10 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2, tours: 3, tour: 2, lastSaid: false },
+      };
+      localStorage.setItem("karaoke-party", JSON.stringify(p));
+    });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.waitForSelector(".ask.last-tour", { timeout: 3000 });
+    check((await lireLog(page)).includes("dernier-tour"), "dernier-tour attendu à l'affichage de « Dernier tour ! » : " + JSON.stringify(await lireLog(page)));
+    await ctx.close();
+  }
+  // 3) Choix dans les annonces : cadeau, blind test, vol → choix ; relais et mystère → pas de choix
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await setMode(page, "delire");
+    let cur = await drawRebond(page, 1);
+    check(cur.rebond && cur.rebond.type === "cadeau", "cadeau attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    let avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gcadeau]");
+    await until(async () => (await partyOf(page)).cur.rebond.to, 3000, "bénéficiaire choisi");
+    check((await lireLog(page)).slice(avant).includes("choix"), "choix attendu au choix du cadeau : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 4);
+    check(cur.rebond && cur.rebond.type === "blindtest", "blind test attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click('#screen [data-gbwinner="me"]');
+    await page.waitForSelector("#screen .rtitle");
+    check((await lireLog(page)).slice(avant).includes("choix"), "choix attendu au choix du gagnant du blind test : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 6);
+    check(cur.rebond && cur.rebond.type === "vol", "vol de joker attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    check((await lireLog(page)).slice(avant).includes("choix"), "choix attendu à la validation du vol de joker : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 2);
+    check(cur.rebond && cur.rebond.type === "relais", "relais attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    check(!(await lireLog(page)).slice(avant).includes("choix"), "pas de son choix pour la validation du relais : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    cur = await drawRebond(page, 0);
+    check(cur.rebond && cur.rebond.type === "mystere", "mystère attendu : " + JSON.stringify(cur.rebond));
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gack]");
+    await page.waitForSelector("#screen .rtitle");
+    check(!(await lireLog(page)).slice(avant).includes("choix"), "pas de son choix pour la validation du mystère : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await ctx.close();
+  }
+  // 4) Podium animé : à 3 → podium-3e, applaudissements-1 puis podium-2e, applaudissements-2 ;
+  //    à 2 → podium-2e, applaudissements-2 ; cérémonie sautée → ovation une fois, pas de podium-2e
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.clock.fastForward(600);
+    let log = await lireLog(page);
+    check(log.includes("podium-3e") && log.includes("applaudissements-1") && !log.includes("podium-2e") && !log.includes("applaudissements-2") && !log.includes("ovation"),
+      "podium à 3 : podium-3e et applaudissements-1 attendus au départ, pas encore podium-2e : " + JSON.stringify(log));
+    await page.clock.fastForward(5600);
+    await page.clock.fastForward(100);
+    log = await lireLog(page);
+    check(log.includes("podium-2e") && log.includes("applaudissements-2") && log.indexOf("podium-3e") < log.indexOf("podium-2e") && log.indexOf("applaudissements-1") < log.indexOf("applaudissements-2"),
+      "podium à 3 : podium-2e puis applaudissements-2 attendus après podium-3e : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.clock.fastForward(600);
+    const log = await lireLog(page);
+    check(log.includes("podium-2e") && log.includes("applaudissements-2") && !log.includes("podium-3e") && !log.includes("applaudissements-1") && !log.includes("ovation"),
+      "podium à 2 : seulement podium-2e et applaudissements-2 attendus : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.click("#gpodium .pod-title");
+    await page.clock.fastForward(6000);
+    const log = await lireLog(page);
+    check(!log.includes("podium-2e") && !log.includes("applaudissements-2") && log.filter((x) => x === "podium-3e").length <= 1,
+      "cérémonie sautée : pas de podium-2e ni de son rejoué : " + JSON.stringify(log));
+    check(log.filter((x) => x === "ovation").length === 1, "cérémonie sautée : ovation jouée une fois : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  // 5) Sons coupés : aucun des nouveaux bruitages
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await addGuests(page, ["Léa"]);
+    await page.click("#snd-fx");
+    check((await page.evaluate(() => localStorage.getItem("karaoke-son"))) === "0", "Sons coupés attendus");
+    await setRand(page, [0, 0, 0, 0.3, 0.5]);
+    const cur = await drawResult(page);
+    check(cur.defi, "défi Show attendu (Sons coupés)");
+    let avant = (await lireLog(page)).length;
+    await page.click("#screen [data-ytdraw]");
+    await page.waitForSelector(".gcard.defi-win");
+    await page.keyboard.press("Escape");
+    check(!(await lireLog(page)).slice(avant).includes("defi-carte"), "Sons coupés : pas de defi-carte : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await goHome(page);
+    await page.waitForSelector("#spot");
+    await setMode(page, "delire");
+    const cur2 = await drawRebond(page, 1);
+    check(cur2.rebond && cur2.rebond.type === "cadeau", "cadeau attendu (Sons coupés)");
+    await page.waitForSelector("#screen .anno-stage");
+    avant = (await lireLog(page)).length;
+    await page.click("#screen [data-gcadeau]");
+    await until(async () => (await partyOf(page)).cur.rebond.to, 3000, "bénéficiaire choisi (Sons coupés)");
+    check(!(await lireLog(page)).slice(avant).includes("choix"), "Sons coupés : pas de choix : " + JSON.stringify((await lireLog(page)).slice(avant)));
+    await page.evaluate(() => {
+      const p = {
+        people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+        round: ["me", "g1"], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+        game: { mode: "show", scores: { me: 20, g1: 10 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2, tours: 3, tour: 2, lastSaid: false },
+      };
+      localStorage.setItem("karaoke-party", JSON.stringify(p));
+    });
+    await page.reload();
+    await page.waitForSelector(".ask.last-tour", { timeout: 3000 });
+    const log = await lireLog(page);
+    check(!["defi-carte", "dernier-tour", "choix", "podium-3e", "podium-2e", "applaudissements-1", "applaudissements-2", "ovation"].some((x) => log.includes(x)), "Sons coupés : dernier-tour absent : " + JSON.stringify(log));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.click("#snd-fx");
+    await page.clock.install();
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.clock.fastForward(18000);
+    const log = await lireLog(page);
+    check(!["podium-3e", "podium-2e", "applaudissements-1", "applaudissements-2", "ovation"].some((x) => log.includes(x)),
+      "Sons coupés : aucun son d'entrée, applaudissement ni ovation du podium : " + JSON.stringify(log));
+    await ctx.close();
+  }
 });
 
 if (process.env.KARA_SHOTS) test("Compte : captures d'écran (KARA_SHOTS)", async ({ base }) => {
