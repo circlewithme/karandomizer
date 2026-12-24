@@ -2093,3 +2093,181 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .tv .last-tour-box{width:min(100%,480px);padding:var(--space-6) var(--space-7)}
 .tv .last-tour h2{font-size:var(--tf5)}
 .tv .last-tour p{font-size:var(--tf2)}
+
+/* ======================================================================
+   #111 : télé — Profil enrichi (cartes), Modifier le profil en écran,
+   accueil (bouton centré sous le disque), classement compact, cœur dans
+   la ligne de Mes chansons. Uniquement sous html.tv : téléphone et
+   ordinateur inchangés.
+   ====================================================================== */
+
+/* --- 6. Accueil télé : bouton « Réglages du tirage » centré sous le disque, en bas --- */
+html.tv #home-bar{left:50%;transform:translateX(-50%);bottom:var(--layout-tv-safe-y);width:auto;justify-content:center}
+html.tv #home-bar .setbtn{height:48px;min-height:48px;max-height:48px;padding:0 var(--space-4);gap:var(--space-2);width:auto}
+html.tv #home-bar .setbtn .sl{font-size:16px;font-weight:700;gap:var(--space-2)}
+html.tv #home-bar .setbtn .sl .ic{width:18px;height:18px}
+html.tv .tirage.has-rank #home-bar{left:calc(var(--layout-tv-safe) + (100vw - 2 * var(--layout-tv-safe) - (var(--space-7) * 6) - var(--space-3) - var(--space-5)) / 2)}
+
+/* --- 7. Classement télé : lignes compactes, défile si besoin, jamais coupé sous le pied --- */
+html.tv .tirage.has-rank{align-items:center}
+html.tv .tirage.has-rank .rank-wrap{align-items:stretch;max-height:calc(100dvh - 156px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+html.tv .tirage.has-rank .rank{display:flex;flex-direction:column;justify-content:center}
+html.tv .rank{gap:var(--space-2)}
+html.tv .rank-title{font-size:24px;line-height:1.1}
+html.tv .rk-row{grid-template-columns:var(--space-5) auto minmax(0,1fr) auto;row-gap:var(--space-1);column-gap:var(--space-2)}
+html.tv .rk-row.first{margin-top:var(--space-3)}
+html.tv .rk-row.first .av{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 50%,transparent)}
+html.tv .rk-pos{font-size:20px}
+html.tv .rk-av .av{width:36px;height:36px}
+html.tv .rk-crown{top:-10px;right:-8px;width:20px;height:20px}
+html.tv .rk-mid{gap:4px}
+html.tv .rk-name{font-size:20px;line-height:1.15}
+html.tv .rk-bar{height:6px}
+html.tv .rk-jk{font-size:14px;gap:4px}
+html.tv .rk-pts{font-size:24px}
+
+/* --- 8. Mes chansons télé : le cœur est dans la ligne, dans le cadre jaune --- */
+html.tv #list li{position:relative}
+html.tv #list .card{padding-right:calc(var(--target-tv) + var(--space-6));width:100%}
+html.tv #list .favb{position:absolute;right:var(--space-5);top:50%;transform:translateY(-50%);width:var(--target-tv);height:var(--target-tv);font-size:26px;pointer-events:none}
+
+/* --- 1. Profil télé : cartes de la ligne qui a le focus --- */
+html.tv .tvprof .tvs-body{padding-top:var(--space-5);gap:var(--space-6);overflow:hidden}
+html.tv .tvprof .tvs-left{max-height:100%;overflow-y:auto;scrollbar-width:thin}
+html.tv .tvprof .tvs-right{max-height:100%;overflow-y:auto;scrollbar-width:thin;padding:4px 4px 4px 0}
+html.tv .tvp-card{display:flex;flex-direction:column;gap:var(--space-3);width:100%;max-width:640px;padding:20px var(--space-5);border-radius:var(--radius-md);background:var(--bg-elevated);border:var(--border-width) solid var(--border-subtle);color:var(--text)}
+html.tv .tvp-card-h{display:flex;align-items:center;gap:var(--space-3);font-family:var(--font-heading);font-weight:400;font-size:20px;line-height:1.1;text-transform:uppercase;color:var(--text)}
+html.tv .tvp-card-h>.ic{flex:none;width:28px;height:28px;color:var(--accent)}
+html.tv .tvp-head{display:flex;align-items:center;gap:var(--space-5);min-width:0}
+html.tv .tvp-av{display:inline-flex;flex:none;border-radius:var(--radius-full);box-shadow:0 0 0 4px var(--accent);background:var(--bg)}
+html.tv .tvp-av .av{display:block;border-radius:var(--radius-full)}
+html.tv .tvp-profil .tvp-av .av{width:112px;height:112px}
+html.tv .tvp-id{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+html.tv .tvp-name{font-family:var(--font-heading);font-weight:400;font-size:32px;line-height:1.05;color:var(--text);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.tv .tvp-hint{margin:0;font-size:16px;line-height:1.3;color:var(--text-muted);overflow-wrap:anywhere}
+html.tv .tvp-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-3)}
+html.tv .tvp-stat,html.tv .tvp-wide{display:flex;flex-direction:column;gap:var(--space-1);padding:8px 12px;border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle);min-width:0}
+html.tv .tvp-stat b{font-family:var(--font-heading);font-weight:400;font-size:32px;line-height:1.05;color:var(--accent)}
+html.tv .tvp-stat span{font-size:16px;line-height:1.2;color:var(--text-muted)}
+html.tv .tvp-song{font-size:18px;font-weight:700;line-height:1.2;color:var(--text);overflow-wrap:anywhere}
+html.tv .tvp-sub{font-size:16px;line-height:1.25;color:var(--text-muted)}
+html.tv .tvp-notice{display:inline-flex;align-items:center;gap:var(--space-2);align-self:flex-start;min-height:48px;padding:0 var(--space-2);border:0;background:none;color:var(--text-accent);font:600 16px/1.25 var(--font-body);text-decoration:underline;text-underline-offset:4px;cursor:pointer;text-align:left}
+html.tv .tvp-notice .ic{flex:none;width:20px;height:20px;color:var(--text-accent)}
+html.tv .tvp-amgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px;padding:8px 0 4px}
+html.tv .tvp-am{position:relative;display:flex;flex-direction:column;align-items:center;gap:var(--space-2);min-width:0}
+html.tv .tvp-am .av{width:64px;height:64px;flex:none}
+html.tv .tvp-amname{max-width:100%;font-size:16px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.tv .tvp-badge{position:absolute;top:-10px;left:50%;transform:translateX(-50%);z-index:1;padding:2px 8px;border-radius:var(--radius-full);background:var(--accent);color:var(--text-on-accent);font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap}
+html.tv .tvp-info{display:flex;flex-direction:column;gap:8px}
+html.tv .tvp-infobox{display:flex;align-items:center;gap:var(--space-4);padding:12px;border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle)}
+html.tv .tvp-infobox>.ic{flex:none;width:28px;height:28px;color:var(--accent)}
+html.tv .tvp-inftxt,html.tv .tvp-perktxt{display:flex;flex-direction:column;gap:var(--space-1);min-width:0}
+html.tv .tvp-inftxt b,html.tv .tvp-perktxt b{font-size:16px;font-weight:700;line-height:1.25}
+html.tv .tvp-inftxt span,html.tv .tvp-perktxt span{font-size:14px;line-height:1.3;color:var(--text-muted)}
+html.tv .tvp-note{display:flex;align-items:flex-start;gap:var(--space-2);margin:0;font-size:16px;line-height:1.3;color:var(--text-muted)}
+html.tv .tvp-note .ic{flex:none;width:20px;height:20px;margin-top:2px}
+html.tv .tvp-perks{display:flex;flex-direction:column;gap:8px}
+html.tv .tvp-perk{display:flex;align-items:center;gap:var(--space-4);padding:12px;border-radius:var(--radius-sm);background:var(--bg);border:var(--border-width) solid var(--border-subtle)}
+html.tv .tvp-perk>.ic{flex:none;width:28px;height:28px;color:var(--accent)}
+html.tv .tvp-row{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);padding-bottom:8px;border-bottom:var(--border-width) solid var(--border-subtle);font-size:16px;line-height:1.3;color:var(--text-muted)}
+html.tv .tvp-row b{font-weight:700;color:var(--text);white-space:nowrap}
+html.tv .tvp-state{font-size:16px;font-weight:700;line-height:1.3;color:var(--text);opacity:1;min-height:0;gap:var(--space-2);cursor:default}
+html.tv .tvp-state .dot{flex:none;width:10px;height:10px}
+html.tv .tvp-syncbtn{align-self:flex-start;min-height:48px;padding:0 var(--space-5);gap:var(--space-2);font-size:16px;width:auto;white-space:nowrap}
+html.tv .tvp-syncbtn .ic{flex:none;width:20px;height:20px}
+html.tv .tvp-src{display:flex;flex-direction:column;gap:var(--space-1);font-size:14px;line-height:1.35;color:var(--text-muted)}
+
+/* --- 2. Modifier le profil (écran télé) --- */
+html.tv .tvprof-edit .tvs-body{padding-top:var(--space-5);gap:40px;overflow:hidden}
+html.tv .tvprof-edit .tvs-left{width:380px;flex:none;max-height:100%;overflow-y:auto;scrollbar-width:thin}
+html.tv .tvp-edit-left{display:flex;flex-direction:column;gap:12px;min-width:0}
+html.tv .tvp-preview{display:flex;align-items:center;gap:var(--space-5);min-width:0}
+html.tv .tvp-av88 .av{width:88px;height:88px}
+html.tv .tvp-preview .tvp-name{font-size:24px}
+html.tv .tvp-editrows{gap:var(--space-2)}
+html.tv .tvp-edit-left .pcheck{margin:0;font-size:14px;line-height:1.3;color:var(--text-muted);min-height:0}
+html.tv .tvp-edit-left .pcheck.ok{color:var(--state-success)}
+html.tv .tvp-edit-left .pcheck.bad{color:var(--state-error)}
+html.tv .tvp-edit-left .pcheck .ic{flex:none;width:16px;height:16px}
+html.tv .tvp-edit-left .prof-msg{margin:0;font-size:14px;line-height:1.3}
+html.tv .tvp-edit-left .prof-msg .ic{flex:none;width:16px;height:16px}
+html.tv .tvp-cancel{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 var(--space-3);border:0;background:none;color:var(--text);font:600 16px/1.2 var(--font-body);text-decoration:underline;text-underline-offset:4px;cursor:pointer;white-space:nowrap}
+html.tv .tvs-right:has(.tvp-avgrid),html.tv .tvs-right:has(.tvp-colgrid){overflow:visible;max-height:none}
+html.tv .tvs-right:has(.tvp-avgrid)>.tvs-colhead,html.tv .tvs-right:has(.tvp-colgrid)>.tvs-colhead{margin-left:8px}
+html.tv .tvp-avgrid{display:grid;grid-template-columns:repeat(5,64px);gap:16px;padding:8px;width:max-content;max-width:100%}
+html.tv .tvp-avcell,html.tv .tvp-colcell{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;padding:0;border:0;border-radius:var(--radius-full);background:transparent;cursor:pointer}
+html.tv .tvp-avcell .av{width:64px;height:64px;flex:none}
+html.tv .tvp-avcell[aria-pressed="true"]{box-shadow:0 0 0 3px var(--bg-elevated),0 0 0 7px var(--accent)}
+html.tv .tvp-colgrid{display:grid;grid-template-columns:repeat(4,64px);gap:16px;padding:8px;width:max-content;max-width:100%}
+html.tv .tvp-colcell .coldot{display:block;width:64px;height:64px;border-radius:var(--radius-full)}
+html.tv .tvp-colcell[aria-pressed="true"]{box-shadow:0 0 0 3px var(--bg-elevated),0 0 0 7px var(--accent)}
+html.tv .tvp-avcell:focus,html.tv .tvp-colcell:focus{outline:var(--border-width-strong) solid var(--focus-ring-color);outline-offset:2px;transform:none}
+html.tv input.sr{width:1px;min-width:1px;max-width:1px;min-height:0;height:1px;padding:0;border:0;position:absolute;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* --- #111 : cadres jaunes entiers dans les écrans télé (liste + choix, profil, filtres) --- */
+html.tv .lrow:focus,html.tv .crow:focus{outline:0;box-shadow:inset 0 0 0 var(--border-width-strong) var(--focus-ring-color);transform:none;background:var(--bg-elevated)}
+html.tv .tvprof .tvs-body{overflow:visible}
+html.tv .tvprof .tvs-left,html.tv .tvprof .tvs-right{overflow:visible;max-height:none}
+html.tv .tvprof-edit .tvs-body{overflow:visible}
+html.tv .tvprof-edit .tvs-left{overflow:visible;max-height:none}
+html.tv .tvprof .tvs-right:has(.tvp-avgrid),html.tv .tvs-right:has(.tvp-colgrid){overflow:visible;max-height:none}
+html.tv .tvprof .tvp-card{overflow:visible}
+html.tv .tvprof .tvs-body:has(.tvjrows){overflow:hidden;padding-top:var(--space-5)}
+html.tv .tvprof .tvs-right:has(.tvjrows){max-height:100%;overflow-y:auto;padding-bottom:var(--space-3);scrollbar-width:thin}
+
+/* --- 3. Filtres télé : liste compacte, choix toujours à droite avec compteurs --- */
+html.tv .tvs-left>.tvs-list>*,html.tv .tvs-right>.tvs-choices>*{scroll-margin-block:var(--space-2)}
+html.tv .tvcat.tvcat-filt .tvs-body{padding-top:var(--space-3);gap:var(--space-6)}
+html.tv .tvcat.tvcat-filt .tvs-left{width:calc(var(--space-7) * 8);max-height:100%;overflow-y:auto;scrollbar-width:thin}
+html.tv .tvcat.tvcat-filt .tvs-right{max-height:100%;overflow-y:auto;scrollbar-width:thin}
+html.tv .tvcat.tvcat-filt .tvs-list,html.tv .tvcat.tvcat-filt .tvs-choices{gap:var(--space-2)}
+html.tv .tvcat.tvcat-filt .tvs-foot{padding-top:var(--space-2)}
+html.tv .crow-lab{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.tv .crow-count{flex:none;margin-left:var(--space-2);font-size:16px;line-height:1.2;color:var(--text-muted);font-variant-numeric:tabular-nums}
+html.tv .tvcat.tvcat-filt .crow .tvf-dmics{flex:none}
+
+/* --- 4. Qui chante ? (colonne de droite des Réglages du tirage) --- */
+html.tv .tvp-people{gap:var(--space-2);max-height:100%;overflow-y:auto;scrollbar-width:thin;padding:2px 4px 2px 0}
+html.tv .tvset .tvp-prow{height:52px;flex:none;gap:var(--space-3);padding:0 var(--space-3)}
+html.tv .tvset .tvp-prow.static{cursor:default;color:var(--text)}
+html.tv .tvset .tvp-prow .tvp-pav{display:inline-flex;flex:none;width:36px;height:36px}
+html.tv .tvset .tvp-prow .tvp-pav .av{width:36px;height:36px}
+html.tv .tvset .tvp-prow .tvp-pname{flex:1;min-width:0;font-size:20px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.tv .tvset .tvp-prow .tvp-pkind{margin-left:6px;font-size:16px;color:var(--text-muted);font-weight:400}
+html.tv .tvset .tvp-prow .tvp-pact{display:inline-flex;align-items:center;gap:6px;flex:none;font-size:16px;color:var(--text-muted);white-space:nowrap}
+html.tv .tvset .tvp-prow .tvp-pact .ic{width:18px;height:18px}
+html.tv .tvset .tvp-prow .tvp-pico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:36px;height:36px;color:var(--text)}
+html.tv .tvset .tvp-prow .tvp-pico .ic{width:28px;height:28px}
+html.tv .tvset .tvp-addrow{font-size:20px}
+html.tv .tvset .tvp-people .crow.on .chk{background:transparent;color:inherit}
+html.tv .tvset .tvp-people .crow.on .chk .ic{visibility:hidden}
+
+/* --- 5. Playlists (écran télé) --- */
+html.tv .tvpl{z-index:11;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
+html.tv .tvpl[hidden]{display:none!important}
+html.tv .tvpl .tvs-body{padding-top:var(--space-5);gap:var(--space-6);overflow:hidden}
+html.tv .tvpl .tvs-left{width:calc(var(--space-7) * 9);max-height:100%;overflow-y:auto;scrollbar-width:thin;padding:2px 4px 2px 0}
+html.tv .tvpl .tvs-right{max-height:100%;overflow-y:auto;scrollbar-width:thin;display:flex;flex-direction:column;gap:var(--space-4)}
+html.tv .tvpl-list{gap:var(--space-2)}
+html.tv .tvpl .crow.tvpl-row{height:auto;min-height:52px;flex:none;padding:4px var(--space-3);gap:var(--space-3);font-size:20px}
+html.tv .tvpl .crow.tvpl-searchrow{font-weight:600;gap:var(--space-3)}
+html.tv .tvpl .crow.tvpl-searchrow>.ic{flex:none;width:24px;height:24px}
+html.tv .tvpl-cov{display:inline-flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;border-radius:var(--radius-sm);overflow:hidden;background:var(--bg-elevated)}
+html.tv .tvpl-cov .pic{width:40px;height:40px;border-radius:var(--radius-sm)}
+html.tv .tvpl-cov .pic b{font-size:18px}
+html.tv .tvpl-cov>.ic{width:24px;height:24px;color:var(--accent)}
+html.tv .tvpl-name{white-space:normal;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+html.tv .tvpl-n{flex:none;width:46px;text-align:right;margin-left:0;font-size:16px;color:var(--text-muted);font-variant-numeric:tabular-nums}
+html.tv .tvpl-sec{margin:var(--space-3) 0 0;font-size:16px;font-weight:700;line-height:1.2;color:var(--text-muted)}
+html.tv .tvpl-note{margin:var(--space-2) 0;font-size:16px;line-height:1.3;color:var(--text-muted)}
+html.tv .tvpl-prev{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
+html.tv .tvpl-big{display:block;width:160px;height:160px;flex:none}
+html.tv .tvpl-big .pic{width:160px;height:160px;border-radius:var(--radius-md)}
+html.tv .tvpl-big .pic b{font-size:64px}
+html.tv .tvpl-big-ic{display:inline-flex;align-items:center;justify-content:center;border-radius:var(--radius-md);background:var(--bg-elevated);color:var(--accent)}
+html.tv .tvpl-big-ic .ic{width:64px;height:64px}
+html.tv .tvpl-bname{font-size:24px;font-weight:700;line-height:1.2;color:var(--text);overflow-wrap:anywhere}
+html.tv .tvpl-bmeta,html.tv .tvpl-bok{font-size:16px;line-height:1.3;color:var(--text-muted)}
+html.tv .tvpl-credit{margin:auto 0 0;padding-top:var(--space-2);font-size:14px;line-height:1.3;color:var(--text-muted)}
+html.tv .crow .chk{border:2px solid var(--neutral-500)}
+html.tv .crow.on .chk{border-color:var(--accent);background:var(--accent);color:var(--text-on-accent)}

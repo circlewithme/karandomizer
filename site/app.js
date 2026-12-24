@@ -1462,6 +1462,7 @@ let fb=null,fbLoading=null,fbUser=null,fbUnsub=null,fbRef=null,accBusy=false,liv
 let syncBase=null,syncTimer=null,syncBusy=false,syncAgain=false,syncAt='',syncNote='',syncErr=false;
 let accUid='';
 try{accUid=localStorage.getItem('karaoke-account')||'';syncBase=JSON.parse(localStorage.getItem('karaoke-fb-base')||'null');localStorage.removeItem('karaoke-sync-code');localStorage.removeItem('karaoke-sync-base')}catch(e){}
+if(TEST&&TEST.fbUser)fbUser=TEST.fbUser; // audit local seulement : écrans connectés sans simulateur de comptes
 if(!syncBase||typeof syncBase!=='object'||Array.isArray(syncBase))syncBase=null;
 function saveSync(){try{if(accUid)localStorage.setItem('karaoke-account',accUid);else localStorage.removeItem('karaoke-account');if(syncBase)localStorage.setItem('karaoke-fb-base',JSON.stringify(syncBase));else localStorage.removeItem('karaoke-fb-base')}catch(e){}}
 const sameSong=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -1758,7 +1759,7 @@ function renderLogin(){
   if(hint)hint.hidden=!create;if(rst)rst.hidden=create;
 }
 const PROF_PERKS=[['music-notes','Tes chansons sur tous tes appareils','Téléphone, ordinateur et télé, toujours à jour.'],['users','Ajoute tes amis','Retrouve-les par leur pseudo.'],['shuffle','Tire au sort avec tes amis','En soirée, chacun chante ses propres chansons.']];
-function profStatsHTML(){
+function profStatsData(){
   const list=all();
   const n=list.length;
   const chantees=list.filter(s=>(s.sung||0)>0).length;
@@ -1768,6 +1769,10 @@ function profStatsHTML(){
     const sg=s.sung||0;if(sg<=0)continue;
     if(!top||sg>(top.sung||0)||(sg===(top.sung||0)&&String(s.lastSung||'')>String(top.lastSung||'')))top=s;
   }
+  return {n,chantees,fav,top};
+}
+function profStatsHTML(){
+  const {n,chantees,fav,top}=profStatsData();
   const wide=top
    ?'<b class="pstat-n pstat-song">'+esc(top.title)+'</b>'+(top.artist?'<span class="pstat-a">'+esc(top.artist)+'</span>':'')+'<span class="pstat-s">Chantée '+(top.sung||0)+' fois</span>'
    :'<b class="pstat-t">Aucune pour l\'instant</b>';
@@ -1789,7 +1794,7 @@ function renderProf(){
   if(!on&&profState.pcSec==='amis')profState.pcSec='profil';
   if(!devOn&&profState.sec==='dev')profState.sec='apropos';
   if(!devOn&&profState.pcSec==='dev')profState.pcSec='apropos';
-  if(typeof tvProf!=='undefined'&&tvProf.open&&tvProf.kind==='login'&&on){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf()}
+  if(typeof tvProf!=='undefined'&&tvProf.open&&tvProf.kind==='login'&&on){tvProf.kind='main';tvProf.row='profil';tvProf.choices=false;renderTvProf()}
   const hero=$('.prof-hero'),cols=$('.prof-cols'),out=$('.prof-out');
   if(hero)hero.classList.toggle('login',!on&&!!canSync);
   if(cols)cols.classList.toggle('solo',!on);
@@ -1869,9 +1874,15 @@ function openProfile(first){
   if(!fbUser)return;
   const sugg=(fbUser.displayName||(fbUser.email||'').split('@')[0]||'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_.-]+/g,'').slice(0,20);
   profEdit={first,pseudo:profile?profile.pseudo:(sugg.length>=3?sugg:''),avatar:avResolve(profile&&profile.avatar),fond:profile&&profile.fond||'',photo:profile&&profile.photo||'',crop:null};
+  if(tvUi()){openTvProfileEdit(first);return}
   sheetReturn='';renderProfile();showSheet();
-  if(tvUi()){const f=$('#sheet-box [data-close]');if(f)try{f.focus({preventScroll:true})}catch(e){}}
   if(profEdit.pseudo)checkPseudo();
+}
+function openTvProfileEdit(first){
+  if(!fbUser)return;
+  tvProf.open=true;tvProf.kind='edit';tvProf.choices=false;tvProf.editRow='pseudo';tvProf.editGrid=false;tvProf.gridFocus='';
+  const el=$('#tvprof');if(!el)return;el.hidden=false;tvProfInert(true);renderTvProf(true);
+  if(profEdit&&profEdit.pseudo)checkPseudo();
 }
 function profNote(txt,icn){return txt?'<svg class="ic" aria-hidden="true"><use href="#i-'+icn+'"></use></svg><span>'+esc(txt)+'</span>':''}
 function setProfMsg(txt,icn,cls){const m=$('#p-msg');if(!m)return;m.innerHTML=profNote(txt,icn||'warning-circle');m.className='msg prof-msg'+(cls?' '+cls:'')}
@@ -1975,8 +1986,15 @@ async function checkPseudo(){
   }catch(e){setProfCheck('','info');return true}
 }
 async function saveProfile(){
-  const pseudo=$('#p-pseudo').value.trim(),{fond,photo}=profEdit,avatar=avResolve(profEdit.avatar),msg=$('#p-msg');
-  if(!PSEUDO_RE.test(pseudo)){setProfMsg('Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.','warning-circle','bad');$('#p-pseudo').focus();return}
+  const tv=tvUi()&&tvProf.open&&tvProf.kind==='edit',inp=$('#p-pseudo');
+  const pseudo=(tv?(profEdit.pseudo||''):inp.value).trim();
+  const {fond,photo}=profEdit,avatar=avResolve(profEdit.avatar);
+  if(!PSEUDO_RE.test(pseudo)){
+    setProfMsg('Pseudo : 3 à 20 caractères, lettres sans accent, chiffres, point, tiret ou tiret bas.','warning-circle','bad');
+    if(tv){const r=$('#tvprof [data-tvpropeditrow="pseudo"]');if(r)try{r.focus({preventScroll:true})}catch(e){}}
+    else inp.focus();
+    return;
+  }
   if(!avatar&&!photo){setProfMsg('Choisis un avatar ou importe une photo.','warning-circle','bad');return}
   const cle=pseudo.toLowerCase(),uid=fbUser.uid,b=fb.writeBatch(fb.db);
   const data={pseudo,cle,avatar:avatar||'',fond:fond||'',updated:fb.serverTimestamp()};if(photo)data.photo=photo;
@@ -1985,7 +2003,9 @@ async function saveProfile(){
   setProfMsg('Enregistrement…','info','');
   try{await withTimeout(b.commit(),20000)}
   catch(e){setProfMsg(e&&e.code==='permission-denied'?'Ce pseudo est déjà pris : essaie une variante.':'Enregistrement impossible pour l\'instant'+errCode(e)+'.','warning-circle','bad');return}
-  profile={pseudo,cle,avatar:avatar||'',fond:fond||'',photo:photo||''};saveProfileCache();closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.');
+  profile={pseudo,cle,avatar:avatar||'',fond:fond||'',photo:photo||''};saveProfileCache();
+  if(tv){tvProf.kind='main';tvProf.row='profil';tvProf.choices=false;tvProf.editGrid=false;renderSocial();renderTvProf(true);showSync('Profil enregistré : '+pseudo+'.')}
+  else{closeSheet();renderSocial();showSync('Profil enregistré : '+pseudo+'.')}
 }
 $('#sheet').addEventListener('input',e=>{
   if(e.target.id==='p-pseudo'){
@@ -2266,8 +2286,8 @@ async function loadDzMeta(){
   if(dzMetaBusy)return;const todo=DZ_PLAYLISTS.map(p=>p[0]).filter(id=>!dzMeta[id]||Date.now()-dzMeta[id].at>30*864e5);if(!todo.length)return;
   dzMetaBusy=true;
   try{for(const id of todo){try{const d=await deezer('playlist/'+id,{});dzMeta[id]={at:Date.now(),pic:safeImg(d.picture_medium),n:+d.nb_tracks||0};try{localStorage.setItem('karaoke-dzmeta',JSON.stringify(dzMeta))}catch(e){}
-    if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='party-songs')renderPartySheet('songs')}catch(e){break}await pauseMs(250)}}
-  finally{dzMetaBusy=false}
+    if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='party-songs')renderPartySheet('songs');if(typeof tvPl!=='undefined'&&tvPl.open)renderTvPl()}catch(e){break}await pauseMs(250)}}
+  finally{dzMetaBusy=false;if(typeof tvPl!=='undefined'&&tvPl.open)try{renderTvPl()}catch(e){}}
 }
 try{dzCache=JSON.parse(localStorage.getItem('karaoke-deezer')||'{}')||{}}catch(e){dzCache={}}
 // si la connexion coupe ou si Deezer demande de ralentir (« Quota limit exceeded »), on patiente puis on réessaie (3 essais)
@@ -2983,6 +3003,7 @@ function renderParty(){
   if(ids.some(id=>!dzBusy[id]&&!dzErr[id]&&!(dzCache[id]&&Date.now()-dzCache[id].at<7*864e5)))setTimeout(loadDzAll,0);
   else if(pl&&!busy&&!partyMoodBusy)setTimeout(partyMoodScan,0);
   renderSetSummary();renderRank();
+  if(typeof tvPl!=='undefined'&&tvPl.open)renderTvPl();
 }
 function fTCount(){return ['style','diff','era','lang'].filter(x=>fT[x]).length+(fT.fav?1:0)}
 function fTValue(){const n=fTCount();return n?n+' actif'+(n>1?'s':''):'Aucun'}
@@ -3047,11 +3068,26 @@ function renderPartySheet(which){
   if(document.documentElement.classList.contains('tv')&&!same){const f=box.querySelector('input:not([type=hidden]),button:not([disabled])');if(f)try{f.focus({preventScroll:true})}catch(e){}}
   for(const [id,k] of Object.entries(keep)){const i=$('#'+id);if(i){i.value=k.v;if(k.f)i.focus()}}
 }
-function addGuest(){
-  const inp=$('#p-guest'),name=(inp.value||'').trim().replace(/\s+/g,' ').slice(0,20);if(!name){inp.focus();return}
+function addGuestNamed(raw){
+  const name=String(raw||'').trim().replace(/\s+/g,' ').slice(0,20);if(!name)return false;
   partyEnsure();const ids=Object.keys(AV),cols=Object.keys(AVS.colors);
   party.people.push({id:'g'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),kind:'guest',name,avatar:ids[Math.floor(Math.random()*ids.length)],fond:cols[Math.floor(Math.random()*cols.length)]});
-  inp.value='';partySave();renderParty();showScreen();
+  partySave();renderParty();showScreen();return true;
+}
+function removePerson(id){
+  if(party.cur&&party.cur.p===id)stopAudio();
+  party.people=party.people.filter(p=>p.id!==id);party.round=party.round.filter(x=>x!==id);
+  if(party.cur&&party.cur.p===id)party.cur=null;
+  partySave();renderParty();showScreen();
+}
+function addFriendToParty(u){
+  partyEnsure();const nm=(people[u]&&people[u].pseudo)||'Ami';
+  if(!party.people.some(p=>p.uid===u))party.people.push({id:'f:'+u,kind:'friend',uid:u,name:nm});
+  partySave();renderParty();partyFetch();
+}
+function addGuest(){
+  const inp=$('#p-guest'),name=(inp.value||'').trim().replace(/\s+/g,' ').slice(0,20);if(!name){inp.focus();return}
+  addGuestNamed(name);inp.value='';
   if(!$('#sheet').hidden&&$('#sheet-box').dataset.kind==='party-people'){renderPartySheet('people');const n=$('#p-guest');if(n)n.focus()}
 }
 /* --- écrans du jeu de soirée (#32) : jokers, choix de chanson, appel à un ami, rebondissements, podium --- */
@@ -3566,13 +3602,13 @@ function lastTourCheck(){
 function partyClick(t){
   const d=t.dataset,openKind=$('#sheet').hidden?'':$('#sheet-box').dataset.kind;
   if(d.psheet){partyEnsure();if(openKind==='party-settings')sheetReturn='settings';renderPartySheet(d.psheet)}
-  else if(d.prm){if(party.cur&&party.cur.p===d.prm)stopAudio();party.people=party.people.filter(p=>p.id!==d.prm);party.round=party.round.filter(x=>x!==d.prm);if(party.cur&&party.cur.p===d.prm)party.cur=null;partySave();renderParty();showScreen();if(openKind==='party-people')renderPartySheet('people');else if(openKind==='party-settings')renderPartySheet('settings')}
+  else if(d.prm){removePerson(d.prm);if(openKind==='party-people')renderPartySheet('people');else if(openKind==='party-settings')renderPartySheet('settings')}
   else if(t.hasAttribute('data-pguest'))addGuest();
   else if(t.hasAttribute('data-pcat')){partyEnsure();party.source='cats';partySave();renderParty();showScreen();if(openKind==='party-settings')renderPartySheet('settings')}
   else if(t.hasAttribute('data-pplay')){partyEnsure();party.source='pl';partySave();renderParty();showScreen();if(openKind==='party-settings')sheetReturn='settings';renderPartySheet('songs')}
   else if(d.pdz){partyEnsure();const id=d.pdz;party.source='pl';party.pls=party.pls.includes(id)?party.pls.filter(x=>x!==id):[...party.pls,id];partySave();renderParty();showScreen();renderPartySheet('songs')}
   else if(d.pdzf!==undefined){const x=dzFound&&dzFound[+d.pdzf];if(!x)return;partyEnsure();dzErr[x.id]=false;if(!dzCache[x.id])loadDz(x.id,x.name);party.source='pl';if(!party.pls.includes(x.id))party.pls=[...party.pls,x.id];partySave();renderParty();showScreen();renderPartySheet('songs')}
-  else if(d.pfriend){partyEnsure();const u=d.pfriend;if(!party.people.some(p=>p.uid===u))party.people.push({id:'f:'+u,kind:'friend',uid:u,name:people[u]?.pseudo||'Ami'});partySave();renderParty();if(openKind==='party-people')renderPartySheet('people');partyFetch()}
+  else if(d.pfriend){addFriendToParty(d.pfriend);if(openKind==='party-people')renderPartySheet('people')}
   else if(d.pmode){if(gameOn()){party.game.mode=d.pmode;partySave();renderParty();if(openKind==='party-settings')renderPartySheet('settings');if(tvSet.open)renderTvSet()}}
   else if(d.ptours){if(gameOn()){const n=+d.ptours;if(n===3||n===5){if(party.game.tours!==n){party.game.tours=n;party.game.lastSaid=false}partySave();renderParty();if(openKind==='party-settings')renderPartySheet('settings');if(tvSet.open)renderTvSet()}}}
   else if(d.fmood){fT.mood=fT.mood===d.fmood?'roue':d.fmood;render();if(openKind==='party-settings')renderPartySheet('settings');if(tvSet.open)renderTvSet()}
@@ -3584,7 +3620,7 @@ function partyClick(t){
   }
 }
 /* --- réglages du tirage sur la télé : liste à gauche, choix à droite --- */
-var tvSet={open:false,row:'mood',choices:false};
+var tvSet={open:false,row:'mood',choices:false,focusSel:''};
 function tvSetRows(){const r=['people','songs','mood'];if(gameOn())r.push('mode');if(toursOn())r.push('tours');r.push('filters');return r}
 const TV_ROW_IC={people:'#i-users',songs:'#i-music-notes',mood:'#disco-hasard',mode:'#i-trophy',tours:'#i-arrow-counter-clockwise',filters:'#i-sliders-horizontal'};
 const TV_ROW_LAB={people:'Qui chante ?',songs:'Chansons',mood:'Ambiance',mode:'Mode de soirée',tours:'Durée de la soirée',filters:'Filtres avancés'};
@@ -3604,27 +3640,42 @@ function tvChoices(k){
   if(k==='tours'){const t=party.game&&party.game.tours===5?5:3;return {head:'Durée de la soirée',items:[3,5].map(n=>({v:'tours:'+n,label:n+' tours',on:t===n}))}}
   return {head:'Filtres avancés',items:[{v:'openfilters',label:fTCount()?'Régler les filtres ('+fTValue()+')':'Régler les filtres',on:false}]};
 }
+function tvPeopleHTML(){
+  const fr=fbUser?friendIds.filter(u=>!party.people.some(p=>p.uid===u)):[];
+  const prow=p=>{
+    const inner='<span class="tvp-pav">'+avatarHTML(personOf(p),'av36')+'</span><span class="tvp-pname">'+esc(whoName(p))+'<span class="tvp-pkind">· '+esc(kindLabel(p))+'</span></span>';
+    if(p.kind==='me')return '<div class="crow tvp-prow static">'+inner+'</div>';
+    return '<button class="crow tvp-prow" type="button" data-tvchoice="rm:'+esc(p.id)+'">'+inner+'<span class="tvp-pact">'+ic('x')+'Retirer</span></button>';
+  };
+  const frow=u=>'<button class="crow tvp-prow" type="button" data-tvchoice="addfriend:'+esc(u)+'"><span class="tvp-pav">'+avatarHTML(people[u]||{},'av36')+'</span><span class="tvp-pname">'+esc(tvAmName(u))+'<span class="tvp-pkind">· Ami</span></span><span class="tvp-pact">'+ic('plus')+'Ajouter</span></button>';
+  return '<div class="tvs-colhead">Qui chante ?</div><div class="tvs-choices tvp-people">'
+    +party.people.map(prow).join('')
+    +'<button class="crow tvp-prow tvp-addrow" type="button" data-tvchoice="addguest"><span class="tvp-pico">'+ic('plus-circle')+'</span><span class="crow-lab">Ajouter un invité</span></button>'
+    +fr.map(frow).join('')
+    +'</div><input type="search" id="p-guest" class="sr" tabindex="-1" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Prénom de l\'invité">';
+}
 function renderTvSet(){
   const el=$('#tvset');if(!el||!tvSet.open)return;
   partyEnsure();
   const rows=tvSetRows();if(!rows.includes(tvSet.row))tvSet.row='mood';
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
   const ch=tvChoices(tvSet.row);
+  const right=tvSet.row==='people'?tvPeopleHTML():('<div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+(it.ic?' crow-mode':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ic?'<span class="crow-mic" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#'+it.ic+'"></use></svg></span>':'')+(it.ico||'')+(it.desc?'<span class="crow-txt"><span class="crow-name">'+esc(it.label)+'</span><span class="crow-desc">'+esc(it.desc)+'</span></span>':esc(it.label))+'</button>').join('')+'</div>');
   el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Réglages du tirage</h2></header>'
     +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="'+TV_ROW_IC[k]+'"></use></svg><span class="ltxt">'+TV_ROW_LAB[k]+'</span><span class="lval">'+esc(tvRowValue(k))+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>').join('')+'</div></div>'
-    +'<div class="tvs-right"><div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+(it.ic?' crow-mode':'')+'" type="button" data-tvchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ic?'<span class="crow-mic" aria-hidden="true"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#'+it.ic+'"></use></svg></span>':'')+(it.ico||'')+(it.desc?'<span class="crow-txt"><span class="crow-name">'+esc(it.label)+'</span><span class="crow-desc">'+esc(it.desc)+'</span></span>':esc(it.label))+'</button>').join('')+'</div></div></div>'
+    +'<div class="tvs-right">'+right+'</div></div>'
     +'<div class="tvs-foot"><button class="btn main" type="button" data-tvclose>C\'est réglé</button><button class="btn btn-quiet-danger" type="button" data-pend>Terminer la soirée</button></div>';
   focusTvSet();
 }
 function focusTvSet(){
   const el=$('#tvset');if(!el||!tvSet.open)return;
   let b=null;
-  if(tvSet.choices)b=el.querySelector('[data-tvchoice].on')||el.querySelector('[data-tvchoice]');
+  if(tvSet.choices){b=(tvSet.focusSel&&el.querySelector(tvSet.focusSel))||el.querySelector('[data-tvchoice].on')||el.querySelector('[data-tvchoice]');tvSet.focusSel='';}
   else b=el.querySelector('[data-tvrow="'+tvSet.row+'"]')||el.querySelector('[data-tvrow]');
-  if(b)try{b.focus({preventScroll:true})}catch(e){}
+  if(b)try{b.focus({preventScroll:true});if(tvSet.choices)b.scrollIntoView({block:'nearest'})}catch(e){}
 }
 function openTvSet(){
-  partyEnsure();tvSet.open=true;tvSet.row='mood';tvSet.choices=false;
+  partyEnsure();tvSet.open=true;tvSet.row='mood';tvSet.choices=false;tvSet.focusSel='';
   const el=$('#tvset');if(!el)return;el.hidden=false;$('#v-tirage').classList.add('setopen');
   ['header.top','nav.tabs','#tirage'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=true});
   renderTvSet();
@@ -3638,10 +3689,12 @@ function closeTvSet(){
 function tvSetBack(){if(!tvSet.open)return false;if(tvSet.choices){tvSet.choices=false;renderTvSet();return true}closeTvSet();return true}
 function tvSetChoose(v){
   if(v.indexOf('person:')===0)return;
-  if(v==='addguest'){sheetReturn='';renderPartySheet('people');return}
+  if(v.indexOf('rm:')===0){removePerson(v.slice(3));tvSet.choices=true;renderTvSet();return}
+  if(v.indexOf('addfriend:')===0){addFriendToParty(v.slice(10));tvSet.choices=true;tvSet.focusSel='[data-tvchoice="addguest"]';renderTvSet();return}
+  if(v==='addguest'){if(typeof tvOpenSaisie==='function')tvOpenSaisie($('#p-guest'));return}
   if(v==='cats'){party.source='cats';partySave();renderParty();showScreen();tvSet.choices=true;renderTvSet();return}
-  if(v==='pl'){party.source='pl';partySave();renderParty();showScreen();tvSet.choices=true;renderTvSet();renderPartySheet('songs');return}
-  if(v==='openfilters'){openFilters('T');return}
+  if(v==='pl'){party.source='pl';partySave();renderParty();showScreen();tvSet.choices=true;renderTvSet();openTvPlaylists();return}
+  if(v==='openfilters'){openTvFilters('T');return}
   if(['roue','festif','energie','doux'].includes(v)){fT.mood=fT.mood===v?'roue':v;render();tvSet.choices=true;renderTvSet();return}
   if(['tranquille','show','delire'].includes(v)){if(gameOn()){party.game.mode=v;partySave();renderParty();tvSet.choices=true;renderTvSet()}return}
   if(v.indexOf('tours:')===0){if(toursOn()){const n=+v.slice(6);if(n===3||n===5){if((party.game.tours===5?5:3)!==n){party.game.tours=n;party.game.lastSaid=false}partySave();renderParty();tvSet.choices=true;renderTvSet()}}return}
@@ -3656,6 +3709,12 @@ $('#tvset').addEventListener('click',e=>{
     const o=many?{title:'Terminer la soirée ?',sub:'Les points et les jokers seront remis à zéro.',yes:'Oui, terminer',no:'Non, continuer'}:{title:'Tout remettre à zéro ?',sub:'Les invités et les tours seront effacés.',yes:'Oui, remettre à zéro',no:'Non, continuer'};
     askYesNo('',o).then(ok=>{if(ok){closeTvSet();finishSoiree()}})
   }
+});
+$('#tvset').addEventListener('change',e=>{
+  if(!tvSet.open||e.target.id!=='p-guest')return;
+  const ok=addGuestNamed(e.target.value);
+  tvSet.choices=true;if(ok)tvSet.focusSel='[data-tvchoice="addguest"]';
+  renderTvSet();
 });
 $('#tvset').addEventListener('keydown',e=>{
   if(!tvSet.open)return;
@@ -3672,15 +3731,147 @@ $('#tvset').addEventListener('keydown',e=>{
     if(inChoice){e.preventDefault();tvSetChoose(a.dataset.tvchoice);return}
   }
 });
+/* --- Playlists sur la télé (#111) : écran dédié, cocher / décocher, aperçu à droite --- */
+var tvPl={open:false,focusKey:''};
+function tvPlInert(on){
+  ['#v-reglages','#screen','#tvprof','#tvset','#tvcat'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on});
+  ['header.top','nav.tabs','#tirage'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=on?true:!!(typeof tvSet!=='undefined'&&tvSet.open)});
+}
+function tvPlAFocus(){
+  const el=$('#tvpl'),a=document.activeElement;if(!el||!a||!el.contains(a))return '';
+  if(a.dataset&&a.dataset.tvplkey)return a.dataset.tvplkey;
+  if(a.closest&&a.closest('.tvs-foot'))return 'foot:'+[...el.querySelectorAll('.tvs-foot button')].indexOf(a);
+  return '';
+}
+function tvPlCountTxt(id){
+  const k=(dzCache[id]&&dzCache[id].items.length)||(dzMeta[id]&&dzMeta[id].n)||0;
+  if(dzBusy[id])return '…';
+  if(k)return String(k);
+  return dzMetaBusy?'…':'';
+}
+function tvPlCov(name,picUrl,big){
+  const cls=big?'tvpl-big':'tvpl-cov';
+  if(picUrl)return '<span class="'+cls+'">'+pic({title:String(name||'').replace(/^\S+\s/,''),art:safeImg(picUrl)})+'</span>';
+  return '<span class="'+cls+(big?' tvpl-big-ic':'')+'" aria-hidden="true">'+ic('playlist')+'</span>';
+}
+function tvPlPreview(){
+  const k=tvPl.focusKey;
+  if(!k||k==='search')return '<div class="tvpl-prev"><p class="tvp-hint">Choisis une playlist dans la liste : OK pour l\'ajouter ou la retirer de ta sélection.</p></div>';
+  let item=null,id='',on=false;
+  if(k.indexOf('pl:')===0){id=k.slice(3);const m=dzMeta[id]||{},c=dzCache[id];item={name:dzName(id),namePlain:String(dzName(id)).replace(/^\S+\s/,''),pic:m.pic,n:(c&&c.items.length)||m.n||0};on=plIds().includes(id)}
+  else if(k.indexOf('f:')===0){const x=dzFound&&dzFound[+k.slice(2)];if(!x)return '<div class="tvpl-prev"></div>';id=x.id;item={name:x.name,namePlain:x.name,pic:x.pic,n:x.n};on=plIds().includes(id)}
+  if(!item)return '<div class="tvpl-prev"></div>';
+  return '<div class="tvpl-prev">'+tvPlCov(item.namePlain,item.pic,true)
+    +'<b class="tvpl-bname">'+esc(item.namePlain)+'</b>'
+    +'<span class="tvpl-bmeta">'+(item.n?esc(plural(item.n))+' · ':'')+'Playlist Deezer</span>'
+    +'<span class="tvpl-bok">'+(on?'OK pour la retirer de ta sélection':'OK pour l\'ajouter à ta sélection')+'</span></div>';
+}
+function renderTvPl(forceKey){
+  const el=$('#tvpl');if(!el||!tvPl.open)return;
+  partyEnsure();loadDzMeta();
+  const aKey=tvPlAFocus();
+  const key=forceKey!==undefined?forceKey:(aKey||tvPl.focusKey||'');
+  tvPl.focusKey=key;
+  const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
+  const ids=plIds();
+  const rows=ids.filter(id=>!DZ_PLAYLISTS.some(p=>p[0]===id)).map(id=>[id,dzName(id)]).concat(DZ_PLAYLISTS);
+  const rowHTML=rows.map(([id,name])=>{const on=ids.includes(id);return '<button class="crow tvpl-row'+(on?' on':'')+'" type="button" data-tvplkey="pl:'+esc(id)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+tvPlCov(name,(dzMeta[id]||{}).pic,false)+'<span class="crow-lab tvpl-name">'+esc(name)+'</span><span class="crow-count tvpl-n">'+esc(tvPlCountTxt(id))+'</span></button>'}).join('');
+  let found='';
+  if(dzSearching)found='<p class="tvpl-note">Recherche sur Deezer…</p>';
+  else if(dzSearchErr)found='<p class="tvpl-note">Deezer ne répond pas pour l\'instant (connexion ?). Réessaie dans un moment.</p>';
+  else if(dzFound)found=dzFound.length?'<div class="tvpl-sec">Playlists trouvées</div>'+dzFound.map((x,i)=>{const on=ids.includes(x.id);return '<button class="crow tvpl-row'+(on?' on':'')+'" type="button" data-tvplkey="f:'+i+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+tvPlCov(x.name,x.pic,false)+'<span class="crow-lab tvpl-name">'+esc(x.name)+'</span><span class="crow-count tvpl-n">'+esc(String(x.n||''))+'</span></button>'}).join(''):'<p class="tvpl-note">Aucune playlist trouvée.</p>';
+  const n=ids.length;
+  const oldQ=$('#dz-q');
+  let html='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Playlists</h2></header>'
+    +'<div class="tvs-body"><div class="tvs-left"><div class="tvs-list tvpl-list">'
+    +'<button class="crow tvpl-row tvpl-searchrow" type="button" data-tvplkey="search">'+ic('magnifying-glass')+'<span class="crow-lab">Chercher une playlist</span></button>'
+    +rowHTML+found+'</div></div>'
+    +'<div class="tvs-right">'+tvPlPreview()+'<p class="tvpl-credit">Playlists et pochettes fournies par Deezer.</p></div></div>'
+    +'<div class="tvs-foot"><button class="btn main" type="button" data-tvplclose'+(n?'':' disabled')+'>'+(n?'Choisir '+n+' playlist'+(n>1?'s':''):'Choisis une playlist')+'</button><span></span></div>';
+  el.innerHTML=html;
+  // le champ caché de recherche reste le même élément (la saisie télé ne perd pas sa cible si l'écran se redessine)
+  const qEl=oldQ||document.createElement('input');
+  if(!oldQ){qEl.type='search';qEl.id='dz-q';qEl.className='sr';qEl.tabIndex=-1;qEl.autocomplete='off';qEl.setAttribute('enterkeyhint','search');qEl.setAttribute('aria-label','Chercher une playlist Deezer')}
+  el.appendChild(qEl);qEl.value='';
+  let b=null;
+  if(key.indexOf('foot:')===0)b=[...el.querySelectorAll('.tvs-foot button')][+key.slice(5)]||null;
+  else if(key)b=el.querySelector('[data-tvplkey="'+key.replace(/"/g,'\\"')+'"]');
+  if(!b)b=el.querySelector('[data-tvplkey^="pl:"]')||el.querySelector('[data-tvplkey="search"]')||el.querySelector('.tvs-foot button');
+  if(b){tvPl.focusKey=b.dataset&&b.dataset.tvplkey?b.dataset.tvplkey:key;try{b.focus({preventScroll:true});b.scrollIntoView({block:'nearest'})}catch(e){}}
+}
+function openTvPlaylists(){
+  partyEnsure();stopAudio();
+  tvPl.open=true;tvPl.focusKey='';
+  const el=$('#tvpl');if(!el)return;el.hidden=false;tvPlInert(true);loadDzMeta();
+  const ids=plIds();const first=ids.find(id=>!DZ_PLAYLISTS.some(p=>p[0]===id))||DZ_PLAYLISTS[0][0];
+  renderTvPl('pl:'+first);
+}
+function closeTvPl(){
+  tvPl.open=false;tvPl.focusKey='';
+  const el=$('#tvpl');if(el){el.hidden=true;el.innerHTML='';}
+}
+function tvPlBack(){
+  if(!tvPl.open)return false;
+  closeTvPl();tvPlInert(false);
+  if(typeof tvSet!=='undefined'&&tvSet.open){tvSet.row='songs';tvSet.choices=false;renderTvSet()}
+  return true;
+}
+function tvPlToggle(key){
+  if(!tvPl.open||!key)return;
+  partyEnsure();const ids=plIds().slice();
+  let id='',name='';
+  if(key.indexOf('pl:')===0){id=key.slice(3);name=dzName(id)}
+  else if(key.indexOf('f:')===0){const x=dzFound&&dzFound[+key.slice(2)];if(!x)return;id=x.id;name=x.name;dzErr[id]=false}
+  if(!id)return;
+  party.source='pl';
+  if(ids.includes(id))party.pls=ids.filter(x=>x!==id);
+  else party.pls=[...ids,id];
+  partySave();tvPl.focusKey=key;
+  renderParty();showScreen();
+  if(party.pls.includes(id)&&!dzCache[id]&&!dzBusy[id])loadDz(id,name);
+  if(tvPl.open)renderTvPl(key);
+}
+$('#tvpl').addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t||!tvPl.open)return;
+  if(t.dataset.tvplkey==='search'){tvPl.focusKey='search';if(typeof tvOpenSaisie==='function')tvOpenSaisie($('#dz-q'));return}
+  if(t.dataset.tvplkey){tvPl.focusKey=t.dataset.tvplkey;tvPlToggle(t.dataset.tvplkey);return}
+  if(t.hasAttribute('data-tvplclose')){tvPlBack();return}
+});
+$('#tvpl').addEventListener('change',e=>{
+  if(!tvPl.open||e.target.id!=='dz-q')return;
+  const v=(e.target.value||'').trim();
+  if(v.length>=2){tvPl.focusKey='search';searchDz()}
+});
+$('#tvpl').addEventListener('keydown',e=>{
+  if(!tvPl.open)return;
+  const el=$('#tvpl'),a=document.activeElement;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tvPlBack();return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();e.stopPropagation();const dir=e.key==='ArrowDown'?1:-1;
+    const rows=[...el.querySelectorAll('[data-tvplkey]')],foots=[...el.querySelectorAll('.tvs-foot button')].filter(b=>!b.disabled);
+    const seq=rows.concat(foots);if(!seq.length)return;
+    let cur=seq.indexOf(a);if(cur<0)cur=dir>0?-1:0;
+    const b=seq[(cur+dir+seq.length)%seq.length];
+    if(b.hasAttribute('data-tvplkey')){tvPl.focusKey=b.dataset.tvplkey;renderTvPl(tvPl.focusKey)}
+    else try{b.focus({preventScroll:true})}catch(x){}
+    return;
+  }
+  if(e.key==='Enter'||e.key===' '||e.keyCode===23){
+    e.preventDefault();e.stopPropagation();if(!a||a.tagName!=='BUTTON'||a.disabled)return;
+    if(a.hasAttribute('data-tvplclose')){tvPlBack();return}
+    if(a.dataset.tvplkey){tvPl.focusKey=a.dataset.tvplkey;a.click()}
+  }
+});
 /* --- Profil sur la télé : liste + choix (même modèle que les réglages du tirage) --- */
-var tvProf={open:false,kind:'main',row:'compte',choices:false,who:'',fuid:'',fdata:null,fmsg:'',amRes:null,amQ:''};
-const TVP_IC={compte:'user-circle',amis:'users',importer:'upload-simple',sauvegarde:'download-simple',version:'info',jeu:'sliders-horizontal'};
-const TVP_LAB={compte:'Compte',amis:'Amis',importer:'Importer',sauvegarde:'Sauvegarde',version:'Version',jeu:'Réglages du jeu'};
-function tvProfRows(){const r=['compte'];if(fbUser)r.push('amis');r.push('importer','sauvegarde','version');if(devOn)r.push('jeu');return r}
+var tvProf={open:false,kind:'main',row:'compte',choices:false,who:'',fuid:'',fdata:null,fmsg:'',amRes:null,amQ:'',editRow:'pseudo',editGrid:false,gridFocus:''};
+const TVP_IC={profil:'user-circle',compte:'sign-in',amis:'users',donnees:'upload-simple',apropos:'info',jeu:'sliders-horizontal'};
+const TVP_LAB={profil:'Mon profil',compte:'Se connecter',amis:'Amis',donnees:'Importer et sauvegarder',apropos:'À propos',jeu:'Réglages du jeu'};
+const TVP_CARET=['profil','compte','amis','jeu'];
+function tvProfRows(){const r=[];if(fbUser)r.push('profil','amis');else r.push('compte');r.push('donnees','apropos');if(devOn)r.push('jeu');return r}
 function tvProfRowVal(k){
-  if(k==='compte')return fbUser?(profile?profile.pseudo:profPseudo()):'Se connecter';
+  if(k==='profil')return profile?profile.pseudo:profPseudo();
   if(k==='amis'){const n=reqIn.length;return n?n+' demande'+(n>1?'s':''):(friendIds.length?friendIds.length+' ami'+(friendIds.length>1?'s':''):'')}
-  if(k==='version')return APP_VERSION;
+  if(k==='apropos')return APP_VERSION;
   if(k==='jeu')return jeuCfg.defisShow+'/'+jeuCfg.rebShow+'/'+jeuCfg.defisDelire+'/'+jeuCfg.rebDelire;
   return '';
 }
@@ -3697,17 +3888,50 @@ function tvJeuStep(k,d){
   if(!(k in jeuCfg))return;
   jeuCfg[k]=Math.max(0,Math.min(99,(+jeuCfg[k]||0)+d));jeuSave();renderJeuCfg();showJeuMsg('Réglage enregistré sur cet appareil.');
 }
-function tvProfChoices(k){
-  if(k==='compte'){
-    if(fbUser){
-      const items=[{v:'edit',label:'Modifier le profil'},{v:'sync',label:'Synchroniser maintenant'}];
-      if(!fbUser.emailVerified&&(fbUser.providerData||[]).some(p=>p.providerId==='password'))items.push({v:'resend',label:'Renvoyer l\'e-mail de confirmation'});
-      return {head:'Compte · '+$('#status-t').textContent,items};
-    }
-    return {head:canSync?'':'',items:[],note:canSync?'':'Pas de comptes sur cet appareil.'};
+function tvProfCard(k){
+  if(k==='profil'){
+    const d=profStatsData();
+    const verify=fbUser&&!fbUser.emailVerified&&(fbUser.providerData||[]).some(p=>p.providerId==='password');
+    const top=d.top?'<b class="tvp-song">'+esc(d.top.title)+(d.top.artist?' – '+esc(d.top.artist):'')+'</b><span class="tvp-sub">Chantée '+(d.top.sung||0)+' fois</span>':'<b class="tvp-song">Aucune pour l\'instant</b>';
+    return '<div class="tvp-card tvp-profil"><div class="tvp-head"><span class="tvp-av">'+avatarHTML(profile||{pseudo:profPseudo()},'av112')+'</span>'
+      +'<div class="tvp-id"><b class="tvp-name">'+esc(profPseudo())+'</b><span class="tvp-hint">Appuie sur OK pour modifier ton profil</span></div></div>'
+      +'<div class="tvp-stats"><div class="tvp-stat"><b>'+d.n+'</b><span>Chansons</span></div><div class="tvp-stat"><b>'+d.chantees+'</b><span>Chantées</span></div><div class="tvp-stat"><b>'+d.fav+'</b><span>Favorites</span></div></div>'
+      +'<div class="tvp-wide"><span class="tvp-sub">Chanson la plus chantée</span>'+top+'</div>'
+      +(verify?'<button class="tvp-notice" type="button" data-tvprofpick="resend">'+ic('info')+'Renvoyer l\'e-mail de confirmation</button>':'')
+      +'</div>';
   }
-  if(k==='importer'||k==='sauvegarde')return {head:TVP_LAB[k],items:[],note:'À faire depuis ton téléphone ou ton ordinateur.'};
-  return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes fournies par Deezer. Infos et aperçus : Apple (iTunes). Ambiances : ReccoBeats et Wikipédia. Vidéos : YouTube.'};
+  if(k==='amis'){
+    const list=[...reqIn.map(u=>[u,true]),...friendIds.filter(u=>!reqIn.includes(u)).map(u=>[u,false])].slice(0,8);
+    const grid=list.length?'<div class="tvp-amgrid">'+list.map(([u,ask])=>{const ps=people[u]||{};return '<div class="tvp-am">'+(ask?'<span class="tvp-badge">Demande</span>':'')+avatarHTML(ps,'av64')+'<span class="tvp-amname">'+esc(tvAmName(u))+'</span></div>'}).join('')+'</div>':'';
+    const txt=list.length?'Appuie sur OK pour voir leurs chansons, accepter une demande ou chercher un ami par son pseudo.':'Pas encore d\'amis. Appuie sur OK pour chercher un pseudo.';
+    return '<div class="tvp-card"><div class="tvp-card-h">'+ic('users')+'Amis</div>'+grid+'<p class="tvp-hint">'+txt+'</p></div>';
+  }
+  if(k==='donnees'){
+    const items=[['upload-simple','Un fichier','Tableur, texte ou sauvegarde'],['playlist','Une playlist YouTube','Chaque vidéo devient une chanson'],['download-simple','Télécharger la sauvegarde','Une copie de tes '+all().length+' chansons']];
+    return '<div class="tvp-card"><div class="tvp-card-h">'+ic('upload-simple')+'Importer et sauvegarder</div><div class="tvp-info">'
+      +items.map(([i,t,s])=>'<div class="tvp-infobox">'+ic(i)+'<div class="tvp-inftxt"><b>'+esc(t)+'</b><span>'+esc(s)+'</span></div></div>').join('')
+      +'</div><p class="tvp-note">'+ic('info')+'<span>À faire depuis ton téléphone ou ton ordinateur.</span></p></div>';
+  }
+  if(k==='apropos'){
+    const st=$('#status-t')?$('#status-t').textContent:'',state=($('#status')&&$('#status').dataset.state)||'local';
+    return '<div class="tvp-card"><div class="tvp-card-h">'+ic('info')+'À propos</div>'
+      +'<div class="tvp-row"><span>Version</span><b>'+esc(APP_VERSION)+'</b></div>'
+      +'<div class="tvp-row"><span>Synchronisation</span><span class="status tvp-state" data-state="'+esc(state)+'"><i class="dot" aria-hidden="true"></i>'+esc(st)+'</span></div>'
+      +(fbUser?'<button class="btn tvp-syncbtn" type="button" data-tvprofpick="sync">'+ic('arrow-clockwise')+'Synchroniser maintenant</button>':'')
+      +'<div class="tvp-src"><span>Infos des chansons et aperçus : Apple (iTunes)</span><span>Playlists et pochettes fournies par Deezer</span><span>Ambiances : ReccoBeats et Wikipédia</span><span>Vidéos : YouTube</span></div></div>';
+  }
+  if(k==='compte'){
+    if(!canSync)return '<div class="tvp-card"><div class="tvp-card-h">'+ic('sign-in')+'Connecte-toi</div><p class="tvp-hint">Pas de comptes sur cet appareil.</p></div>';
+    return '<div class="tvp-card"><div class="tvp-card-h">'+ic('sign-in')+'Connecte-toi</div><div class="tvp-perks">'
+      +PROF_PERKS.map(([i,t,d])=>'<div class="tvp-perk">'+ic(i)+'<div class="tvp-perktxt"><b>'+esc(t)+'</b><span>'+esc(d)+'</span></div></div>').join('')
+      +'</div></div>';
+  }
+  if(k==='jeu'){
+    return '<div class="tvp-card"><div class="tvp-card-h">'+ic('sliders-horizontal')+'Réglages du jeu</div>'
+      +TV_JEU_FIELDS.map(([key,lab])=>'<div class="tvp-row"><span>'+esc(lab)+'</span><b>1 sur '+esc(String(jeuCfg[key]))+'</b></div>').join('')
+      +'<p class="tvp-hint">Appuie sur OK pour régler les défis et rebondissements.</p></div>';
+  }
+  return '';
 }
 function tvProfFocus(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
@@ -3716,13 +3940,18 @@ function tvProfFocus(force){
   if(!force&&a&&el.contains(a)&&a!==el)return;
   let b=null;
   if(tvProf.kind==='login')b=el.querySelector('[data-tvproflogin]');
+  else if(tvProf.kind==='edit'){
+    if(tvProf.editGrid){
+      const attr=tvProf.editGrid==='avatar'?'data-tvpeditav':'data-tvpeditfond';
+      b=(tvProf.gridFocus&&el.querySelector('['+attr+'="'+tvProf.gridFocus+'"]'))||el.querySelector('['+attr+'][aria-pressed="true"]')||el.querySelector('['+attr+']');
+    }else b=el.querySelector('[data-tvpropeditrow="'+tvProf.editRow+'"]')||el.querySelector('[data-tvpropeditrow]')||el.querySelector('.tvs-foot button');
+  }
   else if(tvProf.kind==='amis'){
     if(tvProf.choices)b=el.querySelector('[data-tvampick]')||el.querySelector('[data-tvamwho="'+tvProf.who+'"]');
     else if(tvProf.amRes!==null)b=el.querySelector('[data-tvamres]');
     else b=el.querySelector('[data-tvamwho="'+tvProf.who+'"]')||el.querySelector('[data-tvamwho]')||el.querySelector('[data-tvamsearch]');
   }else if(tvProf.kind==='friend')b=el.querySelector('[data-tvfadd]')||el.querySelector('[data-tvfriendback]');
   else if(tvProf.choices&&tvProf.row==='jeu')b=el.querySelector('.tvjrows button, .tvjrows input')||el.querySelector('[data-tvprofrow="jeu"]');
-  else if(tvProf.choices)b=el.querySelector('[data-tvprofpick]')||el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');
   else b=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]')||el.querySelector('[data-tvprofrow]')||el.querySelector('.tvs-foot button');
   if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
@@ -3787,18 +4016,47 @@ function renderTvProf(force){
         :'<button class="tvfrow" type="button" data-tvfadd="'+i+'">'+cover+txt+'<span class="pill"><svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>Ajouter</span></button>';
     }).join('')+'</div>';
     foot='<span></span><button class="btn btn-quiet-danger" type="button" data-tvfriendback>Retour</button>';
-  }else{
-    const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row='compte';
-    left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(k==='version'?'':'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>')+'</span></button>').join('')+'</div>';
-    if(tvProf.choices){
-      if(tvProf.row==='jeu'){right='<div class="tvs-colhead">Réglages du jeu</div>'+tvJeuHTML();}
-      else{
-        const ch=tvProfChoices(tvProf.row);
-        right=(ch.head?'<div class="tvs-colhead">'+esc(ch.head)+'</div>':'')
-          +(ch.items&&ch.items.length?'<div class="tvs-choices">'+ch.items.map(it=>'<button class="crow" type="button" data-tvprofpick="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+esc(it.label)+'</button>').join('')+'</div>':'')
-          +(ch.note?ch.note.split('\n').map(l=>'<p class="tvs-colhead">'+esc(l)+'</p>').join(''):'');
-      }
+  }else if(tvProf.kind==='edit'){
+    title=profEdit&&profEdit.first?'Bienvenue !':'Modifier le profil';
+    const e=profEdit||{};
+    const oldChk=$('#p-check'),oldMsg=$('#p-msg'),chkH=oldChk?oldChk.innerHTML:'',chkC=oldChk?oldChk.className:'',msgH=oldMsg?oldMsg.innerHTML:'';
+    const fondE=e.fond||(AV[e.avatar]&&AV[e.avatar].color)||'magenta';
+    const avName=e.photo?'Photo':(AV[e.avatar]?AV[e.avatar].name:'—');
+    const fondName=AVS.colors[e.fond]?AVS.colors[e.fond].name:'—';
+    const erow=(k,ico,lab,val)=>'<button class="lrow" type="button" data-tvpropeditrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+ico+'"></use></svg><span class="ltxt">'+lab+'</span>'+(val!==undefined?'<span class="lval">'+esc(val)+'</span>':'')+'</button>';
+    left='<div class="tvp-edit-left"><div class="tvp-preview"><span class="tvp-av tvp-av88">'+avatarHTML({avatar:e.avatar,fond:e.fond,photo:e.photo,pseudo:e.pseudo||'?'},'av88')+'</span><b class="tvp-name">'+esc(e.pseudo||'')+'</b></div>'
+      +'<div class="tvs-list tvp-editrows">'
+      +erow('pseudo','user-circle','Pseudo',e.pseudo||'')
+      +erow('avatar','smiley-wink','Avatar',avName)
+      +erow('fond','squares-four','Couleur du fond',fondName)
+      +(e.photo?erow('photo','trash','Retirer la photo'):'')
+      +'</div>'
+      +'<p class="pcheck" id="p-check" role="status" aria-live="polite">'+profNote('3 à 20 caractères : lettres sans accent, chiffres, point, tiret ou tiret bas.','info')+'</p>'
+      +'<p class="msg prof-msg" id="p-msg" role="status"></p>'
+      +'<input type="text" id="p-pseudo" class="sr" tabindex="-1" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" readonly value="'+esc(e.pseudo||'')+'">'
+      +'</div>';
+    if(tvProf.editRow==='avatar'){
+      right='<div class="tvs-colhead">Avatar</div><div class="tvp-avgrid" role="group" aria-label="Avatar">'+Object.entries(AV).map(([id,a])=>'<button class="tvp-avcell" type="button" data-tvpeditav="'+esc(id)+'" aria-pressed="'+(!e.photo&&e.avatar===id)+'" aria-label="'+esc(a.name)+'">'+avatarHTML({avatar:id,fond:e.fond||a.color},'av64')+'</button>').join('')+'</div>';
+    }else if(tvProf.editRow==='fond'){
+      right='<div class="tvs-colhead">Couleur du fond</div><div class="tvp-colgrid" role="group" aria-label="Couleur du fond">'+Object.entries(AVS.colors).map(([k,c])=>'<button class="tvp-colcell" type="button" data-tvpeditfond="'+esc(k)+'" aria-pressed="'+(!e.photo&&fondE===k)+'" aria-label="'+esc(c.name)+'"><span class="coldot" style="background:linear-gradient(135deg,'+esc(c.c1)+','+esc(c.c2)+')"></span></button>').join('')+'</div>';
+    }else if(tvProf.editRow==='pseudo'){
+      right='<div class="tvs-colhead">Pseudo</div><p class="tvp-hint">Appuie sur OK pour écrire ton pseudo avec la télécommande.</p>';
+    }else if(tvProf.editRow==='photo'){
+      right='<div class="tvs-colhead">Photo</div><p class="tvp-hint">Appuie sur OK pour retirer la photo.</p>';
     }
+    foot='<button class="btn main" type="button" data-tvpeditsave>'+(e.first?'C\'est parti':'Enregistrer')+'</button><button class="btn-link tvp-cancel" type="button" data-tvpeditcancel>'+(e.first?'Plus tard':'Annuler')+'</button>';
+    el.className='tvset tvprof tvprof-edit';
+    el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+esc(title)+'</h2></header><div class="tvs-body tvp-edit-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div><div class="tvs-foot">'+foot+'</div>';
+    if(chkH){const c=$('#p-check');if(c){c.innerHTML=chkH;c.className=chkC}}
+    if(msgH){const m=$('#p-msg');if(m)m.innerHTML=msgH}
+    tvProfFocus(force);
+    return;
+  }else{
+    el.className='tvset tvprof';
+    const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row=rows[0];
+    left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(TVP_CARET.includes(k)?'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>':'')+'</span></button>').join('')+'</div>';
+    if(tvProf.row==='jeu'&&tvProf.choices)right='<div class="tvs-colhead">Réglages du jeu</div>'+tvJeuHTML();
+    else right=tvProfCard(tvProf.row);
     foot='<span></span>'+(fbUser?'<button class="btn btn-quiet-danger" type="button" data-tvplogout>Se déconnecter</button>':'');
   }
   const body=tvProf.kind==='friend'?'<div class="tvs-body tvfbody"><div class="tvs-left">'+left+'</div></div>':'<div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div>';
@@ -3806,8 +4064,8 @@ function renderTvProf(force){
   tvProfFocus(force);
 }
 function openTvProf(){
-  tvProf.open=true;tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;tvProf.who='';tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';tvProf.amRes=null;tvProf.amQ='';
-  const el=$('#tvprof');if(!el)return;el.hidden=false;tvProfInert(true);renderTvProf(true);
+  tvProf.open=true;tvProf.kind='main';tvProf.row=fbUser?'profil':'compte';tvProf.choices=false;tvProf.who='';tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';tvProf.amRes=null;tvProf.amQ='';tvProf.editRow='pseudo';tvProf.editGrid=false;tvProf.gridFocus='';
+  const el=$('#tvprof');if(!el)return;el.hidden=false;el.className='tvset tvprof';tvProfInert(true);renderTvProf(true);
 }
 function closeTvProf(){
   tvProf.open=false;tvProf.choices=false;tvProf.kind='main';
@@ -3823,23 +4081,43 @@ function tvVerTap(){
   }
   return false;
 }
+function tvEditAvPick(id){
+  if(!profEdit)return;
+  profEdit.avatar=id;profEdit.photo='';tvProf.gridFocus=id;renderTvProf(true);
+}
+function tvEditFondPick(k){
+  if(!profEdit)return;
+  profEdit.fond=k;profEdit.photo='';if(!profEdit.avatar)profEdit.avatar=Object.keys(AV)[0];tvProf.gridFocus=k;renderTvProf(true);
+}
 function tvProfRowOpen(k){
   tvProf.row=k;
-  if(k==='version'&&tvVerTap())return;
-  if(k==='compte'&&!fbUser&&canSync){tvProf.kind='login';renderTvProf(true);return}
+  if(k==='apropos'){
+    if(tvVerTap())return;
+    if(fbUser){const b=$('#tvprof [data-tvprofpick="sync"]');if(b)try{b.focus({preventScroll:true})}catch(e){}}
+    return;
+  }
+  if(k==='donnees')return;
+  if(k==='profil'){openProfile(false);return}
+  if(k==='compte'&&!fbUser){if(canSync){tvProf.kind='login';tvProf.choices=false;renderTvProf(true)}return}
   if(k==='amis'){tvProf.kind='amis';tvProf.choices=false;tvProf.who='';tvProf.amRes=null;tvProf.amQ='';renderTvProf(true);return}
-  tvProf.choices=true;renderTvProf(true);
+  if(k==='jeu'&&devOn){tvProf.choices=true;renderTvProf(true);return}
 }
 function tvProfBack(){
   if(!tvProf.open)return false;
+  if(tvProf.kind==='edit'){
+    if(tvProf.editGrid){tvProf.editGrid=false;renderTvProf(true);return true}
+    tvProf.kind='main';tvProf.row=fbUser?'profil':'compte';tvProf.choices=false;tvProf.editGrid=false;tvProf.editRow='pseudo';renderTvProf(true);return true;
+  }
   if(tvProf.kind==='friend'){tvProf.kind='amis';tvProf.choices=false;tvProf.fuid='';tvProf.fdata=null;tvProf.fmsg='';renderTvProf(true);return true}
   if(tvProf.kind==='amis'){
     if(tvProf.choices){tvProf.choices=false;renderTvProf(true);return true}
     if(tvProf.amRes!==null){tvProf.amRes=null;tvProf.amQ='';renderTvProf(true);return true}
     tvProf.kind='main';tvProf.row='amis';tvProf.choices=false;renderTvProf(true);return true;
   }
-  if(tvProf.kind==='login'){tvProf.kind='main';tvProf.row='compte';tvProf.choices=false;renderTvProf(true);return true}
-  if(tvProf.choices){tvProf.choices=false;renderTvProf(true);return true}
+  if(tvProf.kind==='login'){tvProf.kind='main';tvProf.row=fbUser?'profil':'compte';tvProf.choices=false;renderTvProf(true);return true}
+  if(tvProf.choices&&tvProf.row==='jeu'){tvProf.choices=false;renderTvProf(true);return true}
+  const a=document.activeElement;
+  if(a&&a.dataset&&a.dataset.tvprofpick!==undefined){const r=$('#tvprof [data-tvprofrow="'+tvProf.row+'"]');if(r)try{r.focus({preventScroll:true})}catch(e){};return true}
   closeTvProf();setView('tirage');return true;
 }
 function openTvFriend(uid){
@@ -3919,10 +4197,25 @@ $('#tvprof').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t||!tvProf.open)return;
   if(t.dataset.tvproflogin==='google'){$('#acc-google').click();return}
   if(t.dataset.tvproflogin==='email'){if(tvOpenSaisie)tvOpenSaisie($('#acc-email'));return}
+  if(tvProf.kind==='edit'){
+    if(t.dataset.tvpropeditrow){
+      const k=t.dataset.tvpropeditrow;
+      tvProf.editRow=k;tvProf.editGrid=false;
+      if(k==='pseudo'){renderTvProf(true);if(tvOpenSaisie)tvOpenSaisie($('#p-pseudo'));return}
+      if(k==='avatar'||k==='fond'){tvProf.editGrid=k;tvProf.gridFocus=k==='avatar'?(profEdit.avatar||''):(profEdit.fond||'');renderTvProf(true);return}
+      if(k==='photo'){profEdit.photo='';profEdit.avatar=profEdit.avatar||Object.keys(AV)[0];renderTvProf(true);return}
+      return;
+    }
+    if(t.dataset.tvpeditav){tvEditAvPick(t.dataset.tvpeditav);return}
+    if(t.dataset.tvpeditfond){tvEditFondPick(t.dataset.tvpeditfond);return}
+    if(t.hasAttribute('data-tvpeditsave')){accRun(saveProfile);return}
+    if(t.hasAttribute('data-tvpeditcancel')){tvProf.editGrid=false;tvProfBack();return}
+    return;
+  }
   if(t.dataset.gcstep){const p=t.dataset.gcstep.split(':');tvJeuStep(p[0],+p[1]||0);return}
   if(t.dataset.gctoggle==='suite'){jeuCfg.suite=!jeuCfg.suite;jeuSave();renderJeuCfg();showJeuMsg('Réglage enregistré sur cet appareil.');return}
   if(t.hasAttribute('data-gcreset')){jeuReset();renderJeuCfg();showJeuMsg('Valeurs par défaut revenues.');return}
-  if(t.dataset.tvprofrow){tvProf.row=t.dataset.tvprofrow;tvProf.choices=false;renderTvProf(true);return}
+  if(t.dataset.tvprofrow){tvProfRowOpen(t.dataset.tvprofrow);return}
   if(t.dataset.tvprofpick!==undefined){tvProfPick(t.dataset.tvprofpick);return}
   if(t.dataset.tvamwho!==undefined){tvProf.who=t.dataset.tvamwho;tvProf.choices=true;renderTvProf(true);return}
   if(t.hasAttribute('data-tvamsearch')){if(tvOpenSaisie)tvOpenSaisie($('#tvam-q'));return}
@@ -3931,6 +4224,14 @@ $('#tvprof').addEventListener('click',e=>{
   if(t.dataset.tvfadd!==undefined){tvBorrow(+t.dataset.tvfadd);return}
   if(t.hasAttribute('data-tvfriendback')){tvProfBack();return}
   if(t.hasAttribute('data-tvplogout')){accSignOut();return}
+});
+$('#tvprof').addEventListener('input',e=>{
+  if(e.target.id==='p-pseudo'&&profEdit&&tvProf.open&&tvProf.kind==='edit'){
+    profEdit.pseudo=e.target.value;
+    const pv=$('#tvprof .tvp-preview .tvp-name');if(pv)pv.textContent=e.target.value;
+    const rv=$('#tvprof [data-tvpropeditrow="pseudo"] .lval');if(rv)rv.textContent=e.target.value;
+    clearTimeout(pseudoTimer);setProfCheck('Vérification…','info');pseudoTimer=setTimeout(checkPseudo,400);
+  }
 });
 $('#tvprof').addEventListener('change',e=>{
   if(e.target.id==='tvam-q'){tvAmSearch();return}
@@ -3950,6 +4251,63 @@ $('#tvprof').addEventListener('keydown',e=>{
   if(tvProf.kind==='login'){
     if(dirKey){e.preventDefault();e.stopPropagation();const cs=[...el.querySelectorAll('[data-tvproflogin]')];if(!cs.length)return;let i=cs.indexOf(a)+dirKey;if(i<0)i=cs.length-1;if(i>=cs.length)i=0;try{cs[i].focus({preventScroll:true})}catch(x){}return}
     if(ok){e.preventDefault();e.stopPropagation();if(isLogin)a.click();return}
+    return;
+  }
+  if(tvProf.kind==='edit'){
+    if(tvProf.editGrid){
+      const attr=tvProf.editGrid==='avatar'?'data-tvpeditav':'data-tvpeditfond',cols=tvProf.editGrid==='avatar'?5:4;
+      const cells=[...el.querySelectorAll('['+attr+']')].filter(b=>b.offsetParent!==null);
+      if(!cells.length)return;
+      const idx=cells.indexOf(a);
+      if(e.key==='ArrowLeft'||e.key==='ArrowRight'||e.key==='ArrowUp'||e.key==='ArrowDown'){
+        e.preventDefault();e.stopPropagation();
+        let i=idx<0?0:idx;
+        if(e.key==='ArrowRight')i=(i+1)%cells.length;
+        else if(e.key==='ArrowLeft')i=(i-1+cells.length)%cells.length;
+        else if(e.key==='ArrowDown')i=(i+cols)%cells.length;
+        else i=(i-cols+cells.length*2)%cells.length;
+        tvProf.gridFocus=cells[i].dataset.tvpeditav!==undefined?cells[i].dataset.tvpeditav:cells[i].dataset.tvpeditfond;
+        try{cells[i].focus({preventScroll:true});cells[i].scrollIntoView({block:'nearest'})}catch(x){}
+        return;
+      }
+      if(ok){
+        e.preventDefault();e.stopPropagation();
+        if(a&&a.dataset&&a.dataset.tvpeditav!==undefined)tvEditAvPick(a.dataset.tvpeditav);
+        else if(a&&a.dataset&&a.dataset.tvpeditfond!==undefined)tvEditFondPick(a.dataset.tvpeditfond);
+        return;
+      }
+      return;
+    }
+    if(dirKey){
+      e.preventDefault();e.stopPropagation();
+      const bs=[...el.querySelectorAll('[data-tvpropeditrow], .tvs-foot button')].filter(b=>b.offsetParent!==null);
+      if(!bs.length)return;
+      let i=bs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+bs.length)%bs.length;
+      const b=bs[i];
+      if(b.dataset.tvpropeditrow!==undefined){tvProf.editRow=b.dataset.tvpropeditrow;tvProf.editGrid=false;renderTvProf(true)}
+      else try{b.focus({preventScroll:true})}catch(x){}
+      return;
+    }
+    if(e.key==='ArrowRight'&&a&&a.dataset&&a.dataset.tvpropeditrow!==undefined){
+      e.preventDefault();e.stopPropagation();
+      const k=a.dataset.tvpropeditrow;tvProf.editRow=k;
+      if(k==='pseudo'){renderTvProf(true);if(tvOpenSaisie)tvOpenSaisie($('#p-pseudo'));return}
+      if(k==='avatar'||k==='fond'){tvProf.editGrid=k;tvProf.gridFocus=k==='avatar'?(profEdit.avatar||''):(profEdit.fond||'');renderTvProf(true);return}
+      if(k==='photo'){profEdit.photo='';profEdit.avatar=profEdit.avatar||Object.keys(AV)[0];renderTvProf(true);return}
+      return;
+    }
+    if(ok){
+      e.preventDefault();e.stopPropagation();
+      if(a&&a.dataset&&a.dataset.tvpropeditrow!==undefined){
+        const k=a.dataset.tvpropeditrow;tvProf.editRow=k;
+        if(k==='pseudo'){renderTvProf(true);if(tvOpenSaisie)tvOpenSaisie($('#p-pseudo'));return}
+        if(k==='avatar'||k==='fond'){tvProf.editGrid=k;tvProf.gridFocus=k==='avatar'?(profEdit.avatar||''):(profEdit.fond||'');renderTvProf(true);return}
+        if(k==='photo'){profEdit.photo='';profEdit.avatar=profEdit.avatar||Object.keys(AV)[0];renderTvProf(true);return}
+        return;
+      }
+      if(a&&a.tagName==='BUTTON')a.click();
+      return;
+    }
     return;
   }
   if(tvProf.kind==='amis'){
@@ -3979,7 +4337,7 @@ $('#tvprof').addEventListener('keydown',e=>{
     return;
   }
   if(e.key==='ArrowRight'&&isRow){e.preventDefault();e.stopPropagation();tvProfRowOpen(a.dataset.tvprofrow);return}
-  if(e.key==='ArrowLeft'&&(isPick||tvProf.choices)){e.preventDefault();e.stopPropagation();tvProf.choices=false;renderTvProf(true);return}
+  if(e.key==='ArrowLeft'&&isPick){e.preventDefault();e.stopPropagation();const r=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');if(r)try{r.focus({preventScroll:true})}catch(x){};return}
   if(tvProf.choices&&tvProf.row==='jeu'){
     const fs=[...el.querySelectorAll('.tvjrows button, .tvjrows input')].filter(x=>!x.disabled&&x.offsetParent!==null);
     if(dirKey){
@@ -3993,10 +4351,18 @@ $('#tvprof').addEventListener('keydown',e=>{
     }
     return;
   }
+  if(isPick&&(dirKey||e.key==='ArrowRight'||e.key==='ArrowLeft')){
+    e.preventDefault();e.stopPropagation();const r=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]');if(r)try{r.focus({preventScroll:true})}catch(x){}
+    return;
+  }
   if(dirKey){
     e.preventDefault();e.stopPropagation();
-    if(tvProf.choices){const cs=[...el.querySelectorAll('[data-tvprofpick]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+cs.length)%cs.length;try{cs[i].focus({preventScroll:true})}catch(x){}return}
-    const bs=[...el.querySelectorAll('[data-tvprofrow], .tvs-foot button')].filter(b=>b.offsetParent!==null);if(!bs.length)return;let i=bs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+bs.length)%bs.length;try{bs[i].focus({preventScroll:true})}catch(x){}return;
+    const bs=[...el.querySelectorAll('[data-tvprofrow], .tvs-foot button')].filter(b=>b.offsetParent!==null);if(!bs.length)return;
+    let i=bs.indexOf(a);if(i<0)i=dirKey>0?-1:0;i=(i+dirKey+bs.length)%bs.length;
+    const b=bs[i];
+    if(b.dataset.tvprofrow!==undefined){tvProf.row=b.dataset.tvprofrow;tvProf.choices=false;renderTvProf(true)}
+    else try{b.focus({preventScroll:true})}catch(x){}
+    return;
   }
   if(ok){
     e.preventDefault();e.stopPropagation();if(!a)return;
@@ -4006,27 +4372,32 @@ $('#tvprof').addEventListener('keydown',e=>{
   }
 });
 /* --- Mes chansons sur la télé : fiche et filtres en liste + choix (même modèle que les réglages du tirage) --- */
-var tvCat={open:false,kind:'',id:null,row:'mood',choices:false,returnId:'',view:'main'};
-const TVC_FILTERS=[['mood','Ambiance','#disco-hasard'],['diff','Difficulté','#disco-mic'],['lang','Langue',''],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris','#i-heart'],['tri','Tri','#i-list']];
+var tvCat={open:false,kind:'',id:null,row:'mood',choices:false,returnId:'',view:'main',filterFor:'C'};
+const TVC_FILTERS=[['mood','Ambiance','#disco-hasard'],['diff','Difficulté','#disco-mic'],['lang','Langue','#i-compass'],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris seulement','#i-heart'],['tri','Tri','#i-list']];
+const TVF_FILTERS=[['diff','Difficulté','#disco-mic'],['lang','Langue','#i-compass'],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris seulement','#i-heart']];
 function tvCatIco(href){return href?'<svg class="ic" aria-hidden="true"><use href="'+href+'"></use></svg>':''}
+function tvCatFilterSource(){return tvCat.filterFor==='T'?fT:fC}
+function tvCatFilters(){return tvCat.filterFor==='T'?(party&&party.source==='pl'?TVF_FILTERS.filter(x=>x[0]!=='diff'):TVF_FILTERS):TVC_FILTERS}
 function tvCatFilterVal(k){
-  if(k==='mood')return fC.mood&&MOODL[fC.mood]?MOODL[fC.mood]:'Au hasard';
-  if(k==='diff')return fC.diff?DIFF[fC.diff]:'Toutes';
-  if(k==='era')return fC.era?eraLabel(fC.era==='old'?1960:+fC.era):'Toutes';
-  if(k==='lang')return !fC.lang?'Toutes':fC.lang==='none'?'Non précisée':fC.lang==='other'?'Autres langues':LANG[fC.lang];
-  if(k==='style')return fC.style||'Tous les styles';
-  if(k==='fav')return fC.fav?'Oui':'Non';
-  if(k==='tri')return ({title:'Titre',artist:'Artiste',recent:'Ajoutées récemment',sung:'Les plus chantées'})[fC.sort]||'Titre';
+  const F=tvCatFilterSource();
+  if(k==='mood')return F.mood&&MOODL[F.mood]?MOODL[F.mood]:'Au hasard';
+  if(k==='diff')return F.diff?DIFF[F.diff]:'Toutes';
+  if(k==='era')return F.era?eraLabel(F.era==='old'?1960:+F.era):'Toutes';
+  if(k==='lang')return !F.lang?'Toutes':F.lang==='none'?'Non précisée':F.lang==='other'?'Autres langues':LANG[F.lang];
+  if(k==='style')return F.style||'Tous les styles';
+  if(k==='fav')return F.fav?'Oui':'Non';
+  if(k==='tri')return ({title:'Titre',artist:'Artiste',recent:'Ajoutées récemment',sung:'Les plus chantées'})[F.sort]||'Titre';
   return '';
 }
 function tvCatFilterChoices(k){
-  if(k==='mood')return {head:'Ambiance',items:[['','Au hasard'],['festif','Ça danse'],['energie','Ça envoie'],['doux','Émotion']].map(([v,l])=>({v,label:l,on:(fC.mood||'')===v,ico:moodTvIco(v)}))};
-  if(k==='diff')return {head:'Difficulté',items:[['','Toutes'],['1','Facile'],['2','Moyen'],['3','Difficile']].map(([v,l])=>({v,label:l,on:(fC.diff||'')===v,ico:tvfDmics(+v||0)}))};
-  if(k==='era')return {head:'Époque',items:ERAS.map(([v,l])=>({v,label:l,on:(fC.era||'')===v}))};
-  if(k==='lang')return {head:'Langue',items:[['','Toutes']].concat(Object.entries(LANG).map(([v,l])=>[v,v==='other'?'Autres langues':l])).concat([['none','Non précisée']]).map(([v,l])=>({v,label:l,on:(fC.lang||'')===v}))};
-  if(k==='style'){const c={};for(const s of all())if(s.style)c[s.style]=(c[s.style]||0)+1;const st=Object.keys(c).sort((a,b)=>c[b]-c[a]||cmp(a,b));return {head:'Style',items:[['','Tous les styles']].concat(st.map(x=>[x,x])).map(([v,l])=>({v,label:l,on:(fC.style||'')===v}))}}
-  if(k==='fav'){const cur=!!fC.fav;return {head:'Favoris',items:[['0','Non'],['1','Oui']].map(([v,l])=>({v,label:l,on:cur===(v==='1')}))}}
-  return {head:'Tri',items:[['title','Titre'],['artist','Artiste'],['recent','Ajoutées récemment'],['sung','Les plus chantées']].map(([v,l])=>({v,label:l,on:fC.sort===v}))};
+  const F=tvCatFilterSource(),A=all(),cnt=f=>{const m={};for(const s of A){const v=f(s);m[v]=(m[v]||0)+1}return m};
+  if(k==='mood'){const c=cnt(s=>s.mood||'');return {head:'Ambiance',items:[['','Au hasard',0],['festif','Ça danse',c.festif||0],['energie','Ça envoie',c.energie||0],['doux','Émotion',c.doux||0]].map(([v,l,n])=>({v,label:l,count:v?n:null,on:(F.mood||'')===v,ico:moodTvIco(v)}))}}
+  if(k==='diff'){const c=cnt(s=>String(s.diff||''));return {head:'Difficulté',items:[['','Toutes',null],['1','Facile',c['1']||0],['2','Moyen',c['2']||0],['3','Difficile',c['3']||0]].map(([v,l,n])=>({v,label:l,count:n,on:String(F.diff||'')===v,ico:tvfDmics(+v||0)}))}}
+  if(k==='era'){const c=cnt(s=>era(s.year)||'');return {head:'Époque',items:ERAS.map(([v,l])=>({v,label:l,count:v?(c[v]||0):null,on:(F.era||'')===v}))}}
+  if(k==='lang'){const c=cnt(s=>s.lang||'none');return {head:'Langue',items:['',...Object.keys(LANG),'none'].map(v=>{const l=v===''?'Toutes':v==='none'?'Non précisée':v==='other'?'Autres langues':LANG[v];return {v,label:l,count:v===''?null:(c[v]||0),on:(F.lang||'')===v}})}}
+  if(k==='style'){const c=cnt(s=>s.style||'');const st=Object.keys(c).filter(Boolean).sort((a,b)=>c[b]-c[a]||cmp(a,b));return {head:'Style',items:[['','Tous les styles',null]].concat(st.map(x=>[x,x,c[x]])).map(([v,l,n])=>({v,label:l,count:n,on:(F.style||'')===v}))}}
+  if(k==='fav'){const f=A.filter(s=>s.fav).length;return {head:'Favoris seulement',items:[['0','Non',A.length-f],['1','Oui',f]].map(([v,l,n])=>({v,label:l,count:n,on:!!F.fav===(v==='1')}))}}
+  return {head:'Tri',items:[['title','Titre'],['artist','Artiste'],['recent','Ajoutées récemment'],['sung','Les plus chantées']].map(([v,l])=>({v,label:l,on:(F.sort||'title')===v}))};
 }
 function tvCatFicheChoices(k){
   const s=songs[tvCat.id]||{};
@@ -4035,7 +4406,7 @@ function tvCatFicheChoices(k){
   return {head:'',items:[]};
 }
 function tvCatRowInfo(k){
-  const f=TVC_FILTERS.find(x=>x[0]===k);if(!f)return null;
+  const f=tvCatFilters().find(x=>x[0]===k);if(!f)return null;
   return {icon:f[2],label:f[1],val:tvCatFilterVal(k),choices:true};
 }
 function tvCatFocusEl(el){if(!el)return;try{el.focus({preventScroll:true});el.scrollIntoView({block:'nearest'})}catch(e){}}
@@ -4063,7 +4434,7 @@ function tvCatFocus(keep){
   }
   tvCatFocusEl(target);
 }
-function tvCatInert(on){['header.top','nav.tabs','#screen','#tvprof'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
+function tvCatInert(on){['header.top','nav.tabs','#screen','#tvprof','#tvset'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
 function tvfDmics(n){return '<span class="tvf-dmics" aria-hidden="true">'+[0,1,2].map(i=>'<svg class="tvf-dmic'+(i<n?'':' off')+'" viewBox="4 5 56 56"><use href="#disco-mic"></use></svg>').join('')+'</span>'}
 function tvCatFicheHTML(s){
   const meta=[s.style||'',s.sung?'Chantée '+s.sung+' fois':''].filter(Boolean);
@@ -4119,10 +4490,12 @@ function renderTvCat(keep){
     tvCatFocus(prevKey);
     return;
   }
-  left='<div class="tvs-list">'+TVC_FILTERS.map(([k,,icn])=>{const r=tvCatRowInfo(k);return '<button class="lrow" type="button" data-tvcatrow="'+k+'">'+tvCatIco(icn)+'<span class="ltxt">'+r.label+'</span><span class="lval">'+esc(r.val)+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>'}).join('')+'</div>';
-  head='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Filtres</h2></header>';
-  if(tvCat.choices){const ch=tvCatFilterChoices(tvCat.row);right='<div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+'" type="button" data-tvcatchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ico||'')+esc(it.label)+'</button>').join('')+'</div>'}
-  const n=filtered(true).length;
+  const fRows=tvCatFilters();
+  if(!fRows.some(x=>x[0]===tvCat.row))tvCat.row=fRows[0]?fRows[0][0]:'mood';
+  left='<div class="tvs-list">'+fRows.map(([k,,icn])=>{const r=tvCatRowInfo(k);return '<button class="lrow" type="button" data-tvcatrow="'+k+'">'+tvCatIco(icn)+'<span class="ltxt">'+r.label+'</span><span class="lval">'+esc(r.val)+'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg></span></button>'}).join('')+'</div>';
+  head='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+(tvCat.filterFor==='T'?'Filtres du tirage':'Filtres')+'</h2></header>';
+  {const ch=tvCatFilterChoices(tvCat.row);right='<div class="tvs-colhead">'+esc(ch.head)+'</div><div class="tvs-choices">'+ch.items.map(it=>'<button class="crow'+(it.on?' on':'')+'" type="button" data-tvcatchoice="'+esc(it.v)+'"><span class="chk" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg></span>'+(it.ico||'')+'<span class="crow-lab">'+esc(it.label)+'</span>'+(it.count!==null&&it.count!==undefined?'<span class="crow-count">'+it.count+'</span>':'')+'</button>').join('')+'</div>'}
+  const n=filtered(tvCat.filterFor==='C').length;
   foot='<button class="btn main" type="button" data-tvcatclose>'+(n?'Voir '+plural(n):'Aucune chanson')+'</button><button class="btn btn-quiet-danger" type="button" data-tvcatreset>Tout effacer</button>';
   el.innerHTML=head+'<div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div><div class="tvs-foot">'+foot+'</div>';
   tvCatFocus(prevKey);
@@ -4132,20 +4505,23 @@ function openTvFiche(id){
   tvCat.open=true;tvCat.kind='fiche';tvCat.id=id;tvCat.row='';tvCat.choices=false;tvCat.returnId=id;tvCat.view='main';
   const el=$('#tvcat');if(!el)return;el.hidden=false;tvCatInert(true);renderTvCat();
 }
-function openTvFilters(){
-  tvCat.open=true;tvCat.kind='filters';tvCat.id=null;tvCat.row='mood';tvCat.choices=false;tvCat.returnId='';tvCat.view='main';
+function openTvFilters(target){
+  const t=(target==='T'||(!target&&document.documentElement.classList.contains('tv')&&tvSet.open))?'T':'C';
+  tvCat.open=true;tvCat.kind='filters';tvCat.id=null;tvCat.filterFor=t;tvCat.row=t==='T'?'diff':'mood';tvCat.choices=false;tvCat.returnId='';tvCat.view='main';
   const el=$('#tvcat');if(!el)return;el.hidden=false;tvCatInert(true);renderTvCat();
 }
 function tvCatBack(){
   if(!tvCat.open)return false;
+  const filt=tvCat.kind==='filters'?tvCat.filterFor:'';
   if(tvCat.kind==='fiche'){
     if(tvCat.choices){tvCat.choices=false;renderTvCat({k:'tvcatadvrow',v:tvCat.row});return true}
     if(tvCat.view==='adv'){tvCat.view='main';renderTvCat({k:'tvcatadv',v:''});return true}
-  }else if(tvCat.choices){tvCat.choices=false;renderTvCat();return true}
+  }else if(filt&&tvCat.choices){tvCat.choices=false;renderTvCat({k:'tvcatrow',v:tvCat.row});return true}
   const kind=tvCat.kind,ret=tvCat.returnId;tvCat.open=false;tvCat.choices=false;tvCat.view='main';
   const el=$('#tvcat');if(el){el.hidden=true;el.innerHTML='';}
   tvCatInert(false);
   if(typeof tvProf!=='undefined'&&tvProf.open){renderTvProf(true);return true}
+  if(filt==='T'&&typeof tvSet!=='undefined'&&tvSet.open){tvSet.row='filters';tvSet.choices=false;renderTvSet();return true}
   let target=null;
   if(kind==='fiche')target=[...document.querySelectorAll('#list button[data-id]')].find(b=>b.dataset.id===ret)||$('#list button[data-id]')||$('#empty-state .btn.main');
   else target=$('#tv-filters')||$('#tv-search');
@@ -4165,10 +4541,10 @@ function tvCatChoose(v){
     else if(tvCat.row==='style')ficheSave(id,{style:v},{low:true});
     tvCat.choices=false;renderTvCat({k:'tvcatadvrow',v:tvCat.row});return;
   }
-  const k=tvCat.row;
+  const k=tvCat.row,F=tvCatFilterSource();
   if(k==='tri'){fC.sort=['artist','sung','recent'].includes(v)?v:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(e){}}
-  else if(k==='fav')fC[k]=v==='1';
-  else fC[k]=v;
+  else if(k==='fav')F.fav=v==='1';
+  else F[k]=v;
   render();renderTvCat();
 }
 function tvCatSpatial(dir){
@@ -4225,7 +4601,11 @@ $('#tvcat').addEventListener('click',e=>{
   if(t.dataset.tvcatrow){tvCatRow(t.dataset.tvcatrow);return}
   if(t.dataset.tvcatchoice!==undefined){tvCatChoose(t.dataset.tvcatchoice);return}
   if(t.hasAttribute('data-tvcatclose')){tvCatClose();return}
-  if(t.hasAttribute('data-tvcatreset')){Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',fav:false});render();renderTvCat();return}
+  if(t.hasAttribute('data-tvcatreset')){
+    if(tvCat.filterFor==='C')Object.assign(fC,{mood:'',style:'',diff:'',era:'',lang:'',fav:false});
+    else Object.assign(fT,{style:'',diff:'',era:'',lang:'',fav:false});
+    render();renderTvCat({k:'tvcatrow',v:tvCat.row});return;
+  }
 });
 $('#tvcat').addEventListener('keydown',e=>{
   if(!tvCat.open)return;
@@ -4250,12 +4630,22 @@ $('#tvcat').addEventListener('keydown',e=>{
     return;
   }
   const isChoice=!!(a&&a.dataset&&a.dataset.tvcatchoice!==undefined),isRow=!!(a&&a.dataset&&a.dataset.tvcatrow!==undefined);
-  if(e.key==='ArrowLeft'&&tvCat.choices){e.preventDefault();e.stopPropagation();tvCat.choices=false;renderTvCat();return}
-  if(e.key==='ArrowRight'&&!tvCat.choices&&isRow){e.preventDefault();e.stopPropagation();const r=tvCatRowInfo(a.dataset.tvcatrow);if(r&&r.choices)tvCatRow(a.dataset.tvcatrow);return}
+  if(e.key==='ArrowLeft'&&tvCat.choices){e.preventDefault();e.stopPropagation();tvCat.choices=false;renderTvCat({k:'tvcatrow',v:tvCat.row});return}
+  if(e.key==='ArrowRight'&&!tvCat.choices&&isRow){e.preventDefault();e.stopPropagation();tvCat.row=a.dataset.tvcatrow;tvCat.choices=true;renderTvCat();return}
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
     e.preventDefault();e.stopPropagation();const dir=e.key==='ArrowDown'?1:-1;
     if(tvCat.choices){const cs=[...el.querySelectorAll('[data-tvcatchoice]')];if(!cs.length)return;let i=cs.indexOf(a);if(i<0)i=dir>0?-1:0;i=(i+dir+cs.length)%cs.length;tvCatFocusEl(cs[i]);return}
-    const bs=[...el.querySelectorAll('[data-tvcatrow], .tvs-foot button')].filter(b=>b.offsetParent!==null);if(!bs.length)return;let i=bs.indexOf(a);if(i<0)i=dir>0?-1:0;i=(i+dir+bs.length)%bs.length;tvCatFocusEl(bs[i]);return;
+    const rows=tvCatFilters().map(x=>x[0]),foots=[...el.querySelectorAll('.tvs-foot button')].filter(b=>b.offsetParent!==null);
+    const seq=rows.map(k=>({row:k})).concat(foots.map(b=>({foot:b})));
+    if(!seq.length)return;
+    let cur=-1;
+    if(isRow)cur=rows.indexOf(a.dataset.tvcatrow);
+    else if(a&&a.closest&&a.closest('.tvs-foot'))cur=rows.length+foots.indexOf(a);
+    if(cur<0)cur=dir>0?-1:0;
+    const t=seq[(cur+dir+seq.length)%seq.length];
+    if(t.row!==undefined){tvCat.row=t.row;tvCat.choices=false;renderTvCat({k:'tvcatrow',v:t.row})}
+    else try{t.foot.focus({preventScroll:true})}catch(x){}
+    return;
   }
   if(e.key==='Enter'||e.key===' '||e.keyCode===23){
     e.preventDefault();e.stopPropagation();if(!a)return;
@@ -5206,8 +5596,8 @@ if(app){
     let tvFo=null;
     new MutationObserver(()=>{if(tvFo)return;tvFo=requestAnimationFrame(()=>{tvFo=null;tvFocus(false)})}).observe(document.body,{childList:true,subtree:true});
     // réglages du tirage sur la télé : écran dédié (liste à gauche, choix à droite), voir openTvSet / tvSetBack
-    tvAux=()=>{if(!$('#sheet').hidden)return false;if(tvCat.open)return tvCatBack();if(tvProf.open)return tvProfBack();if(tvSet.open)return tvSetBack();return false};
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').hidden&&$('#player').hidden&&!askNo){if(tvCat.open){e.preventDefault();tvCatBack()}else if(tvProf.open){e.preventDefault();tvProfBack()}else if(tvSet.open){e.preventDefault();tvSetBack()}}});
+    tvAux=()=>{if(!$('#sheet').hidden)return false;if(tvCat.open)return tvCatBack();if(typeof tvPl!=='undefined'&&tvPl.open)return tvPlBack();if(tvProf.open)return tvProfBack();if(tvSet.open)return tvSetBack();return false};
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#sheet').hidden&&$('#player').hidden&&!askNo){if(tvCat.open){e.preventDefault();tvCatBack()}else if(typeof tvPl!=='undefined'&&tvPl.open){e.preventDefault();tvPlBack()}else if(tvProf.open){e.preventDefault();tvProfBack()}else if(tvSet.open){e.preventDefault();tvSetBack()}}});
     // catalogue : ◀ ▶ sautent à la lettre précédente / suivante (tri par titre ou artiste)
     const letterOf=c=>{const t=c.querySelector($('#c-sort').value==='artist'?'.a':'.t');const ch=((t&&t.textContent)||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').charAt(0).toUpperCase();return /[A-Z]/.test(ch)?ch:'#'};
     let lt=null;
