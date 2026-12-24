@@ -38,7 +38,7 @@
   let fouleGen=0;
   const fouleNoeuds=new Set(),fouleAudio=new Set();
   /* musiques du podium (#91) */
-  let podiumEtat=null,podiumVu=null;
+  let podiumEtat=null,podiumVu=null,podiumDemande=false,podiumResetMenu=false;
   const podiumTampons={},podiumChargement={},podiumEchec={},podiumAudio={};
   const podiumNoeuds={},podiumMinuteurs={};
 
@@ -440,19 +440,25 @@
     if(podiumEchec[PODIUM_G]||podiumEchec[PODIUM_F])return 'repli';
     return 'web';
   }
+  function remettreMusiqueMenu(){
+    try{if(musique)musique.currentTime=0}catch(e){}
+    podiumResetMenu=false;
+  }
   function appliquerPodium(){
     const etat=podiumEtat;
-    if(!musiqueOn()){
-      if(podiumVu!==null||podiumNoeuds[PODIUM_G]||podiumNoeuds[PODIUM_F]){appliquerPodiumWeb(null);appliquerPodiumRepli(null)}
-      podiumVu=null;
-      return;
-    }
     if(etat===null){
-      if(podiumVu===null)return;
-      // la musique de menu reprend du début après le podium (#113)
-      try{if(musique)musique.currentTime=0}catch(e){}
+      const aEuPodium=podiumDemande||podiumVu!==null;
+      if(!aEuPodium&&!podiumResetMenu)return;
+      // la musique de menu reprend du début après tout podium (#113)
+      if(musiqueOn())remettreMusiqueMenu();else podiumResetMenu=true;
       appliquerPodiumWeb(null);
       appliquerPodiumRepli(null);
+      podiumVu=null;
+      podiumDemande=false;
+      return;
+    }
+    if(!musiqueOn()){
+      if(podiumVu!==null||podiumNoeuds[PODIUM_G]||podiumNoeuds[PODIUM_F]){appliquerPodiumWeb(null);appliquerPodiumRepli(null)}
       podiumVu=null;
       return;
     }
@@ -483,6 +489,7 @@
     if(etat!==null&&etat!=='groove'&&etat!=='feutre'&&etat!=='fete')return;
     if(etat===podiumEtat)return;
     podiumEtat=etat;
+    if(etat!==null)podiumDemande=true;
     if(!musiqueOn()){appliquerPodium();return}
     log(etat===null?'podium:off':'podium:'+etat);
     appliquerPodium();

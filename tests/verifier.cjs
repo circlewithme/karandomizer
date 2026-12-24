@@ -6914,7 +6914,7 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
   await ctx.addInitScript(() => {
     try { window.SpeechRecognition = undefined; window.webkitSpeechRecognition = undefined; } catch (e) {}
-    window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => {} } } };
+    window.Capacitor = { Plugins: { App: { addListener: (n, f) => { if (n === "backButton") window.__back = f; }, exitApp: () => { window.__exitApp = (window.__exitApp || 0) + 1; } } } };
     const o = window.setTimeout;
     window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); };
   });
@@ -7005,6 +7005,13 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   vi = await viewInfo();
   const lionelId = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}"); return Object.keys(s).find((id) => s[id].title === "Hello" && s[id].artist === "Lionel Richie") || ""; });
   check(vi.rightRows.length === 0 && /Rien trouvé en ligne\./.test(vi.rightText) && vi.labels[1] === "À ajouter · 0" && lionelId && vi.focus === "left:" + lionelId, "colonne droite vide : focus sur la chanson ajoutée à gauche : " + JSON.stringify([vi.focus, lionelId, vi.rightText]));
+  // Retour de la fiche ouverte par « Modifier » du message d'ajout : focus sur la chanson ajoutée à gauche
+  await page.click("#toast [data-toast-act]");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  check(/Hello/.test(await page.locator("#tvcat").innerText()), "« Modifier » ouvre la fiche télé de la chanson ajoutée");
+  await page.evaluate(() => window.__back());
+  await until(() => page.locator("#tvcat").isHidden(), 2000, "fiche du message d'ajout fermée");
+  check(await page.evaluate((id) => document.activeElement && document.activeElement.dataset.tvsrLeft === id, lionelId), "Retour de la fiche « Modifier » : focus sur la chanson ajoutée à gauche");
   // Retour efface la recherche et rend le focus à « Chercher »
   await clearTv("back");
   check(await page.evaluate(() => document.querySelector("#q").value === "" && document.activeElement && document.activeElement.id === "tv-search" && !document.querySelector("#list").hidden), "Retour efface la recherche et rend le focus à « Chercher »");
@@ -7014,6 +7021,31 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   await page.waitForTimeout(80);
   vi = await viewInfo();
   check(vi.leftRows.length === 1 && vi.leftRows[0].id === "s1" && vi.rightRows.length === 2 && vi.rightRows.some((r) => r.t === "Dancing in the Dark") && !vi.rightRows.some((r) => r.t === "Dancing Queen") && vi.focus === "left:s1" && vi.labels[0] === "Dans mes chansons · 1" && vi.labels[1] === "À ajouter · 2", "focus à gauche et exclusion de « Dancing Queen » déjà à moi : " + JSON.stringify([vi.leftRows, vi.rightRows, vi.focus, vi.labels]));
+  // Retour de la fiche ouverte depuis la recherche : focus sur la même chanson à gauche
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  check(/Dancing Queen/.test(await page.locator("#tvcat").innerText()), "la fiche télé s'ouvre depuis la recherche");
+  await page.keyboard.press("Escape");
+  await until(() => page.locator("#tvcat").isHidden(), 2000, "fiche télé fermée");
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrLeft === "s1"), "Retour de la fiche : focus sur la même chanson dans la colonne de gauche");
+  // Chanson supprimée depuis la fiche : colonne gauche vide -> première ligne de droite
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#tvcat:not([hidden])");
+  await page.click("#tvcat [data-tvcatdel]");
+  await page.waitForSelector('.ask [data-ask="1"]');
+  await page.click('.ask [data-ask="1"]');
+  await until(() => page.locator("#tvcat").isHidden(), 3000, "fiche fermée après suppression");
+  await page.waitForTimeout(100);
+  check(await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvsrRight === "0"), "chanson supprimée depuis la fiche : focus sur la première ligne de droite");
+  // Recherche en cours en passant au Tirage : Retour normal, puis retour sur Mes chansons avec le focus dans les colonnes
+  await tab(page, "tirage");
+  check(await page.evaluate(() => document.querySelector("#v-catalogue").hidden && document.querySelector("#v-tirage").offsetParent !== null), "la recherche en cours est conservée en passant au Tirage");
+  await page.evaluate(() => window.__back());
+  await page.waitForTimeout(80);
+  check(await page.evaluate(() => (window.__exitApp || 0) === 1 && document.querySelector("#q").value === "dancing"), "sur un autre onglet, Retour se comporte normalement sans effacer la recherche : " + JSON.stringify(await page.evaluate(() => [window.__exitApp, document.querySelector("#q").value])));
+  await tab(page, "catalogue");
+  await page.waitForTimeout(100);
+  check(await page.evaluate(() => { const v = document.querySelector("#tv-search-view"); const a = document.activeElement; return !document.querySelector("#v-catalogue").hidden && !v.hidden && !!a && a.closest("#tv-search-view") !== null; }), "retour sur Mes chansons : recherche toujours affichée et focus dans ses colonnes : " + await page.evaluate(() => { const a = document.activeElement; return a ? a.outerHTML.slice(0, 90) : "aucun"; }));
   await clearTv("escape");
   check(await page.evaluate(() => document.activeElement && document.activeElement.id === "tv-search"), "Échap efface aussi la recherche et rend le focus à « Chercher »");
   // 3) flèches dans les colonnes, en-tête et pastille
@@ -7056,6 +7088,38 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   await page.setViewportSize({ width: 960, height: 540 });
   await page.evaluate(() => { document.querySelector("#preview-bar").hidden = true; window.dispatchEvent(new Event("resize")); });
   await page.waitForTimeout(120);
+  await clearTv("escape");
+  // 3b) accents et casse : « beyonce » trouve « Beyoncé » ; filtres actifs : message des chansons masquées
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem("karaoke-songs") || "{}");
+    s.sb = { title: "Halo", artist: "Beyoncé", year: 2008, style: "Pop", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-07" };
+    localStorage.setItem("karaoke-songs", JSON.stringify(s));
+    location.reload();
+  });
+  await page.waitForSelector("#screen");
+  await tab(page, "catalogue");
+  await page.waitForSelector("#tv-search");
+  await searchTv("beyonce");
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) >= 1 && /Halo/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 4000, "beyonce trouve Beyoncé");
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "sb" && /Beyoncé/.test(vi.leftRows[0].a) && vi.focus === "left:sb", "recherche télé insensible aux accents et à la casse : " + JSON.stringify(vi.leftRows));
+  const setTvFilter = async (v) => {
+    await page.click("#tv-filters");
+    await page.waitForSelector("#tvcat.tvcat-filt:not([hidden])");
+    await page.click('#tvcat [data-tvcatrow="diff"]');
+    await page.waitForSelector('#tvcat [data-tvcatchoice="' + v + '"]');
+    await page.click('#tvcat [data-tvcatchoice="' + v + '"]');
+    await page.click("#tvcat [data-tvcatclose]");
+    await until(() => page.locator("#tvcat").isHidden(), 2000, "filtres télé fermés");
+  };
+  await setTvFilter("1");
+  await page.waitForTimeout(100);
+  vi = await viewInfo();
+  check(vi.focus === "tv-filters" && vi.leftRows.length === 0 && /1 chanson masquée par tes filtres\./.test(vi.leftText) && !/Pas encore dans tes chansons\./.test(vi.leftText), "retour des Filtres sur « Filtres » et message de 1 chanson masquée : " + JSON.stringify([vi.focus, vi.leftText]));
+  await setTvFilter("2");
+  await page.waitForTimeout(100);
+  vi = await viewInfo();
+  check(vi.focus === "tv-filters" && vi.leftRows.length === 1 && vi.leftRows[0].id === "sb" && !/masquée/.test(vi.leftText), "avec le bon filtre, la chanson trouvée réapparaît sans message masqué : " + JSON.stringify([vi.focus, vi.leftRows, vi.leftText]));
   await clearTv("escape");
   // 4) erreur puis « Réessayer »
   await searchTv("error");
@@ -8200,6 +8264,9 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "focus sur la première ligne");
   await page.keyboard.press("ArrowUp");
   check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "t-profil", "flèche haut depuis la première ligne : focus sur l'onglet Profil");
+  await page.evaluate(() => { renderProf(); });
+  await page.waitForTimeout(80);
+  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "t-profil", "un redessin du Profil télé ne vole pas le focus de l'onglet");
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "flèche bas depuis les onglets : retour sur la première ligne");
   const gap = await page.evaluate(() => { const bs = [...document.querySelectorAll("#tvprof [data-tvprofrow]")]; return bs.length > 1 ? bs[1].offsetTop - (bs[0].offsetTop + bs[0].offsetHeight) : 0; });
@@ -8658,6 +8725,20 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   check(statVals.length === 3 && statVals[0] === "6" && statVals[1] === "1" && statVals[2] === "1", "chiffres du Profil télé attendus (6 / 1 / 1) : " + JSON.stringify(statVals));
   const fitMain = await fitTv();
   check(fitMain.page && fitMain.headOn && fitMain.sh <= fitMain.ch + 1 && fitMain.lsh <= fitMain.lch + 1 && fitMain.rsh <= fitMain.rch + 1 && !fitMain.footOut && fitMain.logout && !fitMain.logoutOut && fitMain.docSh <= fitMain.ih + 1, "Profil télé connecté tient sans défilement à 960×540, « Se déconnecter » visible, bandeau actif : " + JSON.stringify(fitMain));
+  const profilExtra = await page.evaluate(() => ({
+    notice: !!document.querySelector('#tvprof [data-tvprofpick="resend"]'),
+    song: (document.querySelector("#tvprof .tvp-song") || {}).innerText || "",
+    sub: [...document.querySelectorAll("#tvprof .tvp-sub")].map((e) => e.innerText).join(" | "),
+    titleTop: document.querySelector("#tvprof .tvprof-title").getBoundingClientRect().top - document.querySelector("header.top").getBoundingClientRect().bottom,
+  }));
+  check(profilExtra.notice && /Ne me quitte pas/.test(profilExtra.song) && /Chantée 2 fois/.test(profilExtra.sub), "carte Mon profil avec chanson la plus chantée, « Chantée N fois » et lien « Renvoyer l'e-mail de confirmation » : " + JSON.stringify(profilExtra));
+  check(Math.abs(profilExtra.titleTop - 28) <= 1, "titre Profil toujours à 28 px sous le bandeau, comme « Mes chansons » : " + profilExtra.titleTop);
+  await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = false; window.dispatchEvent(new Event("resize")); });
+  await page.waitForTimeout(140);
+  const fitPv = await fitTv();
+  check(fitPv.page && fitPv.headOn && fitPv.sh <= fitPv.ch + 1 && fitPv.lsh <= fitPv.lch + 1 && fitPv.rsh <= fitPv.rch + 1 && !fitPv.footOut && fitPv.logout && !fitPv.logoutOut && fitPv.docSh <= fitPv.ih + 1, "Profil télé connecté tient aussi à 960×540 avec le bandeau d'aperçu : " + JSON.stringify(fitPv));
+  await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = true; window.dispatchEvent(new Event("resize")); });
+  await page.waitForTimeout(120);
   for (const [w, h] of [[1812, 895], [1920, 1080]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(120);
@@ -9377,6 +9458,30 @@ test("Son : musique du podium", async ({ base }) => {
     await page.waitForTimeout(300);
     const lg = await podiumLog(page);
     check(lg.length === 0, "Musique coupée : aucune entrée podium:* ne doit être jouée : " + JSON.stringify(lg));
+    await ctx.close();
+  }
+  // 5) Podium fermé tout de suite (sons pas encore prêts) et musique coupée pendant le podium : la musique de menu repart de 0
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await page.mouse.click(8, 200);
+    await until(() => page.evaluate(() => window.KARA_SON_TEST && window.KARA_SON_TEST.musiquePos() > 1.2), 5000, "musique de menu avancée avant le podium immédiat");
+    const posAvant = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    await page.evaluate(() => { window.KARA_SON.podium("fete"); window.KARA_SON.podium(null); });
+    await page.waitForTimeout(100);
+    const posApres = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    check(posAvant > 1 && posApres < 0.75, "podium fermé tout de suite : la musique de menu repart de 0 : " + JSON.stringify([posAvant, posApres]));
+    // podium(null) sans podium ouvert : la musique ne bouge pas
+    await until(() => page.evaluate(() => window.KARA_SON_TEST.musiquePos() > 1.2), 5000, "musique de menu avancée avant podium(null) isolé");
+    const posSans = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    await page.evaluate(() => window.KARA_SON.podium(null));
+    await page.waitForTimeout(80);
+    const posSansApres = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    check(posSans > 1 && posSansApres >= posSans - 0.05, "podium(null) sans podium ouvert ne remet pas la musique à zéro : " + JSON.stringify([posSans, posSansApres]));
+    // musique coupée pendant le podium puis réactivée
+    await page.evaluate(() => { window.KARA_SON.podium("groove"); window.KARA_SON.setMusique(false); window.KARA_SON.podium(null); window.KARA_SON.setMusique(true); });
+    await page.waitForTimeout(150);
+    const posCoupe = await page.evaluate(() => window.KARA_SON_TEST.musiquePos());
+    check(posCoupe < 0.75, "musique coupée pendant le podium puis réactivée : la musique de menu repart de 0 : " + posCoupe);
     await ctx.close();
   }
 });

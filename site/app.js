@@ -141,7 +141,8 @@ function saveLocal(quiet){let ok=true;try{localStorage.setItem('karaoke-songs',J
 function put(id,s){s=withMood(withLang(id,s));songs[id]=s;saveLocal();render()}
 function remove(id){delete songs[id];saveLocal();render()}
 function all(){return Object.entries(songs).map(([id,s])=>({id,...s}))}
-function filtered(useQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||F.mood==='roue'||s.mood===F.mood)&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!q||[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q))).sort(useQ&&fC.sort==='recent'?(a,b)=>cmp(b.added||'',a.added||'')||(idTime(b.id)-idTime(a.id))||cmp(a.title,b.title):useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
+function searchTextNorm(s){return norm([s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' '))}
+function filtered(useQ,normQ){const F=useQ?fC:fT,q=useQ?fC.q.trim().toLowerCase():'',nq=useQ&&normQ?norm(fC.q):'';return all().filter(s=>(!F.style||s.style===F.style)&&(!F.diff||String(s.diff)===F.diff)&&(!F.era||era(s.year)===F.era)&&(!F.mood||F.mood==='roue'||s.mood===F.mood)&&(!F.lang||(F.lang==='none'?!s.lang:s.lang===F.lang))&&(!F.fav||s.fav)&&(!(useQ&&(normQ?nq:q))||(normQ?searchTextNorm(s).includes(nq):[s.title,s.artist,s.style,DIFF[s.diff],LANG[s.lang],MOODL[s.mood]].join(' ').toLowerCase().includes(q)))).sort(useQ&&fC.sort==='recent'?(a,b)=>cmp(b.added||'',a.added||'')||(idTime(b.id)-idTime(a.id))||cmp(a.title,b.title):useQ&&fC.sort==='sung'?(a,b)=>((b.sung||0)-(a.sung||0))||cmp(b.lastSung||'',a.lastSung||'')||cmp(a.title,b.title):useQ&&fC.sort==='artist'?(a,b)=>(!a.artist-!b.artist)||cmp(a.artist||'',b.artist||'')||cmp(a.title,b.title):(a,b)=>cmp(a.title,b.title))}
 function plural(n){return n+(n>1?' chansons':' chanson')}
 function initial(t){return esc((String(t||'').match(/[\p{L}\p{N}]/u)||['♪'])[0].toUpperCase())}
 function pic(s,cls){const u=safeImg(s.art);return '<span class="pic'+(cls?' '+cls:'')+'" aria-hidden="true"><b>'+initial(s.title)+'</b>'+(u?'<img alt="" loading="lazy" src="'+esc(u)+'">':'')+'</span>'}
@@ -734,7 +735,10 @@ function setView(v){
   if(v==='catalogue'){try{renderSugg()}catch(e){};try{paneSync()}catch(e){}}
   if(goAmis&&pcTwo()&&!tvUi())openProfSection('amis');else scrollTo(0,0);
   if(tvFocus)tvFocus();
-  if(tvUi()&&v==='catalogue'){const b=$('#empty-state:not([hidden]) .btn.main')||$('#list .card');if(b)try{b.focus({preventScroll:true})}catch(e){}}
+  if(tvUi()&&v==='catalogue'){
+    if(typeof tvSearchActive==='function'&&tvSearchActive()&&tvSearchFocusDefault()){/* focus dans les colonnes de la recherche */}
+    else{const b=$('#empty-state:not([hidden]) .btn.main')||$('#list .card');if(b)try{b.focus({preventScroll:true})}catch(e){}}
+  }
   if(window.KARA_SON)KARA_SON.update();
 }
 function renderPaneEmpty(){
@@ -1005,7 +1009,28 @@ async function playExtract(t){
 let localFound=[],searchErr=false;
 /* ===== Recherche télé en deux colonnes (#113b) ===== */
 let tvSr={q:'',gen:0,loading:false,err:false,autoFocus:false,pendingAdd:null,left:[],right:[]};
-function tvSearchActive(){const v=$('#tv-search-view');return !!(v&&!v.hidden)}
+function tvSearchActive(){const v=$('#tv-search-view'),c=$('#v-catalogue');return !!(v&&!v.hidden&&c&&!c.hidden)}
+function tvSearchFocusAfterBack(id,rank){
+  if(!tvSearchActive())return false;
+  const v=$('#tv-search-view');if(!v)return false;
+  const rows=[...v.querySelectorAll('[data-tvsr-left]')];
+  let el=id?rows.find(b=>b.dataset.tvsrLeft===id):null;
+  if(!el&&rows.length){
+    const i=Math.max(0,Math.min(Number.isFinite(rank)?rank:0,rows.length-1));
+    el=rows[i];
+  }
+  if(!el)el=v.querySelector('[data-tvsr-right]');
+  if(!el)el=$('#tv-qclear');
+  if(el)try{el.focus({preventScroll:true});el.scrollIntoView&&el.scrollIntoView({block:'nearest'})}catch(e){}
+  return true;
+}
+function tvSearchFocusDefault(){
+  if(!tvSearchActive())return false;
+  const v=$('#tv-search-view');if(!v)return false;
+  const el=v.querySelector('[data-tvsr-left], [data-tvsr-right], [data-tvsr-retry]')||$('#tv-qclear');
+  if(el)try{el.focus({preventScroll:true});el.scrollIntoView&&el.scrollIntoView({block:'nearest'})}catch(e){}
+  return !!el;
+}
 function tvSearchRightItems(){
   const seen=new Set(),out=[];
   for(const r of [...localFound,...found]){
@@ -1040,7 +1065,7 @@ function renderTvSearch(){
   if(typeof tvUi==='function'&&!tvUi())return;
   const view=$('#tv-search-view');if(!view||view.hidden)return;
   const q=fC.q.trim();if(!q||!tvSearchActive())return;
-  const left=filtered(true),right=tvSearchRightItems();
+  const left=filtered(true,true),right=tvSearchRightItems();
   tvSr.left=left;tvSr.right=right;
   const a=document.activeElement;
   let keep=null;
@@ -1053,7 +1078,10 @@ function renderTvSearch(){
     }
   }
   const pending=tvSr.pendingAdd;tvSr.pendingAdd=null;
-  const leftHtml=left.length?left.map(s=>tvSearchRowHTML(s,'left')).join(''):'<p class="tvsr-state">Pas encore dans tes chansons.</p>';
+  const nq=norm(q),allMatch=all().filter(s=>searchTextNorm(s).includes(nq)).length,hiddenN=Math.max(0,allMatch-left.length);
+  const hiddenMsg=hiddenN?(hiddenN===1?'1 chanson masquée par tes filtres.':hiddenN+' chansons masquées par tes filtres.'):'';
+  let leftHtml=left.length?left.map(s=>tvSearchRowHTML(s,'left')).join(''):'<p class="tvsr-state">Pas encore dans tes chansons.</p>';
+  if(hiddenMsg)leftHtml=(left.length?leftHtml:'')+'<p class="tvsr-state tvsr-hidden">'+hiddenMsg+'</p>';
   let rightHtml=right.map((r,i)=>tvSearchRowHTML(r,'right',i)).join('');
   if(tvSr.loading)rightHtml+='<p class="tvsr-state">Recherche en ligne…</p>';
   else if(tvSr.err)rightHtml+='<p class="tvsr-state">La recherche en ligne ne répond pas.</p><button class="tvsr-row tvsr-retry" type="button" data-tvsr-retry="1"><span class="tvsr-txt"><span class="tvsr-t">Réessayer</span></span></button>';
@@ -3691,7 +3719,7 @@ async function partyDraw(pid,sameSinger){
           }
         };
         const frameHTML=(r,lab,last)=>'<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+lab+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div><p class="anim-hint">'+animHint()+'</p>';
-        // Effet de vitesse sur le texte (#108) : plus le titre vient vite, plus il arrive d'en bas, étiré et flou (sans flou sur la télé).
+        // Effet de vitesse sur le texte (#108) : plus le titre vient vite, plus il arrive d'en bas, étiré et flou (téléphone, PC et télé).
         const speedText=gap=>{
           const s=Math.min(1,Math.max(0,(450-gap)/300)),ms=Math.max(80,Math.min(260,gap*.8));
           const k0={transform:'translateY(-'+(18*Math.max(.3,s))+'px) scaleY('+(1+.15*s)+')',opacity:.4,filter:'blur('+(2*s)+'px)'};
@@ -4966,7 +4994,10 @@ function tvProfFocus(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
   if(!$('#sheet').hidden||!$('#player').hidden||askNo||!$('#novideo').hidden)return;
   const a=document.activeElement;
-  if(!force&&a&&el.contains(a)&&a!==el)return;
+  if(!force){
+    if(a&&a!==el&&el.contains(a))return;
+    if(a&&a!==document.body&&a!==document.documentElement&&a!==el)return;
+  }
   let b=null;
   if(tvProf.kind==='login')b=el.querySelector('[data-tvproflogin]');
   else if(tvProf.kind==='edit'){
@@ -5480,7 +5511,7 @@ $('#tvprof').addEventListener('keydown',e=>{
   }
 });
 /* --- Mes chansons sur la télé : fiche et filtres en liste + choix (même modèle que les réglages du tirage) --- */
-var tvCat={open:false,kind:'',id:null,row:'mood',choices:false,returnId:'',view:'main',filterFor:'C'};
+var tvCat={open:false,kind:'',id:null,row:'mood',choices:false,returnId:'',returnIdx:-1,view:'main',filterFor:'C'};
 const TVC_FILTERS=[['mood','Ambiance','#disco-hasard'],['diff','Difficulté','#disco-mic'],['lang','Langue','#i-compass'],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris seulement','#i-heart'],['tri','Tri','#i-list']];
 const TVF_FILTERS=[['diff','Difficulté','#disco-mic'],['lang','Langue','#i-compass'],['era','Époque','#i-arrow-counter-clockwise'],['style','Style','#i-playlist'],['fav','Favoris seulement','#i-heart']];
 function tvCatIco(href){return href?'<svg class="ic" aria-hidden="true"><use href="'+href+'"></use></svg>':''}
@@ -5580,9 +5611,10 @@ function renderTvCat(keep){
   const el=$('#tvcat');if(!el||!tvCat.open)return;
   const fiche=tvCat.kind==='fiche';
   if(fiche&&!songs[tvCat.id]){
-    const ret=tvCat.returnId;
+    const ret=tvCat.returnId,ridx=tvCat.returnIdx;
     tvCat.open=false;tvCat.choices=false;tvCat.view='main';tvCatInert(false);el.hidden=true;el.innerHTML='';
     if(typeof tvProf!=='undefined'&&tvProf.open){renderTvProf(true);return}
+    if(typeof tvSearchActive==='function'&&tvSearchActive()){tvSearchFocusAfterBack(ret,ridx);return}
     const target=[...document.querySelectorAll('#list button[data-id]')].find(b=>b.dataset.id===ret)||$('#list button[data-id]')||$('#empty-state .btn.main');
     if(target)try{target.focus({preventScroll:true})}catch(e){}
     return;
@@ -5610,7 +5642,11 @@ function renderTvCat(keep){
 }
 function openTvFiche(id){
   if(!songs[id])return;stopAudio();
-  tvCat.open=true;tvCat.kind='fiche';tvCat.id=id;tvCat.row='';tvCat.choices=false;tvCat.returnId=id;tvCat.view='main';
+  tvCat.open=true;tvCat.kind='fiche';tvCat.id=id;tvCat.row='';tvCat.choices=false;tvCat.returnId=id;tvCat.returnIdx=-1;tvCat.view='main';
+  if(typeof tvSearchActive==='function'&&tvSearchActive()){
+    const rows=[...document.querySelectorAll('#tv-search-view [data-tvsr-left]')];
+    const i=rows.findIndex(b=>b.dataset.tvsrLeft===id);if(i>=0)tvCat.returnIdx=i;
+  }
   const el=$('#tvcat');if(!el)return;el.hidden=false;tvCatInert(true);renderTvCat();
 }
 function openTvFilters(target){
@@ -5625,11 +5661,12 @@ function tvCatBack(){
     if(tvCat.choices){tvCat.choices=false;renderTvCat({k:'tvcatadvrow',v:tvCat.row});return true}
     if(tvCat.view==='adv'){tvCat.view='main';renderTvCat({k:'tvcatadv',v:''});return true}
   }else if(filt&&tvCat.choices){tvCat.choices=false;renderTvCat({k:'tvcatrow',v:tvCat.row});return true}
-  const kind=tvCat.kind,ret=tvCat.returnId;tvCat.open=false;tvCat.choices=false;tvCat.view='main';
+  const kind=tvCat.kind,ret=tvCat.returnId,ridx=tvCat.returnIdx;tvCat.open=false;tvCat.choices=false;tvCat.view='main';
   const el=$('#tvcat');if(el){el.hidden=true;el.innerHTML='';}
   tvCatInert(false);
   if(typeof tvProf!=='undefined'&&tvProf.open){renderTvProf(true);return true}
   if(filt==='T'&&typeof tvSet!=='undefined'&&tvSet.open){['header.top','nav.tabs','#tirage'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=true});tvSet.view='main';tvSet.focusSel='[data-tvset-act="filters"]';renderTvSet();return true}
+  if(kind==='fiche'&&typeof tvSearchActive==='function'&&tvSearchActive()){tvSearchFocusAfterBack(ret,ridx);return true}
   let target=null;
   if(kind==='fiche')target=[...document.querySelectorAll('#list button[data-id]')].find(b=>b.dataset.id===ret)||$('#list button[data-id]')||$('#empty-state .btn.main');
   else target=$('#tv-filters')||$('#tv-search');
@@ -5675,14 +5712,16 @@ function tvCatSpatial(dir){
 }
 async function tvCatDelete(){
   const id=tvCat.id,s=songs[id];if(!s)return;
-  const label=s.title+(s.artist?' — '+s.artist:'');
+  const label=s.title+(s.artist?' - '+s.artist:'');
   const ok=await askYesNo('Supprimer cette chanson ? '+label+' sera retirée de mes chansons.');
   if(!ok||!songs[id])return;
+  const wasSearch=typeof tvSearchActive==='function'&&tvSearchActive(),ridx=tvCat.returnIdx;
   const prev={...songs[id]};
   tvCat.open=false;tvCat.choices=false;const el=$('#tvcat');if(el){el.hidden=true;el.innerHTML=''}
   tvCatInert(false);
   catKeys=null;remove(id);
   showToast('Supprimée','Annuler',()=>{catKeys=null;put(id,prev)},true);
+  if(wasSearch&&tvSearchActive()){tvSearchFocusAfterBack('',ridx);return}
   const f=$('#list button[data-id]')||$('#empty-state .btn.main');if(f)try{f.focus({preventScroll:true})}catch(e){}
 }
 $('#tvcat').addEventListener('click',e=>{
@@ -6732,7 +6771,11 @@ if(app){
       const view=tvView(),v=$('#v-'+view);
       let b=null;
       if(view==='tirage')b=[...v.querySelectorAll('#screen #spot:not([disabled]), #screen [data-ytdraw]:not([disabled])')].find(tvVis);
-      if(view==='catalogue')b=[...v.querySelectorAll('#list .card, #empty-state .btn.main')].find(tvVis);
+      if(view==='catalogue'){
+        const sv=typeof tvSearchActive==='function'&&tvSearchActive()?$('#tv-search-view'):null;
+        b=sv?[...sv.querySelectorAll('[data-tvsr-left], [data-tvsr-right], [data-tvsr-retry]')].find(tvVis):null;
+        if(!b)b=[...v.querySelectorAll('#list .card, #empty-state .btn.main')].find(tvVis);
+      }
       if(!b)b=[...v.querySelectorAll('.btn.main')].find(tvVis);
       if(!b&&allowTab)b=[...document.querySelectorAll('nav.tabs button[aria-selected=true]')].find(tvVis);
       return b||null;
