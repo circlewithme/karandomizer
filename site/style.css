@@ -2496,13 +2496,17 @@ html.tv body{background:var(--bg);min-height:var(--tv-vh,100dvh)}
 .tv .anim-phase,.tv .phase-content{gap:var(--space-2)}
 .tv .screen.anim .wheelbox{width:min(100%,calc(var(--tv-vh,100dvh) * 0.62))}
 /* Profil télé : titre aligné sur « Mes chansons » ; place récupérée sur le pied, les marges, l'écart sous le titre puis la carte */
-html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-pagehead{padding:var(--layout-tv-safe-y) var(--layout-tv-safe) 0;margin-bottom:var(--space-2)}
+html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-pagehead{padding:var(--layout-tv-safe-y) var(--layout-tv-safe) 0;min-height:calc(var(--layout-tv-safe-y) + 48px);display:flex;align-items:center;margin-bottom:0}
 html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvs-body{padding-top:0}
 html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvs-right{padding-top:0;padding-bottom:0}
 html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvs-foot{padding-top:0}
-html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-card.tvp-profil{padding:12px;gap:var(--space-1)}
+html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-card.tvp-profil{padding:12px;gap:var(--space-2)}
+html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-profil .tvp-head{padding-left:4px;margin-top:4px;margin-bottom:4px}
 html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-profil .tvp-av .av{width:72px;height:72px}
 html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-profil .tvp-stat,html.tv #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-profil .tvp-wide{padding:4px 12px}
+/* bandeau d'aperçu sur la télé : resserre seulement la carte Mon profil pour garder les 8 px et le titre aligné */
+html.tv body:has(#preview-bar:not([hidden])) #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-profil .tvp-av .av{width:64px;height:64px}
+html.tv body:has(#preview-bar:not([hidden])) #tvprof.tvprof-page:not(.tvyt):not(.tvprof-edit) .tvp-profil .tvp-wide{padding-top:2px;padding-bottom:2px}
 /* recherche télé : pastille dans l'en-tête */
 .tv .tvhead-btns .tvq{display:inline-flex;align-items:center;gap:var(--space-2);width:auto;max-width:420px;height:var(--target-tv);min-height:var(--target-tv);margin:0;padding:0 var(--space-4);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-full);background:var(--bg-elevated);color:var(--text);font-family:var(--font-body);font-size:var(--tf1);font-weight:600;text-align:left;cursor:pointer}
 .tv .tvhead-btns .tvq[hidden]{display:none!important}

@@ -6920,11 +6920,22 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   });
   const terms = [];
   let holdHello = true, releaseHello = null, helloSeen = false, errorTries = 0;
+  let holdAway = true, releaseAway = null, awaySeen = false, holdAwayErr = true, releaseAwayErr = null, awayErrSeen = false;
   const item = (trackName, artistName, y, id) => ({ trackName, artistName, releaseDate: y + "-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/" + id + "/100x100bb.jpg" });
   await ctx.route("https://itunes.apple.com/**", async (route) => {
     const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
     terms.push(term);
     const reply = (arr) => route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: arr.length, results: arr })})` });
+    if (term.includes("awayerr")) {
+      awayErrSeen = true;
+      if (holdAwayErr) await new Promise((r) => { releaseAwayErr = r; });
+      return route.abort();
+    }
+    if (term.includes("away")) {
+      awaySeen = true;
+      if (holdAway) await new Promise((r) => { releaseAway = r; });
+      return reply([item("Away One", "Artiste Away", 2010, "aw1"), item("Away Two", "Artiste Away", 2011, "aw2")]);
+    }
     if (term.includes("hello")) {
       helloSeen = true;
       if (holdHello) await new Promise((r) => { releaseHello = r; });
@@ -7033,6 +7044,8 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   await page.waitForSelector("#tvcat:not([hidden])");
   await page.click("#tvcat [data-tvcatdel]");
   await page.waitForSelector('.ask [data-ask="1"]');
+  const delAsk = await page.locator(".ask").innerText();
+  check(/Dancing Queen — ABBA/.test(delAsk), "confirmation de suppression télé avec « Titre — Artiste » : " + delAsk);
   await page.click('.ask [data-ask="1"]');
   await until(() => page.locator("#tvcat").isHidden(), 3000, "fiche fermée après suppression");
   await page.waitForTimeout(100);
@@ -7103,6 +7116,13 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) >= 1 && /Halo/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 4000, "beyonce trouve Beyoncé");
   vi = await viewInfo();
   check(vi.leftRows.length === 1 && vi.leftRows[0].id === "sb" && /Beyoncé/.test(vi.leftRows[0].a) && vi.focus === "left:sb", "recherche télé insensible aux accents et à la casse : " + JSON.stringify(vi.leftRows));
+  // bouton « Voir N chansons » des Filtres télé : N égal à la colonne de gauche
+  await page.click("#tv-filters");
+  await page.waitForSelector("#tvcat.tvcat-filt:not([hidden])");
+  const filterN = (await page.locator("#tvcat [data-tvcatclose]").innerText()).trim();
+  check(filterN === "Voir 1 chanson", "bouton des Filtres télé : N égal à la colonne de gauche : " + filterN);
+  await page.click("#tvcat [data-tvcatclose]");
+  await until(() => page.locator("#tvcat").isHidden(), 2000, "filtres télé fermés (N)");
   const setTvFilter = async (v) => {
     await page.click("#tv-filters");
     await page.waitForSelector("#tvcat.tvcat-filt:not([hidden])");
@@ -7133,6 +7153,59 @@ test("Télé : recherche en deux colonnes", async ({ base }) => {
   await page.waitForTimeout(80);
   vi = await viewInfo();
   check(vi.rightRows.length === 1 && vi.rightRows[0].t === "Error Song" && vi.focus === "right:0" && errorTries === 2, "Réessayer relance la recherche et affiche le résultat : " + JSON.stringify([vi.rightRows, vi.focus, errorTries]));
+  await clearTv("escape");
+  // 4b) pliage dédié à la recherche télé : accents, casse, apostrophes, parenthèses, ft conservés
+  await page.evaluate(() => {
+    put("srih", { title: "Stay ft. Mikky Ekko", artist: "Rihanna", year: 2013, style: "Pop", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-08" });
+    put("ssat", { title: "(I Can't Get No) Satisfaction", artist: "The Rolling Stones", year: 1965, style: "Rock", diff: 2, lang: "en", mood: "energie", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-09" });
+  });
+  await searchTv("rihanna");
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) >= 1 && /Stay ft\. Mikky Ekko/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 4000, "rihanna trouve Stay ft. Mikky Ekko");
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "srih" && /Rihanna/.test(vi.leftRows[0].a) && vi.focus === "left:srih", "« rihanna » trouve « Stay ft. Mikky Ekko » : " + JSON.stringify(vi.leftRows));
+  await clearTv("escape");
+  await searchTv("can't get no");
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) >= 1 && /Satisfaction/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 4000, "can't get no trouve Satisfaction");
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "ssat" && /\(I Can't Get No\) Satisfaction/.test(vi.leftRows[0].t), "« can't get no » trouve « (I Can't Get No) Satisfaction » : " + JSON.stringify(vi.leftRows));
+  await clearTv("escape");
+  await page.evaluate(() => { const i = document.querySelector("#q"); i.value = "can\u2019t get no"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) === 1 && /Satisfaction/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 4000, "apostrophe courbe trouve Satisfaction");
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "ssat", "apostrophe courbe : « can’t get no » trouve « (I Can't Get No) Satisfaction » : " + JSON.stringify(vi.leftRows));
+  await clearTv("escape");
+  await searchTv("ft");
+  await until(async () => (await page.locator("#tv-search-view [data-tvsr-left]").count()) === 1 && /Stay ft\. Mikky/.test(await page.locator("#tv-search-view [data-tvsr-left]").innerText()), 4000, "ft ne garde que les chansons avec ft");
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "srih", "« ft » ne renvoie que « Stay ft. Mikky Ekko » : " + JSON.stringify(vi.leftRows));
+  await clearTv("escape");
+  // 5) réponse iTunes ou erreur arrivée pendant qu'on est sur Tirage, chanson ajoutée ou retirée entre-temps
+  await searchTv("away");
+  await until(() => awaySeen, 2000, "requête away lancée");
+  await tab(page, "tirage");
+  holdAway = false; if (releaseAway) releaseAway();
+  await page.waitForTimeout(120);
+  await page.evaluate(() => { put("sx", { title: "Away Song", artist: "Test Away", year: 2020, style: "Pop", diff: 2, lang: "en", mood: "festif", moodAuto: false, moodMine: true, langAuto: false, link: "", fav: false, sung: 0, added: "2026-01-10" }); });
+  await tab(page, "catalogue");
+  await page.waitForTimeout(100);
+  vi = await viewInfo();
+  check(vi.leftRows.length === 1 && vi.leftRows[0].id === "sx" && vi.rightRows.length === 2 && /Away One/.test(vi.rightText) && !/Recherche en ligne/.test(vi.rightText) && vi.focus === "left:sx", "réponse et chanson ajoutée pendant l'absence : résultats affichés au retour, focus dans les colonnes : " + JSON.stringify([vi.leftRows, vi.rightRows, vi.rightText, vi.focus]));
+  await tab(page, "tirage");
+  await page.evaluate(() => { remove("sx"); });
+  await tab(page, "catalogue");
+  await page.waitForTimeout(100);
+  vi = await viewInfo();
+  check(vi.leftRows.length === 0 && vi.rightRows.length === 2 && /Away One/.test(vi.rightText) && !/Recherche en ligne/.test(vi.rightText) && vi.focus === "right:0", "chanson retirée pendant l'absence : colonne gauche à jour au retour, focus sur la première ligne de droite : " + JSON.stringify([vi.leftRows, vi.focus, vi.rightText]));
+  await clearTv("escape");
+  await searchTv("awayerr");
+  await until(() => awayErrSeen, 2000, "requête awayerr lancée");
+  await tab(page, "tirage");
+  holdAwayErr = false; if (releaseAwayErr) releaseAwayErr();
+  await page.waitForTimeout(120);
+  await tab(page, "catalogue");
+  await page.waitForTimeout(100);
+  vi = await viewInfo();
+  check(/La recherche en ligne ne répond pas\./.test(vi.rightText) && /Réessayer/.test(vi.rightText) && !/Recherche en ligne…/.test(vi.rightText) && vi.focus === "retry", "erreur arrivée pendant l'absence : message et « Réessayer » au retour, focus dans la recherche : " + JSON.stringify([vi.rightText, vi.focus]));
   await ctx.close();
 });
 test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et recherche", async ({ base }) => {
@@ -8725,18 +8798,29 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   check(statVals.length === 3 && statVals[0] === "6" && statVals[1] === "1" && statVals[2] === "1", "chiffres du Profil télé attendus (6 / 1 / 1) : " + JSON.stringify(statVals));
   const fitMain = await fitTv();
   check(fitMain.page && fitMain.headOn && fitMain.sh <= fitMain.ch + 1 && fitMain.lsh <= fitMain.lch + 1 && fitMain.rsh <= fitMain.rch + 1 && !fitMain.footOut && fitMain.logout && !fitMain.logoutOut && fitMain.docSh <= fitMain.ih + 1, "Profil télé connecté tient sans défilement à 960×540, « Se déconnecter » visible, bandeau actif : " + JSON.stringify(fitMain));
-  const profilExtra = await page.evaluate(() => ({
-    notice: !!document.querySelector('#tvprof [data-tvprofpick="resend"]'),
-    song: (document.querySelector("#tvprof .tvp-song") || {}).innerText || "",
-    sub: [...document.querySelectorAll("#tvprof .tvp-sub")].map((e) => e.innerText).join(" | "),
-    titleTop: document.querySelector("#tvprof .tvprof-title").getBoundingClientRect().top - document.querySelector("header.top").getBoundingClientRect().bottom,
-  }));
-  check(profilExtra.notice && /Ne me quitte pas/.test(profilExtra.song) && /Chantée 2 fois/.test(profilExtra.sub), "carte Mon profil avec chanson la plus chantée, « Chantée N fois » et lien « Renvoyer l'e-mail de confirmation » : " + JSON.stringify(profilExtra));
-  check(Math.abs(profilExtra.titleTop - 28) <= 1, "titre Profil toujours à 28 px sous le bandeau, comme « Mes chansons » : " + profilExtra.titleTop);
+  const profilGeom = () => page.evaluate(() => {
+    const rc = (s) => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { t: r.top, b: r.bottom, l: r.left, r: r.right, cy: (r.top + r.bottom) / 2 }; };
+    const av = rc("#tvprof .tvp-av"), st = rc("#tvprof .tvp-stats"), wi = rc("#tvprof .tvp-wide"), ti = rc("#tvprof .tvprof-title"), hd = rc("header.top");
+    return {
+      notice: !!document.querySelector('#tvprof [data-tvprofpick="resend"]'),
+      song: (document.querySelector("#tvprof .tvp-song") || {}).innerText || "",
+      sub: [...document.querySelectorAll("#tvprof .tvp-sub")].map((e) => e.innerText).join(" | "),
+      titleCy: ti.cy, headerBottom: hd.b,
+      ringBottom: av.b + 4, ringLeft: av.l - 4, statsTop: st.t, statsLeft: st.l, statsBottom: st.b, wideTop: wi.t,
+    };
+  });
+  const checkProfilGeom = (g, where) => {
+    check(g.notice && /Ne me quitte pas/.test(g.song) && /Chantée 2 fois/.test(g.sub), "carte Mon profil avec chanson la plus chantée, « Chantée N fois » et lien « Renvoyer l'e-mail de confirmation » (" + where + ") : " + JSON.stringify(g));
+    check(Math.abs((g.titleCy - g.headerBottom) - 52) <= 2, "titre Profil centré comme « Mes chansons » (52 px sous le bandeau, " + where + ") : " + JSON.stringify([g.titleCy, g.headerBottom]));
+    check(g.statsTop - g.ringBottom >= 7.5 && g.wideTop - g.statsBottom >= 7.5 && Math.abs(g.ringLeft - g.statsLeft) <= 1, "carte Mon profil : 8 px sous l'anneau et entre les cases et « Chanson la plus chantée », anneau aligné sur les cases (" + where + ") : " + JSON.stringify(g));
+  };
+  const profilExtra = await profilGeom();
+  checkProfilGeom(profilExtra, "sans bandeau");
   await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = false; window.dispatchEvent(new Event("resize")); });
   await page.waitForTimeout(140);
   const fitPv = await fitTv();
   check(fitPv.page && fitPv.headOn && fitPv.sh <= fitPv.ch + 1 && fitPv.lsh <= fitPv.lch + 1 && fitPv.rsh <= fitPv.rch + 1 && !fitPv.footOut && fitPv.logout && !fitPv.logoutOut && fitPv.docSh <= fitPv.ih + 1, "Profil télé connecté tient aussi à 960×540 avec le bandeau d'aperçu : " + JSON.stringify(fitPv));
+  checkProfilGeom(await profilGeom(), "avec bandeau d'aperçu");
   await page.evaluate(() => { const p = document.querySelector("#preview-bar"); if (p) p.hidden = true; window.dispatchEvent(new Event("resize")); });
   await page.waitForTimeout(120);
   for (const [w, h] of [[1812, 895], [1920, 1080]]) {
