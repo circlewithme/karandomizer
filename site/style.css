@@ -1863,7 +1863,7 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .pod-question:before{content:'?'}
 .pod-notes i:nth-child(even){color:var(--podium-pink);font-size:calc(var(--tv-vh,100dvh) * 0.02);animation-delay:-2s}
 .tv .pod-notes i{animation:none}
-.pod-question{position:absolute;top:46%;translate:0 -50%;font-size:23vmin;color:var(--accent);text-shadow:0 .06em var(--brand)}
+.pod-question{position:absolute;top:46%;translate:0 -50%;font-size:min(calc(var(--tv-vw,100vw) * 0.23),calc(var(--tv-vh,100dvh) * 0.23));color:var(--accent);text-shadow:0 .06em var(--brand)}
 .pod-duo .pod-question{left:66%;translate:-50% -50%}
 .pod-decor .confetti{left:50%;top:43%;width:calc(var(--tv-vh,100dvh) * 0.01);height:calc(var(--tv-vh,100dvh) * 0.02);background:var(--accent)}
 .pod-decor .confetti:nth-child(3n){background:var(--podium-pink)}
@@ -2284,6 +2284,12 @@ html.tv .tvset-sec{display:flex;flex-direction:column;gap:var(--space-3);min-wid
 html.tv .tvset-h3{margin:0;font-family:var(--font-body);font-size:14px;font-weight:700;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 html.tv .tvset-row{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;min-width:0}
 html.tv .tvset-who-row{gap:var(--space-4)}
+/* au-delà de 5 boutons dans « Qui chante ? » (5 participants + Ajouter) : avatars 48 px et écart réduit pour tenir sans défiler à 960×540 */
+html.tv .tvset-body.tvset-many .tvset-sec{gap:var(--space-2)}
+html.tv .tvset-body.tvset-many .tvset-who-row{gap:var(--space-2)}
+html.tv .tvset-body.tvset-many .tvset-who{width:56px;gap:var(--space-1);font-size:12px;line-height:1.15}
+html.tv .tvset-body.tvset-many .tvset-who-face{width:48px;height:48px}
+html.tv .tvset-body.tvset-many .tvset-who .av{width:48px;height:48px}
 html.tv .tvset-who{display:flex;flex-direction:column;align-items:center;gap:var(--space-2);width:64px;min-height:48px;padding:0;border:0;border-radius:var(--radius-sm);background:none;color:var(--text);font:600 14px/1.2 var(--font-body);text-align:center;cursor:pointer;flex:none}
 html.tv .tvset-who-face{display:inline-flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:var(--radius-full);flex:none}
 html.tv .tvset-who .av{width:56px;height:56px;display:block}

@@ -2786,8 +2786,8 @@ function renderRank(){
   if(!on){el.innerHTML='';return}
   const max=Math.max(1,...rows.map(r=>r.pts));
   el.innerHTML='<div class="rank" role="list" aria-label="Classement"><div class="rank-title"><span>Classement</span>'+(tourOn?'<span class="tour-slot" role="status">'+tourPillHTML()+'</span>':'')+'</div>'+rows.map((r,i)=>{
-    const mine=r.p.kind==='me'&&!(profile&&profile.pseudo);
-    return '<div class="rk-row'+(i===0?' first':'')+'" role="listitem"><span class="rk-pos">'+(i+1)+'</span><span class="rk-av">'+avatarHTML(personOf(r.p),'av40')+(i===0?'<svg class="ic rk-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="rk-mid"><span class="rk-name">'+esc(whoName(r.p))+'</span><span class="rk-bar"><i style="width:'+Math.max(0,Math.min(100,Math.round(r.pts/max*100)))+'%"></i></span>'+(r.jokers?'<span class="rk-jk">'+ic('cards')+r.jokers+' joker'+(r.jokers>1?'s':'')+'</span>':'')+'</div><span class="rk-pts">'+esc(String(r.pts))+'</span></div>';
+    const first=i===0&&r.pts>0;
+    return '<div class="rk-row'+(first?' first':'')+'" role="listitem"><span class="rk-pos">'+(i+1)+'</span><span class="rk-av">'+avatarHTML(personOf(r.p),'av40')+(first?'<svg class="ic rk-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="rk-mid"><span class="rk-name">'+esc(whoName(r.p))+'</span><span class="rk-bar"><i style="width:'+Math.max(0,Math.min(100,Math.round(r.pts/max*100)))+'%"></i></span>'+(r.jokers?'<span class="rk-jk">'+ic('cards')+r.jokers+' joker'+(r.jokers>1?'s':'')+'</span>':'')+'</div><span class="rk-pts">'+esc(String(r.pts))+'</span></div>';
   }).join('')+'</div>';
 }
 function renderSetSummary(){
@@ -3404,9 +3404,11 @@ function animatePodium(d,tracks,finish){
   }
   function present(col,delay,length){
     entrances.push({el:col.querySelector('.av'),delay,kind:'sing'});
-    const r=col.getBoundingClientRect(),portrait=d.clientWidth<d.clientHeight;
-    const scale=Math.min(d.clientWidth*.93/r.width,d.clientHeight*(portrait ? .395 : .59)/r.height);
-    const x=d.clientWidth/2-r.left-r.width/2,y=d.offsetTop+d.clientHeight*(portrait ? .437 : .54)-r.top-r.height/2;
+    // pixels de mise en page : getBoundingClientRect() est agrandi par le zoom télé (#111 lot 2)
+    const z=tvScale(),rb=col.getBoundingClientRect(),r={left:rb.left/z,top:rb.top/z,width:rb.width/z,height:rb.height/z};
+    const cw=d.clientWidth,ch=d.clientHeight,portrait=cw<ch;
+    const scale=Math.min(cw*.93/r.width,ch*(portrait ? .395 : .59)/r.height);
+    const x=cw/2-r.left-r.width/2,y=d.offsetTop+ch*(portrait ? .437 : .54)-r.top-r.height/2;
     const pos=s=>`translate(${x}px,${y}px) scale(${scale*s})`;
     animate(col,[{opacity:0,transform:pos(.52)},{opacity:1,transform:pos(1.05),offset:.19},
       {transform:pos(1),offset:.27},{transform:pos(1),offset:1-1450/length},{transform:'translate(0,0) scale(1)'}],length,delay);
@@ -3620,7 +3622,7 @@ function partyClick(t){
     askYesNo('',o).then(ok=>{if(!ok)return;if(!$('#sheet').hidden)closeSheet();finishSoiree()});
   }
 }
-﻿/* --- réglages du tirage sur la télé : une seule page (#111 lot 2) --- */
+/* --- réglages du tirage sur la télé : une seule page (#111 lot 2) --- */
 var tvSet={open:false,view:'main',peopleFrom:'',focusSel:''};
 function tvPeopleHTML(){
   const fr=fbUser?friendIds.filter(u=>!party.people.some(p=>p.uid===u)):[];
@@ -3653,8 +3655,9 @@ function tvSetMainHTML(logoSVG){
   const mood='<div class="tvset-sec"><h3 class="tvset-h3">Ambiance</h3><div class="tvset-row tvset-row-tiles">'
     +moods.map(([v,l])=>'<button class="tvset-tile'+(fT.mood===v?' on':'')+'" type="button" data-tvset-act="mood:'+v+'" aria-pressed="'+(fT.mood===v)+'">'+moodTvIco(v,'tvset-ico')+'<span>'+esc(l)+'</span></button>').join('')
     +'</div></div>';
+  const gm=party.game?(party.game.mode||'show'):'show';
   const mode=game?'<div class="tvset-sec"><h3 class="tvset-h3">Mode de soirée</h3><div class="tvset-row tvset-row-tiles">'
-    +['tranquille','show','delire'].map(m=>'<button class="tvset-tile'+(party.game.mode===m?' on':'')+'" type="button" data-tvset-act="mode:'+m+'" aria-pressed="'+(party.game.mode===m)+'"><svg class="tvset-ico tvset-mode-ico" aria-hidden="true" viewBox="0 0 64 64"><use href="#mode-'+m+'"></use></svg><span>'+esc(modeLabel(m))+'</span></button>').join('')
+    +['tranquille','show','delire'].map(m=>'<button class="tvset-tile'+(gm===m?' on':'')+'" type="button" data-tvset-act="mode:'+m+'" aria-pressed="'+(gm===m)+'"><svg class="tvset-ico tvset-mode-ico" aria-hidden="true" viewBox="0 0 64 64"><use href="#mode-'+m+'"></use></svg><span>'+esc(modeLabel(m))+'</span></button>').join('')
     +'</div></div>':'';
   const t=party.game&&party.game.tours===5?5:3;
   const durations=tours?'<div class="tvset-sec"><h3 class="tvset-h3">Durée de la soirée</h3><div class="tvset-row">'
@@ -3664,7 +3667,7 @@ function tvSetMainHTML(logoSVG){
   const left=who+songs+(game?filters:'');
   const right=mood+mode+durations+(game?'':filters);
   return '<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">Réglages du tirage</h2></header>'
-    +'<div class="tvset-body"><div class="tvset-col tvset-left">'+left+'</div><div class="tvset-col tvset-right">'+right+'</div></div>'
+    +'<div class="tvset-body'+(party.people.length>4?' tvset-many':'')+'"><div class="tvset-col tvset-left">'+left+'</div><div class="tvset-col tvset-right">'+right+'</div></div>'
     +'<div class="tvs-foot"><button class="btn main" type="button" data-tvclose>C\'est réglé</button>'+(party.people.length>1?'<button class="btn btn-quiet-danger" type="button" data-pend>Terminer la soirée</button>':'')+'</div>';
 }
 function renderTvSet(){
@@ -5001,7 +5004,7 @@ function plOnPlayStart(first){
   else if($('#player').classList.contains('menu'))plSchedule();
 }
 // met la disposition à jour (téléphone couché / vertical, ordinateur, télé) et met la vidéo en pause tant que le téléphone est vertical
-function pvNarrow(){document.querySelectorAll('#player .pvbar,#player .pcp-band').forEach(x=>{const w=x.getBoundingClientRect().width;if(w>0){x.classList.toggle('pv-narrow',w<700);x.classList.toggle('pv-tiny',w<520)}})}
+function pvNarrow(){const z=tvScale();document.querySelectorAll('#player .pvbar,#player .pcp-band').forEach(x=>{const w=x.getBoundingClientRect().width/z;if(w>0){x.classList.toggle('pv-narrow',w<700);x.classList.toggle('pv-tiny',w<520)}})}
 function syncLay(){
   const P=$('#player');if(P.hidden||!yt)return;
   fitPlayer();
@@ -5377,7 +5380,16 @@ $('#player').addEventListener('mousemove',e=>{
 $('#pl-bar').addEventListener('mouseenter',()=>{if(!pcFsOn())return;pcBarHover=true;clearTimeout(plMenuT)});
 $('#pl-bar').addEventListener('mouseleave',()=>{if(!pcFsOn())return;pcBarHover=false;if(yt&&yt.vid&&$('#player').classList.contains('menu'))plSchedule()});
 // barre de défilement du lecteur (#63) : glissement au doigt / à la souris, clavier (◀ ▶ = ±10 s, Début/Fin) ; la télécommande télé garde ◀ ▶ = ±10 s
-function pvFrac(trk,e){const r=trk.getBoundingClientRect();return Math.max(0,Math.min(1,(e.clientX-r.left)/Math.max(1,r.width)))}
+function pvFrac(trk,e){
+  const r=trk.getBoundingClientRect(),z=tvScale();
+  let left=r.left,width=r.width;
+  // anciens WebView (Chrome < 128) : le zoom CSS n'est pas standardisé, getBoundingClientRect() peut rester en pixels de mise en page
+  if(z>1&&trk.offsetWidth>0){
+    const vis=trk.offsetWidth*z;
+    if(Math.abs(r.width-vis)>2&&Math.abs(r.width-trk.offsetWidth)<Math.abs(r.width-vis)){left*=z;width*=z}
+  }
+  return Math.max(0,Math.min(1,(e.clientX-left)/Math.max(1,width)));
+}
 function pvStart(trk,e){
   if(!yt||!yt.vid||!(ytP.dur>0))return;
   if(e.pointerType==='mouse'&&e.button!==0)return;

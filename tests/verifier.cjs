@@ -3535,6 +3535,43 @@ test("Jeu : podium (#33) — 2 participants puis plus de 3 (4e et 5e en lignes d
     await until(async () => { const x = await partyOf(page); return x && !x.game && x.people.length === 1; }, 4000, "remise à zéro après le podium à 2");
     await ctx.close();
   }
+  // télé agrandie 1920×1080 : la 3e marche est présentée centrée et entière, puis les 3 marches restent centrées et entières
+  {
+    const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 1920, height: 1080 }, reducedMotion: "no-preference" });
+    const people = [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Tom", avatar: "lion", fond: "orange" }];
+    await page.evaluate((party) => localStorage.setItem("karaoke-party", JSON.stringify(party)), { people, round: [], done: [], cur: null, seen: [], source: "cats", pls: [], game: { mode: "show", scores: { me: 25, g1: 40, g2: 15 }, jokers: {}, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0, tours: 3, tour: 1, lastSaid: false } });
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#set-open");
+    await page.waitForSelector("#tvset:not([hidden])");
+    await page.click("#tvset [data-pend]");
+    await page.waitForSelector(".ask.gwin");
+    await page.click('.ask [data-ask="1"]');
+    await page.waitForSelector("#gpodium.pod-playing");
+    const getP3 = () => page.evaluate(() => {
+      const c = document.querySelector("#gpodium .p3"); if (!c) return null;
+      const r = c.getBoundingClientRect(), iw = innerWidth, ih = innerHeight;
+      return { op: +getComputedStyle(c).opacity, l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height, cx: r.left + r.width / 2, cy: r.top + r.height / 2, iw, ih };
+    });
+    let p3 = null;
+    await until(async () => {
+      p3 = await getP3();
+      return !!p3 && p3.op > 0.95 && p3.w > 200 && p3.h > 200 && Math.abs(p3.cx - p3.iw / 2) < 8 && Math.abs(p3.cy - p3.ih * 0.54) < 12 && p3.l >= 0 && p3.t >= 0 && p3.r <= p3.iw + 1 && p3.b <= p3.ih + 1;
+    }, 4000, "3e marche présentée centrée et entière à 1920×1080");
+    check(!!p3 && p3.op > 0.95 && p3.w > 200 && p3.h > 200 && Math.abs(p3.cx - p3.iw / 2) < 8 && Math.abs(p3.cy - p3.ih * 0.54) < 12 && p3.l >= 0 && p3.t >= 0 && p3.r <= p3.iw + 1 && p3.b <= p3.ih + 1, "3e marche présentée centrée et entière à 1920×1080 : " + JSON.stringify(p3));
+    await page.click("#gpodium .pod-title");
+    await until(() => page.evaluate(() => { const g = document.querySelector("#gpodium"); return !!g && !g.classList.contains("pod-playing"); }), 3000, "cérémonie terminée");
+    const fin = await page.evaluate(() => {
+      const cols = [...document.querySelectorAll("#gpodium .pod-col")].map((c) => { const r = c.getBoundingClientRect(); return { cls: c.className, l: r.left, t: r.top, r: r.right, b: r.bottom, cx: (r.left + r.right) / 2 }; });
+      return { cols, iw: innerWidth, ih: innerHeight };
+    });
+    const p1 = fin.cols.find((c) => / p1/.test(c.cls)), p2 = fin.cols.find((c) => / p2/.test(c.cls)), p3f = fin.cols.find((c) => / p3/.test(c.cls));
+    const minL = Math.min(...fin.cols.map((c) => c.l)), maxR = Math.max(...fin.cols.map((c) => c.r)), minT = Math.min(...fin.cols.map((c) => c.t)), maxB = Math.max(...fin.cols.map((c) => c.b));
+    check(fin.cols.length === 3 && !!p1 && !!p2 && !!p3f, "3 marches attendues sur le podium télé : " + JSON.stringify(fin.cols));
+    check(minL >= 0 && minT >= 0 && maxR <= fin.iw + 1 && maxB <= fin.ih + 1, "les 3 marches entières dans l'écran 1920×1080 : " + JSON.stringify([minL, minT, maxR, maxB, fin.iw, fin.ih]));
+    check(Math.abs(p1.cx - fin.iw / 2) < 2 && Math.abs((minL + maxR) / 2 - fin.iw / 2) < 2 && p2.cx < p1.cx && p3f.cx > p1.cx, "les 3 marches centrées à 1920×1080 : " + JSON.stringify([p2.cx, p1.cx, p3f.cx, minL, maxR]));
+    await ctx.close();
+  }
   // 5 participants : 3 marches + 4e et 5e en petites lignes
   {
     const { ctx, page } = await newPhone(base, SEED);
@@ -6890,9 +6927,10 @@ test("Télé : classement à 4 et 6 participants tient dans l'écran", async ({ 
     const r = await page.evaluate(() => {
       const wrap = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")], last = rows[rows.length - 1];
       const wr = wrap.getBoundingClientRect(), lr = last.getBoundingClientRect(), foot = document.querySelector("#set-open").getBoundingClientRect();
-      return { rows: rows.length, title: wrap.querySelector(".rank-title").innerText, wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, scrollH: wrap.scrollHeight, clientH: wrap.clientHeight, lastBottom: lr.bottom, ih: innerHeight, iw: innerWidth, setCx: (foot.left + foot.right) / 2, setBottom: foot.bottom };
+      return { rows: rows.length, title: wrap.querySelector(".rank-title").innerText, first: !!wrap.querySelector(".rk-row.first"), crown: !!wrap.querySelector(".rk-crown"), wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, scrollH: wrap.scrollHeight, clientH: wrap.clientHeight, lastBottom: lr.bottom, ih: innerHeight, iw: innerWidth, setCx: (foot.left + foot.right) / 2, setBottom: foot.bottom };
     });
     check(r.rows === n && /Classement/.test(r.title), "classement à " + n + " participants avec titre : " + JSON.stringify(r));
+    check(r.first && r.crown, "avec des points : 1re ligne .first et couronne (" + n + " participants) : " + JSON.stringify([r.first, r.crown]));
     check(r.wrapTop >= 0 && r.wrapBottom <= r.ih + 0.5 && r.wrapLeft >= 0 && r.wrapRight <= r.iw + 0.5, "le cadre du classement reste dans l'écran (" + n + ") : " + JSON.stringify([r.wrapTop, r.wrapBottom, r.ih]));
     if (n === 4) check(r.scrollH <= r.clientH + 1 && r.lastBottom <= r.wrapBottom + 1 && r.lastBottom <= r.ih - 28, "4 participants : les 4 lignes tiennent sans défiler ni sous le pied : " + JSON.stringify(r));
     else {
@@ -6918,11 +6956,39 @@ test("Télé : classement à 4 et 6 participants tient dans l'écran", async ({ 
       const wrap = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")];
       const pts = rows.map((r) => r.querySelector(".rk-pts").innerText);
       const wr = wrap.getBoundingClientRect(), foot = document.querySelector("#set-open").getBoundingClientRect(), spot = document.querySelector("#spot").getBoundingClientRect();
-      return { rows: rows.length, pts, wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, ih: innerHeight, iw: innerWidth, sh: document.documentElement.scrollHeight, setBottom: foot.bottom, setCx: (foot.left + foot.right) / 2, spotBottom: spot.bottom, spotTop: spot.top };
+      return { rows: rows.length, pts, first: !!wrap.querySelector(".rk-row.first"), crown: !!wrap.querySelector(".rk-crown"), wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, ih: innerHeight, iw: innerWidth, sh: document.documentElement.scrollHeight, setBottom: foot.bottom, setCx: (foot.left + foot.right) / 2, spotBottom: spot.bottom, spotTop: spot.top };
     });
     check(z.rows === n && z.pts.every((p) => p === "0"), "classement à 0 point affiché en télé pour " + n + " participants : " + JSON.stringify(z));
+    check(!z.first && !z.crown, "à 0 point : ni style .first ni couronne (" + n + " participants) : " + JSON.stringify([z.first, z.crown]));
     check(z.sh <= z.ih + 1 && z.wrapTop >= 0 && z.wrapBottom <= z.ih + 0.5 && z.wrapLeft >= 0 && z.wrapRight <= z.iw + 0.5 && z.setBottom <= 540 - 28 + 1 && z.spotBottom <= z.setBottom + 1, "accueil télé avec classement à 0 point tient à l'écran (" + n + " participants) : " + JSON.stringify(z));
     check(z.setCx < z.wrapLeft, "bouton « Réglages du tirage » centré à gauche du classement (0 point, " + n + ") : " + JSON.stringify([z.setCx, z.wrapLeft]));
+    await ctx.close();
+  }
+});
+
+test("Télé : Réglages du tirage avec 6 et 8 participants tiennent sans défiler", async ({ base }) => {
+  for (const n of [6, 8]) {
+    const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+    const people = [{ id: "me", kind: "me", name: "Toi" }];
+    for (let k = 1; k < n; k++) people.push({ id: "g" + k, kind: "guest", name: "Invité " + k, avatar: "chat", fond: "turquoise" });
+    const scores = {}, jokers = {};
+    people.forEach((p) => { scores[p.id] = 0; jokers[p.id] = ["autre"]; });
+    await page.evaluate(([people, scores, jokers]) => localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], cur: null, seen: [], source: "cats", pls: [], game: { mode: "show", scores, jokers, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0, tours: 3, tour: 1, lastSaid: false } })), [people, scores, jokers]);
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await page.click("#set-open");
+    await page.waitForSelector("#tvset:not([hidden])");
+    await page.waitForTimeout(150);
+    const m = await page.evaluate(() => {
+      const body = document.querySelector("#tvset .tvset-body"), foot = document.querySelector("#tvset .tvs-foot").getBoundingClientRect();
+      const who = [...document.querySelectorAll("#tvset .tvset-who")], face = who[0].querySelector(".tvset-who-face").getBoundingClientRect(), whoRow = document.querySelector("#tvset .tvset-who-row");
+      const secs = [...document.querySelectorAll("#tvset .tvset-col > .tvset-sec")].map((e) => e.getBoundingClientRect());
+      return { many: body.classList.contains("tvset-many"), sh: body.scrollHeight, ch: body.clientHeight, docSh: document.documentElement.scrollHeight, ih: innerHeight, whoN: who.length, whoW: who[0].getBoundingClientRect().width, faceW: face.width, faceH: face.height, gap: getComputedStyle(whoRow).columnGap, rowGap: getComputedStyle(whoRow).rowGap, maxBottom: Math.max(...secs.map((r) => r.bottom)), footTop: foot.top };
+    });
+    check(m.many, "réglages compacts attendus avec " + n + " participants");
+    check(m.sh <= m.ch + 1 && m.docSh <= m.ih + 1, "réglages avec " + n + " participants sans défilement à 960×540 : " + JSON.stringify(m));
+    check(m.whoN === n + 1 && Math.abs(m.faceW - 48) <= 0.5 && Math.abs(m.faceH - 48) <= 0.5 && m.whoW <= 56.5, "avatars 48 px et écart réduit avec " + n + " participants : " + JSON.stringify([m.whoN, m.whoW, m.faceW, m.faceH, m.gap, m.rowGap]));
+    check(m.gap === "8px" && m.rowGap === "8px" && m.maxBottom <= m.footTop + 1, "contenu des réglages au-dessus du pied (" + n + " participants) : " + JSON.stringify([m.maxBottom, m.footTop]));
     await ctx.close();
   }
 });
