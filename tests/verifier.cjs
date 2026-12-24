@@ -7175,28 +7175,50 @@ test("Son : musique du podium", async ({ base }) => {
     await page.click('.ask [data-ask="1"]');
     await page.waitForSelector("#gpodium");
   };
-  // 1) Cérémonie animée : groove au départ, feutre au tambour, fête à la fin, puis off et retour de la musique de menu
+  const sonLog = (page) => page.evaluate(() => window.KARA_SON_LOG || []);
+  // 1) Cérémonie animée (3 participants) : groove étouffé au départ, applaudissements aux arrivées,
+  //    feutre au tambour, ovation puis fête à reveal + 2,8 s (avant la fin de l'animation), puis off et retour de la musique de menu
   {
     const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
-    await addGuests(page, ["Léa"]);
+    await addGuests(page, ["Léa", "Tom"]);
     await page.clock.install();
     await openPodium(page, true);
     await page.waitForSelector("#gpodium.pod-playing");
     check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove attendu au départ de la cérémonie : " + JSON.stringify(await podiumLog(page)));
-    await page.clock.fastForward(7000);
+    await page.clock.fastForward(400);
+    let full = await sonLog(page);
+    check(full.includes("podium-3e") && full.includes("applaudissements-1") && !full.includes("applaudissements-2") && !full.includes("ovation"),
+      "podium à 3 : podium-3e puis applaudissements-1 attendus au départ, rien de plus : " + JSON.stringify(full));
+    await page.clock.fastForward(5600);
+    await page.clock.fastForward(100);
+    full = await sonLog(page);
+    check(full.includes("podium-2e") && full.includes("applaudissements-2") && full.indexOf("applaudissements-1") < full.indexOf("applaudissements-2") && !full.includes("ovation"),
+      "podium à 3 : podium-2e puis applaudissements-2 attendus vers 5,8 s : " + JSON.stringify(full));
+    check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : pas encore de feutre à 6 s : " + JSON.stringify(await podiumLog(page)));
+    await page.clock.fastForward(6500);
     let lg = await podiumLog(page);
     check(lg.includes("podium:feutre") && !lg.includes("podium:fete"), "musique du podium : feutre attendu au tambour : " + JSON.stringify(lg));
-    await page.clock.fastForward(5000);
-    await page.clock.fastForward(5000);
-    await until(async () => (await podiumLog(page)).includes("podium:fete"), 3000, "musique du podium : fête attendue à la fin de la cérémonie");
+    check(!(await sonLog(page)).includes("ovation"), "ovation pas encore jouée avant la fanfare : " + JSON.stringify(await sonLog(page)));
+    await page.clock.fastForward(4600);
+    full = await sonLog(page);
+    check(full.filter((x) => x === "ovation").length === 1, "ovation attendue une fois à la fanfare : " + JSON.stringify(full));
+    check((await podiumLog(page)).join(",") === "podium:groove,podium:feutre", "musique du podium : fête pas encore à reveal + 0,1 s : " + JSON.stringify(await podiumLog(page)));
+    await page.clock.fastForward(2800);
     lg = await podiumLog(page);
-    check(lg.join(",") === "podium:groove,podium:feutre,podium:fete", "musique du podium : ordre groove, feutre, fête attendu : " + JSON.stringify(lg));
+    check(lg.join(",") === "podium:groove,podium:feutre,podium:fete", "musique du podium : fête attendue à reveal + 2,8 s : " + JSON.stringify(lg));
+    check(await page.locator("#gpodium.pod-playing").count() === 1, "fête doit arriver avant la fin de l'animation (encore en cours à reveal + 2,9 s)");
+    await page.evaluate(() => {
+      window.__stopFoule = 0;
+      const o = KARA_SON.stopFoule;
+      KARA_SON.stopFoule = function () { window.__stopFoule++; return o && o.apply(this, arguments); };
+    });
     await page.click("#gpodium [data-gpnew]");
     await page.waitForSelector("#spot");
     await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu à la fermeture");
     lg = await podiumLog(page);
     check(lg.join(",") === "podium:groove,podium:feutre,podium:fete,podium:off", "musique du podium : off attendu après fête : " + JSON.stringify(lg));
-    const full = await page.evaluate(() => window.KARA_SON_LOG || []);
+    check(await page.evaluate(() => window.__stopFoule) === 1, "Nouvelle soirée doit appeler stopFoule une fois");
+    full = await sonLog(page);
     const iOff = full.lastIndexOf("podium:off");
     check(iOff >= 0 && full.slice(iOff + 1).includes("musique:on"), "la musique de menu doit revenir après la fermeture du podium : " + JSON.stringify(full));
     await ctx.close();
@@ -7204,7 +7226,8 @@ test("Son : musique du podium", async ({ base }) => {
   // 2) Appui pour sauter la cérémonie : fête immédiate (pas de feutre)
   {
     const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
-    await addGuests(page, ["Léa"]);
+    await addGuests(page, ["Léa", "Tom"]);
+    await page.clock.install();
     await openPodium(page, false);
     await page.waitForSelector("#gpodium.pod-playing");
     check((await podiumLog(page)).join(",") === "podium:groove", "musique du podium : groove avant saut attendu");
@@ -7212,19 +7235,40 @@ test("Son : musique du podium", async ({ base }) => {
     await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête immédiate quand on saute la cérémonie");
     const lg = await podiumLog(page);
     check(lg.join(",") === "podium:groove,podium:fete", "musique du podium : saut → groove puis fête directement : " + JSON.stringify(lg));
+    const full = await sonLog(page);
+    check(full.filter((x) => x === "ovation").length === 1 && !full.includes("applaudissements-2"),
+      "saut avant la fanfare : ovation jouée une fois, pas d'applaudissements-2 : " + JSON.stringify(full));
     await page.click("#gpodium [data-gpnew]");
     await page.waitForSelector("#spot");
     await until(async () => (await podiumLog(page)).includes("podium:off"), 2000, "musique du podium : off attendu après le saut");
     await ctx.close();
   }
-  // 3) Mouvement réduit : directement fête à l'affichage final
+  // 3) Mouvement réduit : directement fête à l'affichage final, ni applaudissements ni ovation
   {
     const { ctx, page } = await newPhone(base, SEED);
-    await addGuests(page, ["Léa"]);
+    await addGuests(page, ["Léa", "Tom"]);
     await openPodium(page, false);
     await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête directe en mouvement réduit");
     const lg = await podiumLog(page);
     check(lg.join(",") === "podium:fete", "musique du podium : mouvement réduit → directement fête : " + JSON.stringify(lg));
+    const full = await sonLog(page);
+    check(!["applaudissements-1", "applaudissements-2", "ovation", "podium-3e", "podium-2e"].some((x) => full.includes(x)),
+      "mouvement réduit : ni applaudissements ni ovation : " + JSON.stringify(full));
+    await ctx.close();
+  }
+  // 3b) Rechargement avec le podium déjà montré (instant) : fête seulement, ni applaudissements ni ovation
+  {
+    const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
+    await addGuests(page, ["Léa", "Tom"]);
+    await openPodium(page, true);
+    await page.waitForSelector("#gpodium.pod-playing");
+    await page.reload();
+    await page.waitForSelector("#gpodium .podium .pod-row");
+    await until(async () => (await podiumLog(page)).includes("podium:fete"), 2000, "musique du podium : fête au rechargement");
+    const full = await sonLog(page);
+    check((await podiumLog(page)).join(",") === "podium:fete", "rechargement : fête seulement : " + JSON.stringify(await podiumLog(page)));
+    check(!["applaudissements-1", "applaudissements-2", "ovation", "podium-3e", "podium-2e"].some((x) => full.includes(x)),
+      "rechargement : ni applaudissements ni ovation : " + JSON.stringify(full));
     await ctx.close();
   }
   // 4) Musique coupée (karaoke-musique = 0) : aucune musique du podium, aucune entrée podium:*
@@ -7337,7 +7381,8 @@ test("Son : bruitages des annonces et du podium", async ({ base }) => {
     check(!(await lireLog(page)).slice(avant).includes("choix"), "pas de son choix pour la validation du mystère : " + JSON.stringify((await lireLog(page)).slice(avant)));
     await ctx.close();
   }
-  // 4) Podium animé : à 3 → podium-3e puis podium-2e ; à 2 → seulement podium-2e ; cérémonie sautée → aucun
+  // 4) Podium animé : à 3 → podium-3e, applaudissements-1 puis podium-2e, applaudissements-2 ;
+  //    à 2 → podium-2e, applaudissements-2 ; cérémonie sautée → ovation une fois, pas de podium-2e
   {
     const { ctx, page } = await newPhone(base, SEED, null, { reducedMotion: "no-preference" });
     await addGuests(page, ["Léa", "Tom"]);
@@ -7346,10 +7391,13 @@ test("Son : bruitages des annonces et du podium", async ({ base }) => {
     await page.waitForSelector("#gpodium.pod-playing");
     await page.clock.fastForward(600);
     let log = await lireLog(page);
-    check(log.includes("podium-3e") && !log.includes("podium-2e"), "podium à 3 : podium-3e attendu au départ, pas encore podium-2e : " + JSON.stringify(log));
+    check(log.includes("podium-3e") && log.includes("applaudissements-1") && !log.includes("podium-2e") && !log.includes("applaudissements-2") && !log.includes("ovation"),
+      "podium à 3 : podium-3e et applaudissements-1 attendus au départ, pas encore podium-2e : " + JSON.stringify(log));
     await page.clock.fastForward(5600);
+    await page.clock.fastForward(100);
     log = await lireLog(page);
-    check(log.includes("podium-2e") && log.indexOf("podium-3e") < log.indexOf("podium-2e"), "podium à 3 : podium-2e attendu après podium-3e : " + JSON.stringify(log));
+    check(log.includes("podium-2e") && log.includes("applaudissements-2") && log.indexOf("podium-3e") < log.indexOf("podium-2e") && log.indexOf("applaudissements-1") < log.indexOf("applaudissements-2"),
+      "podium à 3 : podium-2e puis applaudissements-2 attendus après podium-3e : " + JSON.stringify(log));
     await ctx.close();
   }
   {
@@ -7360,7 +7408,8 @@ test("Son : bruitages des annonces et du podium", async ({ base }) => {
     await page.waitForSelector("#gpodium.pod-playing");
     await page.clock.fastForward(600);
     const log = await lireLog(page);
-    check(log.includes("podium-2e") && !log.includes("podium-3e"), "podium à 2 : seulement podium-2e attendu : " + JSON.stringify(log));
+    check(log.includes("podium-2e") && log.includes("applaudissements-2") && !log.includes("podium-3e") && !log.includes("applaudissements-1") && !log.includes("ovation"),
+      "podium à 2 : seulement podium-2e et applaudissements-2 attendus : " + JSON.stringify(log));
     await ctx.close();
   }
   {
@@ -7372,7 +7421,9 @@ test("Son : bruitages des annonces et du podium", async ({ base }) => {
     await page.click("#gpodium .pod-title");
     await page.clock.fastForward(6000);
     const log = await lireLog(page);
-    check(!log.includes("podium-2e") && log.filter((x) => x === "podium-3e").length <= 1, "cérémonie sautée : pas de podium-2e ni de son rejoué : " + JSON.stringify(log));
+    check(!log.includes("podium-2e") && !log.includes("applaudissements-2") && log.filter((x) => x === "podium-3e").length <= 1,
+      "cérémonie sautée : pas de podium-2e ni de son rejoué : " + JSON.stringify(log));
+    check(log.filter((x) => x === "ovation").length === 1, "cérémonie sautée : ovation jouée une fois : " + JSON.stringify(log));
     await ctx.close();
   }
   // 5) Sons coupés : aucun des nouveaux bruitages
@@ -7410,7 +7461,7 @@ test("Son : bruitages des annonces et du podium", async ({ base }) => {
     await page.reload();
     await page.waitForSelector(".ask.last-tour", { timeout: 3000 });
     const log = await lireLog(page);
-    check(!["defi-carte", "dernier-tour", "choix", "podium-3e", "podium-2e"].some((x) => log.includes(x)), "Sons coupés : dernier-tour absent : " + JSON.stringify(log));
+    check(!["defi-carte", "dernier-tour", "choix", "podium-3e", "podium-2e", "applaudissements-1", "applaudissements-2", "ovation"].some((x) => log.includes(x)), "Sons coupés : dernier-tour absent : " + JSON.stringify(log));
     await ctx.close();
   }
   {
@@ -7420,9 +7471,10 @@ test("Son : bruitages des annonces et du podium", async ({ base }) => {
     await page.clock.install();
     await openPodium(page, true);
     await page.waitForSelector("#gpodium.pod-playing");
-    await page.clock.fastForward(6000);
+    await page.clock.fastForward(18000);
     const log = await lireLog(page);
-    check(!log.includes("podium-3e") && !log.includes("podium-2e"), "Sons coupés : aucun son d'entrée du podium : " + JSON.stringify(log));
+    check(!["podium-3e", "podium-2e", "applaudissements-1", "applaudissements-2", "ovation"].some((x) => log.includes(x)),
+      "Sons coupés : aucun son d'entrée, applaudissement ni ovation du podium : " + JSON.stringify(log));
     await ctx.close();
   }
 });

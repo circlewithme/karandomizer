@@ -6,12 +6,14 @@
    - Bruitages : Web Audio (tampons décodés dès le chargement de la page, joués après le premier geste) ou repli Audio
      prédécoupé (cloneNode pour les lectures simultanées). Toute erreur est avalée : aucun bruit ne doit jamais gêner
      l'appli.
-   - Musique du podium : groove, feutre (50 %, filtre passe-bas) puis fête ; contrôlée par karaoke-musique seulement,
-     jamais par le bouton Sons.
+   - Musique du podium : groove (étouffé d'emblée par le filtre passe-bas 450 Hz), feutre (50 %, 450 Hz) puis fête ;
+     contrôlée par karaoke-musique seulement, jamais par le bouton Sons. Les applaudissements et l'ovation sont des
+     bruitages (bouton Sons) que stopFoule() coupe en fondu de 0,3 s.
    - Journal de test (localhost seulement avec KARA_TEST) : window.KARA_SON_LOG. */
 (function(){
   'use strict';
-  const EFFETS=['clac','tic-1','tic-2','ding','bip-1','bip-2','bip-3','bip-4','tada','points','joker','rebond','defi-reussi','defi-rate','defi-carte','dernier-tour','choix','podium-3e','podium-2e'];
+  const EFFETS=['clac','tic-1','tic-2','ding','bip-1','bip-2','bip-3','bip-4','tada','points','joker','rebond','defi-reussi','defi-rate','defi-carte','dernier-tour','choix','podium-3e','podium-2e','applaudissements-1','applaudissements-2','ovation'];
+  const FOULE=['applaudissements-1','applaudissements-2','ovation'];
   const KEY_MUSIQUE='karaoke-musique',KEY_SONS='karaoke-son';
   const VOL_MUSIQUE=0.75,VOL_EFFET=0.8,FONDU_ENTREE=1.2,FONDU_SORTIE=0.5,ATTENTE_TAMPON=150;
   const PODIUM_VOL=0.8,PODIUM_G='podium-groove',PODIUM_F='podium-fete',PODIUM_NOMS=[PODIUM_G,PODIUM_F];
@@ -32,6 +34,9 @@
   let actx=null,webAudio=false,webMusique=false,gainMusique=null,audioInit=false;
   const tampons={},chargement={},echecWeb={},repli={},decalages={};
   let debloque=false,joue=false,niveau=0,rampT=null;
+  /* applaudissements et ovation en cours (#91) */
+  let fouleGen=0;
+  const fouleNoeuds=new Set(),fouleAudio=new Set();
   /* musiques du podium (#91) */
   let podiumEtat=null,podiumVu=null;
   const podiumTampons={},podiumChargement={},podiumEchec={},podiumAudio={};
@@ -122,6 +127,10 @@
       const a=modele.cloneNode(false);
       a.volume=Math.max(0,Math.min(1,vol));
       a.addEventListener('error',()=>{});
+      if(FOULE.includes(nom)){
+        fouleAudio.add(a);
+        a.addEventListener('ended',()=>{fouleAudio.delete(a)});
+      }
       const p=a.play();
       if(p&&p.catch)p.catch(()=>{});
     }catch(e){return 0.3}
@@ -136,6 +145,11 @@
       const g=actx.createGain();
       g.gain.value=vol;
       src.connect(g);g.connect(actx.destination);
+      if(FOULE.includes(nom)){
+        const noeud={src,gain:g};
+        fouleNoeuds.add(noeud);
+        src.onended=()=>{fouleNoeuds.delete(noeud)};
+      }
       if(document.visibilityState==='visible')reprendreContexte();
       const decalage=decalages[nom]||0;
       src.start(0,decalage);
@@ -151,11 +165,13 @@
         if(tampons[nom]&&!echecWeb[nom]){jouerTampon(nom,vol);return}
         if(!echecWeb[nom]){
           const p=chargement[nom]||chargerTampon(nom);
+          const gen=fouleGen;
           let abandonne=false;
           const minuteur=setTimeout(()=>{abandonne=true},ATTENTE_TAMPON);
           Promise.resolve(p).then(buf=>{
             clearTimeout(minuteur);
             if(abandonne||!buf||!tampons[nom])return;
+            if(FOULE.includes(nom)&&gen!==fouleGen)return;
             jouerTampon(nom,vol);
           }).catch(()=>{});
           return;
@@ -310,7 +326,7 @@
       let filter=null;
       if(nom===PODIUM_G){
         filter=actx.createBiquadFilter();
-        filter.type='lowpass';filter.frequency.value=20000;filter.Q.value=0.7;
+        filter.type='lowpass';filter.frequency.value=450;filter.Q.value=0.7;
         src.connect(filter);filter.connect(gain);
       }else src.connect(gain);
       gain.connect(actx.destination);
@@ -348,7 +364,7 @@
         arreterNoeudPodium(PODIUM_F,0.3);
       }
       if(etat==='groove'){
-        if(g.filter)rampePodiumConstante(g.filter.frequency,20000,0.05);
+        if(g.filter)rampePodiumConstante(g.filter.frequency,450,0.05);
         if(existe)rampePodiumConstante(g.gain.gain,PODIUM_VOL,0.15);
         else rampePodiumLineaire(g.gain.gain,PODIUM_VOL,0.3);
       }else{
@@ -469,6 +485,28 @@
     log(etat===null?'podium:off':'podium:'+etat);
     appliquerPodium();
   }
+  /* coupe les applaudissements et l'ovation en cours avec un fondu de 0,3 s */
+  function stopFoule(){
+    fouleGen++;
+    for(const {src,gain} of fouleNoeuds){
+      try{
+        rampePodiumLineaire(gain.gain,0,0.3);
+        setTimeout(()=>{try{src.stop()}catch(e){};try{src.disconnect();gain.disconnect()}catch(e){}},350);
+      }catch(e){try{src.stop()}catch(err){}}
+    }
+    fouleNoeuds.clear();
+    for(const a of fouleAudio){
+      try{
+        const v0=a.volume,t0=performance.now();
+        const min=setInterval(()=>{
+          const k=Math.min(1,(performance.now()-t0)/300);
+          try{a.volume=Math.max(0,v0*(1-k))}catch(e){}
+          if(k>=1){clearInterval(min);try{a.pause()}catch(e){}}
+        },30);
+      }catch(e){}
+    }
+    fouleAudio.clear();
+  }
 
   window.KARA_SON={
     musiqueOn:musiqueOn,
@@ -477,6 +515,7 @@
     setSons:setSons,
     play:play,
     podium:podium,
+    stopFoule:stopFoule,
     update:update,
     setContexte:function(fn){contexte=fn},
     setBloque:function(fn){bloque=fn}

@@ -3524,7 +3524,7 @@ function podiumHTML(rows){
   </div>`;
 }
 // Les cadres de départ sont calculés depuis les places finales, sans déplacer la grille.
-function animatePodium(d,tracks,finish){
+function animatePodium(d,tracks,finish,etatPodium){
   const find=s=>d.querySelector(s),third=find('.p3'),drum=third?12000:6500,reveal=drum+5000;
   const animations=[],scores=[],entrances=[],start=performance.now();
   function animate(el,frames,duration,delay,fill='backwards',easing='ease-in-out'){
@@ -3573,8 +3573,9 @@ function animatePodium(d,tracks,finish){
       {opacity:1,transform:`translate(${x*.92}vw,5vh) rotateX(370deg) rotate(405deg)`,offset:.66},
       {opacity:0,transform:`translate(${x}vw,63vh) rotateX(720deg) rotate(665deg)`}],3300+i*19%980,reveal+360+i%9*32,'none','linear');
   });
-  const arrivees=third?[{t:0,nom:'podium-3e'},{t:drum-6500,nom:'podium-2e'}]:[{t:drum-6500,nom:'podium-2e'}];
-  let frame,next=0,idxArrivee=0;
+  const arrivees=third?[{t:0,nom:'podium-3e'},{t:300,nom:'applaudissements-1'},{t:drum-6500,nom:'podium-2e'},{t:drum-6500+300,nom:'applaudissements-2'}]
+    :[{t:drum-6500,nom:'podium-2e'},{t:drum-6500+300,nom:'applaudissements-2'}];
+  let frame,next=0,idxArrivee=0,feteFaite=false;
   function tick(now){
     const t=now-start;
     if(t>=reveal+5000){finish();return}
@@ -3587,12 +3588,21 @@ function animatePodium(d,tracks,finish){
     if(next===0&&t>=reveal){if(window.KARA_SON)KARA_SON.podium('feutre');next=1}
     if(next<2&&t>=(next?reveal:drum)){
       if(next===0&&window.KARA_SON)KARA_SON.podium('feutre');
+      if(next===1&&window.KARA_SON){
+        if(!etatPodium.ovation){etatPodium.ovation=true;KARA_SON.play('ovation')}
+      }
       tracks[next++].play().catch(()=>{});
+    }
+    if(!feteFaite&&t>=reveal+2800){
+      feteFaite=true;
+      if(window.KARA_SON)KARA_SON.podium('fete');
     }
     if(idxArrivee<arrivees.length){
       while(idxArrivee<arrivees.length){
         const entree=arrivees[idxArrivee];
-        const limite=idxArrivee<arrivees.length-1?arrivees[idxArrivee+1].t:reveal;
+        // les applaudissements font partie de l'étape d'arrivée : ils ne la dépassent pas
+        let limite=reveal;
+        for(let j=idxArrivee+1;j<arrivees.length;j++){if(!/^applaudissements-/.test(arrivees[j].nom)){limite=arrivees[j].t;break}}
         if(t>=limite){idxArrivee++;continue}
         if(t>=entree.t){if(window.KARA_SON)KARA_SON.play(entree.nom);idxArrivee++}
         break;
@@ -3616,6 +3626,7 @@ function closePodium(){
   if(disposePodium){disposePodium();disposePodium=null}
   if(askNo===podiumAsk)askNo=null;
   podiumAsk=null;
+  if(window.KARA_SON)KARA_SON.stopFoule();
   if(window.KARA_SON)KARA_SON.podium(null);
   if(window.KARA_SON)KARA_SON.update();
 }
@@ -3631,6 +3642,7 @@ function showPodium(rows,{instant=false}={}){
   const playing=!instant&&!prefersReduced()&&rows.length>=2;
   const tracks=playing?['tambour','victoire'].map(name=>new Audio('sons/'+name+'.mp3')):[];
   let muted=false,stop=null;
+  const etatPodium={ovation:false};
   try{muted=window.KARA_SON?!KARA_SON.sonsOn():localStorage.getItem('karaoke-son')==='0'}catch(e){}
   function volume(){
     sound.setAttribute('aria-label',muted?'Remettre le son':'Couper le son');
@@ -3642,8 +3654,11 @@ function showPodium(rows,{instant=false}={}){
     d.querySelectorAll('.pod-av .av').forEach(avStop);
     tracks.forEach(a=>a.pause());
   }
-  function finish(){
-    if(window.KARA_SON)KARA_SON.podium('fete');
+  function finish(saute){
+    if(window.KARA_SON){
+      KARA_SON.podium('fete');
+      if(saute&&!etatPodium.ovation){etatPodium.ovation=true;KARA_SON.play('ovation')}
+    }
     halt();d.classList.remove('pod-playing');
     avAnimate(d.querySelector('.p1 .av'),'party',true);
     button.focus({preventScroll:true});
@@ -3653,7 +3668,7 @@ function showPodium(rows,{instant=false}={}){
       muted=!muted;volume();
       if(window.KARA_SON)KARA_SON.setSons(!muted);else try{localStorage.setItem('karaoke-son',muted?'0':'1')}catch(err){}
       if(stop)d.focus({preventScroll:true});
-    }else if(stop)finish();
+    }else if(stop)finish(true);
     else if(e.target.closest('[data-gpnew]'))partyReset();
   });
   // Le focus passe au bouton dès l'appui : son relâchement ne doit pas l'activer.
@@ -3672,7 +3687,7 @@ function showPodium(rows,{instant=false}={}){
       e.preventDefault();e.stopPropagation();
       if(!e.repeat&&stop){
         if(e.target===sound)sound.click();
-        else{skipKey=remote?'Enter':e.key;finish()}
+        else{skipKey=remote?'Enter':e.key;finish(true)}
       }
     }else if(remote){
       e.preventDefault();e.stopPropagation();
@@ -3691,7 +3706,7 @@ function showPodium(rows,{instant=false}={}){
   if(!playing){finish();return}
   if(window.KARA_SON)KARA_SON.podium('groove');
   d.classList.add('pod-playing');d.focus({preventScroll:true});
-  stop=animatePodium(d,tracks,finish);
+  stop=animatePodium(d,tracks,finish,etatPodium);
 }
 function endSoiree(){
   clearTimeout(gBtTimer);gBtTimer=null;
@@ -3896,7 +3911,7 @@ function tvProfChoices(k){
     return {head:canSync?'':'',items:[],note:canSync?'':'Pas de comptes sur cet appareil.'};
   }
   if(k==='importer'||k==='sauvegarde')return {head:TVP_LAB[k],items:[],note:'À faire depuis ton téléphone ou ton ordinateur.'};
-  return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes fournies par Deezer. Infos et aperçus : Apple (iTunes). Ambiances : ReccoBeats et Wikipédia. Vidéos : YouTube.'};
+  return {head:'Version',items:[],note:APP_VERSION+'\nPlaylists et pochettes fournies par Deezer. Infos et aperçus : Apple (iTunes). Ambiances : ReccoBeats et Wikipédia. Vidéos : YouTube. Musique du podium : Who Likes to Party, Kevin MacLeod (incompetech.com), CC BY 4.0.'};
 }
 function tvProfFocus(force){
   const el=$('#tvprof');if(!el||!tvProf.open)return;
