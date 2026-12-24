@@ -2460,3 +2460,27 @@ html.tv #tvset .tvset-people-wrap .tvp-people{max-height:none;overflow:visible;p
 
 /* --- #111 lot 2 D : accueil vide, écart de 24 px entre les deux boutons --- */
 html.tv .screen .actions{gap:var(--space-5)}
+
+/* ======================================================================
+   #113 : télé - Profil dans la page, bandeau et onglets visibles
+   ====================================================================== */
+html.tv #tvprof.tvprof-page{inset:calc(var(--space-2) * 2 + var(--control-height)) 0 0 0;z-index:12;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
+html.tv body:has(#preview-bar:not([hidden])) #tvprof.tvprof-page{inset:calc(var(--layout-tv-safe-y) + var(--space-2) * 2 + var(--control-height)) 0 0 0}
+html.tv #tvprof.tvprof-page .tvp-pagehead{flex:none;padding:var(--space-3) var(--layout-tv-safe) 0}
+html.tv #tvprof.tvprof-page .tvprof-title{margin:0}
+html.tv #tvprof.tvprof-page .tvs-body{flex:1;min-height:0;padding:var(--space-3) var(--layout-tv-safe) 0;gap:var(--space-6);overflow:hidden;align-items:flex-start}
+html.tv #tvprof.tvprof-page .tvs-left{max-height:100%;overflow-y:auto;scrollbar-width:thin}
+html.tv #tvprof.tvprof-page .tvs-right{max-height:100%;overflow-y:auto;scrollbar-width:thin}
+html.tv #tvprof.tvprof-page .tvs-foot{flex:none;padding:var(--space-2) var(--layout-tv-safe) var(--layout-tv-safe-y)}
+html.tv #tvprof.tvprof-page.tvprof-edit .tvs-body,html.tv #tvprof.tvprof-page.tvyt .tvs-body{gap:var(--space-6);padding-top:var(--space-2)}
+html.tv #v-reglages{display:none!important}
+/* #113 : Profil télé compact dans la page pour tenir à 960×540 avec titre et « Se déconnecter » */
+html.tv #tvprof.tvprof-page .tvp-pagehead{padding-top:var(--space-2)}
+html.tv #tvprof.tvprof-page .tvs-body{padding-top:var(--space-2)}
+html.tv #tvprof.tvprof-page .tvp-card{padding:16px;gap:var(--space-2)}
+html.tv #tvprof.tvprof-page .tvp-profil .tvp-av .av{width:80px;height:80px}
+html.tv #tvprof.tvprof-page .tvp-head{gap:var(--space-4)}
+html.tv #tvprof.tvprof-page .tvp-name{font-size:28px}
+html.tv #tvprof.tvprof-page .tvp-stat b{font-size:26px;line-height:1}
+html.tv #tvprof.tvprof-page .tvp-stat span,html.tv #tvprof.tvprof-page .tvp-sub{font-size:14px;line-height:1.2}
+html.tv #tvprof.tvprof-page .tvp-song{font-size:16px;line-height:1.15}

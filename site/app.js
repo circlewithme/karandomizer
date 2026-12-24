@@ -783,6 +783,14 @@ function matchStyle(v){v=String(v||'').trim();if(!v)return'';const x=STYLES.find
 
 /* events */
 document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(!b)return;if(b.dataset.v==='tirage'&&!$('#v-tirage').hidden&&party&&party.cur&&!partyBusy){stopAudio();party.cur=null;partySave();showScreen();renderParty();return}setView(b.dataset.v)});
+/* télé (#113) : dans les onglets du haut, ▼ descend dans la page Profil quand elle est ouverte sous le bandeau */
+document.querySelector('nav.tabs').addEventListener('keydown',e=>{
+  if(e.key!=='ArrowDown')return;
+  if(typeof tvProf==='undefined'||!tvProf.open)return;
+  const tp=$('#tvprof');if(!tp||!tp.classList.contains('tvprof-page'))return;
+  e.preventDefault();e.stopPropagation();
+  if(typeof tvProfFocus==='function')tvProfFocus(true);
+});
 $('#c-toggle').addEventListener('click',()=>openFilters('C'));
 $('#app-version').textContent=APP_VERSION;
 $('#c-sort').addEventListener('change',e=>{fC.sort=['artist','sung','recent'].includes(e.target.value)?e.target.value:'title';try{localStorage.setItem('karaoke-sort',fC.sort)}catch(x){}render()});
@@ -4803,7 +4811,12 @@ function tvProfFocus(force){
   else b=el.querySelector('[data-tvprofrow="'+tvProf.row+'"]')||el.querySelector('[data-tvprofrow]')||el.querySelector('.tvs-foot button');
   if(b)try{b.focus({preventScroll:true})}catch(e){}
 }
-function tvProfInert(on){['header.top','nav.tabs','#v-reglages','#screen'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on})}
+function tvProfFull(){return !!(tvProf.open&&tvProf.kind==='main'&&tvProf.choices&&tvProf.row==='jeu')}
+function tvProfInert(on){
+  const full=!!(on&&$('#tvprof')&&$('#tvprof').classList.contains('tvprof-full'));
+  ['header.top','nav.tabs'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=full});
+  ['#v-reglages','#screen'].forEach(q=>{const e=document.querySelector(q);if(e)e.inert=!!on});
+}
 function tvAmName(u){const p=people[u]||{};return p.pseudo||'Profil sans pseudo'}
 function tvAmRowIndex(who){const rows=[...document.querySelectorAll('#tvprof [data-tvamwho]')];return rows.findIndex(x=>x.dataset.tvamwho===who)}
 function tvAmFocusAfter(idx){
@@ -4834,7 +4847,7 @@ function renderTvProf(force){
   if(tvProf.kind==='yt'&&activeInside){const k=tvYtKeyOf(activeBefore);if(k)tvProf.ytFocus=k}
   const externalFocus=!!(tvProf.kind==='yt'&&activeBefore&&activeBefore!==document.body&&activeBefore!==document.documentElement&&!activeInside);
   const logo=$('header.top .brand h1 svg.logo'),logoSVG=logo?logo.outerHTML:'';
-  let left='',right='',foot='',title='Profil';
+  let left='',right='',foot='',title='Profil',editRestore=null;
   if(tvProf.kind==='login'){
     const inApp=/KararouletteApp/.test(navigator.userAgent),g=inApp?!!nativeGoogle():canSync,rows=[];
     if(g)rows.push(['google','Continuer avec Google','play']);
@@ -4918,15 +4931,25 @@ function renderTvProf(force){
       +'<p class="tvyt-credit">L\'appli lit seulement tes playlists, elle ne change rien sur YouTube.</p>';
     foot='<span></span><button class="btn" type="button" data-tvytback>Retour</button>';
   }else{
-    el.className='tvset tvprof';
     const rows=tvProfRows();if(!rows.includes(tvProf.row))tvProf.row=rows[0];
     left='<div class="tvs-list">'+rows.map(k=>'<button class="lrow" type="button" data-tvprofrow="'+k+'"><svg class="ic" aria-hidden="true"><use href="#i-'+TVP_IC[k]+'"></use></svg><span class="ltxt">'+TVP_LAB[k]+'</span><span class="lval">'+esc(tvProfRowVal(k))+(tvProfCaret(k)?'<svg class="ic lcaret" aria-hidden="true"><use href="#i-caret-right"></use></svg>':'')+'</span></button>').join('')+'</div>';
     if(tvProf.row==='jeu'&&tvProf.choices)right='<div class="tvs-colhead">Réglages du jeu</div>'+tvJeuHTML();
     else right=tvProfCard(tvProf.row);
     foot='<span></span>'+(fbUser?'<button class="btn btn-quiet-danger" type="button" data-tvplogout>Se déconnecter</button>':'');
   }
+  const full=!!tvProfFull();
+  const rootClass='tvset tvprof'+(full?' tvprof-full':' tvprof-page')+(tvProf.kind==='edit'?' tvprof-edit':tvProf.kind==='yt'?' tvyt':'');
+  el.className=rootClass;
+  const head=full
+    ?'<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+esc(title)+'</h2></header>'
+    :'<div class="tvp-pagehead"><h2 class="tvhead-t tvprof-title">'+esc(title)+'</h2></div>';
   const body=tvProf.kind==='friend'?'<div class="tvs-body tvfbody"><div class="tvs-left">'+left+'</div></div>':'<div class="tvs-body"><div class="tvs-left">'+left+'</div><div class="tvs-right">'+right+'</div></div>';
-  el.innerHTML='<header class="topbar"><span class="tvset-logo">'+logoSVG+'</span><h2 class="tvset-title">'+esc(title)+'</h2></header>'+body+(foot?'<div class="tvs-foot">'+foot+'</div>':'');
+  el.innerHTML=head+body+(foot?'<div class="tvs-foot">'+foot+'</div>':'');
+  if(editRestore){
+    if(editRestore.chkH){const c=$('#p-check');if(c){c.innerHTML=editRestore.chkH;c.className=editRestore.chkC}}
+    if(editRestore.msgH){const m=$('#p-msg');if(m)m.innerHTML=editRestore.msgH}
+  }
+  tvProfInert(true);
   if(tvProf.kind==='yt'){const list=el.querySelector('.tvyt-list');if(list)list.scrollTop=ytScrollTop}
   if(tvProf.kind==='yt'&&externalFocus&&!force)return;
   tvProfFocus(force);
@@ -5130,6 +5153,14 @@ $('#tvprof').addEventListener('keydown',e=>{
   if(!tvProf.open)return;
   const el=$('#tvprof'),a=document.activeElement;
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tvProfBack();return}
+  // ▲ depuis la première ligne de la liste remonte sur l'onglet Profil (#113)
+  if(e.key==='ArrowUp'&&el.classList.contains('tvprof-page')){
+    const lst=a&&a.closest&&a.closest('.tvs-list');
+    const inChoices=(tvProf.kind==='amis'&&tvProf.choices)||(tvProf.kind==='main'&&tvProf.choices&&tvProf.row==='jeu')||tvProf.editGrid;
+    if(lst&&!inChoices&&a===lst.querySelector('button:not([disabled])')){
+      e.preventDefault();e.stopPropagation();const tab=$('#t-profil');if(tab)try{tab.focus({preventScroll:true})}catch(x){}return;
+    }
+  }
   const isRow=!!(a&&a.dataset&&a.dataset.tvprofrow!==undefined),isPick=!!(a&&a.dataset&&a.dataset.tvprofpick!==undefined),isLogin=!!(a&&a.dataset&&a.dataset.tvproflogin!==undefined);
   const ok=e.key==='Enter'||e.key===' '||e.keyCode===23,dirKey=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;
   if(tvProf.kind==='login'){

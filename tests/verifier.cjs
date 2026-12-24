@@ -5010,6 +5010,8 @@ test("Mode télé : Options développeur (7 appuis sur À propos) et Réglages d
   await until(() => page.evaluate(() => localStorage.getItem("karaoke-dev") === "1"), 3000, "options développeur activées à la télécommande");
   await page.waitForSelector('#tvprof [data-tvprofrow="jeu"]');
   await page.waitForSelector("#tvprof .tvjrows");
+  const fitJeu = await page.evaluate(() => { const p = document.querySelector("#tvprof"), l = p.querySelector(".tvs-left"), r = p.querySelector(".tvs-right"), f = p.querySelector(".tvs-foot"); return { cls: p.className, full: p.classList.contains("tvprof-full"), page: p.classList.contains("tvprof-page"), headInert: document.querySelector("header.top").inert && document.querySelector("nav.tabs").inert, sh: p.scrollHeight, ch: p.clientHeight, lsh: l ? l.scrollHeight : 0, lch: l ? l.clientHeight : 0, rsh: r ? r.scrollHeight : 0, rch: r ? r.clientHeight : 0, footOut: !!(f && f.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom + 1), docSh: document.documentElement.scrollHeight, ih: innerHeight }; });
+  check(fitJeu.full && !fitJeu.page && fitJeu.headInert && fitJeu.sh <= fitJeu.ch + 1 && !fitJeu.footOut && fitJeu.docSh <= fitJeu.ih + 1, "écran Réglages du jeu télé gardé en plein écran (ne tient pas avec bandeau à 960×540, contenu 464 px pour 416 disponibles), sans défilement de page : " + JSON.stringify(fitJeu));
   check(await page.evaluate(() => { const a = document.activeElement; return !!(a && a.dataset && a.dataset.gcstep === "defisShow:-1"); }), "focus sur le premier réglage du jeu attendu");
   const vals = () => page.evaluate(() => ["defisShow", "rebShow", "defisDelire", "rebDelire"].map((k) => document.querySelector('#tvprof [data-gckey="' + k + '"]').value));
   check(JSON.stringify(await vals()) === '["4","5","1","6"]', "valeurs par défaut attendues dans les champs télé : " + JSON.stringify(await vals()));
@@ -6386,7 +6388,7 @@ test("Mode télé : agrandissement automatique (1920×1080, 3840×2160) et gliss
   // Profil (#tvprof) plein écran agrandi
   await page.click("#t-profil");
   await page.waitForSelector("#tvprof:not([hidden])");
-  check(await page.evaluate(() => { const r = document.querySelector("#tvprof").getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.right === 1920 && r.bottom === 1080; }), "écran Profil télé plein écran agrandi");
+  check(await page.evaluate(() => { const r = document.querySelector("#tvprof").getBoundingClientRect(), h = document.querySelector("header.top").getBoundingClientRect(); return r.left === 0 && Math.abs(r.top - h.bottom) <= 1 && r.right === 1920 && r.bottom === 1080; }), "écran Profil télé agrandi dans la page, sous le bandeau");
   await page.keyboard.press("Escape"); await page.waitForTimeout(150);
   // Saisie télé (#saisie) plein écran agrandie
   await page.click("#t-catalogue");
@@ -8006,10 +8008,19 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   await page.waitForSelector("#screen");
   await tab(page, "reglages");
   await page.waitForSelector("#tvprof:not([hidden])");
+  const pageTv = await page.evaluate(() => {
+    const p = document.querySelector("#tvprof"), t = p.querySelector(".tvprof-title");
+    return { cls: p.className, page: p.classList.contains("tvprof-page"), full: p.classList.contains("tvprof-full"), headInert: document.querySelector("header.top").inert, navInert: document.querySelector("nav.tabs").inert, vInert: document.querySelector("#v-reglages").inert, tab: document.querySelector("#t-profil").getAttribute("aria-selected"), title: t ? t.innerText : "", font: t ? getComputedStyle(t).fontFamily : "", sh: p.scrollHeight, ch: p.clientHeight, docSh: document.documentElement.scrollHeight, ih: innerHeight };
+  });
+  check(pageTv.page && !pageTv.full && !pageTv.headInert && !pageTv.navInert && pageTv.vInert && pageTv.tab === "true", "Profil télé dans la page : bandeau et onglets actifs (Profil sélectionné), contenu du fond inerte : " + JSON.stringify(pageTv));
+  check(/profil/i.test(pageTv.title) && /Bungee/i.test(pageTv.font) && pageTv.sh <= pageTv.ch + 1 && pageTv.docSh <= pageTv.ih + 1, "titre de page Profil (style Bungee) sans défilement à 960×540 : " + JSON.stringify(pageTv));
   const rows = await page.locator("#tvprof [data-tvprofrow]").allInnerTexts();
   check(rows.length === 3 && /Se connecter/.test(rows[0]) && /Importer/.test(rows[1]) && /À propos/.test(rows[2]) && /2026\./.test(rows[2]), "lignes du Profil télé non connecté attendues (Se connecter, Importer, À propos + version) : " + rows.join(" / "));
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "focus sur la première ligne");
-  check(await page.evaluate(() => document.querySelector("#v-reglages").inert && document.querySelector("header.top").inert), "le fond doit être inert");
+  await page.keyboard.press("ArrowUp");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "t-profil", "flèche haut depuis la première ligne : focus sur l'onglet Profil");
+  await page.keyboard.press("ArrowDown");
+  check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "flèche bas depuis les onglets : retour sur la première ligne");
   const gap = await page.evaluate(() => { const bs = [...document.querySelectorAll("#tvprof [data-tvprofrow]")]; return bs.length > 1 ? bs[1].offsetTop - (bs[0].offsetTop + bs[0].offsetHeight) : 0; });
   check(gap >= 23.5, "espace de 24 px entre les lignes focalisables : " + gap);
   const cardTxt = () => page.locator("#tvprof .tvs-right").innerText();
@@ -8032,6 +8043,8 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "compte", "retour sur Se connecter");
   await page.keyboard.press("Enter");
   await page.waitForSelector('#tvprof [data-tvproflogin="email"]');
+  const loginTv = await page.evaluate(() => { const p = document.querySelector("#tvprof"), l = p.querySelector(".tvs-left"); return { page: p.classList.contains("tvprof-page"), headOn: !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert, sh: p.scrollHeight, ch: p.clientHeight, lsh: l.scrollHeight, lch: l.clientHeight, docSh: document.documentElement.scrollHeight, ih: innerHeight }; });
+  check(loginTv.page && loginTv.headOn && loginTv.sh <= loginTv.ch + 1 && loginTv.lsh <= loginTv.lch + 1 && loginTv.docSh <= loginTv.ih + 1, "écran de connexion télé avec bandeau et onglets actifs, sans défilement à 960×540 : " + JSON.stringify(loginTv));
   check(/Tape ton e-mail|Utilise le compte Google/.test(await page.locator("#tvprof .tvs-right").innerText()), "phrase d'aide de la connexion télé attendue");
   check((await page.locator("#tvprof [data-tvproflogin]").count()) === 2 && /Continuer avec Google/.test(await page.locator('#tvprof [data-tvproflogin="google"]').innerText()), "lignes Google et e-mail attendues dans un navigateur (?tv=1) : " + await page.locator("#tvprof .tvs-left").innerText());
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvproflogin)) === "google", "focus sur la ligne Google");
@@ -8043,8 +8056,14 @@ test("Télé : Profil en liste + choix, focus et Retour", async ({ base }) => {
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "donnees", "focus sur Importer");
   await page.evaluate(() => window.__back());
   await until(async () => page.locator("#tvprof").isHidden(), 2000, "Retour ferme le Profil télé");
-  check(await page.locator("#v-tirage").isVisible() && await page.evaluate(() => !document.querySelector("#v-reglages").inert), "retour au Tirage, fond réactivé");
+  check(await page.locator("#v-tirage").isVisible() && await page.evaluate(() => !document.querySelector("#v-reglages").inert && !document.querySelector("header.top").inert && document.querySelector("#t-tirage").getAttribute("aria-selected") === "true"), "retour au Tirage, fond réactivé et onglet Tirage actif");
   check(await page.evaluate(() => document.querySelector("#sheet").hidden), "aucune fenêtre #sheet ouverte sur la télé");
+  // Échap depuis le Profil revient aussi au Tirage comme le Retour
+  await tab(page, "reglages");
+  await page.waitForSelector("#tvprof:not([hidden])");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#v-tirage:not([hidden])");
+  check(await page.evaluate(() => document.querySelector("#tvprof").hidden && document.querySelector("#t-tirage").getAttribute("aria-selected") === "true"), "Échap ferme le Profil télé et revient au Tirage");
   await ctx.close();
 });
 
@@ -8436,6 +8455,11 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await until(async () => /maintenant ami/.test(await A.page.locator("#am-msg").innerText()), 8000, "amitié acceptée");
   // télé : connexion de A, puis Amis et chansons de Marco_TV
   const { ctx, page } = await newPhone(base + "?tv=1", null, null, { viewport: { width: 960, height: 540 } });
+  const fitTv = () => page.evaluate(() => {
+    const p = document.querySelector("#tvprof"), l = p.querySelector(".tvs-left"), r = p.querySelector(".tvs-right"), f = p.querySelector(".tvs-foot"), lo = p.querySelector("[data-tvplogout]");
+    const pr = p.getBoundingClientRect(), fr = f ? f.getBoundingClientRect() : null, lr = lo ? lo.getBoundingClientRect() : null;
+    return { cls: p.className, page: p.classList.contains("tvprof-page"), headOn: !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert, sh: p.scrollHeight, ch: p.clientHeight, lsh: l ? l.scrollHeight : 0, lch: l ? l.clientHeight : 0, rsh: r ? r.scrollHeight : 0, rch: r ? r.clientHeight : 0, footOut: !!(fr && fr.bottom > pr.bottom + 1), logout: !!lo, logoutOut: !!(lr && (lr.bottom > pr.bottom + 1 || lr.top < pr.top - 1)), docSh: document.documentElement.scrollHeight, ih: innerHeight };
+  });
   await tab(page, "reglages");
   await page.waitForSelector("#tvprof:not([hidden])");
   await page.keyboard.press("Enter");
@@ -8451,11 +8475,23 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   check(/Julie_TV/.test(profilRow) && /JULIE_TV/i.test(cardProfil) && /Appuie sur OK pour modifier ton profil/.test(cardProfil) && /Chansons/.test(cardProfil) && /Chantées/.test(cardProfil) && /Favorites/.test(cardProfil) && /Chanson la plus chantée/.test(cardProfil), "carte Mon profil (pseudo, conseil, chiffres, chanson la plus chantée) attendue : " + JSON.stringify([profilRow, cardProfil]));
   const statVals = await page.evaluate(() => [...document.querySelectorAll("#tvprof .tvp-stat b")].map((b) => b.textContent));
   check(statVals.length === 3 && statVals[0] === "6" && statVals[1] === "1" && statVals[2] === "1", "chiffres du Profil télé attendus (6 / 1 / 1) : " + JSON.stringify(statVals));
+  const fitMain = await fitTv();
+  check(fitMain.page && fitMain.headOn && fitMain.sh <= fitMain.ch + 1 && fitMain.lsh <= fitMain.lch + 1 && fitMain.rsh <= fitMain.rch + 1 && !fitMain.footOut && fitMain.logout && !fitMain.logoutOut && fitMain.docSh <= fitMain.ih + 1, "Profil télé connecté tient sans défilement à 960×540, « Se déconnecter » visible, bandeau actif : " + JSON.stringify(fitMain));
+  for (const [w, h] of [[1812, 895], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(120);
+    const f = await fitTv();
+    check(f.page && f.headOn && f.sh <= f.ch + 1 && f.lsh <= f.lch + 1 && f.rsh <= f.rch + 1 && !f.footOut && f.logout && !f.logoutOut && f.docSh <= f.ih + 1, "Profil télé connecté tient aussi sans défilement à " + w + "×" + h + " : " + JSON.stringify(f));
+  }
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.waitForTimeout(120);
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvprofrow)) === "amis", "focus sur Amis après une flèche bas");
   await page.keyboard.press("Enter");
   await until(async () => (await page.locator('#tvprof [data-tvamwho^="fr:"]').count()) === 1, 10000, "Marco_TV dans la liste Amis de la télé");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvamwho)) === "fr:" + uidC, "focus sur la première personne de la liste Amis");
+  const fitAmis = await fitTv();
+  check(fitAmis.page && fitAmis.headOn && fitAmis.sh <= fitAmis.ch + 1 && fitAmis.lsh <= fitAmis.lch + 1 && fitAmis.rsh <= fitAmis.rch + 1 && fitAmis.docSh <= fitAmis.ih + 1, "écran Amis télé tient sans défilement à 960×540, bandeau actif : " + JSON.stringify(fitAmis));
   await page.keyboard.press("Enter");
   await page.waitForSelector('#tvprof [data-tvampick]');
   const picks = await page.locator('#tvprof [data-tvampick]').allInnerTexts();
@@ -8483,7 +8519,7 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   await page.keyboard.press("Enter");
   await page.waitForSelector("#tvprof [data-tvpropeditrow]");
   const ed = await page.evaluate(() => ({
-    title: document.querySelector("#tvprof .tvset-title").textContent,
+    title: document.querySelector("#tvprof .tvprof-title").textContent,
     sheetHidden: document.querySelector("#sheet").hidden,
     rows: [...document.querySelectorAll("#tvprof [data-tvpropeditrow]")].map((b) => b.dataset.tvpropeditrow),
     focus: document.activeElement && document.activeElement.dataset.tvpropeditrow,
@@ -8491,10 +8527,21 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
     pseudoRo: document.querySelector("#p-pseudo") && document.querySelector("#p-pseudo").readOnly,
     photos: document.querySelectorAll('#tvprof label[for="p-file"], #tvprof #p-file').length,
     checkRole: !!document.querySelector('#p-check[role="status"][aria-live="polite"]'),
-    inertBg: document.querySelector("header.top").inert && document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert,
+    headerOn: !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert,
+    inertBg: document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert,
     avCells: document.querySelectorAll("#tvprof [data-tvpeditav]").length,
   }));
-  check(ed.title === "Modifier le profil" && ed.sheetHidden && ed.inertBg, "écran Modifier le profil attendu sans fenêtre #sheet : " + JSON.stringify(ed));
+  check(ed.title === "Modifier le profil" && ed.sheetHidden && ed.headerOn && ed.inertBg, "écran Modifier le profil attendu sans fenêtre #sheet, bandeau et onglets actifs : " + JSON.stringify(ed));
+  const fitEdit = await fitTv();
+  check(fitEdit.page && fitEdit.headOn && fitEdit.sh <= fitEdit.ch + 1 && fitEdit.lsh <= fitEdit.lch + 1 && fitEdit.rsh <= fitEdit.rch + 1 && !fitEdit.footOut && fitEdit.docSh <= fitEdit.ih + 1, "écran Modifier le profil télé tient sans défilement à 960×540, bandeau actif : " + JSON.stringify(fitEdit));
+  for (const [w, h] of [[1812, 895], [1920, 1080]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(120);
+    const f = await fitTv();
+    check(f.page && f.headOn && f.sh <= f.ch + 1 && f.lsh <= f.lch + 1 && f.rsh <= f.rch + 1 && !f.footOut && f.docSh <= f.ih + 1, "écran Modifier le profil télé tient aussi à " + w + "×" + h + " : " + JSON.stringify(f));
+  }
+  await page.setViewportSize({ width: 960, height: 540 });
+  await page.waitForTimeout(120);
   check(ed.rows.join("|") === "pseudo|avatar|fond" && ed.focus === "pseudo", "3 lignes (Pseudo, Avatar, Couleur du fond) avec focus Pseudo : " + JSON.stringify(ed.rows) + " / " + ed.focus);
   check(ed.fields.join("|") === "p-pseudo" && ed.pseudoRo && ed.photos === 0 && ed.checkRole, "champ pseudo verrouillé, sans import de photo, vérification présente : " + JSON.stringify(ed));
   check(ed.avCells === 0, "la grille d'avatars n'apparaît pas sur la ligne Pseudo");
@@ -9349,11 +9396,11 @@ test("Compte : Télé, Bienvenue ! — « Plus tard » et « C'est parti » ferm
   await waitOn(A.page, 15000, "compte bien1 créé");
   const T1 = await newPhone(base + "?tv=1", null, null, { viewport: { width: 960, height: 540 } });
   await loginTv(T1.page, "bien1@exemple.fr");
-  const w1 = await T1.page.evaluate(() => ({ title: document.querySelector("#tvprof .tvset-title").innerText, save: document.querySelector("#tvprof [data-tvpeditsave]").innerText.trim(), cancel: document.querySelector("#tvprof [data-tvpeditcancel]").innerText.trim(), bgInert: document.querySelector("header.top").inert && document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert, sheet: document.querySelector("#sheet").hidden }));
-  check(w1.title === "Bienvenue !" && w1.save === "C'est parti" && w1.cancel === "Plus tard" && w1.bgInert && w1.sheet, "écran Bienvenue télé attendu (C'est parti / Plus tard, fond inert, sans #sheet) : " + JSON.stringify(w1));
+  const w1 = await T1.page.evaluate(() => ({ title: document.querySelector("#tvprof .tvprof-title").innerText, save: document.querySelector("#tvprof [data-tvpeditsave]").innerText.trim(), cancel: document.querySelector("#tvprof [data-tvpeditcancel]").innerText.trim(), headerOn: !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert, bgInert: document.querySelector("#v-reglages").inert && document.querySelector("#screen").inert, sheet: document.querySelector("#sheet").hidden }));
+  check(w1.title === "Bienvenue !" && w1.save === "C'est parti" && w1.cancel === "Plus tard" && w1.headerOn && w1.bgInert && w1.sheet, "écran Bienvenue télé attendu (C'est parti / Plus tard, bandeau actif, fond inerte, sans #sheet) : " + JSON.stringify(w1));
   await T1.page.click("#tvprof [data-tvpeditcancel]");
   await until(() => T1.page.locator("#tvprof").isHidden(), 4000, "« Plus tard » ferme #tvprof");
-  const closed1 = await T1.page.evaluate(() => ({ tvprof: document.querySelector("#tvprof").hidden, sheet: document.querySelector("#sheet").hidden, bg: !document.querySelector("header.top").inert && !document.querySelector("#v-reglages").inert && !document.querySelector("#screen").inert, focusBack: !!document.querySelector("#t-tirage") }));
+  const closed1 = await T1.page.evaluate(() => ({ tvprof: document.querySelector("#tvprof").hidden, sheet: document.querySelector("#sheet").hidden, bg: !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert && !document.querySelector("#v-reglages").inert && !document.querySelector("#screen").inert, focusBack: !!document.querySelector("#t-tirage") }));
   check(closed1.tvprof && closed1.sheet && closed1.bg, "« Plus tard » ferme #tvprof et réactive le fond : " + JSON.stringify(closed1));
   const uidA = await uidOf(T1.page);
   check((await rawDoc("profils/" + uidA)) === null, "« Plus tard » n'enregistre pas de profil");
@@ -9373,7 +9420,7 @@ test("Compte : Télé, Bienvenue ! — « Plus tard » et « C'est parti » ferm
   await until(() => T2.page.locator("#tvprof").isHidden(), 8000, "« C'est parti » ferme #tvprof");
   const uidB = await uidOf(T2.page);
   const profB = await rawDoc("profils/" + uidB);
-  check(profB && profB.pseudo === "bien2" && profB.avatar === picked && await T2.page.evaluate(() => document.querySelector("#sheet").hidden && !document.querySelector("header.top").inert && !document.querySelector("#v-reglages").inert), "« C'est parti » enregistre le profil et ferme #tvprof : " + JSON.stringify({ pseudo: profB && profB.pseudo, avatar: profB && profB.avatar, picked }));
+  check(profB && profB.pseudo === "bien2" && profB.avatar === picked && await T2.page.evaluate(() => document.querySelector("#sheet").hidden && !document.querySelector("header.top").inert && !document.querySelector("nav.tabs").inert && !document.querySelector("#v-reglages").inert), "« C'est parti » enregistre le profil et ferme #tvprof : " + JSON.stringify({ pseudo: profB && profB.pseudo, avatar: profB && profB.avatar, picked }));
   await T2.ctx.close(); await B.ctx.close();
 });
 
