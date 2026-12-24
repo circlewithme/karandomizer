@@ -35,6 +35,11 @@
 
 Ouverture depuis `file://` ; tirage sans répétition, bouton visible sans défilement, accueil téléphone qui tient (390×844, 360×740, bandeau) ; extrait automatique coupé au changement d'onglet ; lecteur (téléphone, PC, télé, rideaux, barre, comptage aux 2/3, pas sur un saut, « Autre vidéo », YouTube et règles karaoké, `linkMine`, cache refiltré) ; filtres et tuiles ; favori, fiche (enregistrement auto, annuler, exclure, supprimer, télé) ; mémoire pleine ; import CSV, file iTunes, sauvegarde ; recherche/ajout et Idées ; mode télé (accueil, réglages, 6 et 8 participants, agrandissement, roue, classement dès 0 point, podium, lecteur, clavier, import YouTube, recherche deux colonnes, fiche, filtres) ; soirée, invités, playlists, amis, jeu (points, défis, jokers, Tranquille, rebondissements, podium, tours 3/5) ; sons (#91) ; Compte et amis ; versions et options développeur.
 
+## Leçons du chantier #63 (pour gagner du temps)
+
+- **Maquettes** : vérifier chaque version par une mesure ou une capture avant de la montrer au propriétaire (pas de remplacement de texte « à l'aveugle » dans une maquette) et regrouper les retouches par lots au lieu de les enchaîner une par une.
+- **Captures dès le plan** : quand une tâche touche l'écran, demander au codeur dès le premier tour des captures de chaque format concerné (téléphone, ordinateur, plein écran, télé…) avec le composant dans son état utile (par exemple la barre du lecteur ouverte, pas le rideau « Prêt ? »), pour voir les défauts tout de suite.
+
 ## Idées non réalisées
 
 - Découper `site/app.js` par thème (tirage, catalogue, fiche, synchro, ambiances, jeu) s'il grossit.

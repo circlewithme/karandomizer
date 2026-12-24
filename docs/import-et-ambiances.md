@@ -36,4 +36,4 @@
 
 ## APIs et décisions
 
-- **Deezer** (public, sans clé, JSONP) : playlists et infos ; conditions : garder le lien « fournies par Deezer ». **iTunes** (sans clé, ~20 appels/min) : si le site devient public, badge de magasin près des aperçus et pochettes. **Ambiance** : aucune vraie API ; ne jamais présenter une ambiance proposée comme certaine (`moodAuto` + « proposée »).
+- **Deezer** (public, sans clé, JSONP) : playlists et infos ; conditions : garder le lien « fournies par Deezer ». **iTunes** (sans clé, ~20 appels/min) : si le site devient public, badge de magasin près des aperçus et pochettes. Pistes déjà écartées pour les infos : Deezer et MusicBrainz envisagés puis écartés, Spotify trop restreint depuis 2026, Last.fm demande une clé et reste non commercial. **Ambiance** : aucune vraie API ; ne jamais présenter une ambiance proposée comme certaine (`moodAuto` + « proposée »).
