@@ -274,8 +274,6 @@ function wheelSVG(sec,title){
     return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
       <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(1)">${x.icon}</g><text class="disco-label disco-fortune-label" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
   }).join('');
-  // Traînées de vitesse (#108) : 26 traits radiaux blancs fins, du rayon 45 % au rayon 98 % du disque des quartiers (r=187), dans le groupe qui tourne.
-  const streaks=Array.from({length:26},(_,k)=>'<line x1="256" y1="171.85" x2="256" y2="72.74" transform="rotate('+(360/26*k).toFixed(2)+' 256 256)"/>').join('');
   // Deux calques superposés (#108, #118) : en dessous ce qui tourne (svg.disco-spin-layer, où sont posées les copies fantômes),
   // au-dessus ce qui reste fixe (couronne, notes, moyeu, pointeur). Le titre accessible reste sur le calque qui tourne (classe .wheel).
   const attrs=title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"';
@@ -283,7 +281,7 @@ function wheelSVG(sec,title){
       disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
     <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
     <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-dasharray="2 5"/>
-    <path class="disco-trim" visibility="hidden"/>${faces}<g class="disco-speed" opacity="0" pointer-events="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round">${streaks}</g></g>`)
+    <path class="disco-trim" visibility="hidden"/>${faces}</g>`)
     +`<svg class="disco-plate disco-fixed-layer" viewBox="0 0 512 512" aria-hidden="true">${disco.wheelFront}</svg>`;
 }
 // Compresse un libellé (jamais ne l'étire) seulement si sa largeur réelle dépasse la place du quartier.
@@ -370,7 +368,8 @@ const DRUM_PH=[[0.15,0.6,1,'lin'],[1.6,1,1,'lin'],[4.75,1,0,'tail']];
 const SPIN_T=SPIN_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
 const DRUM_T=DRUM_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
 // Effet de vitesse de la roue (#108, #118) : copies fantômes de la roue, décalées en angle selon la vitesse (pic 1, profil r^1.5).
-// 4 copies sur téléphone/PC, 2 sur la télé (plus légère) ; nulles au centre (moyeu fixe), plus fortes au bord ; roue nette à l'arrêt.
+// 4 copies complètes sur téléphone/PC ; 2 copies allégées sur la télé (quartiers et reflets seulement, sans les avatars) ;
+// nulles au centre (moyeu fixe), plus fortes au bord ; roue nette à l'arrêt.
 const GHOST_FACTORS=[[-1,-.35,.35,1],[-1,1]],GHOST_HALF=5.5,GHOST_OP=.3,GHOST_OP_TV=.45;
 function spinVel(ph,t,tail=2.6){let s=0;for(const [d,a,b,k] of ph){if(t<=s+d){const u=(t-s)/d;
   if(k==='tail')return a*Math.pow(1-u,tail);
@@ -388,13 +387,13 @@ function wheelGhosts(w,faces){
   const tv=document.documentElement.classList.contains('tv');
   const factors=tv?GHOST_FACTORS[1]:GHOST_FACTORS[0],op=tv?GHOST_OP_TV:GHOST_OP,base=[];
   for(const el of w.children){
-    if(el.classList.contains('disco-speed')||el.classList.contains('disco-trim'))continue;
+    if(el.classList.contains('disco-trim'))continue;
     const tag=(el.tagName||'').toLowerCase();
-    if(tag==='path'){const fill=el.getAttribute('fill')||'';if(/disco-shine|#ffb5ce/.test(fill))base.push(el);continue}
+    if(tag==='path'){const fill=el.getAttribute('fill')||'';if(/disco-shine|#ffb5ce/.test(fill))base.push({el,face:false});continue}
     const a=el.children[0];if(!a)continue;
-    if(a.classList.contains('disco-slice')){base.push(el);continue}
+    if(a.classList.contains('disco-slice')){base.push({el,face:false});continue}
     const b=a.children[0];
-    if(b&&b.classList.contains('disco-face'))base.push(el);
+    if(b&&b.classList.contains('disco-face'))base.push({el,face:true});
   }
   if(!base.length)return [];
   const out=[];
@@ -402,7 +401,9 @@ function wheelGhosts(w,faces){
     const g=document.createElementNS('http://www.w3.org/2000/svg','g');
     g.setAttribute('class','disco-ghost');g.setAttribute('aria-hidden','true');
     g.dataset.f=String(f);g.dataset.op=String(op);
-    for(const el of base){
+    for(const it of base){
+      if(tv&&it.face)continue; // télé : copies allégées (quartiers et reflets seulement, les avatars restent nets)
+      const el=it.el;
       const c=el.cloneNode(true);
       c.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
       c.querySelectorAll('.disco-slice').forEach(n=>{n.classList.remove('disco-slice');n.classList.add('disco-slice-g')});
