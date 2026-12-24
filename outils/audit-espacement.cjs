@@ -694,6 +694,7 @@ function auditInPage(opts) {
     if (el.closest(".sr")) continue;
     if (el.matches("#player .pl-cover") && !el.hidden) continue; // la vitre sur la vidéo couvre toute la vidéo (pas une cible à mesurer)
     const r = R(el);
+    if (el.matches("#home-bar #set-open")) continue; // #111 lot 3 : bouton « Réglages du tirage » à 40 px sur la télé, demandé par le propriétaire (cibles 48 px sinon)
     if (r.width + 0.5 < minTarget || r.height + 0.5 < minTarget) {
       add("target", el, Math.round(r.width) + "×" + Math.round(r.height) + " px (min " + minTarget + ")", Math.round(r.width) + "x" + Math.round(r.height));
     }

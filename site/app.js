@@ -2777,18 +2777,21 @@ function tourPillHTML(){
 }
 function renderRank(){
   const el=$('#rank-wrap'),root=$('#tirage'),th=$('#tour-home');if(!el)return;
+  const tv=document.documentElement.classList.contains('tv');
   const rows=(!partyBusy&&party&&!party.cur&&gameOn()&&(party.game.mode||'show')!=='tranquille')?gameScores():null;
   // sur la télé, le classement s'affiche dès le début de la soirée, même à 0 point (#111 lot 2)
-  const on=!!(rows&&rows.length&&(document.documentElement.classList.contains('tv')||rows.some(r=>r.pts>0)));
+  const on=!!(rows&&rows.length&&(tv||rows.some(r=>r.pts>0)));
   const tourOn=!!(party&&!partyBusy&&!party.cur&&toursOn());
   el.hidden=!on;if(root)root.classList.toggle('has-rank',on);
   if(th){th.hidden=!(tourOn&&!on);th.innerHTML=tourOn&&!on?tourPillHTML():''}
-  if(!on){el.innerHTML='';return}
+  if(!on){el.innerHTML='';el.classList.remove('compact');return}
+  const compact=tv&&rows.length>4,shown=tv&&rows.length>8?rows.slice(0,7):rows,more=shown.length<rows.length?rows.length-shown.length:0;
+  el.classList.toggle('compact',compact);
   const max=Math.max(1,...rows.map(r=>r.pts));
-  el.innerHTML='<div class="rank" role="list" aria-label="Classement"><div class="rank-title"><span>Classement</span>'+(tourOn?'<span class="tour-slot" role="status">'+tourPillHTML()+'</span>':'')+'</div>'+rows.map((r,i)=>{
+  el.innerHTML='<div class="rank'+(compact?' compact':'')+'" role="list" aria-label="Classement"><div class="rank-title"><span>Classement</span>'+(tourOn?'<span class="tour-slot" role="status">'+tourPillHTML()+'</span>':'')+'</div>'+shown.map((r,i)=>{
     const first=i===0&&r.pts>0;
     return '<div class="rk-row'+(first?' first':'')+'" role="listitem"><span class="rk-pos">'+(i+1)+'</span><span class="rk-av">'+avatarHTML(personOf(r.p),'av40')+(first?'<svg class="ic rk-crown" aria-hidden="true"><use href="#i-crown"></use></svg>':'')+'</span><div class="rk-mid"><span class="rk-name">'+esc(whoName(r.p))+'</span><span class="rk-bar"><i style="width:'+Math.max(0,Math.min(100,Math.round(r.pts/max*100)))+'%"></i></span>'+(r.jokers?'<span class="rk-jk">'+ic('cards')+r.jokers+' joker'+(r.jokers>1?'s':'')+'</span>':'')+'</div><span class="rk-pts">'+esc(String(r.pts))+'</span></div>';
-  }).join('')+'</div>';
+  }).join('')+(more?'<div class="rk-more" role="listitem">+ '+more+' autres</div>':'')+'</div>';
 }
 function renderSetSummary(){
   const el=$('#set-sum');if(!el)return;partyEnsure();
@@ -5698,35 +5701,65 @@ if(app){
     const S=$('#saisie'),SR=window.SpeechRecognition||window.webkitSpeechRecognition||null,SRP=(window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.SpeechRecognition)||null;
     let saisie=null,sr=null,dictOn=false,kbLayer='abc',kbShift=false,srHandles=[];
     const KB_LETTERS=[['a','z','e','r','t','y','u','i','o','p'],['q','s','d','f','g','h','j','k','l','m'],['w','x','c','v','b','n',"'"]];
+    const KB_ACC=['é','è','ê','à','â','ç','ù','ô','î','ï'];
     const KB_SYMS=[['0','1','2','3','4','5','6','7','8','9'],['@','.','-','_','/',':','+','~'],['!',',','?','=','&','%','#','(',')','*']];
-    // clavier de secours : deux couches (abc / 123), touche Maj ; boutons data-kb (caractère, espace, del, use) ou data-kbact (shift, layer)
+    const saisieInfo=t=>{
+      const id=t&&t.id||'';
+      if(id==='q')return {title:'Chercher une chanson',ico:'#i-magnifying-glass'};
+      if(id==='dz-q')return {title:'Chercher une playlist',ico:'#i-magnifying-glass'};
+      if(id==='p-pseudo')return {title:'Pseudo',ico:'#i-user-circle'};
+      if(id==='p-guest')return {title:'Nom de l\'invité',ico:'#i-user-circle'};
+      if(id==='acc-email')return {title:'E-mail',ico:'#i-envelope'};
+      if(id==='acc-pass')return {title:'Mot de passe',ico:'#i-lock'};
+      return {title:'Écrire',ico:'#i-pencil-simple'};
+    };
+    // clavier télé : lettres (AZERTY), accents, symboles 123 ; touches data-kb (caractère, espace, del, clear, use) ou data-kbact (shift, layer, acc)
     function kbRender(){
       const box=document.getElementById('kb-rows');if(!box)return;
+      const key=k=>'<button class="kbkey" type="button" data-kb="'+esc(k)+'">'+esc(k)+'</button>';
+      const row=html=>'<div class="kb-row">'+html+'</div>';
+      const layerRow=accPressed=>'<div class="kb-row kb-row4">'
+        +'<button class="kbkey kb-wide" type="button" data-kbact="layer" data-layer="123">123</button>'
+        +'<button class="kbkey kb-wide" type="button" data-kbact="acc" aria-pressed="'+accPressed+'">é è à</button>'
+        +'<button class="kbkey kb-space" type="button" data-kb=" ">Espace</button>'
+        +key('-')+key('&')+'</div>';
       let h='';
       if(kbLayer==='abc'){
-        KB_LETTERS.forEach((r,ri)=>{
-          const keys=r.map(k=>{const ch=kbShift?k.toUpperCase():k;return '<button class="kbkey" type="button" data-kb="'+esc(ch)+'">'+esc(ch)+'</button>'}).join('');
-          if(ri===2)h+='<div class="kb-row">'+keys+'<button class="kbkey kb-wide" type="button" data-kbact="shift" aria-pressed="'+kbShift+'">Maj</button><button class="kbkey kb-wide" type="button" data-kbact="layer" data-layer="123">123</button></div>';
-          else h+='<div class="kb-row">'+keys+'</div>';
-        });
-        h+='<div class="kb-row kb-row4"><button class="kbkey kb-space" type="button" data-kb=" ">Espace</button><button class="btn" type="button" data-kb="del">Effacer</button><button class="btn main" type="button" data-kb="use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button></div>';
+        const letter=c=>{const ch=kbShift&&/[a-z]/i.test(c)?c.toUpperCase():c;return key(ch)};
+        h+=row(KB_LETTERS[0].map(letter).join(''));
+        h+=row(KB_LETTERS[1].map(letter).join(''));
+        h+='<div class="kb-row">'
+          +'<button class="kbkey kb-wide" type="button" data-kbact="shift" aria-pressed="'+kbShift+'">⇧ Maj</button>'
+          +KB_LETTERS[2].map(letter).join('')
+          +'<button class="kbkey kb-wide" type="button" data-kb="del" aria-label="Effacer une lettre">⌫</button></div>';
+        h+=layerRow(false);
+      }else if(kbLayer==='acc'){
+        h+=row(KB_ACC.map(key).join(''));
+        h+=layerRow(true);
       }else{
-        KB_SYMS.forEach(r=>{h+='<div class="kb-row">'+r.map(k=>'<button class="kbkey" type="button" data-kb="'+esc(k)+'">'+esc(k)+'</button>').join('')+'</div>'});
-        h+='<div class="kb-row kb-row4"><button class="kbkey kb-wide" type="button" data-kbact="layer" data-layer="abc">abc</button><button class="kbkey kb-space" type="button" data-kb=" ">Espace</button><button class="btn" type="button" data-kb="del">Effacer</button><button class="btn main" type="button" data-kb="use"><svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>Utiliser ce texte</button></div>';
+        KB_SYMS.forEach(r=>{h+=row(r.map(key).join(''))});
+        h+='<div class="kb-row kb-row4">'
+          +'<button class="kbkey kb-wide" type="button" data-kbact="layer" data-layer="abc">abc</button>'
+          +'<button class="kbkey kb-space" type="button" data-kb=" ">Espace</button>'
+          +'<button class="kbkey kb-wide" type="button" data-kb="del" aria-label="Effacer une lettre">⌫</button></div>';
       }
       box.innerHTML=h;
     }
     function kbFocus(sel){const b=selector=>document.querySelector(selector);const el=sel?b(sel):b('#kb-rows .kbkey');if(el)try{el.focus({preventScroll:true})}catch(e){}}
     function dictSync(){const d=document.getElementById('dict-text');if(d)d.textContent=(saisie&&saisie.text)||'';S.classList.toggle('listening',!!dictOn);const u=document.getElementById('dict-use');if(u)u.disabled=!(saisie&&saisie.text&&saisie.text.trim())}
     function kbDisp(){if(!saisie)return '';return saisie.secret?'•'.repeat((saisie.text||'').length):(saisie.text||'')}
-    function kbSync(){const f=document.getElementById('kb-text');if(f)f.textContent=kbDisp();const u=document.querySelector('#kb-rows [data-kb="use"]');if(u)u.disabled=!(saisie&&saisie.text&&saisie.text.trim())}
+    function kbSync(){const f=document.getElementById('kb-text');if(f)f.textContent=kbDisp();const u=document.querySelector('#kb-use');if(u)u.disabled=!(saisie&&saisie.text&&saisie.text.trim())}
     function dictSet(txt){if(!saisie)return;saisie.text=String(txt||'');dictSync()}
     function dictStop(){dictOn=false;try{if(sr&&sr.stop)sr.stop()}catch(e){}try{if(SRP&&SRP.stop)SRP.stop()}catch(e){}S.classList.remove('listening')}
     function saisieShow(view){
       if(!saisie)return;saisie.view=view;S.hidden=false;S.dataset.view=view;
+      S.setAttribute('aria-labelledby',view==='dict'?'saisie-h':'kb-title');
       document.getElementById('dict-view').hidden=view!=='dict';document.getElementById('kb-view').hidden=view!=='kb';
       if(view==='dict'){dictSync();try{document.getElementById('dict-mic').focus({preventScroll:true})}catch(e){}}
-      else{kbLayer='abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows .kbkey')}
+      else{
+        const dk=document.getElementById('kb-dict');if(dk)dk.hidden=!(SR||SRP);
+        kbLayer='abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows .kbkey');
+      }
     }
     function saisieKb(){dictStop();if(saisie)saisieShow('kb')}
     function dictStart(){
@@ -5757,6 +5790,8 @@ if(app){
       if(!t)return;
       const kind=(t.type==='password')?'':(SR?'web':SRP?'cap':'');
       const ret=t.offsetParent===null&&document.activeElement&&document.activeElement!==document.body?document.activeElement:t;
+      const info=saisieInfo(t),kt=document.getElementById('kb-title'),ki=document.getElementById('kb-hico');
+      if(kt)kt.textContent=info.title;if(ki)ki.setAttribute('href',info.ico);
       saisie={t,ret,text:t.value||'',view:kind?'dict':'kb',secret:t.type==='password'};
       saisieShow(saisie.view);
       if(saisie.view==='dict')dictStart();
@@ -5784,8 +5819,12 @@ if(app){
       if(b.id==='dict-mic'){if(dictOn)dictStop();else dictStart();return}
       if(b.id==='dict-kb'){saisieKb();return}
       if(b.id==='dict-use'){saisieApply();return}
+      if(b.id==='kb-dict'){saisieShow('dict');dictStart();return}
+      if(b.id==='kb-cancel'){closeSaisie();return}
+      if(b.id==='kb-clear'){saisie.text='';kbSync();return}
       const act=b.dataset.kbact;
       if(act==='layer'){kbLayer=b.dataset.layer||'abc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows [data-kbact="layer"]');return}
+      if(act==='acc'){kbLayer=kbLayer==='acc'?'abc':'acc';kbShift=false;kbRender();kbSync();kbFocus('#kb-rows [data-kbact="acc"]');return}
       if(act==='shift'){kbShift=!kbShift;kbRender();kbFocus('#kb-rows [data-kbact="shift"]');return}
       const k=b.dataset.kb;if(k===undefined)return;
       if(k==='use'){saisieApply();return}

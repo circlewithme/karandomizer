@@ -477,7 +477,8 @@ html.tv body{--tf1:var(--text-size-tv-1);--tf2:var(--text-size-tv-2);--tf3:var(-
   html:not(.tv):has(#preview-bar:not([hidden])) .disco-home{max-width:calc(var(--tv-vh,100dvh) - 320px)}
   html:not(.tv) #spot.roulette{font-size:5.57cqw}
 }
-html.tv{--tv-disque:calc(var(--tv-vh,100dvh) - 220px);zoom:var(--tv-scale,1)}
+html.tv{--tv-disque:calc(var(--tv-vh,100dvh) * 0.685);zoom:var(--tv-scale,1)}
+html.tv:has(#preview-bar:not([hidden])){--tv-disque:calc(var(--tv-vh,100dvh) * 0.685 - 2px)}
 html.tv .view{animation:none}
 .tv .tirage:not(.has-rank) .tirage-main:has(#screen.idle.home){max-width:none}
 .tv .disco-home{width:min(100%,var(--tv-disque))}
@@ -1039,7 +1040,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 .tv .novideo .modal{width:min(100%,640px)}
 .tv .modal-row .btn{min-height:var(--target-tv);font-size:var(--tf2);padding:0 var(--space-5)}
 
-/* ---------- saisie télé : dictée puis clavier AZERTY de secours ---------- */
+/* ---------- saisie télé : dictée puis clavier AZERTY ---------- */
 .saisie{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
 .saisie[hidden]{display:none}
 .dict,.kb{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-5);padding:var(--space-6) var(--layout-tv-safe) var(--layout-tv-safe-y)}
@@ -1057,24 +1058,46 @@ body:has(#player:not([hidden])){overflow:hidden}
 .wavebars span:nth-child(4){height:var(--space-5);animation-delay:60ms}
 .wavebars span:nth-child(5){height:var(--space-4);animation-delay:180ms}
 @keyframes wbar{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
-.dict-field,.kb-field{display:flex;align-items:center;min-height:72px;padding:var(--space-4) var(--space-5);background:var(--bg-subtle);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--text-size-tv-4);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text)}
-.dict-field{justify-content:center;min-width:min(480px,100%);text-align:center}
+.dict-field{display:flex;align-items:center;justify-content:center;min-height:72px;padding:var(--space-4) var(--space-5);background:var(--bg-subtle);border:var(--border-width) solid var(--border-strong);border-radius:var(--radius-sm);font-size:var(--text-size-tv-4);font-weight:var(--weight-strong);line-height:var(--leading-tight);color:var(--text);min-width:min(480px,100%);text-align:center}
 .dict-field:empty::before{content:"Parle maintenant";color:var(--text-muted);font-weight:var(--weight-regular)}
-.kb-field{align-self:stretch;min-height:72px}
-.kb-field:empty::before{content:"Écris le titre ou l'artiste";color:var(--text-muted);font-weight:var(--weight-regular)}
 .dict-btns{display:flex;align-items:center;gap:var(--space-5);flex-wrap:wrap;justify-content:center}
-.dict .btn,.kb .btn{min-height:var(--target-tv);font-size:var(--text-size-tv-2);padding:0 var(--space-5)}
-.dict .btn .ic,.kb .btn .ic{width:var(--icon-size-tv);height:var(--icon-size-tv)}
-.dict .btn[disabled],.kb .btn[disabled]{opacity:.42;cursor:default}
-.kb-rows{display:flex;flex-direction:column;align-items:center;align-self:stretch;gap:var(--space-4)}
-.kb-row{display:flex;gap:var(--space-4);justify-content:center}
-.kb-row4{align-self:stretch}
-.kbkey{display:inline-flex;align-items:center;justify-content:center;flex:none;width:56px;height:56px;padding:0;border-radius:var(--radius-sm);background:var(--bg-subtle);border:var(--border-width) solid var(--border-subtle);color:var(--text);font-family:var(--font-body);font-weight:var(--weight-strong);font-size:var(--text-size-tv-2);line-height:1;cursor:pointer}
-.kb-space{flex:1;width:auto;padding:0 var(--space-4)}
-.kb-wide{width:auto;min-width:96px;padding:0 var(--space-4)}
-.kbkey[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--text-on-accent)}
-.kbkey:focus{outline:0;box-shadow:var(--focus-ring);transform:scale(var(--focus-scale));position:relative;z-index:1}
-.kb .btn{min-height:56px}
+.dict .btn{min-height:var(--target-tv);font-size:var(--text-size-tv-2);padding:0 var(--space-5)}
+.dict .btn .ic{width:var(--icon-size-tv);height:var(--icon-size-tv)}
+.dict .btn[disabled]{opacity:.42;cursor:default}
+/* clavier télé (maquette maq30) : bandeau, champ, touches 60×48, pied Annuler / Valider */
+.kb{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;padding:0;overflow:hidden}
+.kb-head{flex:none;height:56px;display:flex;align-items:center;gap:12px;padding:0 var(--layout-tv-safe);background:var(--brand);color:var(--brand-contrast)}
+.kb-head>.ic{width:24px;height:24px;flex:none}
+.kb-h{margin:0;font-family:var(--font-heading);font-weight:400;font-size:24px;line-height:1.1;color:var(--brand-contrast);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-body{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:16px;padding:20px var(--layout-tv-safe) 0;width:100%}
+.kb-top{display:flex;align-items:center;gap:16px;width:100%}
+.kb-field{flex:1;min-width:0;height:56px;display:flex;align-items:center;gap:8px;padding:0 12px 0 20px;border-radius:16px;background:var(--bg-subtle);border:2px solid var(--accent);color:var(--text)}
+.kb-val{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:24px;font-weight:600;line-height:1.2}
+.kb-val:empty::before{content:"Écris le titre ou l'artiste";color:var(--text-muted);font-weight:400}
+.kb-val::after{content:"";display:inline-block;width:3px;height:30px;margin-left:2px;vertical-align:middle;background:var(--accent);animation:kbCaret 1s steps(1,end) infinite}
+@keyframes kbCaret{0%,49%{opacity:1}50%,100%{opacity:.15}}
+.kb-clear{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;height:48px;min-height:48px;padding:0 8px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text-muted);font:500 16px/1.2 var(--font-body);white-space:nowrap;cursor:pointer}
+.kb-clear .ic{width:18px;height:18px;flex:none}
+.kb-dict{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:none;height:56px;min-height:56px;padding:0 20px;border:1.5px solid transparent;border-radius:var(--radius-full);background:var(--btn-glass-bg);background-origin:border-box;color:var(--glass-ink);box-shadow:var(--btn-glass-shadow);font:700 17px/1 var(--font-body);white-space:nowrap;cursor:pointer}
+.kb-dict .ic{width:24px;height:24px;flex:none}
+.kb-rows{display:flex;flex-direction:column;align-items:center;align-self:center;gap:8px;flex:none;padding:16px;border-radius:20px;background:var(--bg-elevated)}
+.kb-row{display:flex;align-items:center;justify-content:center;gap:8px}
+.kbkey{display:inline-flex;align-items:center;justify-content:center;flex:none;width:60px;height:48px;padding:0;border:1.5px solid transparent;border-radius:12px;background:var(--btn-dark-bg);background-origin:border-box;color:var(--text);font-family:var(--font-body);font-weight:600;font-size:22px;line-height:1;cursor:pointer;box-shadow:var(--btn-dark-shadow)}
+.kb-wide{width:96px;padding:0 8px;font-size:16px;font-weight:700;gap:6px}
+.kb-wide .ic{width:20px;height:20px;flex:none}
+.kb-space{width:316px;padding:0 12px;font-size:16px;font-weight:700}
+.kbkey[data-kb="del"]{font-size:22px}
+.kbkey[aria-pressed="true"]{background:var(--btn-gold-bg);color:var(--gold-ink);box-shadow:var(--btn-gold-shadow);text-shadow:var(--btn-gold-text-shadow)}
+.kb .kbkey:focus,.kb .kbkey[aria-pressed="true"]:focus{outline:3px solid #fff;outline-offset:2px;box-shadow:var(--btn-gold-shadow);background:var(--btn-gold-bg);color:var(--gold-ink);text-shadow:var(--btn-gold-text-shadow);transform:none;position:relative;z-index:1}
+.kb .kb-clear:focus,.kb .kb-dict:focus,.kb .kb-cancel:focus{outline:0;transform:none;box-shadow:var(--focus-ring);border-radius:var(--radius-full)}
+.kb-hint{margin:0;font-size:14px;line-height:1.3;color:var(--text-muted);text-align:center}
+.kb-foot{flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--layout-tv-safe) var(--layout-tv-safe-y)}
+.kb-cancel{display:inline-flex;align-items:center;min-height:48px;padding:0 8px;border:0;background:none;color:var(--text-muted);font:500 17px/1 var(--font-body);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.kb .btn{min-height:48px;font-size:18px;padding:0 var(--space-6)}
+.kb-ok{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 28px}
+.kb .btn .ic{width:24px;height:24px}
+.kb .btn[disabled]{opacity:.42;cursor:default}
+@media(prefers-reduced-motion:reduce){.kb-val::after{animation:none}}
 
 /* ordinateur : bouton « Réglages du tirage » compact (40 px) */
 @media(min-width:761px){
@@ -2101,19 +2124,24 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
    ordinateur inchangés.
    ====================================================================== */
 
+/* --- #111 lot 3 : accueil télé (roulette plus grande et plus haute, bouton 40 px) --- */
+html.tv .tirage:has(#screen.idle.home){min-height:0;align-content:start;margin-top:calc(var(--layout-tv-safe-y) * -1)}
+html.tv .screen.idle.home{padding:12px 0 0}
+html.tv:has(#preview-bar:not([hidden])) .screen.idle.home{padding-top:4px}
+html.tv #home-bar .setbtn{height:40px;min-height:40px;max-height:40px;padding:0 var(--space-4);gap:var(--space-2);width:auto;background:transparent;border:1px solid color-mix(in srgb,var(--text-muted) 45%,transparent);box-shadow:none;color:var(--text)}
+html.tv #home-bar .setbtn .sl{font-size:14px;font-weight:700;gap:var(--space-2);color:var(--text)}
+html.tv #home-bar .setbtn .sl .ic{width:16px;height:16px;color:var(--text-muted)}
+html.tv #home-bar .setbtn:focus,html.tv #home-bar .setbtn:active:focus{box-shadow:var(--focus-ring);transform:scale(var(--focus-scale))}
 /* --- 6. Accueil télé : bouton « Réglages du tirage » centré sous le disque, en bas --- */
 html.tv #home-bar{left:50%;transform:translateX(-50%);bottom:var(--layout-tv-safe-y);width:auto;justify-content:center}
-html.tv #home-bar .setbtn{height:48px;min-height:48px;max-height:48px;padding:0 var(--space-4);gap:var(--space-2);width:auto}
-html.tv #home-bar .setbtn .sl{font-size:16px;font-weight:700;gap:var(--space-2)}
-html.tv #home-bar .setbtn .sl .ic{width:18px;height:18px}
 html.tv .tirage.has-rank #home-bar{left:calc(var(--layout-tv-safe) + (var(--tv-vw,100vw) - 2 * var(--layout-tv-safe) - (var(--space-7) * 6) - var(--space-3) - var(--space-5)) / 2)}
 
-/* --- 7. Classement télé : lignes compactes, défile si besoin, jamais coupé sous le pied --- */
+/* --- 7. Classement télé : titres sur une ligne, compact au-delà de 4, 8 max (7 + « + N autres »), jamais coupé --- */
 html.tv .tirage.has-rank{align-items:center}
-html.tv .tirage.has-rank .rank-wrap{align-items:stretch;max-height:calc(var(--tv-vh,100dvh) - 156px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
-html.tv .tirage.has-rank .rank{display:flex;flex-direction:column;justify-content:center}
-html.tv .rank{gap:var(--space-2)}
-html.tv .rank-title{font-size:24px;line-height:1.1}
+html.tv .tirage.has-rank .rank-wrap{align-items:stretch;max-height:none;overflow:visible}
+html.tv .rank{display:flex;flex-direction:column;justify-content:flex-start;gap:8px}
+html.tv .rank-title{flex-wrap:nowrap;gap:8px;font-size:20px;line-height:1.1;white-space:nowrap}
+html.tv .rank-title .tour-pill{min-height:22px;padding:2px 6px;font-size:10px;gap:4px;flex:none}
 html.tv .rk-row{grid-template-columns:var(--space-5) auto minmax(0,1fr) auto;row-gap:var(--space-1);column-gap:var(--space-2)}
 html.tv .rk-row.first{margin-top:var(--space-3)}
 html.tv .rk-row.first .av{box-shadow:0 0 10px color-mix(in srgb,var(--accent) 50%,transparent)}
@@ -2125,6 +2153,22 @@ html.tv .rk-name{font-size:20px;line-height:1.15}
 html.tv .rk-bar{height:6px}
 html.tv .rk-jk{font-size:14px;gap:4px}
 html.tv .rk-pts{font-size:24px}
+html.tv .tirage.has-rank .rank-wrap.compact{padding:8px 20px}
+html.tv .rank.compact{gap:8px}
+html.tv .rank.compact .rank-title{gap:8px}
+html.tv .rank.compact .rank-title .tour-pill{min-height:20px;padding:2px 6px;font-size:10px}
+html.tv .rank.compact .rk-row{grid-template-columns:20px 32px minmax(0,1fr) 40px;align-items:center;row-gap:0;column-gap:8px;min-height:32px}
+html.tv .rank.compact .rk-row.first{margin-top:0}
+html.tv .rank.compact .rk-pos{font-size:16px}
+html.tv .rank.compact .rk-av .av{width:32px;height:32px}
+html.tv .rank.compact .rk-crown{top:-8px;right:-6px;width:16px;height:16px}
+html.tv .rank.compact .rk-mid{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;row-gap:4px}
+html.tv .rank.compact .rk-name{grid-column:1;grid-row:1;font-size:17px;line-height:1.1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.tv .rank.compact .rk-jk{grid-column:2;grid-row:1;display:inline-flex;align-items:center;height:16px;line-height:1.2;font-size:13px;gap:3px;white-space:nowrap}
+html.tv .rank.compact .rk-jk .ic{width:14px;height:14px}
+html.tv .rank.compact .rk-bar{grid-column:1/-1;grid-row:2;height:4px}
+html.tv .rank.compact .rk-pts{font-size:20px;text-align:right;justify-self:end}
+html.tv .rk-more{padding:4px 0 4px 28px;font:600 15px/1.2 var(--font-body);color:var(--text-muted)}
 
 /* --- 8. Mes chansons télé : le cœur est dans la ligne, dans le cadre jaune --- */
 html.tv #list li{position:relative}
@@ -2278,8 +2322,8 @@ html.tv .crow.on .chk{border-color:var(--accent);background:var(--accent);color:
    chansons. Uniquement sous html.tv.
    ====================================================================== */
 /* --- Réglages du tirage : grille 2 colonnes centrée --- */
-html.tv .tvset-body{flex:1;min-height:0;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;column-gap:var(--space-8);row-gap:var(--space-5);padding:var(--space-5) var(--layout-tv-safe) 0;overflow-y:auto;scrollbar-width:thin}
-html.tv .tvset-col{display:flex;flex-direction:column;gap:var(--space-5);min-width:0}
+html.tv .tvset-body{flex:1;min-height:0;display:grid;grid-template-columns:auto auto;justify-content:center;align-content:start;column-gap:var(--space-8);row-gap:var(--space-5);padding:var(--space-4) var(--layout-tv-safe) 0;overflow-y:auto;scrollbar-width:thin}
+html.tv .tvset-col{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
 html.tv .tvset-sec{display:flex;flex-direction:column;gap:var(--space-3);min-width:0}
 html.tv .tvset-h3{margin:0;font-family:var(--font-body);font-size:14px;font-weight:700;line-height:1.2;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
 html.tv .tvset-row{display:flex;align-items:center;gap:var(--space-3);flex-wrap:wrap;min-width:0}
@@ -2316,6 +2360,7 @@ html.tv .tvset-filter{display:inline-flex;align-items:center;gap:var(--space-2);
 html.tv .tvset-filter .ic{width:20px;height:20px;fill:currentColor}
 html.tv .tvset-fval{color:var(--text-muted);font-weight:500}
 html.tv #tvset .tvset-filter:focus{outline:0;transform:none;box-shadow:var(--btn-glass-shadow),var(--focus-ring)}
+html.tv #tvset .tvs-foot{padding-top:var(--space-2)}
 html.tv #tvset .tvs-foot .btn.main{font-size:18px;padding:0 var(--space-6)}
 html.tv #tvset .tvs-foot .btn-quiet-danger{font-size:17px}
 

@@ -5007,16 +5007,19 @@ test("Mode télé : accueil, réglages en liste + choix, résultat", async ({ ba
   check(spot && disc && disc.y + disc.height <= 540 && spot.width >= 145, "le vinyle et son bouton central doivent tenir sur la télé");
   const tvHome = await page.evaluate(() => {
     const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
-    return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize), cx: (r("#spot").left + r("#spot").right) / 2 };
+    const sb = document.querySelector("#set-open"), cs = getComputedStyle(sb), ic = sb.querySelector(".sl .ic"), ics = getComputedStyle(ic);
+    return { set: r("#set-open"), sum: getComputedStyle(document.querySelector("#set-sum")).display, font: parseFloat(getComputedStyle(document.querySelector("#spot")).fontSize), setFont: parseFloat(getComputedStyle(sb.querySelector(".sl")).fontSize), iconW: parseFloat(ics.width), bg: cs.backgroundColor, bgImg: cs.backgroundImage, borderW: cs.borderTopWidth, borderColor: cs.borderTopColor, shadow: cs.boxShadow, cx: (r("#spot").left + r("#spot").right) / 2 };
   });
-  check(tvHome.set && Math.abs((tvHome.set.left + tvHome.set.right) / 2 - 480) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.bottom >= 540 - 28 - 1 && tvHome.set.height === 48, "« Réglages du tirage » centré sous le disque, en bas (marge 28 px, hauteur 48 px) attendu : " + JSON.stringify(tvHome.set));
+  check(tvHome.set && Math.abs((tvHome.set.left + tvHome.set.right) / 2 - 480) <= 1 && tvHome.set.bottom <= 540 - 28 + 1 && tvHome.set.bottom >= 540 - 28 - 1 && tvHome.set.height === 40, "« Réglages du tirage » centré sous le disque, en bas (marge 28 px, hauteur 40 px) attendu : " + JSON.stringify(tvHome.set));
   check(disc && tvHome.set.top >= disc.y + disc.height, "« Réglages du tirage » ne doit pas chevaucher le disque : " + JSON.stringify([tvHome.set.top, disc.y + disc.height]));
-  check(tvHome.sum === "none" && tvHome.setFont === 16, "sans résumé et en 16 px gras sur la télé : " + JSON.stringify({ sum: tvHome.sum, font: tvHome.setFont }));
+  check(tvHome.sum === "none" && tvHome.setFont === 14 && tvHome.iconW === 16, "sans résumé, texte 14 px gras et icône 16 px sur la télé : " + JSON.stringify({ sum: tvHome.sum, font: tvHome.setFont, icon: tvHome.iconW }));
+  check(tvHome.bg === "rgba(0, 0, 0, 0)" && tvHome.bgImg === "none" && tvHome.borderW === "1px" && tvHome.borderColor !== "rgba(0, 0, 0, 0)" && tvHome.shadow === "none", "bouton transparent, contour fin discret et sans halo rose : " + JSON.stringify({ bg: tvHome.bg, img: tvHome.bgImg, border: [tvHome.borderW, tvHome.borderColor], shadow: tvHome.shadow }));
   check(tvHome.font >= 19 && tvHome.font <= 26, "texte du bouton proportionné au vinyle sur télé : " + tvHome.font);
   check(Math.abs(tvHome.cx - 480) <= 1, "la roulette devrait rester centrée sur la télé : " + tvHome.cx);
   await page.focus("#spot");
   await page.keyboard.press("ArrowDown");
   check((await page.evaluate(() => document.activeElement && document.activeElement.id)) === "set-open", "flèche bas depuis la roulette : « Réglages du tirage » attendu");
+  check(/rgb\(255, 210, 63\)|255, 210, 63/.test(await page.evaluate(() => getComputedStyle(document.querySelector("#set-open")).boxShadow)), "contour jaune au focus sur « Réglages du tirage »");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#tvset:not([hidden])");
   check((await page.locator("#tvset .tvset-title").innerText()) === "Réglages du tirage", "titre des réglages télé absent");
@@ -5188,11 +5191,11 @@ test("Mode télé : agrandissement automatique (1920×1080, 3840×2160) et gliss
   });
   let g = await geo();
   check(g.scale === 2 && g.vw === 960 && g.vh === 540 && g.sw === 1920 && g.sh === 1080, "agrandissement ×2 à 1920×1080 (surface 960×540) : " + JSON.stringify(g));
-  check(Math.abs(g.header.h - 128) <= 1 && Math.abs(g.disc.w - 640) <= 1 && Math.abs(g.header.w - 1920) <= 1 && g.set.b <= 1080 - 56 + 1, "en-tête, disque et bouton agrandis proportionnellement (×2) : " + JSON.stringify([g.header, g.disc, g.set]));
+  check(Math.abs(g.header.h - 128) <= 1 && Math.abs(g.disc.w - 740) <= 1 && Math.abs(g.header.w - 1920) <= 1 && Math.abs(g.set.h - 80) <= 1 && g.set.b <= 1080 - 56 + 1, "en-tête, disque et bouton agrandis proportionnellement (×2) : " + JSON.stringify([g.header, g.disc, g.set]));
   await page.setViewportSize({ width: 3840, height: 2160 });
   await page.waitForTimeout(200);
   g = await geo();
-  check(g.scale === 4 && g.vw === 960 && g.vh === 540 && Math.abs(g.header.h - 256) <= 1 && Math.abs(g.disc.w - 1280) <= 1 && g.sh === 2160 && g.sw === 3840, "agrandissement ×4 à 3840×2160 : " + JSON.stringify(g));
+  check(g.scale === 4 && g.vw === 960 && g.vh === 540 && Math.abs(g.header.h - 256) <= 1 && Math.abs(g.disc.w - 1480) <= 1 && g.sh === 2160 && g.sw === 3840, "agrandissement ×4 à 3840×2160 : " + JSON.stringify(g));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.waitForTimeout(200);
   // Réglages sur une seule page : tient en soirée, agrandi
@@ -5236,6 +5239,7 @@ test("Mode télé : agrandissement automatique (1920×1080, 3840×2160) et gliss
   await page.click("#t-tirage");
   await page.waitForSelector("#spot");
   await page.waitForTimeout(150);
+  await setRand(page);
   await page.click("#spot");
   await page.waitForSelector("#screen.result");
   await page.click("#screen [data-ytdraw]");
@@ -5394,17 +5398,43 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.click("#tv-search");
     await page.waitForSelector("#saisie:not([hidden])");
     check(await page.locator("#kb-view").isVisible() && await page.locator("#dict-view").isHidden(), "clavier de secours attendu sans reconnaissance vocale");
-    check((await page.locator("#kb-rows .kbkey").count()) === 30 && (await page.locator("#kb-rows [data-kb='use']").innerText()).includes("Utiliser ce texte"), "touches AZERTY + Maj + 123 + Espace + Effacer + Utiliser ce texte attendues");
-    const rows = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")].slice(0, 3).map((r) => [...r.querySelectorAll(".kbkey")].map((k) => k.textContent).join("")));
-    check(rows[0] === "azertyuiop" && rows[1] === "qsdfghjklm" && rows[2].startsWith("wxcvbn'") && /Maj/.test(rows[2]) && /123/.test(rows[2]), "AZERTY minuscule + Maj + 123 attendus : " + rows.join(" / "));
+    const kbUI = await page.evaluate(() => {
+      const r = (s) => { const e = document.querySelector(s), b = e.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), t: Math.round(b.top), b: Math.round(b.bottom) }; };
+      const k = document.querySelector("#kb-rows .kbkey"), cs = getComputedStyle(k), row = document.querySelector("#kb-rows .kb-row"), body = document.querySelector(".kb-body");
+      const af = document.activeElement;
+      return {
+        title: document.querySelector("#kb-title").textContent, ico: document.querySelector("#kb-hico").getAttribute("href"),
+        headBg: getComputedStyle(document.querySelector(".kb-head")).backgroundColor, headH: r(".kb-head").h,
+        keyW: r("#kb-rows .kbkey").w, keyH: r("#kb-rows .kbkey").h, keyGap: getComputedStyle(row).columnGap, padGap: getComputedStyle(document.querySelector("#kb-rows")).rowGap,
+        focusKey: af && af.classList.contains("kbkey"), focusOutline: cs.outlineWidth, focusColor: cs.outlineColor, focusBg: cs.backgroundImage,
+        fieldBorder: getComputedStyle(document.querySelector(".kb-field")).borderTopWidth, fieldFont: parseFloat(getComputedStyle(document.querySelector(".kb-val")).fontSize),
+        clearTxt: document.querySelector("#kb-clear").innerText.replace(/\s+/g, " ").trim(), dicterHidden: document.querySelector("#kb-dict").hidden,
+        hint: document.querySelector(".kb-hint").innerText, scroll: body.scrollHeight <= body.clientHeight + 1,
+        useTxt: document.querySelector("#kb-use").innerText.replace(/\s+/g, " ").trim(), cancelTxt: document.querySelector("#kb-cancel").innerText.trim(),
+        keys: document.querySelectorAll("#kb-rows .kbkey").length
+      };
+    });
+    check(kbUI.title === "Chercher une chanson" && kbUI.ico === "#i-magnifying-glass" && kbUI.headBg === "rgb(212, 20, 90)" && kbUI.headH === 56, "bandeau magenta et titre « Chercher une chanson » attendus : " + JSON.stringify(kbUI));
+    check(kbUI.keys === 34 && kbUI.keyW === 60 && kbUI.keyH === 48 && kbUI.keyGap === "8px" && kbUI.padGap === "8px", "touches 60×48 espacées de 8 px attendues : " + JSON.stringify(kbUI));
+    check(kbUI.focusKey && kbUI.focusOutline === "3px" && kbUI.focusColor === "rgb(255, 255, 255)" && /gradient/.test(kbUI.focusBg), "touche sélectionnée dorée avec contour blanc attendue : " + JSON.stringify([kbUI.focusKey, kbUI.focusOutline, kbUI.focusColor]));
+    check(kbUI.fieldBorder === "2px" && kbUI.fieldFont === 24 && kbUI.clearTxt.includes("Tout effacer") && kbUI.dicterHidden, "champ bordure jaune 2 px, texte 24 px, « Tout effacer », sans Dicter sans dictée : " + JSON.stringify(kbUI));
+    check(/Flèches pour choisir une touche, OK pour l'écrire\./.test(kbUI.hint) && kbUI.useTxt === "Valider" && kbUI.cancelTxt === "Annuler" && kbUI.scroll, "aide, pied Annuler / Valider et tout visible à 960×540 attendus : " + JSON.stringify(kbUI));
+    const rows = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")].map((r) => [...r.querySelectorAll(".kbkey")].map((k) => k.textContent).join("")));
+    check(rows[0] === "azertyuiop" && rows[1] === "qsdfghjklm" && rows[2].startsWith("⇧ Maj") && rows[2].includes("wxcvbn'") && rows[2].endsWith("⌫") && /^123/.test(rows[3]) && rows[3].includes("é è à") && rows[3].includes("Espace") && rows[3].endsWith("-&"), "rangées AZERTY, Maj, ⌫, 123, accents, Espace, - & attendues : " + rows.join(" / "));
     await page.click('#kb-rows [data-kb="d"]');
     await page.click('#kb-rows [data-kb="a"]');
     check((await page.locator("#kb-text").innerText()) === "da", "texte tapé attendu");
-    await page.click('#kb-rows [data-kb="del"]');
+    await page.click("#kb-clear");
+    check((await page.locator("#kb-text").innerText()) === "", "« Tout effacer » vide le champ");
+    await page.click('#kb-rows [data-kb="d"]');
     await page.click('#kb-rows [data-kb=" "]');
     await page.click('#kb-rows [data-kb="n"]');
-    check((await page.locator("#kb-text").innerText()) === "d n", "Effacer + Espace attendus : " + (await page.locator("#kb-text").innerText()));
-    await page.click('#kb-rows [data-kb="use"]');
+    check((await page.locator("#kb-text").innerText()) === "d n", "Espace attendu : " + (await page.locator("#kb-text").innerText()));
+    await page.click('#kb-rows [data-kb="del"]');
+    check((await page.locator("#kb-text").innerText()) === "d ", "⌫ efface une lettre : " + (await page.locator("#kb-text").innerText()));
+    await page.click('#kb-rows [data-kb="n"]');
+    check((await page.locator("#kb-text").innerText()) === "d n", "⌫ + Espace attendus : " + (await page.locator("#kb-text").innerText()));
+    await page.click('#kb-use');
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
     check((await page.inputValue("#q")) === "d n" && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === "tv-search", "le champ d'origine reçoit le texte et le focus");
     // annuler avec Retour (Échap) : le champ garde son texte
@@ -5421,14 +5451,19 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     check((await page.locator("#kb-rows [data-kbact='shift']").getAttribute("aria-pressed")) === "true" && (await page.locator('#kb-rows [data-kb="A"]').innerText()) === "A", "Maj : lettres en majuscules attendues");
     await page.click('#kb-rows [data-kb="A"]');
     check((await page.locator("#kb-text").innerText()) === "d nA" && (await page.locator('#kb-rows [data-kb="a"]').count()) === 1, "Maj vaut pour une lettre puis revient aux minuscules : " + (await page.locator("#kb-text").innerText()));
+    await page.click('#kb-rows [data-kbact="acc"]');
+    const accKeys = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")][0].innerText.replace(/\s+/g, ""));
+    check(accKeys === "éèêàâçùôîï" && (await page.locator('#kb-rows [data-kbact="acc"]').getAttribute("aria-pressed")) === "true", "rangée d'accents attendue : " + accKeys);
+    await page.click('#kb-rows [data-kb="é"]');
+    check((await page.locator("#kb-text").innerText()) === "d nAé", "accent tapé attendu : " + (await page.locator("#kb-text").innerText()));
     await page.click('#kb-rows [data-kbact="layer"]');
     const digits = await page.evaluate(() => [...document.querySelectorAll("#kb-rows .kb-row")][0].innerText.replace(/\s+/g, ""));
     check(digits === "0123456789" && (await page.locator("#kb-rows .kbkey").count()) >= 20, "rangée de chiffres 0-9 attendue : " + digits);
     await page.click('#kb-rows [data-kb="7"]');
-    check((await page.locator("#kb-text").innerText()) === "d nA7", "chiffre tapé attendu : " + (await page.locator("#kb-text").innerText()));
-    await page.click('#kb-rows [data-kb="use"]');
-    await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée après Maj + chiffre");
-    check((await page.inputValue("#q")) === "d nA7", "Maj + chiffre appliqués au champ");
+    check((await page.locator("#kb-text").innerText()) === "d nAé7", "chiffre tapé attendu : " + (await page.locator("#kb-text").innerText()));
+    await page.click("#kb-use");
+    await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée après Maj + accents + chiffre");
+    check((await page.inputValue("#q")) === "d nAé7", "Maj + accent + chiffre appliqués au champ");
     // e-mail et symboles (@ . - _ / :) dans le champ e-mail de la connexion télé
     await tab(page, "reglages");
     await page.waitForSelector("#tvprof:not([hidden])");
@@ -5438,6 +5473,7 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.waitForSelector("#saisie:not([hidden])");
     if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
     await page.waitForSelector("#kb-view:not([hidden])");
+    check((await page.locator("#kb-title").textContent()) === "E-mail" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-envelope", "titre et icône E-mail attendus");
     await page.click('#kb-rows [data-kb="a"]');
     await page.click('#kb-rows [data-kbact="layer"]');
     await page.click('#kb-rows [data-kb="1"]');
@@ -5452,16 +5488,17 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     await page.click('#kb-rows [data-kb="f"]');
     await page.click('#kb-rows [data-kb="r"]');
     check((await page.locator("#kb-text").innerText()) === "a1@b.fr", "e-mail composé attendu : " + (await page.locator("#kb-text").innerText()));
-    await page.click('#kb-rows [data-kb="use"]');
+    await page.click('#kb-use');
     await until(async () => (await page.inputValue("#acc-email")) === "a1@b.fr", 3000, "e-mail appliqué au champ : " + (await page.inputValue("#acc-email")));
     // mot de passe : la saisie s'ouvre toute seule après l'e-mail ; points affichés dans le champ de saisie du clavier
     await page.waitForSelector("#saisie:not([hidden])");
     check(await page.locator("#kb-view").isVisible() && (await page.locator("#kb-text").innerText()) === "", "clavier direct attendu pour un mot de passe");
+    check((await page.locator("#kb-title").textContent()) === "Mot de passe" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-lock", "titre et icône Mot de passe attendus");
     await page.click('#kb-rows [data-kb="s"]');
     await page.click('#kb-rows [data-kb="e"]');
     await page.click('#kb-rows [data-kb="c"]');
     check((await page.locator("#kb-text").innerText()) === "•••", "points attendus pour un mot de passe : " + (await page.locator("#kb-text").innerText()));
-    await page.click('#kb-rows [data-kb="use"]');
+    await page.click('#kb-use');
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie mot de passe fermée");
     check((await page.inputValue("#acc-pass")) === "sec", "mot de passe appliqué au champ");
     await ctx.close();
@@ -5485,7 +5522,12 @@ test("Mode télé : écran de démarrage et saisie (dictée, puis clavier de sec
     check((await page.locator("#dict-text").innerText()) === "Dancing Queen", "texte reconnu affiché attendu");
     await page.click("#dict-kb");
     check(await page.locator("#kb-view").isVisible() && (await page.locator("#kb-text").innerText()) === "Dancing Queen", "le clavier de secours garde le texte reconnu");
-    await page.click('#kb-rows [data-kb="use"]');
+    check((await page.locator("#kb-dict").isVisible()) && (await page.locator("#kb-title").textContent()) === "Chercher une chanson", "bouton « Dicter » visible quand la dictée est disponible");
+    await page.click("#kb-dict");
+    check(await page.locator("#dict-view").isVisible() && (await page.locator("#dict-text").innerText()) === "Dancing Queen", "« Dicter » revient à la vue de dictée avec le texte");
+    await page.click("#dict-kb");
+    await page.waitForSelector("#kb-view:not([hidden])");
+    await page.click("#kb-use");
     await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
     check((await page.inputValue("#q")) === "Dancing Queen", "texte dicté appliqué au champ");
     await until(async () => /Dancing Queen/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par le champ (événement input déclenché)");
@@ -5840,7 +5882,7 @@ test("Mode télé : Mes chansons en liste + fiche en deux colonnes, filtres et r
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
   await page.waitForSelector("#kb-view:not([hidden])");
   await page.click('#kb-rows [data-kb="z"]');
-  await page.click('#kb-rows [data-kb="use"]');
+  await page.click('#kb-use');
   await until(async () => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
   check((await page.inputValue("#q")) === "z", "le champ reçoit le texte cherché");
   await until(async () => (await page.locator("#list > li").count()) === 1 && /Zombie/.test(await page.locator("#list").innerText()), 3000, "liste filtrée par la recherche télé");
@@ -6817,11 +6859,12 @@ test("Télé : Qui chante ? — retirer, ajouter un invité par la saisie", asyn
   await page.waitForSelector("#saisie:not([hidden])");
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
   await page.waitForSelector("#kb-view:not([hidden])");
+  check((await page.locator("#kb-title").textContent()) === "Nom de l'invité" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-user-circle", "titre « Nom de l'invité » attendu");
   await page.click('#kb-rows [data-kbact="shift"]');
   await page.click('#kb-rows [data-kb="T"]');
   await page.click('#kb-rows [data-kb="o"]');
   await page.click('#kb-rows [data-kb="m"]');
-  await page.click('#kb-rows [data-kb="use"]');
+  await page.click('#kb-use');
   await until(() => page.locator("#saisie").isHidden(), 3000, "saisie fermée");
   await until(async () => (await partyOf(page)).people.some((x) => x.kind === "guest" && x.name === "Tom"), 3000, "invité Tom ajouté");
   p = await people();
@@ -6886,10 +6929,11 @@ test("Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Régla
   await page.waitForSelector("#saisie:not([hidden])");
   if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
   await page.waitForSelector("#kb-view:not([hidden])");
+  check((await page.locator("#kb-title").textContent()) === "Chercher une playlist" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-magnifying-glass", "titre « Chercher une playlist » attendu");
   await page.click('#kb-rows [data-kb="d"]');
   await page.click('#kb-rows [data-kb="i"]');
   await page.click('#kb-rows [data-kb="s"]');
-  await page.click('#kb-rows [data-kb="use"]');
+  await page.click('#kb-use');
   await until(() => page.locator("#saisie").isHidden(), 3000, "saisie de recherche fermée");
   await until(async () => /Playlists trouvées/.test(await page.locator("#tvpl .tvs-left").innerText()) && (await page.locator('#tvpl [data-tvplkey="f:0"]').count()) === 1, 4000, "résultat Disney Hits sous « Playlists trouvées »");
   check((await page.evaluate(() => document.activeElement && document.activeElement.dataset.tvplkey)) === "search", "après la saisie du champ de recherche, focus sur « Chercher une playlist »");
@@ -6913,8 +6957,8 @@ test("Télé : Playlists — cocher/décocher, bouton Choisir, retour aux Régla
   await ctx.close();
 });
 
-test("Télé : classement à 4 et 6 participants tient dans l'écran", async ({ base }) => {
-  for (const n of [4, 6]) {
+test("Télé : classement à 4, 6 et 8 participants, puis 7 premiers + « + N autres » au-delà", async ({ base }) => {
+  for (const n of [4, 6, 8]) {
     const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
     const people = [{ id: "me", kind: "me", name: "Toi" }];
     for (let k = 1; k < n; k++) people.push({ id: "g" + k, kind: "guest", name: "Invité " + k, avatar: "chat", fond: "turquoise" });
@@ -6926,19 +6970,46 @@ test("Télé : classement à 4 et 6 participants tient dans l'écran", async ({ 
     await until(() => page.locator("#rank-wrap").isVisible(), 4000, "classement affiché (" + n + " participants)");
     const r = await page.evaluate(() => {
       const wrap = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")], last = rows[rows.length - 1];
-      const wr = wrap.getBoundingClientRect(), lr = last.getBoundingClientRect(), foot = document.querySelector("#set-open").getBoundingClientRect();
-      return { rows: rows.length, title: wrap.querySelector(".rank-title").innerText, first: !!wrap.querySelector(".rk-row.first"), crown: !!wrap.querySelector(".rk-crown"), wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, scrollH: wrap.scrollHeight, clientH: wrap.clientHeight, lastBottom: lr.bottom, ih: innerHeight, iw: innerWidth, setCx: (foot.left + foot.right) / 2, setBottom: foot.bottom };
+      const wr = wrap.getBoundingClientRect(), lr = last.getBoundingClientRect(), foot = document.querySelector("#set-open").getBoundingClientRect(), hd = document.querySelector("header.top").getBoundingClientRect(), disc = document.querySelector(".disco-home").getBoundingClientRect();
+      const av = rows[0].querySelector(".rk-av .av").getBoundingClientRect(), title = wrap.querySelector(".rank-title").getBoundingClientRect(), pill = wrap.querySelector(".tour-pill").getBoundingClientRect();
+      return {
+        rows: rows.length, titleText: wrap.querySelector(".rank-title").innerText, first: !!wrap.querySelector(".rk-row.first"), crown: !!wrap.querySelector(".rk-crown"),
+        compact: wrap.classList.contains("compact"), rankCompact: !!wrap.querySelector(".rank.compact"), avW: av.width, avH: av.height,
+        midDir: getComputedStyle(rows[0].querySelector(".rk-mid")).display, rowHeights: rows.map((e) => Math.round(e.getBoundingClientRect().height)),
+        wrapTop: wr.top, wrapBottom: wr.bottom, wrapLeft: wr.left, wrapRight: wr.right, scrollH: wrap.scrollHeight, clientH: wrap.clientHeight, lastBottom: lr.bottom,
+        footTop: foot.top, headerBottom: hd.bottom, discRight: disc.right, ih: innerHeight, iw: innerWidth, docH: document.documentElement.scrollHeight,
+        setCx: (foot.left + foot.right) / 2, setBottom: foot.bottom, titleWrap: getComputedStyle(wrap.querySelector(".rank-title")).flexWrap, titleOverflow: wrap.querySelector(".rank-title").scrollWidth <= wrap.querySelector(".rank-title").clientWidth + 1,
+        pillInLine: pill.top >= title.top - 1 && pill.bottom <= title.bottom + 1, pillTxt: wrap.querySelector(".tour-pill").innerText.replace(/\s+/g, " ").trim()
+      };
     });
-    check(r.rows === n && /Classement/.test(r.title), "classement à " + n + " participants avec titre : " + JSON.stringify(r));
+    check(r.rows === n && /Classement/.test(r.titleText) && r.pillTxt === "Tour 1 sur 3", "classement à " + n + " participants avec titre et tour : " + JSON.stringify(r));
+    check(r.titleWrap === "nowrap" && r.pillInLine && r.titleOverflow, "« Tour 1 sur 3 » sur la ligne du titre (" + n + ") : " + JSON.stringify([r.titleWrap, r.pillInLine, r.titleOverflow]));
     check(r.first && r.crown, "avec des points : 1re ligne .first et couronne (" + n + " participants) : " + JSON.stringify([r.first, r.crown]));
-    check(r.wrapTop >= 0 && r.wrapBottom <= r.ih + 0.5 && r.wrapLeft >= 0 && r.wrapRight <= r.iw + 0.5, "le cadre du classement reste dans l'écran (" + n + ") : " + JSON.stringify([r.wrapTop, r.wrapBottom, r.ih]));
-    if (n === 4) check(r.scrollH <= r.clientH + 1 && r.lastBottom <= r.wrapBottom + 1 && r.lastBottom <= r.ih - 28, "4 participants : les 4 lignes tiennent sans défiler ni sous le pied : " + JSON.stringify(r));
-    else {
-      await page.evaluate(() => { const w = document.querySelector("#rank-wrap"); w.scrollTop = w.scrollHeight; });
-      const after = await page.evaluate(() => { const w = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")], last = rows[rows.length - 1]; return { lastBottom: last.getBoundingClientRect().bottom, wrapBottom: w.getBoundingClientRect().bottom }; });
-      check(after.lastBottom <= after.wrapBottom + 1 && after.lastBottom <= 540, "6 participants : la dernière ligne reste accessible après défilement : " + JSON.stringify(after));
-    }
-    check(r.setBottom <= 540 - 28 + 1 && r.setCx < r.wrapLeft, "avec classement : « Réglages du tirage » centré sous le disque, à gauche du classement : " + JSON.stringify([r.setCx, r.wrapLeft]));
+    check(r.compact === (n > 4) && r.rankCompact === (n > 4), "lignes compactes seulement au-delà de 4 participants (" + n + ") : " + JSON.stringify([r.compact, r.rankCompact]));
+    if (n > 4) check(Math.abs(r.avW - 32) <= 0.5 && Math.abs(r.avH - 32) <= 0.5 && r.midDir === "grid" && r.rowHeights.every((h) => h <= 34), "avatar 32 px et ligne compacte sur une ligne (" + n + ") : " + JSON.stringify([r.avW, r.avH, r.midDir, r.rowHeights]));
+    check(r.scrollH <= r.clientH + 1 && r.lastBottom <= r.wrapBottom + 1, "les " + n + " lignes tiennent sans défiler ni être coupées : " + JSON.stringify([r.scrollH, r.clientH, r.lastBottom, r.wrapBottom]));
+    check(r.wrapTop >= r.headerBottom + 3 && r.wrapBottom <= r.footTop - 8 && r.wrapLeft >= 0 && r.wrapRight <= r.iw + 0.5 && r.docH <= r.ih + 1, "cadre du classement entier, sous l'en-tête et au-dessus du bouton (" + n + ") : " + JSON.stringify([r.wrapTop, r.headerBottom, r.wrapBottom, r.footTop]));
+    check(r.wrapLeft > r.discRight && r.setCx < r.wrapLeft && r.setBottom <= 540 - 28 + 1, "disque et « Réglages du tirage » à gauche du classement (" + n + ") : " + JSON.stringify([r.discRight, r.wrapLeft, r.setCx]));
+    await ctx.close();
+  }
+  // au-delà de 8 : les 7 premiers puis une ligne « + N autres »
+  for (const n of [9, 10]) {
+    const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: 960, height: 540 } });
+    const people = [{ id: "me", kind: "me", name: "Toi" }];
+    for (let k = 1; k < n; k++) people.push({ id: "g" + k, kind: "guest", name: "Invité " + k, avatar: "chat", fond: "turquoise" });
+    const scores = {}, jokers = {};
+    people.forEach((p, k) => { scores[p.id] = (n - k) * 10; jokers[p.id] = ["autre"]; });
+    await page.evaluate(([people, scores, jokers]) => localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], cur: null, seen: [], source: "cats", pls: [], game: { mode: "show", scores, jokers, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0, tours: 3, tour: 1, lastSaid: false } })), [people, scores, jokers]);
+    await page.reload();
+    await page.waitForSelector("#screen");
+    await until(() => page.locator("#rank-wrap").isVisible(), 4000, "classement affiché (" + n + " participants)");
+    const m = await page.evaluate(() => {
+      const wrap = document.querySelector("#rank-wrap"), rows = [...document.querySelectorAll("#rank-wrap .rk-row")], more = wrap.querySelector(".rk-more"), foot = document.querySelector("#set-open").getBoundingClientRect();
+      const wr = wrap.getBoundingClientRect(), mr = more.getBoundingClientRect(), lr = rows[rows.length - 1].getBoundingClientRect();
+      return { rows: rows.length, more: more ? more.innerText.trim() : "", compact: wrap.classList.contains("compact"), scrollH: wrap.scrollHeight, clientH: wrap.clientHeight, wrapTop: wr.top, wrapBottom: wr.bottom, lastBottom: lr.bottom, moreBottom: mr.bottom, footTop: foot.top, ih: innerHeight, docH: document.documentElement.scrollHeight };
+    });
+    check(m.rows === 7 && m.more === "+ " + (n - 7) + " autres" && m.compact, "au-delà de 8 : 7 premiers et « + N autres » (" + n + ") : " + JSON.stringify(m));
+    check(m.scrollH <= m.clientH + 1 && m.lastBottom <= m.wrapBottom + 1 && m.moreBottom <= m.wrapBottom + 1 && m.wrapBottom <= m.footTop - 8 && m.docH <= m.ih + 1, "classement avec « + N autres » entier et sans défilement (" + n + ") : " + JSON.stringify(m));
     await ctx.close();
   }
   // dès 0 point sur la télé : classement visible pour 2 à 6 participants, accueil toujours dans l'écran
@@ -6990,6 +7061,76 @@ test("Télé : Réglages du tirage avec 6 et 8 participants tiennent sans défil
     check(m.whoN === n + 1 && Math.abs(m.faceW - 48) <= 0.5 && Math.abs(m.faceH - 48) <= 0.5 && m.whoW <= 56.5, "avatars 48 px et écart réduit avec " + n + " participants : " + JSON.stringify([m.whoN, m.whoW, m.faceW, m.faceH, m.gap, m.rowGap]));
     check(m.gap === "8px" && m.rowGap === "8px" && m.maxBottom <= m.footTop + 1, "contenu des réglages au-dessus du pied (" + n + " participants) : " + JSON.stringify([m.maxBottom, m.footTop]));
     await ctx.close();
+  }
+});
+
+test("Télé : Réglages du tirage tiennent à 960×540, 1893×844 et 1920×1080 (seul, soirée, avec et sans bandeau)", async ({ base }) => {
+  for (const [w, h] of [[960, 540], [1893, 844], [1920, 1080]]) {
+    for (const preview of [false, true]) {
+      for (const soir of [false, true]) {
+        const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: w, height: h } });
+        if (soir) await page.evaluate(() => localStorage.setItem("karaoke-party", JSON.stringify({ people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }], round: [], done: [], cur: null, seen: [], source: "cats", pls: [], game: { mode: "show", scores: { me: 10, g1: 20, g2: 30 }, jokers: { me: ["autre"], g1: ["autre"], g2: ["autre"] }, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 1, tours: 3, tour: 1, lastSaid: false } })));
+        await page.reload();
+        await page.waitForSelector("#screen");
+        if (preview) await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+        await page.waitForTimeout(200);
+        await page.click("#set-open");
+        await page.waitForSelector("#tvset:not([hidden])");
+        await page.waitForTimeout(150);
+        const m = await page.evaluate(() => {
+          const tk = getComputedStyle(document.documentElement), sc = parseFloat(tk.getPropertyValue("--tv-scale")) || 1;
+          const body = document.querySelector("#tvset .tvset-body"), foot = document.querySelector("#tvset .tvs-foot").getBoundingClientRect(), br = body.getBoundingClientRect();
+          const secs = [...document.querySelectorAll("#tvset .tvset-col > .tvset-sec")].map((e) => e.getBoundingClientRect());
+          const ctrls = [...document.querySelectorAll("#tvset .tvset-tile, #tvset .tvset-pill, #tvset .tvset-filter, #tvset .tvset-who")].map((e) => e.getBoundingClientRect());
+          const maxBottom = Math.max(...secs.map((r) => r.bottom), ...ctrls.map((r) => r.bottom));
+          const tours = [...document.querySelectorAll('#tvset [data-tvset-act^="tours:"]')].map((e) => e.getBoundingClientRect());
+          const main = document.querySelector("#tvset .tvs-foot .btn.main").getBoundingClientRect();
+          return { sc, sh: body.scrollHeight, ch: body.clientHeight, overflow: getComputedStyle(body).overflowY, docSh: document.documentElement.scrollHeight / sc, ih: innerHeight / sc, bodyTop: br.top / sc, bodyBottom: br.bottom / sc, footTop: foot.top / sc, maxBottom: maxBottom / sc, toursBottom: tours.length ? Math.max(...tours.map((r) => r.bottom)) / sc : 0, secs: secs.length, mainBottom: main.bottom / sc, mainTop: main.top / sc, ro: body.scrollHeight <= body.clientHeight + 1 };
+        });
+        const lbl = w + "×" + h + (preview ? " bandeau" : "") + (soir ? " soirée" : " seul");
+        check(m.ro && m.docSh <= m.ih + 1, "Réglages du tirage sans défilement (" + lbl + ") : " + JSON.stringify(m));
+        check(m.secs === (soir ? 6 : 4) && m.maxBottom + 18 <= m.footTop && m.toursBottom <= m.footTop - 18, "sections, pilules et reliefs des boutons au-dessus du pied (" + lbl + ") : " + JSON.stringify(m));
+        check(Math.abs(m.footTop - 456) <= 1 && m.mainBottom <= m.ih - 28 + 1 && m.mainBottom >= m.ih - 28 - 1, "pied et bouton « C'est réglé » à 28 px du bas (" + lbl + ") : " + JSON.stringify([m.footTop, m.mainBottom, m.ih]));
+        await ctx.close();
+      }
+    }
+  }
+});
+
+test("Mode télé : accueil — roulette agrandie et remontée à 960, 1893×844 et 1920 (avec/sans classement et bandeau)", async ({ base }) => {
+  for (const [w, h] of [[960, 540], [1893, 844], [1920, 1080]]) {
+    for (const preview of [false, true]) {
+      for (const n of [1, 2, 8]) {
+        const { ctx, page } = await newPhone(base + "?tv=1", SEED, null, { viewport: { width: w, height: h } });
+        if (n > 1) {
+          const people = [{ id: "me", kind: "me", name: "Toi" }];
+          for (let k = 1; k < n; k++) people.push({ id: "g" + k, kind: "guest", name: "Invité " + k, avatar: "chat", fond: "turquoise" });
+          const scores = {}, jokers = {};
+          people.forEach((p, k) => { scores[p.id] = (n - k) * 10; jokers[p.id] = ["autre"]; });
+          await page.evaluate(([people, scores, jokers]) => localStorage.setItem("karaoke-party", JSON.stringify({ people, round: [], done: [], cur: null, seen: [], source: "cats", pls: [], game: { mode: "show", scores, jokers, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0, tours: 3, tour: 1, lastSaid: false } })), [people, scores, jokers]);
+          await page.reload();
+          await page.waitForSelector("#screen");
+          await page.waitForSelector("#rank-wrap:not([hidden])");
+        }
+        if (preview) await page.evaluate(() => { document.querySelector("#preview-bar").hidden = false; });
+        await page.waitForTimeout(250);
+        const m = await page.evaluate(() => {
+          const tk = getComputedStyle(document.documentElement), sc = parseFloat(tk.getPropertyValue("--tv-scale")) || 1;
+          const L = (s) => { const e = document.querySelector(s); if (!e || e.hidden) return null; const r = e.getBoundingClientRect(); return { l: r.left / sc, t: r.top / sc, r: r.right / sc, b: r.bottom / sc, w: r.width / sc, h: r.height / sc, cx: (r.left + r.right) / 2 / sc }; };
+          const disc = L(".disco-home"), set = L("#set-open"), head = L("header.top"), rank = L("#rank-wrap"), tour = L("#tour-home"), spot = L("#spot");
+          const wrap = document.querySelector("#rank-wrap");
+          return { sc, disc, set, head, rank, tour, spot, sh: document.documentElement.scrollHeight, ih: innerHeight, ihL: innerHeight / sc, overflowX: document.documentElement.scrollWidth > innerWidth + 1, compact: wrap.classList.contains("compact"), rows: document.querySelectorAll("#rank-wrap .rk-row").length, scroll: !rank || wrap.scrollHeight <= wrap.clientHeight + 1, setFont: parseFloat(getComputedStyle(document.querySelector("#set-open .sl")).fontSize) };
+        });
+        const lbl = w + "×" + h + (preview ? " bandeau" : "") + " n=" + n;
+        check(m.disc.w >= 320 * 1.149 && m.disc.w <= 320 * 1.201, "roulette agrandie d'environ 15 à 20 % (" + lbl + ") : " + m.disc.w);
+        check(m.disc.t >= m.head.b && m.disc.t - m.head.b <= (preview ? 4.5 : 12.5), "roulette remontée sous l'en-tête sans le chevaucher (" + lbl + ") : " + JSON.stringify([m.disc.t, m.head.b]));
+        check(m.disc.b <= m.set.t - 7 && m.set.b <= m.ihL - 28 + 1 && Math.abs(m.set.h - 40) <= 0.5 && Math.abs(m.setFont - 14) <= 0.5, "roulette au-dessus du bouton Réglages à 40 px, 14 px (" + lbl + ") : " + JSON.stringify([m.disc.b, m.set.t, m.set, m.setFont]));
+        check(m.sh <= m.ih + 1 && !m.overflowX, "accueil télé sans défilement (" + lbl + ") : " + JSON.stringify([m.sh, m.ih, m.overflowX]));
+        if (n === 1) check(!m.rank && Math.abs(m.set.cx - m.disc.cx) <= 2 && (!m.tour || m.tour.b <= m.disc.t), "seul : bouton centré sous la roulette, sans pastille de tour qui chevauche (" + lbl + ") : " + JSON.stringify([m.set.cx, m.disc.cx, m.tour]));
+        else check(m.rank && m.rank.l >= m.disc.r && m.rank.t >= m.head.b + 4 && m.rank.b <= m.set.t - 8 && m.scroll && m.rows === n && m.compact === (n > 4), "avec classement (" + n + ") : roulette et classement sans chevauchement (" + lbl + ") : " + JSON.stringify({ rank: m.rank, disc: m.disc, head: m.head, set: m.set, rows: m.rows, compact: m.compact }));
+        await ctx.close();
+      }
+    }
   }
 });
 
@@ -7098,8 +7239,10 @@ test("Compte : Télé, Amis et chansons d'un ami (focus, OK sur Ajouter, Retour)
   check(ed.avCells === 0, "la grille d'avatars n'apparaît pas sur la ligne Pseudo");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#saisie:not([hidden])");
-  if (await page.locator("#dict-view").isVisible()) await page.click("#dict-use");
-  else await page.click('#kb-rows [data-kb="use"]');
+  if (await page.locator("#dict-view").isVisible()) await page.click("#dict-kb");
+  await page.waitForSelector("#kb-view:not([hidden])");
+  check((await page.locator("#kb-title").textContent()) === "Pseudo" && (await page.locator("#kb-hico").getAttribute("href")) === "#i-user-circle", "titre « Pseudo » attendu");
+  await page.click('#kb-use');
   await until(() => page.locator("#saisie").isHidden(), 2000, "saisie fermée");
   await until(() => page.evaluate(() => document.activeElement && document.activeElement.dataset.tvpropeditrow === "pseudo"), 2000, "focus revenu sur la ligne Pseudo après validation");
   // Avatar : flèche droite entre dans la grille (15), OK choisit et met à jour l'aperçu
