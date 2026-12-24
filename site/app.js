@@ -439,7 +439,7 @@ function spinOn(sc,sec,i,title){
         const sp=Math.abs(spinVel(SPIN_PH,seg))*target/tot/360;
         const r=Math.min(1,sp/3.2);
         speedEl.style.opacity=(SPIN_STREAK_MAX*Math.pow(r,1.5)).toFixed(3);
-        if(spinLayer)spinLayer.style.filter=tvUi()?'':'blur('+(SPIN_BLUR_MAX*Math.pow(r,1.5)).toFixed(2)+'px)';
+        if(spinLayer)spinLayer.style.filter='blur('+(SPIN_BLUR_MAX*Math.pow(r,1.5)).toFixed(2)+'px)';
       }
       raf=requestAnimationFrame(watch);
     };watch();
@@ -3507,10 +3507,9 @@ async function partyDraw(pid,sameSinger){
         const frameHTML=(r,lab,last)=>'<div class="drum'+(last?' winner':'')+'">'+who+'<p class="lab">'+lab+'</p><h2>'+esc(r.title)+'</h2><p class="art">'+esc(r.artist||'')+'</p></div><p class="anim-hint">'+animHint()+'</p>';
         // Effet de vitesse sur le texte (#108) : plus le titre vient vite, plus il arrive d'en bas, étiré et flou (sans flou sur la télé).
         const speedText=gap=>{
-          const s=Math.min(1,Math.max(0,(450-gap)/300)),ms=Math.max(80,Math.min(260,gap*.8)),tv=tvUi();
-          const k0={transform:'translateY(-'+(18*Math.max(.3,s))+'px) scaleY('+(1+.15*s)+')',opacity:.4};
-          const k1={transform:'none',opacity:1};
-          if(!tv){k0.filter='blur('+(2*s)+'px)';k1.filter='blur(0)'}
+          const s=Math.min(1,Math.max(0,(450-gap)/300)),ms=Math.max(80,Math.min(260,gap*.8));
+          const k0={transform:'translateY(-'+(18*Math.max(.3,s))+'px) scaleY('+(1+.15*s)+')',opacity:.4,filter:'blur('+(2*s)+'px)'};
+          const k1={transform:'none',opacity:1,filter:'blur(0)'};
           sc.querySelectorAll('.drum h2, .drum .art').forEach(el=>el.animate([k0,k1],{duration:ms,easing:'ease-out'}));
         };
         const t0=performance.now();let lastChange=t0;
