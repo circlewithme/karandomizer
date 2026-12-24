@@ -8,6 +8,7 @@
     <application
         android:allowBackup="true"
         android:banner="@drawable/banner"
+        android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -21,6 +22,27 @@
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <!-- Essai vidéo (#18) : deuxième entrée dans le lanceur, pour la Bbox. -->
+        <activity
+            android:name=".EssaiVideoActivity"
+            android:label="Essai vidéo"
+            android:exported="true"
+            android:hardwareAccelerated="true"
+            android:theme="@style/AppTheme.NoActionBar"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:screenOrientation="sensorLandscape"
+            android:banner="@drawable/banner_essai"
+            android:icon="@drawable/banner_essai"
+            android:roundIcon="@drawable/banner_essai">
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

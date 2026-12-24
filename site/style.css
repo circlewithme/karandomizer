@@ -966,6 +966,8 @@ body:has(#player:not([hidden])){overflow:hidden}
 .player[data-lay=tv] .pl-frame{--pl-vw:min(calc(100vw - var(--space-4)),calc((var(--pl-vh,100dvh) - var(--space-4)) * 16 / 9));--pv-inset:max(var(--layout-tv-safe),calc((100vw - var(--pl-vw)) / 2 + var(--space-4)));display:flex;align-items:center;justify-content:center;padding:var(--space-2);width:100vw;height:var(--pl-vh,100dvh);border-radius:0;background-color:var(--neutral-900);background-image:var(--pl-wall-tile);background-size:112px 100%;background-repeat:repeat;background-position:center}
 .player[data-lay=tv] .pl-frame:not(.on){display:none}
 .player[data-lay=tv] .pl-video{width:var(--pl-vw);height:auto;max-width:100%;aspect-ratio:16/9;flex:none}
+/* Télé (#18) : YouTube choisit sa qualité d'après la taille du lecteur ; 640×360 agrandi = 720p sur la Bbox, sinon 1080p qui saccade. */
+.player[data-lay=tv] .pl-video iframe{position:absolute;left:0;top:0;width:640px;height:360px;max-width:none;transform-origin:0 0;transform:scale(var(--pl-ytscale,1))}
 .player[data-lay=tv] .bulbs .bulb{width:var(--space-2);height:var(--space-2)}
 /* télé : barre posée DANS la vidéo, à 16 px de ses bords ; deux lignes (#63) : titre/artiste, lecture,
    pastille et « Autre vidéo » au-dessus, temps + barre de défilement + durée en dessous */

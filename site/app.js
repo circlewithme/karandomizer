@@ -4464,6 +4464,18 @@ function fitPlayer(){
   const cur=P.style.getPropertyValue('--pl-top'),curH=P.style.getPropertyValue('--pl-vh');
   if(cur!==top+'px')P.style.setProperty('--pl-top',top+'px');
   if(curH!==h+'px')P.style.setProperty('--pl-vh',h+'px');
+  ytScaleSync();
+}
+// Télé (#18) : YouTube choisit sa qualité d'après la taille du lecteur ; 640×360 agrandi = 720p sur la Bbox, sinon 1080p qui saccade.
+function ytScaleSync(){
+  const P=$('#player');if(!P)return;
+  const v=P.querySelector('.pl-video');if(!v)return;
+  if(P.dataset.lay==='tv'&&!P.hidden){
+    const w=v.getBoundingClientRect().width;
+    const s=w>0?Math.round(w/640*10000)/10000:0;
+    if(s>0)v.style.setProperty('--pl-ytscale',String(s));
+    else v.style.removeProperty('--pl-ytscale');
+  }else v.style.removeProperty('--pl-ytscale');
 }
 // sortir du plein écran (Échap, geste retour) ne ferme pas le lecteur : on recalcule le cadre et ses ampoules.
 // Android libère le verrou d'orientation en quittant le plein écran : sur téléphone on le reprend aussitôt,
@@ -4554,6 +4566,7 @@ function syncLay(){
   const P=$('#player');if(P.hidden||!yt)return;
   fitPlayer();
   const lay=playerLay();P.dataset.lay=lay;
+  ytScaleSync();
   P.classList.toggle('pl-full',fsEl()===P);
   const rot=phonePortrait()&&!!yt.vid;
   P.classList.toggle('rot-on',rot);
