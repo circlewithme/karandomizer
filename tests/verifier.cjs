@@ -6744,7 +6744,20 @@ test("Ordinateur (1280×800) : accueil et résultat tiennent à l'écran", async
   check((await page.locator("#screen .rtitle").count()) === 1 && (await page.locator("#screen .res-buttons").isVisible()), "résultat ou actions absents sur ordinateur");
   const doc = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.documentElement.scrollHeight, innerHeight]);
   check(doc[0] <= doc[1] && doc[2] <= doc[3], "débordement sur ordinateur : " + doc.join(","));
+  // #113 : à 0 point, le classement s'affiche sur PC dès le début de la soirée (sans couronne), reste caché sur téléphone
+  const zero = { people: [{ id: "me", kind: "me", name: "Toi" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }], round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(), game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "", seenDefis: { scene: [], delire: [] }, nb: 0 } };
+  await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), zero);
+  await page.reload();
+  await page.waitForSelector("#screen");
+  const pcZero = await page.evaluate(() => { const r = document.querySelector("#rank-wrap"); return { shown: !!r && !r.hidden && !!r.querySelector(".rank"), rows: r ? r.querySelectorAll(".rk-row").length : 0, crown: r ? r.querySelectorAll(".rk-crown").length : 0, first: r ? r.querySelectorAll(".rk-row.first").length : 0, sh: document.documentElement.scrollHeight, ih: innerHeight }; });
+  check(pcZero.shown && pcZero.rows === 2 && pcZero.crown === 0 && pcZero.first === 0 && pcZero.sh <= pcZero.ih, "PC à 0 point : classement visible sans couronne ni .first, accueil dans l'écran : " + JSON.stringify(pcZero));
   await ctx.close();
+  const ph = await newPhone(base, SEED);
+  await ph.page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), zero);
+  await ph.page.reload();
+  await ph.page.waitForSelector("#screen");
+  check(await ph.page.evaluate(() => { const r = document.querySelector("#rank-wrap"); return !r || r.hidden || !r.querySelector(".rank"); }), "téléphone à 0 point : classement caché (règle « au moins un score > 0 »)");
+  await ph.ctx.close();
 });
 
 test("Ordinateur : aucune barre de défilement de page (accueil et Mes chansons, avec et sans bandeau d'aperçu)", async ({ base }) => {

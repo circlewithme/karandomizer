@@ -3395,9 +3395,11 @@ function tourPillHTML(){
 function renderRank(){
   const el=$('#rank-wrap'),root=$('#tirage'),th=$('#tour-home');if(!el)return;
   const tv=document.documentElement.classList.contains('tv');
+  const pc2=!tv&&document.documentElement.classList.contains('pc2');
   const rows=(!partyBusy&&party&&!party.cur&&gameOn()&&(party.game.mode||'show')!=='tranquille')?gameScores():null;
-  // sur la télé, le classement s'affiche dès le début de la soirée, même à 0 point (#111 lot 2)
-  const on=!!(rows&&rows.length&&(tv||rows.some(r=>r.pts>0)));
+  // sur la télé et sur ordinateur (html.pc2), le classement s'affiche dès le début de la soirée, même à 0 point ;
+  // sur téléphone, il attend au moins un score > 0 (#111 lot 2, #113)
+  const on=!!(rows&&rows.length&&(tv||pc2||rows.some(r=>r.pts>0)));
   const tourOn=!!(party&&!partyBusy&&!party.cur&&toursOn());
   el.hidden=!on;if(root)root.classList.toggle('has-rank',on);
   if(th){th.hidden=!(tourOn&&!on);th.innerHTML=tourOn&&!on?tourPillHTML():''}
