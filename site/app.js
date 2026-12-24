@@ -306,6 +306,8 @@ const SPIN_PH=[[0.5,0,-0.12,'back'],[1,-0.12,1,'smooth'],[1,1,1,'lin'],[4,1,0,'t
 const DRUM_PH=[[0.15,0.6,1,'lin'],[1.6,1,1,'lin'],[4.75,1,0,'tail']];
 const SPIN_T=SPIN_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
 const DRUM_T=DRUM_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
+// Effet de vitesse de la roue (#108) : flou max du calque tournant (px) et opacité max des traînées, atteints à la pointe (r=1) ; profil en r^1.5
+const SPIN_BLUR_MAX=3,SPIN_STREAK_MAX=.6;
 function spinVel(ph,t,tail=2.6){let s=0;for(const [d,a,b,k] of ph){if(t<=s+d){const u=(t-s)/d;
   if(k==='tail')return a*Math.pow(1-u,tail);
   const f=k==='back'?Math.sin(u*Math.PI/2):k==='smooth'?u*u*(3-2*u):u;
@@ -364,8 +366,8 @@ function spinOn(sc,sec,i,title){
         const seg=Math.max(0,Math.min(SPIN_T,(anim.currentTime||0)/1000));
         const sp=Math.abs(spinVel(SPIN_PH,seg))*target/tot/360;
         const r=Math.min(1,sp/3.2);
-        speedEl.style.opacity=(.45*r*r).toFixed(3);
-        if(spinLayer)spinLayer.style.filter=tvUi()?'':'blur('+(1.2*r*r).toFixed(2)+'px)';
+        speedEl.style.opacity=(SPIN_STREAK_MAX*Math.pow(r,1.5)).toFixed(3);
+        if(spinLayer)spinLayer.style.filter=tvUi()?'':'blur('+(SPIN_BLUR_MAX*Math.pow(r,1.5)).toFixed(2)+'px)';
       }
       raf=requestAnimationFrame(watch);
     };watch();
