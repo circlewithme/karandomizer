@@ -9,7 +9,7 @@ const tvUi=()=>document.documentElement.classList.contains('tv');
 const pcTwo=()=>!tvUi()&&matchMedia('(min-width:1024px) and (pointer:fine)').matches;
 function syncPcClass(){document.documentElement.classList.toggle('pc2',pcTwo())}
 syncPcClass();
-addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize();if(typeof placeSndbar==='function')placeSndbar()});
+addEventListener('resize',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize();if(typeof placeSndbar==='function')placeSndbar();if(typeof fitSetSummary==='function')fitSetSummary()});
 try{matchMedia('(min-width:1024px) and (pointer:fine)').addEventListener('change',()=>{syncPcClass();if(typeof paneSync==='function')paneSync();onProfResize()})}catch(e){}
 /* change le contenu de l'écran du tirage (les transitions CSS font apparaître le nouveau contenu en fondu) */
 function phaseSwap(sc,cls,html){sc.className=cls;sc.innerHTML=html}
@@ -131,7 +131,7 @@ function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.12.24-2';
+const APP_VERSION='2026.12.25-2';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -3788,12 +3788,26 @@ function renderRank(){
 }
 function renderSetSummary(){
   const el=$('#set-sum');if(!el)return;partyEnsure();
-  const avs='<span class="avstack">'+party.people.map(p=>avatarHTML(personOf(p),'av24')).join('')+'</span>';
-  const src=party.source==='pl'?'<span class="pip" aria-label="Playlists">'+ic('playlist')+'</span>':'<span class="pip" aria-label="Mes chansons">'+ic('music-notes')+'</span>';
+  const avs='<span class="avstack" data-prio="1">'+party.people.map(p=>avatarHTML(personOf(p),'av24')).join('')+'</span>';
+  const src=party.source==='pl'?'<span class="pip" data-prio="3" aria-label="Playlists">'+ic('playlist')+'</span>':'<span class="pip" data-prio="3" aria-label="Mes chansons">'+ic('music-notes')+'</span>';
   const mk=fT.mood!=='roue'&&MOODL[fT.mood]?fT.mood:'roue';
-  const mood='<span class="pip" aria-label="Ambiance : '+(mk==='roue'?'Au hasard':esc(MOODL[mk]))+'">'+ficheMoodIco(mk)+'</span>';
+  const mood='<span class="pip" data-prio="4" aria-label="Ambiance : '+(mk==='roue'?'Au hasard':esc(MOODL[mk]))+'">'+ficheMoodIco(mk)+'</span>';
   const ml=gameOn()?modeLabel(party.game.mode):'';
-  el.innerHTML=avs+src+mood+(ml?'<span class="pipmode">'+esc(ml)+'</span>':'')+'<svg class="caret" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
+  el.innerHTML=avs+src+mood+(ml?'<span class="pipmode" data-prio="2">'+esc(ml)+'</span>':'')+'<svg class="caret" data-prio="5" aria-hidden="true"><use href="#i-caret-right"></use></svg>';
+  fitSetSummary();
+}
+/* résumé de l'accueil : on garde des pastilles entières ; les moins importantes (flèche, ambiance, source, mode) s'effacent seulement si la place manque */
+function fitSetSummary(){
+  const el=$('#set-sum'),btn=$('#set-open');if(!el||!btn||!el.children.length)return;
+  const kids=[...el.children];kids.forEach(k=>k.removeAttribute('hidden'));
+  if(tvUi()||btn.offsetParent===null)return;
+  const cs=getComputedStyle(el),bs=getComputedStyle(btn);if(cs.display==='none')return;
+  const gap=parseFloat(cs.columnGap)||0,btnGap=parseFloat(bs.columnGap)||0,pad=(parseFloat(bs.paddingLeft)||0)+(parseFloat(bs.paddingRight)||0),sl=btn.querySelector('.sl'),maxW=parseFloat(bs.maxWidth);
+  const avail=(isFinite(maxW)?maxW:btn.parentElement.clientWidth)-pad-(sl?sl.getBoundingClientRect().width:0)-btnGap;
+  const widths=new Map(kids.map(k=>[k,k.getBoundingClientRect().width]));
+  kids.forEach(k=>k.setAttribute('hidden',''));
+  let used=0,n=0;
+  for(const k of [...kids].sort((a,b)=>(+a.dataset.prio||0)-(+b.dataset.prio||0))){const need=widths.get(k)+(n?gap:0);if(used+need<=avail-0.5){k.removeAttribute('hidden');used+=need;n++}}
 }
 let autoPvT=null;
 function cancelAutoExtract(){pvGen++;if(autoPvT){clearTimeout(autoPvT);autoPvT=null}}
@@ -6723,8 +6737,8 @@ $('#player').addEventListener('click',async e=>{
 /* démarrage */
 if(window.KARA_SON){KARA_SON.setContexte(musicCtx);KARA_SON.setBloque(()=>!$('#player').hidden)}
 loadLocal();
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{placeSndbar()}catch(e){}}).catch(()=>{});
-addEventListener('load',()=>{try{placeSndbar()}catch(e){}});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{placeSndbar()}catch(e){}try{fitSetSummary()}catch(e){}}).catch(()=>{});
+addEventListener('load',()=>{try{placeSndbar()}catch(e){}try{fitSetSummary()}catch(e){}});
 loadArtistIdeasCache();
 ensureArtLangVersion();
 for(let pass=0;pass<2;pass++)for(const id of Object.keys(songs))songs[id]=withLang(id,pass?{...songs[id],...(songs[id].langAuto&&!songs[id].lang?{lang:''}:{})}:songs[id]);
