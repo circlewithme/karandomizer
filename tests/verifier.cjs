@@ -1756,6 +1756,277 @@ test("Mes chansons : recherche unifiée, « Déjà là » et ajout depuis la rec
   await ctx.close();
 });
 
+test("Ajout depuis la recherche : langue, année et ambiance remplies, rattrapage et choix manuels intacts", async ({ base }) => {
+  const fastTimers = () => { const o = window.setTimeout; window.setTimeout = function (fn, ms, ...a) { return o.call(window, fn, ms >= 1000 && ms <= 3300 ? 10 : ms, ...a); }; };
+  const frTitles = ["Je t'aime encore", "La vie est belle", "Mon cœur bat pour toi", "On danse encore ce soir", "Quand la musique est bonne"];
+  const dzReply = (route, d) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify(d)})` }); };
+  // 1) ajout depuis la recherche avec pochette : Deezer et iTunes passent par la file, sans inverser titre/artiste ni remplacer la pochette
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await page.evaluate(fastTimers);
+    const dzSearched = [], dzTops = [], recco = [];
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      let results = [];
+      if (term === "xyzzy alpha") results = [{ trackName: "Xyzzy Alpha", artistName: "Artiste Langue", releaseDate: "2020-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/choisie/100x100bb.jpg" }];
+      else if (term.includes("xyzzy alpha")) results = [{ trackName: "Artiste Langue", artistName: "Xyzzy Alpha", releaseDate: "1984-05-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/autre/100x100bb.jpg" }];
+      route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+    });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { data: [] };
+      if (u.pathname === "/search/artist") {
+        const q = u.searchParams.get("q") || ""; dzSearched.push(q);
+        if (/artiste langue/i.test(q)) d = { data: [{ id: 950, name: "Artiste Langue" }] };
+      } else if (u.pathname === "/artist/950/top") { dzTops.push(950); d = { data: frTitles.map((t) => ({ title: t })) }; }
+      dzReply(route, d);
+    });
+    await ctx.route("https://api.reccobeats.com/**", (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        recco.push(u.searchParams.get("searchText") || "");
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "r1", trackTitle: "Xyzzy Alpha", artists: [{ name: "Artiste Langue" }] }] }) });
+      } else route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.9, danceability: 0.8 }) });
+    });
+    await tab(page, "catalogue");
+    await page.fill("#q", "Xyzzy Alpha");
+    await page.click("#s-go");
+    await until(async () => (await page.locator("#results li").count()) >= 1, 6000, "résultat de recherche affiché");
+    await page.click("#results [data-add]");
+    const s = await until(async () => {
+      const x = Object.values(await songsOf(page)).find((o) => o.title === "Xyzzy Alpha");
+      return x && x.meta === "ok" && x.lang === "fr" && x.mood === "festif" && x.year === 1984 ? x : null;
+    }, 15000, "langue, année et ambiance remplies par la file");
+    check(s.artist === "Artiste Langue" && s.title === "Xyzzy Alpha", "titre et artiste du résultat choisi ne doivent pas être inversés : " + JSON.stringify([s.title, s.artist]));
+    check(/^https:\/\/is1-ssl\.mzstatic\.com\/.*\/choisie\/300x300bb\.jpg$/.test(s.art || "") && !/autre/.test(s.art || ""), "la pochette choisie à l'écran ne doit pas être remplacée : " + s.art);
+    check(s.lang === "fr" && s.langAuto === true, "langue de l'artiste (fr) attendue : " + JSON.stringify([s.lang, s.langAuto]));
+    check(s.mood === "festif" && s.moodAuto === true, "ambiance (festif) attendue : " + JSON.stringify([s.mood, s.moodAuto]));
+    check(s.year === 1984, "année la plus ancienne (1984) attendue malgré l'inversion des infos : " + s.year);
+    check(!("pick" in s), "marque temporaire de résultat choisi à retirer après la file : " + JSON.stringify(s));
+    check(dzTops.includes(950) && dzSearched.some((q) => /artiste langue/i.test(q)), "langue de l'artiste demandée à Deezer attendue : " + JSON.stringify([dzSearched, dzTops]));
+    check(recco.some((t) => /xyzzy alpha/i.test(t)), "ambiance demandée pour la chanson ajoutée attendue : " + JSON.stringify(recco));
+    check(await page.locator("#queue").isHidden(), "la ligne de file d'import ne doit pas s'afficher hors de l'écran Importer : " + (await page.locator("#queue").isVisible()));
+    await ctx.close();
+  }
+  // 2) ambiance : service indisponible (première réponse en erreur) puis de retour → la demande est gardée et réessaie
+  {
+    const { ctx, page } = await newPhone(base, SEED);
+    await ctx.addInitScript(() => {
+      const o = window.setTimeout, realNow = Date.now.bind(Date); let off = 0;
+      window.setTimeout = function (fn, ms, ...a) {
+        if (ms >= 1000 && ms <= 3300) return o.call(window, fn, 10, ...a);
+        if (ms >= 30000) { const wrapped = function (...args) { off += ms; return fn.apply(this, args); }; return o.call(window, wrapped, 20, ...a); }
+        return o.call(window, fn, ms, ...a);
+      };
+      Date.now = () => realNow() + off;
+    });
+    await page.evaluate(() => {
+      const o = window.setTimeout, realNow = Date.now.bind(Date); let off = 0;
+      window.setTimeout = function (fn, ms, ...a) {
+        if (ms >= 1000 && ms <= 3300) return o.call(window, fn, 10, ...a);
+        if (ms >= 30000) { const wrapped = function (...args) { off += ms; return fn.apply(this, args); }; return o.call(window, wrapped, 20, ...a); }
+        return o.call(window, fn, ms, ...a);
+      };
+      Date.now = () => realNow() + off;
+    });
+    let reccoCalls = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => {
+      const u = new URL(route.request().url()), term = (u.searchParams.get("term") || "").toLowerCase();
+      const results = /xyzzy beta/.test(term) ? [{ trackName: "Xyzzy Beta", artistName: "Artiste Retry", releaseDate: "2010-01-01T00:00:00Z", primaryGenreName: "Pop", artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/beta/100x100bb.jpg" }] : [];
+      route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}(${JSON.stringify({ resultCount: results.length, results })})` });
+    });
+    await ctx.route("https://api.reccobeats.com/**", (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        reccoCalls++;
+        if (reccoCalls === 1) return route.fulfill({ status: 500, body: "erreur" });
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "m1", trackTitle: "Xyzzy Beta", artists: [{ name: "Artiste Retry" }] }] }) });
+      }
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8 }) });
+    });
+    await tab(page, "catalogue");
+    await page.fill("#q", "Xyzzy Beta");
+    await page.click("#s-go");
+    await until(async () => (await page.locator("#results li").count()) >= 1, 6000, "résultat de recherche affiché (service en panne)");
+    await page.click("#results [data-add]");
+    const s = await until(async () => {
+      const x = Object.values(await songsOf(page)).find((o) => o.title === "Xyzzy Beta");
+      return x && x.mood === "festif" ? x : null;
+    }, 12000, "ambiance remplie au retour du service");
+    check(reccoCalls >= 2, "la demande d'ambiance doit réessayer après la panne (2 essais au moins) : " + reccoCalls);
+    check(s.moodAuto === true, "ambiance remplie automatiquement attendue : " + JSON.stringify(s));
+    await ctx.close();
+  }
+  // 3) rattrapage au démarrage d'une chanson existante : ambiance jamais analysée, langue vide ; choix à la main intacts ; pas de nouvelle demande au démarrage suivant
+  {
+    const { ctx, page } = await newPhone(base, null, { infos: true });
+    await ctx.addInitScript(fastTimers);
+    const deezerSearched = [], deezerTops = [], reccoTexts = [];
+    await ctx.route("https://itunes.apple.com/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` }); });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { data: [] };
+      if (u.pathname === "/search/artist") {
+        const q = u.searchParams.get("q") || ""; deezerSearched.push(q);
+        if (/artiste ancien/i.test(q)) d = { data: [{ id: 960, name: "Artiste Ancien" }] };
+      } else if (u.pathname === "/artist/960/top") { deezerTops.push(960); d = { data: frTitles.map((t) => ({ title: t })) }; }
+      dzReply(route, d);
+    });
+    await ctx.route("https://api.reccobeats.com/**", (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        const txt = u.searchParams.get("searchText") || ""; reccoTexts.push(txt);
+        const hit = /xyzzy alpha/i.test(txt);
+        route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: hit ? [{ id: "m1", trackTitle: "Xyzzy Alpha", artists: [{ name: "Artiste Ancien" }] }] : [] }) });
+      } else route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.3, danceability: 0.2 }) });
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem("karaoke-moods2", JSON.stringify({ "xyzzy delta|artiste analyse": "" }));
+      const baseSong = { diff: 2, style: "Pop", year: 2020, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        a: { ...baseSong, title: "Xyzzy Alpha", artist: "Artiste Ancien", lang: "", langAuto: true, mood: "" },
+        b: { ...baseSong, title: "Xyzzy Beta", artist: "Artiste Inconnu", lang: "", langAuto: true, mood: "festif", moodAuto: false, moodMine: true },
+        c: { ...baseSong, title: "Xyzzy Gamma", artist: "Artiste Manuel", lang: "en", langAuto: false, mood: "", moodMine: true },
+        d: { ...baseSong, title: "Xyzzy Delta", artist: "Artiste Analyse", lang: "fr", langAuto: false, mood: "" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(async () => { const s = await songsOf(page); return s.a && s.a.lang === "fr" && s.a.mood === "doux"; }, 15000, "rattrapage de la chanson existante (langue fr et ambiance doux)");
+    await until(() => page.evaluate(() => { try { const o = JSON.parse(localStorage.getItem("karaoke-langessai") || "{}"); return "xyzzy beta|artiste inconnu" in o && typeof o["xyzzy beta|artiste inconnu"] === "number"; } catch (e) { return false; } }), 8000, "chanson sans réponse nette mémorisée");
+    let list = await songsOf(page);
+    check(list.a.lang === "fr" && list.a.langAuto === true && list.a.mood === "doux" && list.a.moodAuto === true, "chanson existante rattrapée : langue fr et ambiance doux attendues : " + JSON.stringify(list.a));
+    check(list.b.lang === "" && list.b.langAuto === true, "chanson sans réponse nette garde une langue vide : " + JSON.stringify(list.b));
+    check(list.c.lang === "en" && list.c.langAuto === false && list.c.mood === "" && list.c.moodMine === true, "langue et ambiance choisies à la main intactes : " + JSON.stringify(list.c));
+    check(list.d.mood === "" && list.d.lang === "fr" && list.d.langAuto === false, "ambiance déjà analysée (cache '') non retentée et chanson intacte : " + JSON.stringify(list.d));
+    check(deezerSearched.some((q) => /artiste ancien/i.test(q)) && !deezerSearched.some((q) => /artiste manuel|artiste analyse/i.test(q)), "Deezer seulement pour la langue vide et automatique : " + JSON.stringify(deezerSearched));
+    check(deezerTops.length === 1 && deezerTops[0] === 960, "un seul top Deezer attendu (artiste de la chanson à rattraper) : " + JSON.stringify(deezerTops));
+    check(reccoTexts.length === 1 && /xyzzy alpha/i.test(reccoTexts[0]), "ambiance demandée seulement pour la chanson jamais analysée : " + JSON.stringify(reccoTexts));
+    const moods = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-moods2") || "{}"));
+    check(moods["xyzzy alpha|artiste ancien"] === "doux" && moods["xyzzy delta|artiste analyse"] === "" && !("xyzzy gamma|artiste manuel" in moods), "cache d'ambiance attendu (doux, '' gardé, choix à la main non analysé) : " + JSON.stringify(moods));
+    const beforeReload = { dz: deezerSearched.length, tops: deezerTops.length, recco: reccoTexts.length };
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await page.waitForTimeout(800);
+    list = await songsOf(page);
+    check(deezerSearched.length === beforeReload.dz && deezerTops.length === beforeReload.tops && reccoTexts.length === beforeReload.recco, "aucune nouvelle demande au démarrage suivant (ni langue, ni ambiance) : " + JSON.stringify([beforeReload, deezerSearched, deezerTops, reccoTexts]));
+    check(list.a.lang === "fr" && list.a.mood === "doux", "chanson rattrapée garde ses infos après rechargement : " + JSON.stringify(list.a));
+    check(list.b.lang === "" && list.c.lang === "en" && list.c.langAuto === false && list.c.mood === "" && list.d.mood === "", "choix et absence de réponse gardés après rechargement : " + JSON.stringify([list.b, list.c, list.d]));
+    await ctx.close();
+  }
+  // 4) rattrapage au retour en ligne : une panne Deezer au démarrage n'est pas mémorisée comme réponse nette
+  {
+    const { ctx, page } = await newPhone(base, null, { infos: true });
+    let failOnline = true, onlineCalls = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` }); });
+    await ctx.route("https://api.deezer.com/**", (route) => {
+      const u = new URL(route.request().url());
+      let d = { data: [] };
+      if (u.pathname === "/search/artist") {
+        const q = u.searchParams.get("q") || "";
+        if (/artiste online/i.test(q)) {
+          onlineCalls++;
+          d = failOnline ? { error: { type: "Exception", message: "Erreur test", code: 500 } } : { data: [{ id: 961, name: "Artiste Online" }] };
+        }
+      } else if (u.pathname === "/artist/961/top") d = { data: frTitles.map((t) => ({ title: t })) };
+      dzReply(route, d);
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      const baseSong = { diff: 2, style: "Pop", year: 2020, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok", mood: "doux", moodAuto: false, moodMine: true };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        e: { ...baseSong, title: "Xyzzy Echo", artist: "Artiste Online", lang: "", langAuto: true },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => onlineCalls >= 1, 6000, "tentative de langue au démarrage");
+    await page.waitForTimeout(400);
+    let s = await songsOf(page);
+    const triedBefore = await page.evaluate(() => localStorage.getItem("karaoke-langessai"));
+    check(s.e.lang === "" && !/"xyzzy echo\|artiste online"/.test(triedBefore || ""), "panne Deezer : langue vide et chanson non mémorisée comme sans réponse : " + JSON.stringify([s.e, triedBefore]));
+    failOnline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event("online")));
+    s = await until(async () => { const x = (await songsOf(page)).e; return x && x.lang === "fr" && x.langAuto === true ? x : null; }, 10000, "langue remplie au retour en ligne");
+    check(s.lang === "fr" && s.langAuto === true, "langue fr remplie au retour en ligne attendue : " + JSON.stringify(s));
+    await ctx.close();
+  }
+  // 5) ambiance : pas de second passage en parallèle (verrou) — un seul appel malgré un second déclenchement pendant l'attente
+  {
+    const { ctx, page } = await newPhone(base, null, { infos: true });
+    let calls = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` }); });
+    await ctx.route("https://api.reccobeats.com/**", async (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        calls++;
+        await new Promise((r) => setTimeout(r, 350));
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "l1", trackTitle: "Xyzzy Lock", artists: [{ name: "Artiste Lock" }] }] }) });
+      }
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8 }) });
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      const baseSong = { diff: 2, style: "Pop", year: 2020, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok", lang: "fr", langAuto: false };
+      localStorage.setItem("karaoke-songs", JSON.stringify({ l: { ...baseSong, title: "Xyzzy Lock", artist: "Artiste Lock", mood: "" } }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(() => calls >= 1, 5000, "première demande d'ambiance lancée");
+    await page.evaluate(() => window.dispatchEvent(new Event("online"))); // second déclenchement pendant l'attente
+    const s = await until(async () => { const x = (await songsOf(page)).l; return x && x.mood === "festif" ? x : null; }, 6000, "ambiance remplie malgré le second déclenchement");
+    await page.waitForTimeout(700);
+    check(s.mood === "festif" && s.moodAuto === true, "ambiance festif attendue : " + JSON.stringify(s));
+    check(calls === 1, "un seul appel d'ambiance en parallèle (verrou) attendu : " + calls);
+    await ctx.close();
+  }
+  // 6) ambiance : une chanson toujours en erreur (500) passe en fin de file, ne bloque pas les autres, abandonnée après 3 essais dans la session
+  {
+    const { ctx, page } = await newPhone(base, null, { infos: true });
+    await ctx.addInitScript(() => {
+      const o = window.setTimeout, realNow = Date.now.bind(Date); let off = 0;
+      window.setTimeout = function (fn, ms, ...a) {
+        if (ms >= 30000) { const wrapped = function (...args) { off += ms; return fn.apply(this, args); }; return o.call(window, wrapped, 20, ...a); }
+        return o.call(window, fn, ms, ...a);
+      };
+      Date.now = () => realNow() + off;
+    });
+    let blockCalls = 0, okCalls = 0;
+    await ctx.route("https://itunes.apple.com/**", (route) => { const u = new URL(route.request().url()); route.fulfill({ contentType: "text/javascript", body: `${u.searchParams.get("callback")}({"resultCount":0,"results":[]})` }); });
+    await ctx.route("https://api.reccobeats.com/**", (route) => {
+      const u = new URL(route.request().url());
+      if (/\/track\/search$/.test(u.pathname)) {
+        const txt = u.searchParams.get("searchText") || "";
+        if (/xyzzy block/i.test(txt)) { blockCalls++; return route.fulfill({ status: 500, body: "erreur" }); }
+        if (/xyzzy ok/i.test(txt)) { okCalls++; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [{ id: "m2", trackTitle: "Xyzzy Ok", artists: [{ name: "Artiste Ok" }] }] }) }); }
+        return route.fulfill({ contentType: "application/json", body: JSON.stringify({ content: [] }) });
+      }
+      route.fulfill({ contentType: "application/json", body: JSON.stringify({ energy: 0.8, danceability: 0.8 }) });
+    });
+    await page.evaluate(() => {
+      localStorage.clear();
+      const baseSong = { diff: 2, style: "Pop", year: 2020, link: "", fav: false, sung: 0, added: "2026-01-01", meta: "ok", lang: "fr", langAuto: false, mood: "" };
+      localStorage.setItem("karaoke-songs", JSON.stringify({
+        x: { ...baseSong, title: "Xyzzy Block", artist: "Artiste Block" },
+        y: { ...baseSong, title: "Xyzzy Ok", artist: "Artiste Ok" },
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#screen");
+    await until(async () => { const s = (await songsOf(page)).y; return s && s.mood === "festif" && s.moodAuto === true; }, 12000, "l'autre chanson reçoit son ambiance malgré la première en erreur");
+    await until(() => blockCalls === 3, 12000, "abandon de la chanson en erreur après 3 essais");
+    await page.waitForTimeout(800);
+    const list = await songsOf(page);
+    check(list.y.mood === "festif" && list.y.moodAuto === true, "la chanson saine ne doit pas être bloquée par la première : " + JSON.stringify(list.y));
+    check(list.x.mood === "", "la chanson toujours en erreur reste sans ambiance choisie : " + JSON.stringify(list.x));
+    check(blockCalls === 3 && okCalls === 1, "3 essais puis abandon de la chanson en erreur, un appel pour l'autre : " + JSON.stringify([blockCalls, okCalls]));
+    const moods = await page.evaluate(() => JSON.parse(localStorage.getItem("karaoke-moods2") || "{}"));
+    check(!("xyzzy block|artiste block" in moods) && moods["xyzzy ok|artiste ok"] === "festif", "une erreur d'ambiance ne doit pas être mise en cache : " + JSON.stringify(moods));
+    await ctx.close();
+  }
+});
+
 test("Mes chansons : filtres en tuiles Ambiance / Difficulté ; retoucher une tuile choisie revient à Au hasard / toutes", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   await tab(page, "catalogue");
@@ -10171,6 +10442,7 @@ const SHARD_GROUPES = {
     "Bandeau d'aperçu sur une adresse *.netlify.app",
     "Mode télé : échelle réduite, bandeau d'aperçu compact et état vide sans débordement",
     "Favori depuis la liste du catalogue",
+    "Ajout depuis la recherche : langue, année et ambiance remplies, rattrapage et choix manuels intacts",
     "Appli Android : mode TV, pas de bouton Google, bouton retour",
     "Ordinateur (1280×800) : accueil et résultat tiennent à l'écran",
     "Télé : roue et défilé sans barre de défilement",
