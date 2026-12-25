@@ -19,6 +19,8 @@
     };
     fit();
     window.addEventListener('resize',fit);
+    // logo du splash (#118) : préchargé tout de suite à la télé seulement ; sur téléphone/PC l'icône n'est pas demandée
+    var pre=document.createElement('link');pre.rel='preload';pre.as='image';pre.href='icon-512.png';document.head.appendChild(pre);
   }
   var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Bungee&family=Manrope:wght@400;600&display=swap';
   document.head.appendChild(l);

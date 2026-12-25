@@ -3,7 +3,7 @@
    - Musique : un seul élément Audio en boucle, volume 0,75, fondus d'entrée (1,2 s) et de sortie (0,5 s) ; le volume
      ne baisse pas pendant un bruitage. Sur http/https, lecture et fondus passent par Web Audio (iOS ignore
      audio.volume) ; en file:// ou si Web Audio échoue, audio.volume suffit.
-   - Bruitages : Web Audio (tampons décodés dès le chargement de la page, joués après le premier geste) ou repli Audio
+   - Bruitages : Web Audio (tampons décodés après le premier affichage ou au premier geste, joués après le premier geste) ou repli Audio
      prédécoupé (cloneNode pour les lectures simultanées). Toute erreur est avalée : aucun bruit ne doit jamais gêner
      l'appli.
    - Musique du podium : groove (étouffé d'emblée par le filtre passe-bas 450 Hz), feutre (50 %, 450 Hz) puis fête ;
@@ -29,7 +29,7 @@
 
   /* ---------- musique ---------- */
   let musique=null;
-  try{musique=new Audio('sons/musique.mp3');musique.loop=true;musique.preload='auto';musique.volume=0;musique.addEventListener('error',()=>{})}catch(e){musique=null}
+  try{musique=new Audio('sons/musique.mp3');musique.loop=true;musique.preload='none';musique.volume=0;musique.addEventListener('error',()=>{})}catch(e){musique=null}
 
   let actx=null,webAudio=false,webMusique=false,gainMusique=null,audioInit=false;
   const tampons={},chargement={},echecWeb={},repli={},decalages={};
@@ -78,6 +78,8 @@
   function initAudio(){
     if(audioInit)return;
     audioInit=true;
+    // #118 : la musique n'est téléchargée qu'ici (après l'affichage ou au premier geste), pas au chargement de la page
+    try{if(musique&&musique.preload!=='auto'){musique.preload='auto';musique.load()}}catch(e){}
     const AC=window.AudioContext||window.webkitAudioContext;
     const http=/^https?:$/.test(location.protocol);
     if(http&&AC&&musique){
@@ -95,6 +97,8 @@
     }
     if(webAudio)EFFETS.forEach(chargerTampon);
     else{EFFETS.forEach(preparerRepli);PODIUM_NOMS.forEach(preparerPodiumAudio)}
+    // une demande de musique du podium arrivée avant l'initialisation (rechargement sur le podium) s'applique maintenant
+    if(podiumEtat!==null)appliquerPodium();
   }
   function chargerTampon(nom){
     if(tampons[nom])return Promise.resolve(tampons[nom]);
@@ -228,11 +232,14 @@
     }catch(e){}
   }
   function debloquer(){
+    initAudio();
     debloque=true;
     reprendreContexte();
     update();
   }
-  initAudio();
+  // #118 : AudioContext, bruitages et musique après le premier affichage (ou au premier geste), pour ne pas retarder le disque d'accueil
+  if(document.readyState==='complete')setTimeout(initAudio,0);
+  else addEventListener('load',()=>setTimeout(initAudio,0));
   document.addEventListener('pointerdown',debloquer,true);
   document.addEventListener('keydown',debloquer,true);
   document.addEventListener('visibilitychange',update);
@@ -490,9 +497,9 @@
     if(etat===podiumEtat)return;
     podiumEtat=etat;
     if(etat!==null)podiumDemande=true;
-    if(!musiqueOn()){appliquerPodium();return}
+    if(!musiqueOn()){if(audioInit)appliquerPodium();return}
     log(etat===null?'podium:off':'podium:'+etat);
-    appliquerPodium();
+    if(audioInit)appliquerPodium(); // #118 : sinon la demande sera appliquée à la fin de initAudio()
   }
   /* coupe les applaudissements et l'ovation en cours avec un fondu de 0,3 s */
   function stopFoule(){
