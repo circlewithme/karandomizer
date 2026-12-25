@@ -655,12 +655,14 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 .anim-hint{margin:0;font-size:var(--tf1);color:var(--text-muted);text-align:center}
 /* Les repères et le micro restent fixes : seul le disque tourne. */
 .disco-record{transform-origin:50% 50%;transform-box:view-box}
-.disco-slice{stroke:#f396bd;stroke-opacity:.55;stroke-width:1.6;fill-opacity:.85}
+/* #118 : copies fantômes du flou de rotation (classes -g dans les clones, pour ne pas fausser .disco-slice/.disco-face). */
+.disco-ghost{opacity:0;pointer-events:none;transform-box:view-box;transform-origin:50% 50%}
+.disco-slice,.disco-slice-g{stroke:#f396bd;stroke-opacity:.55;stroke-width:1.6;fill-opacity:.85}
 .disco-slice.is-winner{stroke:var(--accent);stroke-opacity:1;stroke-width:3;fill-opacity:.96}
 .disco-trim{fill:none;stroke:var(--accent);stroke-width:4;stroke-linecap:round}
-.disco-face{transform-box:view-box;transform-origin:0 0}
-.disco-label{fill:var(--text);text-anchor:middle;font:800 17px var(--font-body);paint-order:stroke;stroke:var(--bg);stroke-width:3;stroke-linejoin:round}
-.disco-fortune-label{font:400 20px var(--font-heading)}
+.disco-face,.disco-face-g{transform-box:view-box;transform-origin:0 0}
+.disco-label,.disco-label-g{fill:var(--text);text-anchor:middle;font:800 17px var(--font-body);paint-order:stroke;stroke:var(--bg);stroke-width:3;stroke-linejoin:round}
+.disco-fortune-label,.disco-fortune-label-g{font:400 20px var(--font-heading)}
 .disco-face.is-winner .disco-label{fill:var(--accent)}
 .disco-bar{transform-box:fill-box;transform-origin:center bottom}
 .disco-note{transform-box:fill-box;transform-origin:center}
@@ -1033,6 +1035,7 @@ body:has(#player:not([hidden])){overflow:hidden}
 #splash{display:none}
 .app #splash{position:fixed;inset:0;z-index:100;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-4);padding:var(--layout-tv-safe-y) var(--layout-tv-safe);text-align:center;background:var(--bg-subtle);animation:splashOut .5s ease-in 2.7s forwards}
 .sp-logo{width:160px;height:160px;border-radius:26%;animation:spPop .8s cubic-bezier(.2,1.5,.4,1) .15s both}
+.app #splash .sp-logo{content:url("icon-512.png")} /* #118 : image demandée seulement en mode télé (préchargée par boot.js) */
 .sp-name{margin:0;font:400 var(--text-size-tv-5)/var(--leading-tight) var(--font-heading);color:var(--text)}
 .sp-tag{margin:0;font:var(--weight-regular) var(--text-size-tv-2)/var(--leading-normal) var(--font-body);color:var(--text-muted)}
 .sp-bar{width:240px;height:var(--space-2);margin-top:var(--space-2);border-radius:var(--radius-full);background:var(--neutral-700);overflow:hidden}
@@ -2012,7 +2015,7 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
 .tv .seg.on:active:focus,.tv .seg[aria-pressed=true]:active:focus,.tv .tile[aria-pressed=true]:active:focus,.tv .modes .mode-card[aria-pressed=true]:active:focus{box-shadow:var(--btn-gold-shadow-down),var(--focus-ring);transform:scale(var(--focus-scale))}
 
 /* Roues : les avatars y sont immobiles ; les parties cachées des poses animées (#92) ne doivent pas élargir leur boîte. */
-.disco-face svg :is(.kav-below,.kav-pose,.kav-happy,.kav-open){display:none}
+.disco-face svg :is(.kav-below,.kav-pose,.kav-happy,.kav-open),.disco-face-g svg :is(.kav-below,.kav-pose,.kav-happy,.kav-open){display:none}
 /* #92 avatars animés. Pivots internes dans le repère SVG 100 × 100. */
 @media (prefers-reduced-motion:no-preference){
   .av:is(.kav-sing,.kav-party){overflow:visible;--tilt:9deg;--beats:6;--phrases:3}

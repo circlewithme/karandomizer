@@ -274,16 +274,14 @@ function wheelSVG(sec,title){
     return `<g transform="${disco.rotate(angle)}"><g transform="translate(256 ${anchorY})">
       <g class="disco-face" transform="rotate(${-angle})"><g transform="scale(1)">${x.icon}</g><text class="disco-label disco-fortune-label" data-maxw="${maxw}" y="${ty}">${esc(x.label)}</text></g></g></g>`;
   }).join('');
-  // Traînées de vitesse (#108) : 26 traits radiaux blancs fins, du rayon 45 % au rayon 98 % du disque des quartiers (r=187), dans le groupe qui tourne.
-  const streaks=Array.from({length:26},(_,k)=>'<line x1="256" y1="171.85" x2="256" y2="72.74" transform="rotate('+(360/26*k).toFixed(2)+' 256 256)"/>').join('');
-  // Deux calques superposés (#108) : en dessous ce qui tourne (dans svg.disco-spin-layer, pour pouvoir flouter la balise <svg> sans pixeliser),
+  // Deux calques superposés (#108, #118) : en dessous ce qui tourne (svg.disco-spin-layer, où sont posées les copies fantômes),
   // au-dessus ce qui reste fixe (couronne, notes, moyeu, pointeur). Le titre accessible reste sur le calque qui tourne (classe .wheel).
   const attrs=title?'role="img" aria-label="'+esc(title.replace('&#8239;','\u202f'))+'"':'aria-hidden="true"';
   return disco.svg('disco-plate wheel disco-spin-layer',attrs,
       disco.wheelBack+`<g class="disco-record">${disco.record}${slices}
     <circle cx="256" cy="256" r="187" fill="none" stroke="#ee9cbe" stroke-opacity=".68" stroke-width="2"/>
     <circle cx="256" cy="256" r="181" fill="none" stroke="#ffd2de" stroke-opacity=".28" stroke-dasharray="2 5"/>
-    <path class="disco-trim" visibility="hidden"/>${faces}<g class="disco-speed" opacity="0" pointer-events="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round">${streaks}</g></g>`)
+    <path class="disco-trim" visibility="hidden"/>${faces}</g>`)
     +`<svg class="disco-plate disco-fixed-layer" viewBox="0 0 512 512" aria-hidden="true">${disco.wheelFront}</svg>`;
 }
 // Compresse un libellé (jamais ne l'étire) seulement si sa largeur réelle dépasse la place du quartier.
@@ -369,8 +367,10 @@ const SPIN_PH=[[0.5,0,-0.12,'back'],[1,-0.12,1,'smooth'],[1,1,1,'lin'],[4,1,0,'t
 const DRUM_PH=[[0.15,0.6,1,'lin'],[1.6,1,1,'lin'],[4.75,1,0,'tail']];
 const SPIN_T=SPIN_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
 const DRUM_T=DRUM_PH.reduce((x,p)=>x+p[0],0); // 6,5 s
-// Effet de vitesse de la roue (#108) : flou max du calque tournant (px) et opacité max des traînées, atteints à la pointe (r=1) ; profil en r^1.5
-const SPIN_BLUR_MAX=5,SPIN_STREAK_MAX=.6;
+// Effet de vitesse de la roue (#108, #118) : copies fantômes de la roue, décalées en angle selon la vitesse (pic 1, profil r^1.5).
+// 4 copies complètes sur téléphone/PC ; 2 copies allégées sur la télé (quartiers et reflets seulement, sans les avatars) ;
+// nulles au centre (moyeu fixe), plus fortes au bord ; roue nette à l'arrêt.
+const GHOST_FACTORS=[[-1,-.35,.35,1],[-1,1]],GHOST_HALF=5.5,GHOST_OP=.3,GHOST_OP_TV=.45;
 function spinVel(ph,t,tail=2.6){let s=0;for(const [d,a,b,k] of ph){if(t<=s+d){const u=(t-s)/d;
   if(k==='tail')return a*Math.pow(1-u,tail);
   const f=k==='back'?Math.sin(u*Math.PI/2):k==='smooth'?u*u*(3-2*u):u;
@@ -379,6 +379,45 @@ function spinVel(ph,t,tail=2.6){let s=0;for(const [d,a,b,k] of ph){if(t<=s+d){co
 // Exposant de la phase 'tail' : 2,6 pour la roue (longue traîne) ; 1 pour le défilé (ralentissement régulier, sinon le dernier titre dure trop)
 function spinTable(ph,clamp,tail){const N=600,pos=[0],T=ph.reduce((x,p)=>x+p[0],0);let acc=0;for(let i=1;i<=N;i++){const t=T*(i-.5)/N;let v=spinVel(ph,t,tail);if(clamp&&v<0)v=0;acc+=v*T/N;pos.push(acc)}return pos}
 const SPIN_POS=spinTable(SPIN_PH,false),DRUM_POS=spinTable(DRUM_PH,true,1);
+// Copies fantômes du flou de rotation (#118) : quartiers, reflets et visages/libellés, sans les stries ni le moyeu fixe.
+// Dans les clones, les classes .disco-slice/.disco-face/.disco-label deviennent -g et les ids sont retirés
+// (les url(#…) pointent vers les originaux) : aucun id en double, et compteurs/libellés d'origine inchangés.
+function wheelGhosts(w,faces){
+  if(prefersReduced()||!w||!w.animate)return [];
+  const tv=document.documentElement.classList.contains('tv');
+  const factors=tv?GHOST_FACTORS[1]:GHOST_FACTORS[0],op=tv?GHOST_OP_TV:GHOST_OP,base=[];
+  for(const el of w.children){
+    if(el.classList.contains('disco-trim'))continue;
+    const tag=(el.tagName||'').toLowerCase();
+    if(tag==='path'){const fill=el.getAttribute('fill')||'';if(/disco-shine|#ffb5ce/.test(fill))base.push({el,face:false});continue}
+    const a=el.children[0];if(!a)continue;
+    if(a.classList.contains('disco-slice')){base.push({el,face:false});continue}
+    const b=a.children[0];
+    if(b&&b.classList.contains('disco-face'))base.push({el,face:true});
+  }
+  if(!base.length)return [];
+  const out=[];
+  for(const f of factors){
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');
+    g.setAttribute('class','disco-ghost');g.setAttribute('aria-hidden','true');
+    g.dataset.f=String(f);g.dataset.op=String(op);
+    for(const it of base){
+      if(tv&&it.face)continue; // télé : copies allégées (quartiers et reflets seulement, les avatars restent nets)
+      const el=it.el;
+      const c=el.cloneNode(true);
+      c.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+      c.querySelectorAll('.disco-slice').forEach(n=>{n.classList.remove('disco-slice');n.classList.add('disco-slice-g')});
+      c.querySelectorAll('.disco-face').forEach(n=>{n.classList.remove('disco-face');n.classList.add('disco-face-g')});
+      c.querySelectorAll('.disco-label').forEach(n=>{n.classList.remove('disco-label');n.classList.add('disco-label-g')});
+      c.querySelectorAll('.disco-fortune-label').forEach(n=>{n.classList.remove('disco-fortune-label');n.classList.add('disco-fortune-label-g')});
+      g.appendChild(c);
+    }
+    const gf=g.querySelectorAll('.disco-face-g');
+    for(let j=0;j<gf.length&&j<faces.length;j++)gf[j].dataset.a=faces[j].dataset.a;
+    w.appendChild(g);out.push(g);
+  }
+  return out;
+}
 // affiche la roue sur l'écran et la fait tourner jusqu'au secteur i (6,5 s : recul, accélération rapide, pointe, longue descente ; ralentie en #108)
 function spinOn(sc,sec,i,title){
   const SPIN_EASE='cubic-bezier(.45,.05,.2,1)',SPIN_MS=SPIN_T*1000;
@@ -393,20 +432,25 @@ function spinOn(sc,sec,i,title){
     const srNames=!sec.some(x=>x.fortune)?'<p class="sr">'+esc([...new Set(sec.map(x=>x.label).filter(Boolean))].join(', '))+'</p>':'';
     phaseSwap(sc,'screen anim','<div class="anim-phase disco-phase"><p class="slogan">'+title+'</p><div class="wheelbox spinning">'+wheelSVG(sec,title)+'</div>'+srNames+'<p class="anim-hint">'+animHint()+'</p></div>');
     fitWheelLabels(sc);
-    const w=sc.querySelector('.disco-record'),spinLayer=sc.querySelector('.disco-spin-layer'),box=sc.querySelector('.wheelbox'),speedEl=w&&w.querySelector('.disco-speed');
+    const w=sc.querySelector('.disco-record'),spinLayer=sc.querySelector('.disco-spin-layer'),box=sc.querySelector('.wheelbox');
     const faces=[...w.querySelectorAll('.disco-face')];
+    faces.forEach((f,j)=>{f.dataset.a=String(j)});
+    const slices=[...w.querySelectorAll('.disco-slice')];
+    const ghosts=wheelGhosts(w,faces);
+    const ghostFaces=[];
+    ghosts.forEach(g=>g.querySelectorAll('.disco-face-g').forEach(f=>ghostFaces.push(f)));
     let done=false,raf=null,anim=null,fAnims=[],safety=null;
     const finish=skipped=>{
       if(done)return;done=true;if(raf)cancelAnimationFrame(raf);clearTimeout(safety);
       if(anim){try{anim.cancel()}catch(e){}}
       fAnims.forEach(a=>{try{a.cancel()}catch(e){}});
-      // roue nette à l'arrêt : plus de traînées ni de flou (sur le calque <svg>, filtré à la résolution de l'écran)
-      if(speedEl)speedEl.style.opacity='';
+      // roue nette à l'arrêt : copies fantômes retirées, aucun flou
+      w.querySelectorAll('.disco-ghost').forEach(g=>g.remove());
       if(spinLayer)spinLayer.style.filter='';
       w.style.transition='none';w.style.transform='rotate('+(target%360)+'deg)';
       faces.forEach((face,j)=>{face.style.transition='none';face.style.transform='';face.setAttribute('transform','rotate('+(-((target+j*STEP)%360))+')')});
       faces[i].classList.add('is-winner');
-      w.querySelectorAll('.disco-slice')[i].classList.add('is-winner');
+      slices[i].classList.add('is-winner');
       const trim=w.querySelector('.disco-trim');
       trim.setAttribute('d','M'+wheelArc(STEP/2*.98));
       trim.setAttribute('transform',disco.rotate(i*STEP));
@@ -447,13 +491,15 @@ function spinOn(sc,sec,i,title){
           if(st>lastTick){lastTick=st;flip++;if(window.KARA_SON)KARA_SON.play(flip%2?'tic-1':'tic-2')}
         }
       }
-      // Effet de vitesse léger : traînées seules, proportionnelles à la vitesse ; flou léger sur la balise <svg> du calque tournant (élément HTML, donc calculé à la bonne résolution ; jamais sur un groupe SVG ni sur la télé)
-      if(anim&&speedEl){
+      // Flou de rotation (#118) : copies fantômes décalées en angle et opacité selon la vitesse ; jamais de blur() uniforme.
+      if(anim&&ghosts.length){
         const seg=Math.max(0,Math.min(SPIN_T,(anim.currentTime||0)/1000));
         const sp=Math.abs(spinVel(SPIN_PH,seg))*target/tot/360;
-        const r=Math.min(1,sp/3.2);
-        speedEl.style.opacity=(SPIN_STREAK_MAX*Math.pow(r,1.5)).toFixed(3);
-        if(spinLayer)spinLayer.style.filter='blur('+(SPIN_BLUR_MAX*Math.pow(r,1.5)).toFixed(2)+'px)';
+        const r=Math.min(1,sp/3.2),k=Math.pow(r,1.5);
+        ghosts.forEach(g=>{
+          g.style.transform='rotate('+((+g.dataset.f||0)*GHOST_HALF*k).toFixed(2)+'deg)';
+          g.style.opacity=((+g.dataset.op||0)*k).toFixed(3);
+        });
       }
       raf=requestAnimationFrame(watch);
     };watch();
@@ -473,9 +519,10 @@ function spinOn(sc,sec,i,title){
       }
       anim=w.animate(spinFrames(0,1),{duration:SPIN_MS,easing:'linear',fill:'forwards'});
       // Les libellés restent toujours à l'endroit : contre-rotation exacte, mêmes images clés et même durée que la roue (fin : rotate(-(a+target))).
+      // Les copies fantômes ont la même contre-rotation (décalage constant de ±5,5° au plus, comme un flou de mouvement).
       // (Le repli CSS sans Web Animations n'a pas d'effet de vitesse : anim reste null et rien n'est appliqué.)
-      faces.forEach((face,j)=>{
-        const a=j*STEP;
+      [...faces,...ghostFaces].forEach(face=>{
+        const a=(+face.dataset.a||0)*STEP;
         fAnims.push(face.animate(spinFrames(-a,-1),{duration:SPIN_MS,easing:'linear',fill:'forwards'}));
       });
       anim.finished.then(()=>finish(false),()=>{});
