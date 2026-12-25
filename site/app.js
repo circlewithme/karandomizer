@@ -2359,6 +2359,7 @@ function moodCatchUp(){
 }
 function infoCatchUp(){
   if(TEST&&TEST.infos!==true)return; // en test local : seulement si le test le demande (KARA_TEST.infos)
+  if(accUid&&canSync&&!remoteLoaded)return; // compte en ligne : attendre la lecture du compte (onRemote relance ensuite)
   if(!/^https?:$/.test(location.protocol)||navigator.onLine===false)return;
   try{moodCatchUp()}catch(e){}
   try{langCatchUp()}catch(e){}
@@ -2486,7 +2487,7 @@ function pullNow(){
   if(!fbUser||!fbRef)return Promise.resolve();
   if(pulling)return pulling;
   const user=fbUser;
-  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null;if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}}}})();
+  pulling=(async()=>{try{await onRemote(await withTimeout(fb.getDoc(fbRef),20000),user)}catch(e){syncErr=true;showSync(e&&e.code==='permission-denied'?'Accès au compte en ligne refusé (règles Firebase).':offMsg(e));try{render()}catch(x){}}finally{pulling=null;if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}}}})();
   return pulling;
 }
 async function onRemote(snap,user){
@@ -2504,7 +2505,7 @@ async function onRemote(snap,user){
   syncBase=remote;songs=applyOps(remote,extra);saveSync();saveLocal(true);render();
   syncAt=hhmm();syncErr=false;showSync(syncNote||'Tout est à jour.');
   if(extra.length)scheduleSync(300);else syncNote='';
-  if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}}
+  if(Object.keys(songs).length){try{recheckAll()}catch(e){}try{langFixAll()}catch(e){}if(!snap.metadata.fromCache)try{infoCatchUp()}catch(e){}}
 }
 async function syncNow(){
   if(!fbUser||!fbRef)return;
@@ -6752,7 +6753,7 @@ try{renderRecheck()}catch(e){}
 try{recheckAll()}catch(e){}
 try{langFixAll()}catch(e){}
 try{infoCatchUp()}catch(e){}
-addEventListener('online',()=>{try{dzInfoPause=0;dzWake++;ambOffUntil=0;recheckFailUntil=0;recheckAll()}catch(e){}try{langFixAll()}catch(e){}try{infoCatchUp()}catch(e){}});
+addEventListener('online',()=>{try{dzInfoPause=0;dzWake++;ambOffUntil=0;recheckFailUntil=0;recheckAll()}catch(e){}try{langFixAll()}catch(e){}if(accUid&&canSync){if(fbUser&&fbRef){try{pullNow()}catch(e){}}else try{infoCatchUp()}catch(e){}}else try{infoCatchUp()}catch(e){}});
 if(accUid&&canSync)loadFb();
 
 
