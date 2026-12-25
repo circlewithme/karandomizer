@@ -472,7 +472,7 @@ html.tv body{--tf1:var(--text-size-tv-1);--tf2:var(--text-size-tv-2);--tf3:var(-
 /* accueil : vinyle Disco et bouton « Tirer au sort » */
 .screen{display:flex;flex-direction:column;align-items:center;gap:var(--space-3);width:100%;min-width:0;color:var(--text);scroll-margin-top:96px}
 .screen.idle.home{justify-content:center;padding:var(--space-4) 0;min-height:0}
-.disco-home{position:relative;width:min(100%,344px,calc(var(--tv-vh,100dvh) - 260px));aspect-ratio:1;flex:none;container-type:inline-size}
+.disco-home{position:relative;width:min(100%,430px,calc(var(--tv-vh,100dvh) - 316px - env(safe-area-inset-bottom)));aspect-ratio:1;flex:none;container-type:inline-size}
 .disco-plate{display:block;width:100%;height:100%;pointer-events:none}
 .disco-fixed-layer{position:absolute;inset:0}
 #spot.roulette{position:absolute;inset:26.75%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-2);padding:0 0 var(--space-1);border:2px solid #fff0a6;border-bottom-color:#efb32b;border-radius:var(--radius-full);background:radial-gradient(ellipse at 42% 10%,#fff0a0,var(--accent) 60%,#f8be24);color:var(--text-on-accent);font:400 6.1cqw/1.01 var(--font-heading);white-space:nowrap;text-align:center;cursor:pointer;touch-action:manipulation;box-shadow:0 8px #99601a,0 12px #401329,0 12px 28px #160615b8,inset 0 0 0 5px #ffe578}
@@ -591,7 +591,7 @@ html.tv .pipmode{height:var(--target-pc);padding:0 var(--space-1)}
 #sheet-box[data-kind="party-settings"] .grab,#sheet-box[data-kind="party-songs"] .grab{flex:none;margin:var(--space-3) auto var(--space-2)}
 .sbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--space-5);padding:var(--space-2) var(--space-4) var(--space-4);overscroll-behavior:contain}
 .sbody.tight{gap:var(--space-2);padding-top:var(--space-2)}
-.sheet-foot{flex:none;padding:var(--space-4) var(--space-4) var(--space-5);background:var(--bg-subtle);border-top:var(--border-width) solid var(--border-subtle)}
+.sheet-foot{flex:none;padding:var(--space-4) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));background:var(--bg-subtle);border-top:var(--border-width) solid var(--border-subtle)}
 .sheet-foot .btn{width:100%}
 .sec{display:flex;flex-direction:column;gap:var(--space-2)}
 .sec-label{font-size:var(--tf2);font-weight:600}
@@ -829,6 +829,7 @@ html.tv .screen.anim .anim-phase,html.tv .screen.anim .phase-content{animation:t
   html:not(.tv) #v-tirage .tirage{flex:1 0 auto;min-height:0}
   /* #76 : avec le classement de la soirée, l'accueil tient dans 100dvh (bouton « Réglages du tirage » au-dessus des onglets) */
   html:not(.tv) .tirage.has-rank .disco-home{max-width:calc(clamp(224px,calc(var(--tv-vh,100dvh) - 520px),300px) * .8)}
+  html:not(.tv):has(#preview-bar:not([hidden])) .disco-home{width:min(100%,430px,calc(var(--tv-vh,100dvh) - 364px - env(safe-area-inset-bottom)))}
   html:not(.tv) .tirage.has-rank .rank-title{font-size:var(--text-pc-2);margin:0 0 var(--space-1)}
   /* #99 : l'étiquette de tour ne doit pas grandir la ligne du titre (l'accueil avec classement tient dans 100dvh) */
   html:not(.tv) .tirage.has-rank .rank-title .tour-pill{margin-block:-6px}
@@ -2165,6 +2166,21 @@ body:has(#preview-bar:not([hidden])) .gpodium{top:var(--space-7)}
   html:not(.tv) .tirage.has-rank .rk-row.first{margin-top:var(--space-3)}
   html:not(.tv) .tirage.has-rank .rk-crown{top:calc(var(--space-5) * -1)}
   html:not(.tv) .tirage.has-rank .rank-title{margin:0}
+}
+/* classement sur téléphone : écrans courts (360×640, 360×664 avec barre système), on resserre sans rien masquer */
+@media(max-width:760px) and (max-height:740px){
+  html:not(.tv) .tirage.has-rank{gap:var(--space-2)}
+  html:not(.tv) .tirage.has-rank .tirage-main{gap:var(--space-2)}
+  html:not(.tv) .tirage.has-rank .screen.idle.home{padding-block:var(--space-1)}
+  html:not(.tv) .tirage.has-rank .rank{gap:var(--space-1)}
+  html:not(.tv) .tirage.has-rank .rk-mid{gap:2px}
+  html:not(.tv) .tirage.has-rank .rk-row.first{margin-top:0}
+  html:not(.tv) .tirage.has-rank .rk-crown{top:calc(var(--space-1) * -1);right:calc(var(--space-1) * -1);left:auto;transform:none;width:16px;height:16px}
+}
+@media(max-width:760px) and (max-height:660px){
+  html:not(.tv) .tirage.has-rank .rank{gap:0}
+  html:not(.tv) .tirage.has-rank .rk-mid{gap:1px}
+  html:not(.tv) .tirage.has-rank .rk-av .av{width:var(--space-5);height:var(--space-5)}
 }
 /* ======================================================================
    #111 : télé — Profil enrichi (cartes), Modifier le profil en écran,
