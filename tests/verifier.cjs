@@ -9535,6 +9535,48 @@ test("Son : boutons de l'accueil", async ({ base }) => {
   }
 });
 
+test("Son : aucun chevauchement des boutons avec la pilule (mouvement normal)", async ({ base }) => {
+  const overlap = (a, b) => !!(a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5);
+  const mesurer = (page) => page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+    return { mus: r("#snd-mus"), fx: r("#snd-fx"), set: r("#set-open"), spot: r("#spot"), tabs: r("nav.tabs"), rank: r("#rank-wrap .rank"), sh: document.documentElement.scrollHeight, ih: innerHeight };
+  });
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }, { id: "g3", kind: "guest", name: "Tom", avatar: "chouette", fond: "violet" }],
+    round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 50, g1: 85, g2: 60, g3: 30 }, jokers: { me: ["autre", "choix"], g1: ["bouclier", "autre"], g2: ["autre"], g3: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2 },
+  };
+  const sizes = [[360, 600], [360, 740], [390, 844], [320, 568]];
+  for (const withRank of [false, true]) {
+    // mouvement normal : l'animation d'entrée de la vue ne doit pas déplacer les boutons
+    const { ctx, page } = await newPhone(base, SEED, withRank ? { ytKey: "" } : null, { viewport: { width: 360, height: 634 }, reducedMotion: "no-preference" });
+    if (withRank) {
+      await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+      await page.reload();
+      await page.waitForSelector("#rank-wrap .rk-row");
+    }
+    await page.waitForSelector("#sndbar:not([hidden])");
+    const verifier = async (w, h) => {
+      await page.waitForTimeout(250);
+      const m = await mesurer(page);
+      const lbl = w + "×" + h + (withRank ? " avec classement" : "");
+      check(await page.locator("#sndbar").isVisible(), "boutons Musique et Sons visibles (" + lbl + ")");
+      check(!overlap(m.mus, m.set) && !overlap(m.fx, m.set), "aucun chevauchement entre Musique/Sons et « Réglages du tirage » (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx, set: m.set }));
+      check(!overlap(m.mus, m.spot) && !overlap(m.fx, m.spot), "aucun chevauchement entre les boutons et le disque (" + lbl + ")");
+      check(!overlap(m.mus, m.tabs) && !overlap(m.fx, m.tabs), "aucun chevauchement entre les boutons et les onglets (" + lbl + ")");
+      if (withRank) check(!overlap(m.mus, m.rank) && !overlap(m.fx, m.rank), "aucun chevauchement entre les boutons et le classement (" + lbl + ")");
+      check(m.set.b <= m.mus.t - 7.5, "écart d'au moins 8 px entre la pilule et les boutons (" + lbl + ") : " + JSON.stringify({ setBas: m.set.b, musHaut: m.mus.t }));
+      check(m.sh <= m.ih, "l'accueil tient dans 100dvh avec les boutons (" + lbl + ") : " + m.sh + " > " + m.ih);
+    };
+    await verifier(360, 634);
+    for (const [w, h] of sizes) {
+      await page.setViewportSize({ width: w, height: h });
+      await verifier(w, h);
+    }
+    await ctx.close();
+  }
+});
+
 test("Son : réglages enregistrés", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "true" && (await page.locator("#snd-fx").getAttribute("aria-pressed")) === "true", "Musique et Sons allumés par défaut");
