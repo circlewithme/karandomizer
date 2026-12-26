@@ -131,7 +131,7 @@ function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.12.25-2';
+const APP_VERSION='2026.12.26';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -3734,29 +3734,20 @@ function musicCtx(){
   return true;
 }
 function placeSndbar(){
-  const bar=$('#sndbar'),nav=document.querySelector('nav.tabs'),ti=$('#tirage'),main=document.querySelector('main');
-  if(!bar||!nav||!ti||!main)return;
-  const clear=()=>{bar.style.bottom='';bar.style.right='';ti.style.removeProperty('--snd-reserve')};
-  if(tvUi()||bar.hidden||$('#v-tirage').hidden){clear();return}
-  if(innerWidth>=761){
-    ti.style.removeProperty('--snd-reserve');
-    bar.style.bottom='';
-    const tr=ti.getBoundingClientRect(),mr=bar.parentElement.getBoundingClientRect();
-    let right=mr.right-tr.right;
-    const rank=$('#rank-wrap');
-    if(rank&&!rank.hidden){
-      const rr=rank.getBoundingClientRect(),bw=bar.offsetWidth||88,bh=bar.offsetHeight||40,top=mr.bottom-bh;
-      const collision=rr.width>0&&rr.height>0&&tr.right-bw<rr.right-0.5&&tr.right>rr.left+0.5&&top<rr.bottom-0.5&&mr.bottom>rr.top+0.5;
-      if(collision)right=-(parseFloat(getComputedStyle(ti).paddingRight)||0);
-    }
-    bar.style.right=right+'px';
-    return;
+  const bar=$('#sndbar'),ti=$('#tirage');
+  if(!bar||!ti)return;
+  const clear=()=>{bar.style.bottom='';bar.style.right=''};
+  if(tvUi()||bar.hidden||$('#v-tirage').hidden||innerWidth<761){clear();return}
+  bar.style.bottom='';
+  const tr=ti.getBoundingClientRect(),mr=bar.parentElement.getBoundingClientRect();
+  let right=mr.right-tr.right;
+  const rank=$('#rank-wrap');
+  if(rank&&!rank.hidden){
+    const rr=rank.getBoundingClientRect(),bw=bar.offsetWidth||88,bh=bar.offsetHeight||40,top=mr.bottom-bh;
+    const collision=rr.width>0&&rr.height>0&&tr.right-bw<rr.right-0.5&&tr.right>rr.left+0.5&&top<rr.bottom-0.5&&mr.bottom>rr.top+0.5;
+    if(collision)right=-(parseFloat(getComputedStyle(ti).paddingRight)||0);
   }
-  bar.style.right='';
-  const nr=nav.getBoundingClientRect(),bottom=Math.max(0,innerHeight-nr.top)+16;
-  bar.style.bottom=bottom+'px';
-  const mp=parseFloat(getComputedStyle(main).paddingBottom)||0;
-  ti.style.setProperty('--snd-reserve',Math.max(0,bottom+48+8-mp)+'px');
+  bar.style.right=right+'px';
 }
 function updateHomeBar(){const b=$('#home-bar'),h=!!(partyBusy||(party&&party.cur));if(b)b.hidden=h;const s=$('#sndbar');if(s)s.hidden=h;placeSndbar()}
 function updateChrome(){updateHomeBar();renderRank()}
