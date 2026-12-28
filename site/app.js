@@ -3735,29 +3735,20 @@ function musicCtx(){
   return true;
 }
 function placeSndbar(){
-  const bar=$('#sndbar'),nav=document.querySelector('nav.tabs'),ti=$('#tirage'),main=document.querySelector('main');
-  if(!bar||!nav||!ti||!main)return;
-  const clear=()=>{bar.style.bottom='';bar.style.right='';ti.style.removeProperty('--snd-reserve')};
-  if(tvUi()||bar.hidden||$('#v-tirage').hidden){clear();return}
-  if(innerWidth>=761){
-    ti.style.removeProperty('--snd-reserve');
-    bar.style.bottom='';
-    const tr=ti.getBoundingClientRect(),mr=bar.parentElement.getBoundingClientRect();
-    let right=mr.right-tr.right;
-    const rank=$('#rank-wrap');
-    if(rank&&!rank.hidden){
-      const rr=rank.getBoundingClientRect(),bw=bar.offsetWidth||88,bh=bar.offsetHeight||40,top=mr.bottom-bh;
-      const collision=rr.width>0&&rr.height>0&&tr.right-bw<rr.right-0.5&&tr.right>rr.left+0.5&&top<rr.bottom-0.5&&mr.bottom>rr.top+0.5;
-      if(collision)right=-(parseFloat(getComputedStyle(ti).paddingRight)||0);
-    }
-    bar.style.right=right+'px';
-    return;
+  const bar=$('#sndbar'),ti=$('#tirage');
+  if(!bar||!ti)return;
+  const clear=()=>{bar.style.bottom='';bar.style.right=''};
+  if(tvUi()||bar.hidden||$('#v-tirage').hidden||innerWidth<761){clear();return}
+  bar.style.bottom='';
+  const tr=ti.getBoundingClientRect(),mr=bar.parentElement.getBoundingClientRect();
+  let right=mr.right-tr.right;
+  const rank=$('#rank-wrap');
+  if(rank&&!rank.hidden){
+    const rr=rank.getBoundingClientRect(),bw=bar.offsetWidth||88,bh=bar.offsetHeight||40,top=mr.bottom-bh;
+    const collision=rr.width>0&&rr.height>0&&tr.right-bw<rr.right-0.5&&tr.right>rr.left+0.5&&top<rr.bottom-0.5&&mr.bottom>rr.top+0.5;
+    if(collision)right=-(parseFloat(getComputedStyle(ti).paddingRight)||0);
   }
-  bar.style.right='';
-  const nr=nav.getBoundingClientRect(),bottom=Math.max(0,innerHeight-nr.top)+16;
-  bar.style.bottom=bottom+'px';
-  const mp=parseFloat(getComputedStyle(main).paddingBottom)||0;
-  ti.style.setProperty('--snd-reserve',Math.max(0,bottom+48+8-mp)+'px');
+  bar.style.right=right+'px';
 }
 function updateHomeBar(){const b=$('#home-bar'),h=!!(partyBusy||(party&&party.cur));if(b)b.hidden=h;const s=$('#sndbar');if(s)s.hidden=h;placeSndbar()}
 function updateChrome(){updateHomeBar();renderRank()}
