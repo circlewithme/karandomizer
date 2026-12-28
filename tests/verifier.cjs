@@ -5205,6 +5205,75 @@ test("Jeu : carte défi (#33) — plus de carte ni de Bouclier une fois la vidé
   await ctx.close();
 });
 
+test("Jeu : carte défi après fermeture rapide du lecteur — plein écran tardif sans écran noir", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference" });
+  const song1 = { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", linkMine: true, from: "draw", special: "normal" };
+  const defiTxt = "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.";
+  const song2 = { p: "me", key: "le lion est mort ce soir|pow wow", id: "s2", pl: "", wheel: "festif", title: "Le Lion est mort ce soir", artist: "Pow Wow", year: 1992, style: "Variété française", diff: 1, lang: "fr", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", linkMine: true, from: "draw", special: "defi", defi: defiTxt, defiList: "scene", defiIdx: 4 };
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+    round: [], done: [], cur: song1, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 0 },
+  };
+  await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+  await page.reload();
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  // le navigateur répond à requestFullscreen en retard : la promesse aboutit après la fermeture du lecteur
+  await page.evaluate(() => {
+    window.__fsDone = false;
+    const orig = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function () {
+      const el = this;
+      return new Promise((res, rej) => setTimeout(() => {
+        let p; try { p = orig.call(el); } catch (e) { rej(e); return; }
+        window.__fsDone = true;
+        if (p && typeof p.then === "function") p.then(res, rej); else res();
+      }, 400));
+    };
+  });
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await page.evaluate(() => closePlayer());
+  await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé");
+  await until(() => page.evaluate(() => window.__fsDone), 3000, "demande de plein écran traitée");
+  await page.waitForTimeout(150);
+  let st = await page.evaluate(() => ({ fs: document.fullscreenElement ? document.fullscreenElement.id : null, hidden: document.querySelector("#player").hidden, full: document.querySelector("#player").classList.contains("pl-full") }));
+  check(st.hidden && !st.fs, "un #player caché ne doit pas rester en plein écran après la fermeture : " + JSON.stringify(st));
+  check(!st.full, "la classe pl-full doit être retirée à la fermeture du lecteur");
+  // chanson suivante à défi : la carte doit être peinte, pas cachée derrière un plein écran résiduel
+  await page.evaluate((s2) => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = s2; localStorage.setItem("karaoke-party", JSON.stringify(p)); party = p; showScreen(); renderParty(); }, song2);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector(".gcard.defi-win");
+  await page.waitForTimeout(150);
+  const card = () => page.evaluate(() => {
+    const txt = document.querySelector(".gcard .defi-text");
+    const r = txt.getBoundingClientRect();
+    const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { fs: document.fullscreenElement ? document.fullscreenElement.id : null, hidden: document.querySelector("#player").hidden, drawn: !!(el && el.closest(".gcard")), el: el ? el.tagName + "." + String(el.className).slice(0, 40) : null, txt: txt.textContent, vis: getComputedStyle(txt).visibility, op: getComputedStyle(txt).opacity, rect: [r.width, r.height] };
+  });
+  st = await card();
+  check(st.hidden && !st.fs, "aucun plein écran résiduel à l'ouverture de la carte défi : " + JSON.stringify(st));
+  check(st.txt === defiTxt && st.drawn && st.vis === "visible" && parseFloat(st.op) > 0.9 && st.rect[0] > 0 && st.rect[1] > 0, "la carte défi doit être visible et peinte au centre : " + JSON.stringify(st));
+  // filet de sécurité : un #player caché resté en plein écran est sorti avant la fenêtre du jeu
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".gcard"));
+  await page.evaluate((s1) => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = s1; localStorage.setItem("karaoke-party", JSON.stringify(p)); party = p; showScreen(); renderParty(); }, song1);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.click("#screen [data-ytdraw]");
+  await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 4000, "plein écran du lecteur");
+  await page.evaluate(() => { document.querySelector("#player").hidden = true; });
+  await page.evaluate((s2) => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = s2; localStorage.setItem("karaoke-party", JSON.stringify(p)); party = p; showScreen(); renderParty(); }, song2);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.evaluate(() => document.querySelector("#screen [data-ytdraw]").click());
+  await page.waitForSelector(".gcard.defi-win");
+  await until(() => page.evaluate(() => !document.fullscreenElement), 4000, "sortie du plein écran avant la carte défi");
+  await page.waitForTimeout(150);
+  st = await card();
+  check(st.drawn && st.vis === "visible" && st.fs === null, "le filet de sécurité doit sortir d'un #player caché en plein écran avant la carte : " + JSON.stringify(st));
+  await ctx.close();
+});
+
 test("Jeu : podium (#33) — bonus courage ajouté une seule fois, podium rouvert après rechargement", async ({ base }) => {
   // (1) courageDone déjà posé : pas de deuxième bonus
   {
@@ -9531,6 +9600,74 @@ test("Son : boutons de l'accueil", async ({ base }) => {
     await tab(page, "reglages");
     await page.waitForSelector("#v-reglages:not([hidden])");
     check(await page.locator("#sndbar").isHidden(), "les boutons sont cachés dans Profil");
+    await ctx.close();
+  }
+});
+
+test("Son : aucun chevauchement des boutons avec la pilule (mouvement normal)", async ({ base }) => {
+  const overlap = (a, b) => !!(a && b && a.l < b.r - 0.5 && a.r > b.l + 0.5 && a.t < b.b - 0.5 && a.b > b.t + 0.5);
+  const mesurer = (page) => page.evaluate(() => {
+    const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width, h: b.height }; };
+    return { mus: r("#snd-mus"), fx: r("#snd-fx"), set: r("#set-open"), spot: r("#spot"), tabs: r("nav.tabs"), rank: r("#rank-wrap .rank"), sh: document.documentElement.scrollHeight, ih: innerHeight };
+  });
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }, { id: "g2", kind: "guest", name: "Karim", avatar: "lion", fond: "orange" }, { id: "g3", kind: "guest", name: "Tom", avatar: "chouette", fond: "violet" }],
+    round: [], done: [], cur: null, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 50, g1: 85, g2: 60, g3: 30 }, jokers: { me: ["autre", "choix"], g1: ["bouclier", "autre"], g2: ["autre"], g3: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 2 },
+  };
+  const sizes = [[360, 600], [360, 740], [390, 844], [320, 568]];
+  for (const withRank of [false, true]) {
+    // mouvement normal : l'animation d'entrée de la vue ne doit pas déplacer les boutons
+    const { ctx, page } = await newPhone(base, SEED, withRank ? { ytKey: "" } : null, { viewport: { width: 360, height: 634 }, reducedMotion: "no-preference" });
+    if (withRank) {
+      await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+      await page.reload();
+      await page.waitForSelector("#rank-wrap .rk-row");
+    }
+    await page.waitForSelector("#sndbar:not([hidden])");
+    const verifier = async (w, h) => {
+      await page.waitForTimeout(250);
+      const m = await mesurer(page);
+      const lbl = w + "×" + h + (withRank ? " avec classement" : "");
+      check(await page.locator("#sndbar").isVisible(), "boutons Musique et Sons visibles (" + lbl + ")");
+      check(!overlap(m.mus, m.set) && !overlap(m.fx, m.set), "aucun chevauchement entre Musique/Sons et « Réglages du tirage » (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx, set: m.set }));
+      check(!overlap(m.mus, m.spot) && !overlap(m.fx, m.spot), "aucun chevauchement entre les boutons et le disque (" + lbl + ")");
+      check(!overlap(m.mus, m.tabs) && !overlap(m.fx, m.tabs), "aucun chevauchement entre les boutons et les onglets (" + lbl + ")");
+      if (withRank) check(!overlap(m.mus, m.rank) && !overlap(m.fx, m.rank), "aucun chevauchement entre les boutons et le classement (" + lbl + ")");
+      check(m.set.b <= m.mus.t - 7.5, "écart d'au moins 8 px entre la pilule et les boutons (" + lbl + ") : " + JSON.stringify({ setBas: m.set.b, musHaut: m.mus.t }));
+      check(m.sh <= m.ih, "l'accueil tient dans 100dvh avec les boutons (" + lbl + ") : " + m.sh + " > " + m.ih);
+    };
+    await verifier(360, 634);
+    for (const [w, h] of sizes) {
+      await page.setViewportSize({ width: w, height: h });
+      await verifier(w, h);
+    }
+    await ctx.close();
+  }
+});
+
+test("Son : accueil vide sans défilement inutile (320×568 et 390×844)", async ({ base }) => {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    // catalogue vide : l'accueil affiche « Rien à chanter… » sans disque
+    const { ctx, page } = await newPhone(base, null, null, { viewport });
+    await page.waitForSelector("#screen h2");
+    await page.waitForSelector("#sndbar:not([hidden])");
+    await page.waitForTimeout(250);
+    const m = await page.evaluate(() => {
+      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, h: b.height, l: b.left, r: b.right }; };
+      return {
+        sh: document.documentElement.scrollHeight, ih: innerHeight,
+        h2: r("#screen h2"), add: r('#screen [data-go="catalogue"]'), set: r("#set-open"),
+        mus: r("#snd-mus"), fx: r("#snd-fx"), tabs: r("nav.tabs"),
+      };
+    });
+    const lbl = viewport.width + "×" + viewport.height;
+    check(!!m.h2 && m.h2.t >= 0 && m.h2.b <= m.ih, "message d'accueil vide visible (" + lbl + ") : " + JSON.stringify(m.h2));
+    check(!!m.set && m.set.t >= 0 && m.set.b <= m.ih, "« Réglages du tirage » visible sans défiler (" + lbl + ") : " + JSON.stringify(m.set));
+    check(!!m.add && m.add.t >= 0 && m.add.b <= m.ih, "« Ajouter des chansons » visible sans défiler (" + lbl + ") : " + JSON.stringify(m.add));
+    check(!!m.mus && !!m.fx && m.mus.t >= 0 && m.fx.t >= 0 && m.mus.b <= m.ih && m.fx.b <= m.ih, "boutons Musique et Sons visibles sans défiler (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx }));
+    check(!!m.tabs && m.fx.b <= m.tabs.t + 0.5 && m.mus.b <= m.tabs.t + 0.5, "boutons Musique et Sons au-dessus des onglets (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx, tabs: m.tabs }));
+    check(m.sh <= m.ih + 1, "l'accueil vide ne défile pas (" + lbl + ") : " + m.sh + " > " + m.ih);
     await ctx.close();
   }
 });
