@@ -5205,6 +5205,75 @@ test("Jeu : carte défi (#33) — plus de carte ni de Bouclier une fois la vidé
   await ctx.close();
 });
 
+test("Jeu : carte défi après fermeture rapide du lecteur — plein écran tardif sans écran noir", async ({ base }) => {
+  const { ctx, page } = await newPhone(base, SEED, { ytKey: "" }, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "no-preference" });
+  const song1 = { p: "me", key: "dancing queen|abba", id: "s1", pl: "", wheel: "festif", title: "Dancing Queen", artist: "ABBA", year: 1976, style: "Disco / Funk", diff: 2, lang: "en", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", linkMine: true, from: "draw", special: "normal" };
+  const defiTxt = "Chante comme le grand méchant d'un film, avec un rire diabolique entre les phrases.";
+  const song2 = { p: "me", key: "le lion est mort ce soir|pow wow", id: "s2", pl: "", wheel: "festif", title: "Le Lion est mort ce soir", artist: "Pow Wow", year: 1992, style: "Variété française", diff: 1, lang: "fr", mood: "festif", art: "", link: "https://www.youtube.com/watch?v=bbbbbbbbbb2", linkMine: true, from: "draw", special: "defi", defi: defiTxt, defiList: "scene", defiIdx: 4 };
+  const party = {
+    people: [{ id: "me", kind: "me", name: "Alex" }, { id: "g1", kind: "guest", name: "Léa", avatar: "chat", fond: "turquoise" }],
+    round: [], done: [], cur: song1, seen: [], source: "cats", pls: [], started: new Date().toISOString(),
+    game: { mode: "show", scores: { me: 0, g1: 0 }, jokers: { me: ["autre"], g1: ["autre"] }, defis: [], last: "normal", seenDefis: { scene: [], delire: [] }, nb: 0 },
+  };
+  await page.evaluate((p) => localStorage.setItem("karaoke-party", JSON.stringify(p)), party);
+  await page.reload();
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  // le navigateur répond à requestFullscreen en retard : la promesse aboutit après la fermeture du lecteur
+  await page.evaluate(() => {
+    window.__fsDone = false;
+    const orig = Element.prototype.requestFullscreen;
+    Element.prototype.requestFullscreen = function () {
+      const el = this;
+      return new Promise((res, rej) => setTimeout(() => {
+        let p; try { p = orig.call(el); } catch (e) { rej(e); return; }
+        window.__fsDone = true;
+        if (p && typeof p.then === "function") p.then(res, rej); else res();
+      }, 400));
+    };
+  });
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector("#player:not([hidden])");
+  await page.evaluate(() => closePlayer());
+  await until(() => page.locator("#player").isHidden(), 4000, "lecteur fermé");
+  await until(() => page.evaluate(() => window.__fsDone), 3000, "demande de plein écran traitée");
+  await page.waitForTimeout(150);
+  let st = await page.evaluate(() => ({ fs: document.fullscreenElement ? document.fullscreenElement.id : null, hidden: document.querySelector("#player").hidden, full: document.querySelector("#player").classList.contains("pl-full") }));
+  check(st.hidden && !st.fs, "un #player caché ne doit pas rester en plein écran après la fermeture : " + JSON.stringify(st));
+  check(!st.full, "la classe pl-full doit être retirée à la fermeture du lecteur");
+  // chanson suivante à défi : la carte doit être peinte, pas cachée derrière un plein écran résiduel
+  await page.evaluate((s2) => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = s2; localStorage.setItem("karaoke-party", JSON.stringify(p)); party = p; showScreen(); renderParty(); }, song2);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.click("#screen [data-ytdraw]");
+  await page.waitForSelector(".gcard.defi-win");
+  await page.waitForTimeout(150);
+  const card = () => page.evaluate(() => {
+    const txt = document.querySelector(".gcard .defi-text");
+    const r = txt.getBoundingClientRect();
+    const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { fs: document.fullscreenElement ? document.fullscreenElement.id : null, hidden: document.querySelector("#player").hidden, drawn: !!(el && el.closest(".gcard")), el: el ? el.tagName + "." + String(el.className).slice(0, 40) : null, txt: txt.textContent, vis: getComputedStyle(txt).visibility, op: getComputedStyle(txt).opacity, rect: [r.width, r.height] };
+  });
+  st = await card();
+  check(st.hidden && !st.fs, "aucun plein écran résiduel à l'ouverture de la carte défi : " + JSON.stringify(st));
+  check(st.txt === defiTxt && st.drawn && st.vis === "visible" && parseFloat(st.op) > 0.9 && st.rect[0] > 0 && st.rect[1] > 0, "la carte défi doit être visible et peinte au centre : " + JSON.stringify(st));
+  // filet de sécurité : un #player caché resté en plein écran est sorti avant la fenêtre du jeu
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".gcard"));
+  await page.evaluate((s1) => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = s1; localStorage.setItem("karaoke-party", JSON.stringify(p)); party = p; showScreen(); renderParty(); }, song1);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.click("#screen [data-ytdraw]");
+  await until(() => page.evaluate(() => document.fullscreenElement === document.querySelector("#player")), 4000, "plein écran du lecteur");
+  await page.evaluate(() => { document.querySelector("#player").hidden = true; });
+  await page.evaluate((s2) => { const p = JSON.parse(localStorage.getItem("karaoke-party")); p.cur = s2; localStorage.setItem("karaoke-party", JSON.stringify(p)); party = p; showScreen(); renderParty(); }, song2);
+  await page.waitForSelector("#screen.result [data-ytdraw]");
+  await page.evaluate(() => document.querySelector("#screen [data-ytdraw]").click());
+  await page.waitForSelector(".gcard.defi-win");
+  await until(() => page.evaluate(() => !document.fullscreenElement), 4000, "sortie du plein écran avant la carte défi");
+  await page.waitForTimeout(150);
+  st = await card();
+  check(st.drawn && st.vis === "visible" && st.fs === null, "le filet de sécurité doit sortir d'un #player caché en plein écran avant la carte : " + JSON.stringify(st));
+  await ctx.close();
+});
+
 test("Jeu : podium (#33) — bonus courage ajouté une seule fois, podium rouvert après rechargement", async ({ base }) => {
   // (1) courageDone déjà posé : pas de deuxième bonus
   {

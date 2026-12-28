@@ -131,7 +131,7 @@ function eraLabel(y){const e=era(y);const x=ERAS.find(r=>r[0]===e);return e&&x?x
 function idTime(id){const m=/^s([0-9a-z]{6,10})[0-9a-z]{4}$/.exec(id||'');return m?parseInt(m[1],36)||0:0}
 function newId(){return 's'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 // état de la synchronisation : affiché dans Réglages → À propos ; une pastille orange sur l'avatar en haut quand il y a un souci
-const APP_VERSION='2026.12.25-2';
+const APP_VERSION='2026.12.26';
 function setStatus(t,st){$('#status-t').textContent=t;$('#status').dataset.state=st||'local';$('#t-profil').classList.toggle('alert',st==='warn')}
 function loadLocal(){try{songs=JSON.parse(localStorage.getItem('karaoke-songs')||'{}')||{}}catch(e){songs={}}}
 /* si la mémoire du navigateur est pleine (ou bloquée), on prévient au lieu de perdre les changements sans rien dire */
@@ -3148,7 +3148,7 @@ function doPartyReset(){cancelAutoExtract();stopAudio();pendingGain=null;closeGa
 function partyReset(){if(partyBusy){skipAnim=true;resetPending=true;return}doPartyReset()}
 // petite fenêtre « Oui / Non » (à la place de l'ancien double appui « Confirmer »)
 let askNo=null;
-function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{};return new Promise(res=>{
+function askYesNo(text,opts){staleFull();if(askNo)return Promise.resolve(false);opts=opts||{};return new Promise(res=>{
   const d=document.createElement('div');d.className='ask gwin';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');
   let body;
   if(opts.title!==undefined)body='<div class="win-h">'+esc(opts.title)+'</div>'+(opts.sub?'<div class="win-sub">'+esc(opts.sub)+'</div>':'');
@@ -3171,6 +3171,7 @@ function askYesNo(text,opts){if(askNo)return Promise.resolve(false);opts=opts||{
 let gOv=null;
 function gameOverlay(o){
   o=o||{};
+  staleFull();
   return new Promise(res=>{
     if(askNo){res(null);return}
     const d=document.createElement('div');d.className='ask gov'+(o.cls?' '+o.cls:'');d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
@@ -3986,6 +3987,7 @@ function gainEntryHTML(row){
 let gainAsk=null;
 function showGain(list){
   if(!list||!list.length)return;
+  staleFull();
   closeGain();
   gainRows=list.slice();gainIdx=0;
   const d=document.createElement('div');d.id='ggain';d.className='ask gpts';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
@@ -4602,6 +4604,7 @@ function closePodium(){
   if(window.KARA_SON)KARA_SON.update();
 }
 function showPodium(rows,{instant=false}={}){
+  staleFull();
   closePodium();
   if(party&&party.game){party.game.podiumShown=true;partySave()}
   const d=document.createElement('div');d.id='gpodium';d.className='ask gpodium';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
@@ -4719,6 +4722,7 @@ function closeLastTour(){
 }
 function showLastTour(){
   if(lastTourEl||!party||!party.game)return;
+  staleFull();
   party.game.lastSaid=true;partySave();
   const d=document.createElement('div');d.className='ask last-tour';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.tabIndex=-1;
   d.innerHTML='<div class="last-tour-box"><h2>Dernier tour&#8239;!</h2><p>Chacun chante encore une fois,<br>puis place au podium.</p></div>';
@@ -6015,7 +6019,7 @@ $('#screen').addEventListener('click',e=>{
 /* « Pas de version karaoké » : chanson retirée du tirage pour cet appareil, sans coût */
 let noVideoKeys=[];try{const v=JSON.parse(localStorage.getItem('karaoke-novideo')||'[]');if(Array.isArray(v))noVideoKeys=v.filter(x=>typeof x==='string').slice(-500)}catch(e){}
 function saveNoVideo(){try{localStorage.setItem('karaoke-novideo',JSON.stringify(noVideoKeys.slice(-500)))}catch(e){}}
-function showNoVideo(){if(nvCloseT){clearTimeout(nvCloseT);nvCloseT=null}const m=$('#novideo');if(!m)return;m.classList.remove('closing');m.hidden=false}
+function showNoVideo(){staleFull();if(nvCloseT){clearTimeout(nvCloseT);nvCloseT=null}const m=$('#novideo');if(!m)return;m.classList.remove('closing');m.hidden=false}
 function closeNoVideo(){const m=$('#novideo');if(!m||m.hidden)return;if(prefersReduced()){m.classList.remove('closing');m.hidden=true;return}if(m.classList.contains('closing'))return;m.classList.add('closing');nvCloseT=setTimeout(()=>{nvCloseT=null;m.classList.remove('closing');m.hidden=true},180)}
 function noVideo(key){
   if(!key)return;
@@ -6162,20 +6166,26 @@ let yt=null,ytShown=null,rotPaused=false;
 // pour garder le cadre d'ampoules, les rideaux et la barre ; l'appel doit être fait pendant le clic de l'utilisateur.
 const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement||null;
 function enterFull(P){
-  if(!P||isTvUi()||fsEl()===P)return;
+  if(!P||isTvUi()||P.hidden||fsEl()===P)return;
   try{
     const rq=P.requestFullscreen||P.webkitRequestFullscreen;if(!rq)return;
     const p=rq.call(P);
-    if(p&&typeof p.then==='function')p.then(()=>{if(!P.hidden&&playerLay()==='phone'&&yt&&yt.vid)lockLand(true)}).catch(()=>{});
+    // la demande peut aboutir après la fermeture du lecteur : ne jamais laisser #player caché en plein écran
+    if(p&&typeof p.then==='function')p.then(()=>{
+      if(P.hidden||P.classList.contains('closing')||!yt){if(fsEl()===P)exitFull();return}
+      if(playerLay()==='phone'&&yt&&yt.vid)lockLand(true);
+    }).catch(()=>{});
   }catch(e){}
 }
 function exitFull(){
   const P=$('#player');if(!P||fsEl()!==P)return;   // ne quitte le plein écran que si c'est le lecteur
   try{
     if(document.fullscreenElement&&document.exitFullscreen){const p=document.exitFullscreen.call(document);if(p&&typeof p.catch==='function')p.catch(()=>{})}
-    else if(document.webkitFullscreenElement&&document.webkitExitFullscreen){const p=document.webkitExitFullscreen.call(document);if(p&&typeof p.catch==='function')p.catch(()=>{})}
+    else if(document.webkitFullscreenElement){const ex=document.webkitExitFullscreen||document.webkitCancelFullScreen;if(ex){const p=ex.call(document);if(p&&typeof p.catch==='function')p.catch(()=>{})}}
   }catch(e){}
 }
+// filet de sécurité : un lecteur caché ne doit jamais rester en plein écran (sinon les fenêtres ajoutées à body sont invisibles)
+function staleFull(){const P=$('#player');if(P&&(P.hidden||P.classList.contains('closing'))&&fsEl()===P)exitFull()}
 // hauteur réellement disponible : sous le bandeau d'aperçu s'il est affiché (jamais en plein écran)
 const tvScale=()=>{const d=document.documentElement;if(!d.classList.contains('tv'))return 1;const v=parseFloat(getComputedStyle(d).getPropertyValue('--tv-scale'));return v>0?v:1};
 function fitPlayer(){
@@ -6196,10 +6206,13 @@ let plFsOn=false,fsExitUntil=0;
 function onFsChange(){
   const P=$('#player');if(!P)return;
   const on=fsEl()===P,left=plFsOn&&!on;plFsOn=on;
+  // plein écran obtenu alors que le lecteur est caché ou en fermeture (promesse requestFullscreen tardive, webkit, etc.)
+  if(on&&(P.hidden||P.classList.contains('closing')||!yt)){exitFull();return}
   fitPlayer();if(P.hidden||!yt)return;
   if(left&&playerLay()==='phone'){
+    if(P.classList.contains('closing'))return;
     fsExitUntil=Date.now()+2000;
-    lockLand(true).then(()=>{if(!P.hidden&&yt){syncLay();placeVideoBulbs();pvNarrow()}});
+    lockLand(true).then(()=>{if(!P.hidden&&!P.classList.contains('closing')&&yt){syncLay();placeVideoBulbs();pvNarrow()}});
     return;
   }
   syncLay();placeVideoBulbs();pvNarrow();
@@ -6625,7 +6638,7 @@ function closePlayer(){
   lockLand(false);rotPaused=false;clearTimeout(plMenuT);plManualGuard=null;pcBarHover=false;b.classList.remove('menu');clearTimeout(ytP.endT);ytP.endT=null;
   const finish=()=>{
     if(playerCloseT){clearTimeout(playerCloseT);playerCloseT=null}
-    b.classList.remove('closing');b.classList.remove('rot-on');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';ytBarReset();ytShown=null;const y=yt;yt=null;if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden){const fr=fiche?fiche.friend:'';openSheet(y.mid,{friend:fr})}
+    b.classList.remove('closing');b.classList.remove('rot-on');b.classList.remove('pl-full');b.hidden=true;keepAwake(false);b.querySelector('.pl-video').innerHTML='';ytBarReset();ytShown=null;const y=yt;yt=null;if(fsEl()===b)exitFull();if(y&&y.mid&&$('#sheet-box').dataset.kind==='song'&&!$('#sheet').hidden){const fr=fiche?fiche.friend:'';openSheet(y.mid,{friend:fr})}
     if(typeof tvCat!=='undefined'&&tvCat.open)setTimeout(()=>{try{tvCatFocus()}catch(e){}},0);
     if(pcTwo()&&!tvUi()&&$('#v-catalogue')&&!$('#v-catalogue').hidden)try{paneSync()}catch(e){}
     // points gagnés (#33) : seulement quand le lecteur s'est fermé, jamais pendant la vidéo ;
