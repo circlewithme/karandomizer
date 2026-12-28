@@ -9646,6 +9646,32 @@ test("Son : aucun chevauchement des boutons avec la pilule (mouvement normal)", 
   }
 });
 
+test("Son : accueil vide sans défilement inutile (320×568 et 390×844)", async ({ base }) => {
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    // catalogue vide : l'accueil affiche « Rien à chanter… » sans disque
+    const { ctx, page } = await newPhone(base, null, null, { viewport });
+    await page.waitForSelector("#screen h2");
+    await page.waitForSelector("#sndbar:not([hidden])");
+    await page.waitForTimeout(250);
+    const m = await page.evaluate(() => {
+      const r = (s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { t: b.top, b: b.bottom, h: b.height, l: b.left, r: b.right }; };
+      return {
+        sh: document.documentElement.scrollHeight, ih: innerHeight,
+        h2: r("#screen h2"), add: r('#screen [data-go="catalogue"]'), set: r("#set-open"),
+        mus: r("#snd-mus"), fx: r("#snd-fx"), tabs: r("nav.tabs"),
+      };
+    });
+    const lbl = viewport.width + "×" + viewport.height;
+    check(!!m.h2 && m.h2.t >= 0 && m.h2.b <= m.ih, "message d'accueil vide visible (" + lbl + ") : " + JSON.stringify(m.h2));
+    check(!!m.set && m.set.t >= 0 && m.set.b <= m.ih, "« Réglages du tirage » visible sans défiler (" + lbl + ") : " + JSON.stringify(m.set));
+    check(!!m.add && m.add.t >= 0 && m.add.b <= m.ih, "« Ajouter des chansons » visible sans défiler (" + lbl + ") : " + JSON.stringify(m.add));
+    check(!!m.mus && !!m.fx && m.mus.t >= 0 && m.fx.t >= 0 && m.mus.b <= m.ih && m.fx.b <= m.ih, "boutons Musique et Sons visibles sans défiler (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx }));
+    check(!!m.tabs && m.fx.b <= m.tabs.t + 0.5 && m.mus.b <= m.tabs.t + 0.5, "boutons Musique et Sons au-dessus des onglets (" + lbl + ") : " + JSON.stringify({ mus: m.mus, fx: m.fx, tabs: m.tabs }));
+    check(m.sh <= m.ih + 1, "l'accueil vide ne défile pas (" + lbl + ") : " + m.sh + " > " + m.ih);
+    await ctx.close();
+  }
+});
+
 test("Son : réglages enregistrés", async ({ base }) => {
   const { ctx, page } = await newPhone(base, SEED);
   check((await page.locator("#snd-mus").getAttribute("aria-pressed")) === "true" && (await page.locator("#snd-fx").getAttribute("aria-pressed")) === "true", "Musique et Sons allumés par défaut");
